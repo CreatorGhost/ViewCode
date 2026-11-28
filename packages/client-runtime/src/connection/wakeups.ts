@@ -21,9 +21,9 @@ export function resetsRetryBackoff(reason: ConnectionWakeup): boolean {
   return isApplicationActiveWakeup(reason) || reason === "network-changed";
 }
 
-// A long resume replaces the session, and the new session subscribes on its own.
+// A session that survives a resume may have missed events while suspended.
 export function shouldResubscribeAfterWakeup(reason: ConnectionWakeup): boolean {
-  return reason === "application-active" || reason === "application-active-probe";
+  return isApplicationActiveWakeup(reason);
 }
 
 export class ConnectionWakeups extends Context.Service<

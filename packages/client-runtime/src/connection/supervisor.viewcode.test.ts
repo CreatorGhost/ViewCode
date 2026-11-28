@@ -1,0 +1,127 @@
+import { EnvironmentId } from "@t3tools/contracts";
+import { describe, expect, it } from "@effect/vitest";
+import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
+import * as Ref from "effect/Ref";
+import * as Stream from "effect/Stream";
+import * as SubscriptionRef from "effect/SubscriptionRef";
+import * as TestClock from "effect/testing/TestClock";
+
+import type { ConnectionCatalogEntry } from "./catalog.ts";
+import * as Connectivity from "./connectivity.ts";
+import * as ConnectionDriver from "./driver.ts";
+import {
+  PrimaryConnectionTarget,
+  type PreparedConnection,
+  type SupervisorConnectionState,
+} from "./model.ts";
+import type { WsRpcProtocolClient } from "../rpc/protocol.ts";
+import type * as RpcSession from "../rpc/session.ts";
+import * as EnvironmentSupervisor from "./supervisor.ts";
+import * as ConnectionWakeups from "./wakeups.ts";
+
+// ViewCode guard: returning to the phone after a long background probes the
+// session and keeps it when it answers. Upstream replaces it at once, which
+// showed "Reconnecting…" on every return to the app.
+
+const TARGET = new PrimaryConnectionTarget({
+  environmentId: EnvironmentId.make("environment-desk"),
+  label: "Desk",
+  httpBaseUrl: "https://desk.example.test",
+  wsBaseUrl: "wss://desk.example.test",
+});
+const ENTRY: ConnectionCatalogEntry = { target: TARGET, profile: Option.none(), enabled: true };
+const PREPARED: PreparedConnection = {
+  environmentId: TARGET.environmentId,
+  label: TARGET.label,
+  httpBaseUrl: TARGET.httpBaseUrl,
+  socketUrl: "wss://desk.example.test/ws",
+  httpAuthorization: null,
+  target: TARGET,
+};
+const CLIENT = {} as WsRpcProtocolClient;
+
+const makeSupervisor = Effect.fnUntraced(function* (probe: Effect.Effect<void>) {
+  const sessions = yield* Ref.make(0);
+  const probes = yield* Ref.make(0);
+  const wakeups = yield* Queue.unbounded<ConnectionWakeups.ConnectionWakeup>();
+  const supervisor = yield* EnvironmentSupervisor.make(ENTRY, { initiallyDesired: true }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.succeed(Connectivity.Connectivity, {
+          status: Effect.succeed("online" as const),
+          changes: Stream.never,
+        }),
+        Layer.succeed(ConnectionWakeups.ConnectionWakeups, {
+          changes: Stream.fromQueue(wakeups),
+        }),
+        Layer.succeed(ConnectionDriver.ConnectionDriver, {
+          connect: () =>
+            Ref.update(sessions, (count) => count + 1).pipe(
+              Effect.as({
+                prepared: PREPARED,
+                session: {
+                  client: CLIENT,
+                  initialConfig: Effect.never,
+                  subscribeServerConfig: () => Stream.never,
+                  ready: Effect.void,
+                  probe: Ref.update(probes, (count) => count + 1).pipe(Effect.andThen(probe)),
+                  closed: Effect.never,
+                } satisfies RpcSession.RpcSession,
+              }),
+            ),
+          checkRoute: () => Effect.succeed("unchecked" as const),
+          preflight: () => Effect.succeed(false),
+        }),
+      ),
+    ),
+  );
+  const awaitState = (predicate: (state: SupervisorConnectionState) => boolean) =>
+    SubscriptionRef.changes(supervisor.state).pipe(Stream.filter(predicate), Stream.runHead);
+  const awaitProbe = Effect.gen(function* () {
+    for (let turn = 0; turn < 100 && (yield* Ref.get(probes)) === 0; turn += 1) {
+      yield* Effect.yieldNow;
+    }
+  });
+  return { supervisor, sessions, probes, wakeups, awaitState, awaitProbe };
+});
+
+describe("EnvironmentSupervisor long mobile resume", () => {
+  it.effect("keeps a session that answers the probe", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeSupervisor(Effect.void);
+      yield* harness.awaitState((state) => state.phase === "connected");
+
+      yield* Queue.offer(harness.wakeups, "application-active-reconnect");
+      yield* harness.awaitProbe;
+      yield* TestClock.adjust("10 seconds");
+
+      expect(yield* Ref.get(harness.probes)).toBe(1);
+      expect(yield* Ref.get(harness.sessions)).toBe(1);
+      const state = yield* SubscriptionRef.get(harness.supervisor.state);
+      expect(state.phase).toBe("connected");
+      expect(state.generation).toBe(1);
+    }),
+  );
+
+  it.effect("replaces a session that stays silent, without backoff or a reported failure", () =>
+    Effect.gen(function* () {
+      const harness = yield* makeSupervisor(Effect.never);
+      yield* harness.awaitState((state) => state.phase === "connected");
+
+      yield* Queue.offer(harness.wakeups, "application-active-reconnect");
+      yield* harness.awaitProbe;
+      yield* TestClock.adjust("2 seconds");
+      expect(yield* Ref.get(harness.sessions)).toBe(1);
+
+      yield* TestClock.adjust("1 second");
+      const replaced = yield* harness.awaitState(
+        (state) => state.phase === "connected" && state.generation === 2,
+      );
+      expect(Option.getOrThrow(replaced).lastFailure).toBeNull();
+      expect(yield* Ref.get(harness.sessions)).toBe(2);
+    }),
+  );
+});

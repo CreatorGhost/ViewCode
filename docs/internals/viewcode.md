@@ -843,6 +843,20 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- "Add project" lists saved environments that are not connected yet, disabled with their
+  status, and opens Connections settings only when none is saved (`resolveAddProjectStart`).
+  Filtering them out sent a click to Settings whenever this computer's own connection was
+  still coming up.
+- Returning to the phone must not show a reconnect when the socket survived. A long
+  resume probes the session instead of replacing it (`connection/supervisor.ts`, guard
+  `supervisor.viewcode.test.ts`), a silent better route gives way shortly after another
+  route answers (`connectOverRoutes`, guard `driver.viewcode.test.ts`), and the chat's
+  connection pill waits out the show delay (`useDelayedConnectionStatus`). Upstream
+  replaces the session at once; a merge that restores that brings back "Reconnecting…"
+  on every return to the app. iOS has no native app, so those users run the web app in a
+  phone browser, which kills a hidden page's socket silently: there a return sends the
+  phone app's wakeups (`apps/web/src/connection/visibilityWakeup.ts`) rather than the
+  desktop one, whose 15-second probe waited on the dead socket.
 - The mobile app has no active T3 Connect, Clerk or hosted-relay sign-in path. Phones reach an
   environment only by pairing QR or Add environment with a direct URL (same Wi-Fi,
   Tailscale, or Quick connect, which is just an ordinary `https` address), and

@@ -5,11 +5,13 @@ import {
 } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as TestClock from "effect/testing/TestClock";
 
 import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
 import * as ConnectionDriver from "./driver.ts";
@@ -104,6 +106,71 @@ describe("ConnectionDriver routes another environment answers", () => {
       const driver = yield* driverWith(answeredBy("environment-other"), prepared);
       yield* driver.connect(LAN_THEN_RELAY, () => Effect.void).pipe(Effect.scoped, Effect.exit);
       expect(prepared.map((target) => target._tag)).toEqual(["RelayConnectionTarget"]);
+    }),
+  );
+});
+
+// ViewCode guard: away from home the saved LAN address never answers. Waiting out
+// its whole check before trying the route that did answer added 2.5 seconds to
+// every reconnect.
+describe("ConnectionDriver routes that stay silent", () => {
+  const connectWith = (lanCheck: Effect.Effect<ConnectionDriver.RouteCheck>) =>
+    Effect.gen(function* () {
+      const tried: Array<ConnectionTarget["_tag"]> = [];
+      const fiber = yield* ConnectionDriver.connectOverRoutes(
+        LAN_THEN_RELAY,
+        (route) =>
+          route.target._tag === "RelayConnectionTarget" ? Effect.succeed("answered") : lanCheck,
+        (route) =>
+          Effect.sync(() => {
+            tried.push(route.target._tag);
+            return { target: route.target } as never;
+          }),
+      ).pipe(Effect.scoped, Effect.forkChild);
+      return { tried, fiber };
+    });
+
+  it.effect("stops waiting for a better route shortly after another route answers", () =>
+    Effect.gen(function* () {
+      const { tried, fiber } = yield* connectWith(
+        Effect.sleep("2500 millis").pipe(Effect.as("silent" as const)),
+      );
+      yield* TestClock.adjust("299 millis");
+      expect(tried).toEqual([]);
+      yield* TestClock.adjust("1 millis");
+      yield* Fiber.join(fiber);
+      expect(tried).toEqual(["RelayConnectionTarget"]);
+    }),
+  );
+
+  it.effect("still prefers a better route that answers within the grace", () =>
+    Effect.gen(function* () {
+      const { tried, fiber } = yield* connectWith(
+        Effect.sleep("100 millis").pipe(Effect.as("answered" as const)),
+      );
+      yield* TestClock.adjust("100 millis");
+      yield* Fiber.join(fiber);
+      expect(tried).toEqual(["BearerConnectionTarget"]);
+    }),
+  );
+
+  it.effect("waits out the whole check when no route has answered", () =>
+    Effect.gen(function* () {
+      const tried: Array<ConnectionTarget["_tag"]> = [];
+      const fiber = yield* ConnectionDriver.connectOverRoutes(
+        LAN_THEN_RELAY,
+        () => Effect.sleep("2500 millis").pipe(Effect.as("silent" as const)),
+        (route) =>
+          Effect.sync(() => {
+            tried.push(route.target._tag);
+            return { target: route.target } as never;
+          }),
+      ).pipe(Effect.scoped, Effect.forkChild);
+      yield* TestClock.adjust("2499 millis");
+      expect(tried).toEqual([]);
+      yield* TestClock.adjust("1 millis");
+      yield* Fiber.join(fiber);
+      expect(tried).toEqual(["BearerConnectionTarget"]);
     }),
   );
 });

@@ -600,3 +600,24 @@ export function getCommandPaletteInputPlaceholder(mode: CommandPaletteMode): str
       return "Enter path (e.g. ~/projects/my-app)";
   }
 }
+
+export type AddProjectStart<Id> =
+  | { readonly kind: "connections" }
+  | { readonly kind: "pick-environment" }
+  | { readonly kind: "environment"; readonly environmentId: Id };
+
+/**
+ * Where "Add project" begins. With environments saved but none connected yet
+ * (this computer still starting, a remote reconnecting) it shows them with
+ * their status. Leaving for Connections settings there gave no reason and
+ * looked like a wrong click.
+ */
+export function resolveAddProjectStart<Id>(
+  options: ReadonlyArray<{ readonly environmentId: Id; readonly isConnected: boolean }>,
+): AddProjectStart<Id> {
+  if (options.length === 0) return { kind: "connections" };
+  const connected = options.filter((option) => option.isConnected);
+  return connected.length === 1
+    ? { kind: "environment", environmentId: connected[0]!.environmentId }
+    : { kind: "pick-environment" };
+}
