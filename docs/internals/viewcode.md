@@ -843,6 +843,10 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- "Add project" lists saved environments that are not connected yet, disabled with their
+  status, and opens Connections settings only when none is saved (`resolveAddProjectStart`).
+  Filtering them out sent a click to Settings whenever this computer's own connection was
+  still coming up.
 - Returning to the phone must not show a reconnect when the socket survived. A long
   resume probes the session instead of replacing it (`connection/supervisor.ts`, guard
   `supervisor.viewcode.test.ts`), a silent better route gives way shortly after another
