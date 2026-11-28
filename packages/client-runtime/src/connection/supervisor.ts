@@ -262,6 +262,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   const signals = yield* Queue.unbounded<SupervisorSignal>();
   const resetRetryState = yield* Ref.make(false);
   const probeUnanswered = yield* Ref.make(false);
+  const resumeProbePending = yield* Ref.make(false);
   const state = yield* SubscriptionRef.make<SupervisorConnectionState>(
     !initialIntent.desired
       ? availableState(initialIntent, 0)
@@ -519,12 +520,6 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
     if (next._tag !== "Wakeup") {
       return undefined;
     }
-    if (next.reason === "application-active-reconnect") {
-      // Mobile operating systems often kill a suspended socket without a close
-      // event. A probe would show a dead socket as "Resuming" until it times
-      // out, so a long background resume replaces the session at once.
-      return "reset" as const;
-    }
     // Only a session over T3 Connect holds the old account's credential.
     if (next.reason === "credentials-changed" && isRelayLease(lease)) {
       yield* logManagedRelayAccountChange;
@@ -543,7 +538,11 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (next.reason === "application-active") {
           return CONNECTION_PROBE_TIMEOUT;
         }
-        return next.reason === "application-active-probe" || next.reason === "network-changed"
+        // Mobile operating systems often kill a suspended socket without a
+        // close event, so a long resume gets the short deadline too.
+        return next.reason === "application-active-probe" ||
+          next.reason === "application-active-reconnect" ||
+          next.reason === "network-changed"
           ? QUICK_CONNECTION_PROBE_TIMEOUT
           : undefined;
       case "ConnectRequested":
@@ -562,9 +561,15 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
   ) {
     // A probe answers an explicit retry here, so the retry must not also reset
     // the backoff of a later, unrelated failure.
+    // A probe that fails after a long resume is replaced even while the
+    // network reports offline, because that report is often stale on resume.
     const takeSignal = Queue.take(signals).pipe(
       Effect.tap((next) =>
-        next._tag === "RetryRequested" ? Ref.set(resetRetryState, false) : Effect.void,
+        next._tag === "RetryRequested"
+          ? Ref.set(resetRetryState, false)
+          : next._tag === "Wakeup" && next.reason === "application-active-reconnect"
+            ? Ref.set(resumeProbePending, true)
+            : Effect.void,
       ),
     );
     // Ticks always run: the check skips the preferred route itself, and the
@@ -614,6 +619,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
         if (probeEvent._tag === "ProbeCompleted") {
           if (Exit.isSuccess(probeEvent.exit)) {
             yield* Ref.set(probeUnanswered, false);
+            yield* Ref.set(resumeProbePending, false);
           }
           yield* probeEvent.exit;
           break;
@@ -883,6 +889,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
       );
       replacing = false;
       const failedProbe = yield* Ref.getAndSet(probeUnanswered, false);
+      const failedResumeProbe = yield* Ref.getAndSet(resumeProbePending, false);
       if (outcome.established) {
         generation = nextGeneration;
         // A session came up, so no earlier failure describes the connection.
@@ -928,6 +935,7 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
 
       if (failedProbe) {
         resetRetryLadder();
+        replacing = failedResumeProbe;
         yield* setState(connectingState(yield* Ref.get(intent), generation, 1, latestFailure));
         continue;
       }

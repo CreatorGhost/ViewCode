@@ -30,6 +30,8 @@ export type FloatingWorkingStatus =
       readonly onPress: () => void;
     };
 
+type ConnectionFloatingStatus = Extract<FloatingWorkingStatus, { readonly kind: "connection" }>;
+
 /**
  * The pill's connection variant, or null once the environment is connected and
  * the pill is free to report sync and working state instead.
@@ -39,13 +41,13 @@ export function connectionFloatingStatus(input: {
   readonly connectionState: EnvironmentConnectionPhase;
   readonly environmentLabel: string | null;
   readonly onReconnect: () => void;
-}): FloatingWorkingStatus | null {
+}): ConnectionFloatingStatus | null {
   const environmentLabel = input.environmentLabel ?? "Environment";
   const pill = (
     tone: "reconnecting" | "unavailable",
     label: string,
     detail: string,
-  ): FloatingWorkingStatus => ({
+  ): ConnectionFloatingStatus => ({
     kind: "connection",
     tone,
     label,

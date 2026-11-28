@@ -91,6 +91,7 @@ import {
   threadComposerErrorsAtom,
 } from "../../state/thread-composer-error";
 import { useDelayedStatus } from "../../lib/useDelayedStatus";
+import { useDelayedConnectionStatus } from "./useDelayedConnectionStatus";
 import type {
   PendingApproval,
   PendingUserInput,
@@ -468,13 +469,15 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
   // One floating pill above the composer: it reads the connection phase while
   // disconnected, the sync state while messages load, then the working timer
   // once the feed is settled.
-  const floatingStatus = ((): FloatingWorkingStatus | null => {
-    const connectionStatus = connectionFloatingStatus({
+  const connectionStatus = useDelayedConnectionStatus(
+    connectionFloatingStatus({
       connectionError: props.connectionError,
       connectionState: props.connectionStateLabel,
       environmentLabel: props.environmentLabel,
       onReconnect: props.onReconnectEnvironment,
-    });
+    }),
+  );
+  const floatingStatus = ((): FloatingWorkingStatus | null => {
     if (connectionStatus !== null) {
       return connectionStatus;
     }

@@ -18,12 +18,19 @@ failures wait for a wakeup instead of spending attempts on unchanged conditions.
 
 Foregrounding, an explicit retry, and an offline report probe the established
 session, and only a failed probe reconnects. Offline reports are often wrong, for
-example for a loopback server. A long mobile background suspension is the one
-exception: it replaces the session at once, because the OS can kill a socket
-without reporting closure, and a probe would hold a dead socket in "Resuming"
-until it times out. That fresh attempt runs even while the network reports
-offline. Foregrounding also wakes a pending retry immediately and
-leaves an ordinary in-flight attempt alone.
+example for a loopback server. A long mobile background suspension probes too,
+with the short deadline: the OS can kill a suspended socket without reporting
+closure, but most sockets survive, and replacing every one showed a reconnect on
+each return to the app. When that probe fails, the replacement attempt runs even
+while the network reports offline, and it restarts an attempt already in flight,
+whose socket may be dead. Foregrounding also wakes a pending retry immediately
+and otherwise leaves an ordinary in-flight attempt alone.
+
+An environment with several routes checks them all at once and tries the best
+one that answers. A better route still silent shortly after a lower one has
+answered counts as unreachable, so a saved LAN address does not add its whole
+check timeout to every connect away from home. The periodic better-route check
+moves the session back when that address answers again.
 
 The [registry](../../packages/client-runtime/src/connection/registry.ts) scopes
 connections by environment. An involuntary disconnect retains the registration

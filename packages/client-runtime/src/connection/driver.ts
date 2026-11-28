@@ -45,6 +45,11 @@ export interface EnvironmentConnectionLease {
 export type RouteCheck = "answered" | "silent" | "elsewhere" | "unchecked";
 
 const ROUTE_CHECK_TIMEOUT_MS = 2_500;
+// A reachable LAN or tailnet address answers well before a relay does. Once a
+// lower-ranked route has answered, a better route still silent after this long
+// is treated as unreachable, so being away from home does not add the full
+// check timeout to every connect.
+const BETTER_ROUTE_GRACE_MS = 300;
 
 export class ConnectionDriver extends Context.Service<
   ConnectionDriver,
@@ -93,9 +98,23 @@ export const connectOverRoutes = Effect.fn("ConnectionDriver.connectOverRoutes")
     }
     return result;
   });
+  const laterRouteAnswered = (index: number) =>
+    Effect.raceAll([
+      Effect.never,
+      ...checks
+        .slice(index + 1)
+        .map((later) =>
+          Fiber.join(later).pipe(
+            Effect.flatMap((check) => (check === "answered" ? Effect.void : Effect.never)),
+          ),
+        ),
+    ]).pipe(Effect.andThen(Effect.sleep(BETTER_ROUTE_GRACE_MS)), Effect.as<RouteCheck>("silent"));
   const silent: Array<ConnectionRoute> = [];
   for (const [index, route] of routes.entries()) {
-    const check = checks.length === 0 ? "unchecked" : yield* Fiber.join(checks[index]!);
+    const check =
+      checks.length === 0
+        ? "unchecked"
+        : yield* Effect.raceFirst(Fiber.join(checks[index]!), laterRouteAnswered(index));
     if (check === "elsewhere") continue;
     if (check === "silent") {
       silent.push(route);
