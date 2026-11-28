@@ -59,6 +59,7 @@ import {
 } from "./desktopLocal";
 import * as ConnectionStorage from "./storage";
 import { clientPresentationMetadata } from "./clientMetadata";
+import { makeVisibilityWakeups } from "./visibilityWakeup";
 
 let nextObservedRpcRequestId = 0;
 
@@ -125,13 +126,14 @@ const networkPathChanges = Stream.callback<"network-changed">((queue) =>
 const layerWakeups = Wakeups.layer({
   changes: Stream.mergeAll(
     [
-      Stream.callback<"application-active">((queue) =>
+      Stream.callback<Wakeups.ConnectionWakeup>((queue) =>
         Effect.acquireRelease(
           Effect.sync(() => {
+            const wakeupFor = makeVisibilityWakeups(clientMetadata().deviceType);
+            wakeupFor(document.visibilityState);
             const listener = () => {
-              if (document.visibilityState === "visible") {
-                Queue.offerUnsafe(queue, "application-active");
-              }
+              const wakeup = wakeupFor(document.visibilityState);
+              if (wakeup !== null) Queue.offerUnsafe(queue, wakeup);
             };
             document.addEventListener("visibilitychange", listener);
             return listener;
