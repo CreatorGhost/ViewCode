@@ -747,14 +747,20 @@ const probeRelay: ProbeRelay = (origin, secret) =>
     }),
   );
 
-export const layer = Layer.effect(
-  ViewCodeRelaySetup,
+/** How setup reads and changes `viewcodeRelay` in this home's settings. */
+export type RelaySettingsAccess = Pick<RelaySetupStore, "readRelayUrl" | "saveRelaySettings">;
+
+/**
+ * Setup for the home in `ServerConfig`. The server passes its settings
+ * service; `viewcode quick-connect` runs beside a server and passes the
+ * settings file instead, which that server watches.
+ */
+export const makeForHome = (settingsAccess: RelaySettingsAccess) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const config = yield* ServerConfig;
     const secretStore = yield* ServerSecretStore.ServerSecretStore;
-    const settings = yield* ServerSettings.ServerSettingsService;
     const http = yield* HttpClient.HttpClient;
     const relayStatePath = path.join(config.stateDir, RELAY_STATE_FILE);
     const storeFailure = (message: string) => () => new RelaySetupFailure({ message });
@@ -793,17 +799,7 @@ export const layer = Layer.effect(
         .pipe(
           Effect.mapError(storeFailure("Could not remove the relay's address from this computer.")),
         ),
-      readRelayUrl: settings.getSettings.pipe(
-        Effect.map((current) => current.viewcodeRelay.url ?? null),
-        Effect.orElseSucceed(() => null),
-      ),
-      saveRelaySettings: (patch) =>
-        settings
-          .updateSettings({ viewcodeRelay: patch })
-          .pipe(
-            Effect.asVoid,
-            Effect.mapError(storeFailure("Could not save Quick connect settings.")),
-          ),
+      ...settingsAccess,
     };
 
     return yield* makeRelaySetup({
@@ -818,6 +814,25 @@ export const layer = Layer.effect(
       store,
       probe: probeRelay,
       http,
+    });
+  });
+
+export const layer = Layer.effect(
+  ViewCodeRelaySetup,
+  Effect.gen(function* () {
+    const settings = yield* ServerSettings.ServerSettingsService;
+    return yield* makeForHome({
+      readRelayUrl: settings.getSettings.pipe(
+        Effect.map((current) => current.viewcodeRelay.url ?? null),
+        Effect.orElseSucceed(() => null),
+      ),
+      saveRelaySettings: (patch) =>
+        settings.updateSettings({ viewcodeRelay: patch }).pipe(
+          Effect.asVoid,
+          Effect.mapError(
+            () => new RelaySetupFailure({ message: "Could not save Quick connect settings." }),
+          ),
+        ),
     });
   }),
 );
