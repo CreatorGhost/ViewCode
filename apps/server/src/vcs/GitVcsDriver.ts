@@ -407,6 +407,9 @@ export class GitVcsDriver extends Context.Service<
 const WORKSPACE_FILES_MAX_OUTPUT_BYTES = 16 * 1024 * 1024;
 const CHECKPOINT_RECOVERY_MAX_CANDIDATES = 64;
 const CHECKPOINT_RECOVERY_TIMEOUT = "5 seconds";
+const CHECKPOINT_RECOVERY_MAX_UNREADABLE_DIRECTORIES = 8;
+// Git names a path it cannot stat only in this fatal message.
+const UNREADABLE_PATH_PATTERN = /^fatal: unable to stat '(.+)\/[^/]+': Permission denied$/m;
 const GIT_CHECK_IGNORE_MAX_STDIN_BYTES = 256 * 1024;
 const CHECKPOINT_DIFF_MAX_OUTPUT_BYTES = 10_000_000;
 const WORKSPACE_GIT_HARDENED_CONFIG_ARGS = [
@@ -946,7 +949,11 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
           }
         }
 
-        const stageFiles = (exclusions: ReadonlyArray<string>) =>
+        const stageFiles = (
+          exclusions: ReadonlyArray<string>,
+          ignoreErrors = false,
+          diagnose = false,
+        ) =>
           execute({
             operation,
             cwd: input.cwd,
@@ -954,14 +961,24 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
               ...indexConfig,
               ...durableWrite,
               "add",
+              ...(ignoreErrors ? ["--ignore-errors"] : []),
               ...(sparseCheckout ? ["--sparse"] : []),
               "-A",
               "--",
               ".",
               ...exclusions,
             ],
-            env: commitEnv,
-          });
+            // A diagnosis reads Git's message, which follows the system language otherwise.
+            env: diagnose ? { ...commitEnv, LC_ALL: "C" } : commitEnv,
+            ...(diagnose ? { allowNonZeroExit: true } : {}),
+          }).pipe(
+            // With --ignore-errors, exit 1 only reports the files it skipped.
+            Effect.catchIf(
+              (error) =>
+                ignoreErrors && error._tag === "VcsProcessExitError" && error.exitCode === 1,
+              () => Effect.succeed({ exitCode: 1, stderr: "" }),
+            ),
+          );
         yield* stageFiles([]).pipe(
           Effect.catchTags({
             VcsProcessExitError: (error) =>
@@ -1001,8 +1018,28 @@ export const makeVcsDriverShape = Effect.fn("makeGitVcsDriverShape")(function* (
                     exclusions.push(`:(exclude,literal)${entry}`);
                   }
                 }
-                if (exclusions.length === 0) return yield* error;
-                return yield* stageFiles(exclusions);
+                // Unreadable files keep their indexed version and unreadable new files are left
+                // out. Git still dies on a file inside a directory it may list but not enter, so
+                // those directories are left out too, one per failed attempt.
+                for (let skipped = 0; ; skipped += 1) {
+                  const failure = yield* stageFiles(exclusions, true).pipe(
+                    Effect.as(undefined),
+                    Effect.catchTags({ VcsProcessExitError: (retried) => Effect.succeed(retried) }),
+                  );
+                  if (failure === undefined) return;
+                  if (
+                    failure.retryable === true ||
+                    skipped >= CHECKPOINT_RECOVERY_MAX_UNREADABLE_DIRECTORIES
+                  ) {
+                    return yield* failure;
+                  }
+                  // Errors carry no process output, so read why Git stopped from a second run.
+                  const diagnosis = yield* stageFiles(exclusions, true, true);
+                  if (diagnosis.exitCode === 0 || diagnosis.exitCode === 1) return;
+                  const directory = UNREADABLE_PATH_PATTERN.exec(diagnosis.stderr)?.[1];
+                  if (directory === undefined) return yield* failure;
+                  exclusions.push(`:(top,exclude,literal)${directory}`);
+                }
               }).pipe(
                 Effect.timeoutOrElse({
                   duration: CHECKPOINT_RECOVERY_TIMEOUT,

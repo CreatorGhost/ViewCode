@@ -843,6 +843,12 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- A checkpoint leaves out what the server cannot read instead of failing: unreadable files
+  keep their indexed version (upstream #38862, ported by hand), and a directory that can
+  be listed but not entered is excluded (`GitVcsDriver.ts`, guard
+  `GitVcsDriver.viewcode.test.ts`). Upstream's `--ignore-errors` alone does not cover the
+  directory: git dies there, and an unzipped archive with mode 644 folders failed every
+  checkpoint in the project. The guard needs a non-root user, so it is skipped as root.
 - "Add project" lists saved environments that are not connected yet, disabled with their
   status, and opens Connections settings only when none is saved (`resolveAddProjectStart`).
   Filtering them out sent a click to Settings whenever this computer's own connection was
