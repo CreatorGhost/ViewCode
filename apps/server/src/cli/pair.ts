@@ -142,7 +142,7 @@ export class RelayNotConfiguredError extends Schema.TaggedError<RelayNotConfigur
     return [
       "Quick connect is not set up, so there is no relay origin to pair through.",
       `  checked ${this.settingsPath}`,
-      "Set it up with `node scripts/viewcode-relay.ts deploy`, then pair again with --relay.",
+      "Run `viewcode quick-connect` to set it up and get a pairing code.",
     ].join("\n");
   }
 }
@@ -189,7 +189,7 @@ export const resolveTailscaleLocalTarget = (
   return { localPort: state.port };
 };
 
-const formatPairOutput = (input: {
+export const formatPairOutput = (input: {
   readonly serverLabel: string;
   readonly origin: string;
   readonly pairingUrl: string;
@@ -245,7 +245,7 @@ interface DiscoveredPairTarget {
   readonly descriptor: ExecutionEnvironmentDescriptor;
 }
 
-const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
+export const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
   explicitBaseDir: string | undefined,
 ) {
   const bases: Array<string> = [];
@@ -305,7 +305,7 @@ const discoverPairTarget = Effect.fn("pair.discoverPairTarget")(function* (
  * pinned to where the runtime state was actually found, independent of ambient environment
  * variables.
  */
-const makePairServerConfig = Effect.fn(function* (input: {
+export const makePairServerConfig = Effect.fn(function* (input: {
   readonly target: DiscoveredPairTarget;
   readonly logLevel: ServerConfig.ServerConfig["Service"]["logLevel"];
 }) {
@@ -438,7 +438,7 @@ const resolveTailscalePairingBase = Effect.fn("pair.resolveTailscalePairingBase"
   },
 );
 
-const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
+export const mintPairingLink = Effect.fn("pair.mintPairingLink")(function* (input: {
   readonly config: ServerConfig.ServerConfig["Service"];
   readonly scopes: ReadonlyArray<AuthEnvironmentScope>;
   readonly ttl: Option.Option<Duration.Duration>;
@@ -494,7 +494,7 @@ const readPairTargetSettings = Effect.fn("pair.readPairTargetSettings")(function
   return { settingsPath, settings };
 });
 
-const resolveRelayPairingBase = Effect.fn("pair.resolveRelayPairingBase")(function* (
+export const resolveRelayPairingBase = Effect.fn("pair.resolveRelayPairingBase")(function* (
   target: DiscoveredPairTarget,
 ) {
   const { settingsPath, settings } = yield* readPairTargetSettings(target);

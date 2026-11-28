@@ -34,6 +34,7 @@ or in a project.
 | Start the server and open the web app        | `viewcode`                           |
 | Start without opening a browser              | `viewcode serve`                     |
 | Create a pairing link for a reachable server | `viewcode pair`                      |
+| Set up Quick connect and print a phone code  | `viewcode quick-connect`             |
 | Show available commands                      | `viewcode --help`                    |
 | Update the npm installation                  | `npm install -g viewcode-app@latest` |
 | Remove the npm installation                  | `npm uninstall -g viewcode-app`      |

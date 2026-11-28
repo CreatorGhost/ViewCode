@@ -78,6 +78,24 @@ needs the phone to be paired with a code from this computer.
 Check your company's policy on remote-access tools before using Quick connect on
 a work computer.
 
+### On a server with no screen
+
+On a VPS, or any machine you only reach over SSH, start `viewcode serve` and then
+run one command on that machine:
+
+```sh
+viewcode quick-connect
+```
+
+The first run sets up Quick connect. It prints a Cloudflare sign-in page and a
+code; open the page on any device, check the code matches and approve. It then
+prints a pairing code. Later runs only print a new pairing code. Scan it with the
+phone app, or paste the pairing URL into **Add environment** on another computer.
+Each code works once.
+
+If your sign-in reaches more than one Cloudflare account, the command lists
+them; run it again with `--account <id>`.
+
 If the network's certificate is not trusted by the computer, ViewCode says so and
 keeps trying. The desktop app already trusts the operating system's certificate
 store; when running `npx viewcode-app` yourself, start it with
