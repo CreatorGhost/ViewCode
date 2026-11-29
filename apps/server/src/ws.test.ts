@@ -114,6 +114,21 @@ import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
+import * as ViewCodeAgentMessaging from "./agents/AgentMessagingV2.ts";
+import * as ViewCodeComputerUseService from "./computerUse/ComputerUseService.ts";
+import * as ViewCodeLearnedReviewStyles from "./review/LearnedReviewStyles.ts";
+import * as ViewCodeProjectReviewSkill from "./review/ProjectReviewSkill.ts";
+import * as ViewCodePullRequestAgentReview from "./pullRequest/PullRequestAgentReview.ts";
+import * as ViewCodePushNotifications from "./notifications/PushNotifications.ts";
+import * as ViewCodeReviewFindingRatings from "./review/ReviewFindingRatings.ts";
+import * as ViewCodeReviewFindingsPoster from "./review/ReviewFindingsPoster.ts";
+import * as ViewCodeReviewFixThread from "./review/ReviewFixThread.ts";
+import * as ViewCodeRockBotService from "./rockbot/RockBotService.ts";
+import * as ViewCodeTailscaleAccess from "./environment/TailscaleAccess.ts";
+import * as ViewCodeUsageResume from "./agents/UsageResume.ts";
+import * as ViewCodeRelayLayers from "./server/viewcodeRelayLayers.ts";
+import * as ViewCodeRelaySetup from "./relay/ViewCodeRelaySetup.ts";
+import * as ViewCodeVoiceModelStore from "./voiceModels/VoiceModelStore.ts";
 import {
   hasCompatibleOrchestrationProtocol,
   layerWsRpc,
@@ -445,6 +460,26 @@ it.live.each(["thread", "shell"] as const)(
     }).pipe(Effect.scoped, Effect.provide(ReplayTestLayer)),
 );
 
+// ViewCode's RPC layer needs its own services too; kept apart from upstream's list
+// so an upstream merge of that list does not conflict.
+const layerUnusedViewCodeRpcServices = Layer.mergeAll(
+  Layer.mock(ViewCodeAgentMessaging.AgentMessaging)({}),
+  Layer.mock(ViewCodeComputerUseService.ComputerUseService)({}),
+  Layer.mock(ViewCodeLearnedReviewStyles.LearnedReviewStyles)({}),
+  Layer.mock(ViewCodeProjectReviewSkill.ProjectReviewSkill)({}),
+  Layer.mock(ViewCodePullRequestAgentReview.PullRequestAgentReview)({}),
+  Layer.mock(ViewCodePushNotifications.PushNotifications)({}),
+  Layer.mock(ViewCodeReviewFindingRatings.ReviewFindingRatings)({}),
+  Layer.mock(ViewCodeReviewFindingsPoster.ReviewFindingsPoster)({}),
+  Layer.mock(ViewCodeReviewFixThread.ReviewFixThread)({}),
+  Layer.mock(ViewCodeRockBotService.RockBotService)({}),
+  Layer.mock(ViewCodeTailscaleAccess.TailscaleAccess)({ blockReason: Effect.succeed(null) }),
+  Layer.mock(ViewCodeUsageResume.UsageResume)({}),
+  Layer.mock(ViewCodeRelayLayers.ViewCodeRelayRuntime)({}),
+  Layer.mock(ViewCodeRelaySetup.ViewCodeRelaySetup)({}),
+  Layer.mock(ViewCodeVoiceModelStore.VoiceModelStore)({}),
+);
+
 // Build the production RPC layer; unrelated capabilities fail if this test calls them.
 const layerUnusedConfigRpcServices = Layer.mergeAll(
   Layer.mock(ServerSecretStore.ServerSecretStore)({}),
@@ -547,6 +582,7 @@ it.effect(
       const responses = yield* Queue.unbounded<ServerConfigStreamEvent>();
       const configRpcServices = Layer.mergeAll(
         layerUnusedConfigRpcServices,
+        layerUnusedViewCodeRpcServices,
         Layer.mock(ExternalLauncher.ExternalLauncher)({
           resolveAvailableEditors: () =>
             Deferred.succeed(discoveryStarted, undefined).pipe(
@@ -562,6 +598,8 @@ it.effect(
         Layer.mock(UsageLimitSources.UsageLimitSources)({ streamChanges: Stream.make([]) }),
         Layer.mock(RemoteOpenTargets.RemoteOpenTargets)({
           resolveTargets: () => Effect.succeed([]),
+          // ViewCode reads the cached targets so loading the app never runs `tailscale`.
+          cachedTargets: Effect.succeedNone,
         }),
         Layer.mock(DirectEndpoints.DirectEndpoints)({ resolve: () => Effect.succeed([]) }),
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
