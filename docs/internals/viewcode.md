@@ -843,6 +843,13 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- A provider command that is not found re-reads the login shell's PATH once before the launch
+  is refused (`provider/viewcode/shellPathRecovery.ts`, wired where `ProviderInstanceRegistry`
+  builds `executableMissing`, so every driver shares it). The startup read has a 5 second
+  limit in the desktop app and in `os-jank.ts`; a shell that is slow right after a reboot
+  misses it, and until a restart every installed CLI was "not found". The retry is
+  asynchronous, shared between callers and held to once a minute, so a provider that is
+  really not installed does not start a shell on every launch. POSIX only.
 - A checkpoint leaves out what the server cannot read instead of failing: unreadable files
   keep their indexed version (upstream #38862, ported by hand), and a directory that can
   be listed but not entered is excluded (`GitVcsDriver.ts`, guard
