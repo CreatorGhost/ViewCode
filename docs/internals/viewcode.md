@@ -783,15 +783,19 @@ send as usual. There is no loop or queue behind it.
   server setting and the host secret lives only in the secret store. The desktop backend is
   spawned with `--use-system-ca` so corporate TLS inspection does not break the socket.
 - Cloudflare's Durable Object caps each WebSocket message at 1 MiB. The forwarder
-  will not send a larger one: it closes the client's whole socket with 1009 and
-  names the RPC tag (`Message too big: <tag>`), so one oversized reply breaks every
-  request on that phone, sends included. Every server-to-client RPC message must
-  stay under it: bounded thread snapshots stop at `THREAD_SNAPSHOT_MAX_WIRE_BYTES`
+  will not send a larger one. A request's final reply (`Exit`) that is too big is
+  swapped for a small failure of that one request, so the socket stays up
+  (`oversizedReplyFailure`); closing it there dropped the phone or browser every time
+  someone updated a provider. A stream chunk that is too big still closes the client's
+  whole socket with 1009 and names the RPC tag (`Message too big: <tag>`), because the
+  server would keep sending into a request the client no longer has, and that breaks
+  every request on that phone, sends included. Every server-to-client RPC message must
+  stay under the limit: bounded thread snapshots stop at `THREAD_SNAPSHOT_MAX_WIRE_BYTES`
   even inside one long agent turn (Load earlier pages the rest over HTTP, which
   the relay already chunks); replay and live batches split at
   `RPC_STREAM_CHUNK_MAX_BYTES` (`rpcChunkBudget.ts`); config and provider status
-  messages carry only the newest workspace catalogs that fit
-  (`provider/providerWire.ts`). Clients hold back a subscription whose opening
+  messages, and the replies to refreshing or updating a provider, carry only the
+  newest workspace catalogs that fit (`provider/providerWire.ts`). Clients hold back a subscription whose opening
   data drew a 1009 rather than reconnect into the same close
   (`isMessageTooBigFailure`). Splitting host frames alone cannot help, because the
   phone expects one WebSocket message: it would need Durable Object reassembly,

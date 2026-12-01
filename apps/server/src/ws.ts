@@ -181,7 +181,10 @@ import * as ViewCodePushRpc from "./server/viewcodePushRpc.ts";
 import { makeViewCodeProviderRpcHandlers } from "./provider/viewcode/viewcodeProviderRpc.ts";
 import { guardAcpRegistryPrepare } from "./provider/viewcode/acpRegistryPolicy.ts";
 import { detectProviders } from "./provider/viewcode/providerDetection.ts";
-import { boundWorkspaceSnapshotsForWire } from "./provider/providerWire.ts";
+import {
+  boundProviderUpdateForWire,
+  boundWorkspaceSnapshotsForWire,
+} from "./provider/providerWire.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import { isProviderDriverKind } from "@t3tools/contracts";
@@ -2339,7 +2342,7 @@ export const layerWsRpc = (
                 providers = yield* providerRegistry.refreshInstance(instance.instanceId);
               }
             }
-            return { providers: boundWorkspaceSnapshotsForWire(providers) };
+            return boundProviderUpdateForWire({ providers });
           }),
         [WS_METHODS.mcpAppsCallTool]: (input) => mcpAppRequests.callTool(input),
         [WS_METHODS.mcpAppsToolInfo]: (input) => mcpAppRequests.toolInfo(input),
@@ -2395,7 +2398,10 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.serverUpdateProvider]: (input) =>
-          providerMaintenanceRunner.updateProvider(input),
+          // One message over Quick connect's 1 MiB closes the client's socket.
+          providerMaintenanceRunner
+            .updateProvider(input)
+            .pipe(Effect.map(boundProviderUpdateForWire)),
         [WS_METHODS.providerConsumeResetCredit]: (input) =>
           Effect.gen(function* () {
             if ("sourceId" in input) return yield* usageLimitSources.consumeResetCredit(input);

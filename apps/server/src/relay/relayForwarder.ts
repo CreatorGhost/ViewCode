@@ -69,6 +69,36 @@ function messageTag(
   return (requestId === undefined ? undefined : requestTags.get(requestId)) ?? knownTag(start);
 }
 
+/**
+ * An oversized `Exit` is the last message of its request, so that one request
+ * can be failed in its place and the socket kept. Closing the socket for it
+ * dropped every other request the phone or browser had open. Anything else
+ * that is too big (a stream's chunk) still closes, because the server would go
+ * on sending into a request the client no longer has.
+ */
+export function oversizedReplyFailure(data: Uint8Array, tag: string | undefined): string | null {
+  const start = new TextDecoder().decode(data.subarray(0, 256));
+  if (!start.startsWith("{") || !/"_tag"\s*:\s*"Exit"/.test(start)) return null;
+  const requestId = /"requestId"\s*:\s*("?)(\d{1,20})\1[,}]/.exec(start);
+  if (requestId === null) return null;
+  return JSON.stringify({
+    _tag: "Exit",
+    requestId: requestId[1] === "" ? Number(requestId[2]) : requestId[2],
+    exit: {
+      _tag: "Failure",
+      cause: [
+        {
+          _tag: "Die",
+          defect: {
+            name: "Error",
+            message: `The reply${tag ? ` to ${tag}` : ""} is too large for Quick connect. Use the same Wi-Fi or Tailscale for this, or do it on the computer.`,
+          },
+        },
+      ],
+    },
+  });
+}
+
 function rememberRequest(requestTags: Map<string, string>, data: Uint8Array): void {
   const start = new TextDecoder().decode(data.subarray(0, 256));
   if (!/"_tag"\s*:\s*"Request"/.test(start)) return;
@@ -279,6 +309,17 @@ export function createRelayForwarder(options: {
           streamId,
           messagePrefix: tag ? `{"tag":"${tag}"}` : "<RPC tag unavailable>",
         });
+        const failure = oversizedReplyFailure(data, tag);
+        if (failure !== null) {
+          send(
+            makeFrame(
+              FrameType.WsMessage,
+              streamId,
+              encodeWsMessage("text", new TextEncoder().encode(failure)),
+            ),
+          );
+          return;
+        }
         // Clients read the tag to hold back only the subscription that was too big.
         send(
           makeJsonFrame(FrameType.WsClose, streamId, {
