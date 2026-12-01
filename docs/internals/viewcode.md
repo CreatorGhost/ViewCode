@@ -800,8 +800,11 @@ send as usual. There is no loop or queue behind it.
   chunks); replay and live batches split at `RPC_STREAM_CHUNK_MAX_BYTES`
   (`rpcChunkBudget.ts`); config and provider status messages, and the replies to
   refreshing or updating a provider, carry only the newest workspace catalogs that fit
-  (`provider/providerWire.ts`). Clients hold back a subscription whose opening data drew
-  a 1009 rather than reconnect into the same close (`isMessageTooBigFailure`).
+  (`provider/providerWire.ts`). A stream fed by a callback queue (terminal output,
+  resource telemetry) goes through `budgetRpcStream`: while a client is slow to
+  acknowledge, the queue fills and the next pull would otherwise send the whole backlog
+  as one message. Clients hold back a subscription whose opening data drew a 1009
+  rather than reconnect into the same close (`isMessageTooBigFailure`).
 - Quick connect is set up from the app by the server (`relay/ViewCodeRelaySetup.ts`), which
   runs `npx --yes wrangler@4` from PATH. A desktop without Node 22+ still works where the server
   is Electron-as-node (not Apple Silicon, whose backend is standalone ViewCode
