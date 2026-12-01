@@ -51,7 +51,15 @@ const CommandCodeCapabilitiesV2 = {
   runtimePolicy: { enforcement: "native" },
   sessions: { ...AcpProviderCapabilitiesV2.sessions, supportsModelSwitchInSession: true },
   threads: { ...AcpProviderCapabilitiesV2.threads, canRollbackThread: false },
-  turns: { ...AcpProviderCapabilitiesV2.turns, supportsSteeringByInterruptRestart: false },
+  // The CLI closes stdin after the prompt, so a steer cannot reach a running turn. It is
+  // delivered by stopping the turn and starting one that resumes the same session, which
+  // `run_start` names before any work is done. Follow-ups still queue unless steered.
+  turns: {
+    ...AcpProviderCapabilitiesV2.turns,
+    supportsActiveSteering: false,
+    supportsSteeringByInterruptRestart: true,
+    supportsQueuedMessages: true,
+  },
   approvals: {
     ...AcpProviderCapabilitiesV2.approvals,
     supportsCommandApproval: false,

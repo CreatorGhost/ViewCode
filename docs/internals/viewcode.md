@@ -453,16 +453,20 @@ closes any left from a restart.
 ## Command Code
 
 - Native v2 driver `provider/viewcode/commandCodeAdapter.ts` uses the headless CLI (`cmd -p --output-format json`, `--resume <id>`). Its stdin
-  closes after the initial prompt, so it cannot accept mid-turn steering. Clients
-  queue follow-ups until completion, including after a provider handoff; tool
-  completion alone is not a safe send boundary. A rejected follow-up must not
-  mark the existing live turn as failed, since agent messaging uses that state
-  to decide when to deliver queued work and return results.
+  closes after the initial prompt, so nothing can reach a running turn. A follow-up
+  queues on the server like any other; a steer is delivered by interrupt and restart
+  (`supportsSteeringByInterruptRestart`): the turn is stopped and a new one resumes the
+  session, whose id arrives in `run_start` before any work. Never advertise active
+  steering. The phone no longer holds a Command Code follow-up in its outbox while the
+  thread is busy, because a message held there never became a queued run that could be
+  steered. Tool completion alone is not a safe send boundary. A rejected follow-up must
+  not mark the existing live turn as failed, since agent messaging uses that state to
+  decide when to deliver queued work and return results.
 - Its CLI loads MCP servers **only** from files (`~/.commandcode/projects/<slug>/mcp.json`,
   project `.mcp.json`, `~/.commandcode/mcp.json`); there is no flag, env var or
   mod API for a per-run config. Command Code does not advertise native MCP. It can work as a delegated
   worker (receive tasks, answers route back) and use authorized CLI service shims;
-  never advertise native agent tools, interactive approvals, steering or rollback
+  never advertise native agent tools, interactive approvals, active steering or rollback
   just because the shell can invoke a shim.
 - Usage reads Command Code's existing login and `/alpha/billing/*` endpoints
   for enabled, installed instances. `readAccountCredits` defaults on; an explicit
