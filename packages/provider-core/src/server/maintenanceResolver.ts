@@ -619,6 +619,31 @@ function makeManualProviderMaintenanceCapabilities(
   });
 }
 
+/**
+ * ViewCode: a provider that ships as an npm package and is not installed gets
+ * an install action when npm is, so Settings can install it in one click
+ * instead of only naming a command. A configured path is left alone, because
+ * npm would not put the executable there.
+ */
+const offerNpmInstallWhenMissing = Effect.fn("offerNpmInstallWhenMissing")(function* (
+  manual: ProviderMaintenanceCapabilities,
+  binaryPath: string,
+  env: NodeJS.ProcessEnv,
+) {
+  const packageName = manual.packageName;
+  if (!packageName || manual.update !== null || /[\\/]/.test(binaryPath)) return manual;
+  if (!(yield* resolveCommandPath("npm", { env }))) return manual;
+  return makeProviderMaintenanceCapabilities({
+    provider: manual.provider,
+    packageName,
+    updateExecutable: "npm",
+    // The same script allowance as the npm update: some CLIs finish installing in postinstall.
+    updateArgs: ["install", "-g", `--allow-scripts=${packageName}`, `${packageName}@latest`],
+    updateLockKey: "npm-global:default",
+    platform: yield* HostProcess.Platform,
+  });
+});
+
 export const resolveProviderMaintenanceCapabilitiesEffect = Effect.fn(
   "resolveProviderMaintenanceCapabilitiesEffect",
 )(function* (
@@ -636,7 +661,7 @@ export const resolveProviderMaintenanceCapabilitiesEffect = Effect.fn(
   const env = options?.env ?? (yield* readCommandLookupEnv);
   const resolvedCommandPath = yield* resolveCommandPath(binaryPath, { env });
   if (!resolvedCommandPath) {
-    return yield* resolver.resolve(null);
+    return yield* offerNpmInstallWhenMissing(yield* resolver.resolve(null), binaryPath, env);
   }
 
   const fileSystem = yield* FileSystem.FileSystem;

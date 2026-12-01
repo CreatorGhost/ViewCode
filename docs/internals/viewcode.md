@@ -856,6 +856,12 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- A provider that ships as an npm package and is not installed gets an npm install
+  action when npm is on PATH (`offerNpmInstallWhenMissing` in provider-core's
+  `maintenanceResolver.ts`), and Settings shows it as Install
+  (`providerInstallPresentation.ts`). It reuses the update runner, which verifies the
+  provider afterwards. A configured binary path gets no offer, since npm would not put
+  the executable there. Upstream stays manual-only for a missing provider.
 - A provider command that is not found re-reads the login shell's PATH once before the launch
   is refused (`provider/viewcode/shellPathRecovery.ts`, wired where `ProviderInstanceRegistry`
   builds `executableMissing`, so every driver shares it). The startup read has a 5 second

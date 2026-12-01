@@ -98,6 +98,11 @@ and enable the provider you want. Installation, login, and configuration belong
 to that environment's machine, even when you connect from a phone or another
 computer.
 
+A provider that is missing or too old shows an icon beside its name. Select it to
+see the reason and to install or update in place. One-click install covers the
+providers that ship as npm packages (Claude, Codex, OpenCode, Pi and Command
+Code) and needs `npm` on that machine; the others show the command to run.
+
 | Provider     | Install and authenticate                                                                                                                                  |
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Codex        | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
