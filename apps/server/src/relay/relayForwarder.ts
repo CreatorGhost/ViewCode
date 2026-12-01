@@ -115,7 +115,7 @@ function messageTag(
  * that is too big (a stream's chunk) still closes, because the server would go
  * on sending into a request the client no longer has.
  */
-export function oversizedReplyFailure(data: Uint8Array, tag: string | undefined): string | null {
+function oversizedReplyFailure(data: Uint8Array, tag: string | undefined): string | null {
   const start = new TextDecoder().decode(data.subarray(0, 256));
   if (!start.startsWith("{") || !/"_tag"\s*:\s*"Exit"/.test(start)) return null;
   const requestId = /"requestId"\s*:\s*("?)(\d{1,20})\1[,}]/.exec(start);
