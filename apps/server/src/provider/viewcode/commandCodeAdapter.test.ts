@@ -209,7 +209,9 @@ describe("Command Code v2 adapter", () => {
       const h = yield* makeHarness;
       const capabilities = yield* h.adapter.getCapabilities();
       assert.isFalse(capabilities.turns.supportsActiveSteering);
-      assert.isFalse(capabilities.turns.supportsSteeringByInterruptRestart);
+      // Steering is by stop and resume; a plain follow-up still queues.
+      assert.isTrue(capabilities.turns.supportsSteeringByInterruptRestart);
+      assert.isTrue(capabilities.turns.supportsQueuedMessages);
       assert.isFalse(capabilities.threads.canReadThreadSnapshot);
       assert.isFalse(capabilities.threads.canRollbackThread);
       assert.isFalse(capabilities.threads.canForkThread);
@@ -361,6 +363,33 @@ describe("Command Code v2 adapter", () => {
             e.turnItem.status === "failed",
         ),
       );
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  it.effect("a turn started after a stop resumes the session the stopped turn was in", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness;
+      const first = yield* h.start();
+      const started = yield* Queue.take(h.emitted);
+      assert.isTrue(started.type === "provider_turn.updated");
+      if (started.type !== "provider_turn.updated") return;
+      // The CLI names its session before doing any work.
+      yield* Queue.offer(
+        first.stdout,
+        new TextEncoder().encode(
+          `${encode(event({ type: "run_start", sessionId: "session-steered" }))}\n`,
+        ),
+      );
+      yield* h.runtime.interruptTurn({
+        providerThread: h.providerThread,
+        providerTurnId: started.providerTurn.id,
+      });
+      assert.isTrue(first.killed);
+
+      const second = yield* h.start(h.providerThread, 2);
+      const resumeAt = second.args.indexOf("--resume");
+      assert.isAtLeast(resumeAt, 0);
+      assert.equal(second.args[resumeAt + 1], "session-steered");
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 

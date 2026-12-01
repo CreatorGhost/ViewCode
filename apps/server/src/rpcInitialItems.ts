@@ -22,3 +22,19 @@ export function rpcInitialItems<A>(items: ReadonlyArray<A>): Stream.Stream<A> {
     }),
   );
 }
+
+/**
+ * For a stream fed by a callback queue (terminal output, telemetry). While the
+ * client is slow to acknowledge, the queue fills, and the next pull would send
+ * the whole backlog as one message; this sends it in budget-sized runs.
+ */
+export const budgetRpcStream = <A, E, R>(stream: Stream.Stream<A, E, R>): Stream.Stream<A, E, R> =>
+  stream.pipe(
+    Stream.chunks,
+    Stream.flatMap((items) =>
+      // One item cannot be split, so it is not measured either.
+      items.length > 1
+        ? Stream.fromArrays(...splitByBytes(items, jsonBytes))
+        : Stream.fromIterable(items),
+    ),
+  );

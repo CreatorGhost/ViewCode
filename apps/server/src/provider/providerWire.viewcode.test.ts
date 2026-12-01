@@ -1,7 +1,7 @@
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { boundWorkspaceSnapshotsForWire } from "./providerWire.ts";
+import { boundProviderUpdateForWire, boundWorkspaceSnapshotsForWire } from "./providerWire.ts";
 
 const checkedAt = "2026-10-21T00:00:00.000Z";
 
@@ -58,5 +58,22 @@ describe("boundWorkspaceSnapshotsForWire", () => {
     expect(huge[0]?.workspaceSnapshots?.map((snapshot) => snapshot.cwd)).toEqual([
       "/work/claude-2",
     ]);
+  });
+});
+
+// Updating a provider over Quick connect answered with every folder's catalog,
+// went over the relay's 1 MiB, and the relay closed the whole connection.
+describe("boundProviderUpdateForWire", () => {
+  it("keeps a provider update reply under the relay's message limit", () => {
+    const providers = [provider("claude", 16, 100_000), provider("codex", 16, 100_000)];
+    expect(Buffer.byteLength(JSON.stringify({ providers }))).toBeGreaterThan(1024 * 1024);
+
+    const bounded = boundProviderUpdateForWire({ providers });
+
+    expect(Buffer.byteLength(JSON.stringify(bounded))).toBeLessThan(1024 * 1024);
+    expect(bounded.providers.map((entry) => entry.instanceId)).toEqual(["claude", "codex"]);
+    expect(bounded.providers.every((entry) => (entry.workspaceSnapshots?.length ?? 0) > 0)).toBe(
+      true,
+    );
   });
 });

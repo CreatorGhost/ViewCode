@@ -1,4 +1,4 @@
-import type { ServerProvider } from "@t3tools/contracts";
+import type { ServerProvider, ServerProviderUpdatedPayload } from "@t3tools/contracts";
 
 /**
  * Each provider's per-folder catalogs (skills and slash commands for up to 16
@@ -40,3 +40,11 @@ export function boundWorkspaceSnapshotsForWire(
   });
   return changed ? bounded : providers;
 }
+
+/** Every RPC that answers with the provider list (refresh, update) sends it through here. */
+export const boundProviderUpdateForWire = (
+  payload: ServerProviderUpdatedPayload,
+): ServerProviderUpdatedPayload => ({
+  ...payload,
+  providers: boundWorkspaceSnapshotsForWire(payload.providers),
+});

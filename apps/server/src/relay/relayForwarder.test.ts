@@ -27,6 +27,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
   createRelayForwarder,
+  makeLargeMessageSupport,
+  type LargeMessageSupport,
   type OversizedRelayMessage,
   type RelayForwarder,
 } from "./relayForwarder.ts";
@@ -115,12 +117,14 @@ async function startLocal(
 function connect(
   target: LocalTarget,
   onOversizedMessage?: (details: OversizedRelayMessage) => void,
+  largeMessages?: LargeMessageSupport,
 ) {
   const relay = makeRelayEnd();
   const forwarder: RelayForwarder = createRelayForwarder({
     target,
     send: relay.onFrame,
     onOversizedMessage: onOversizedMessage ?? (() => {}),
+    ...(largeMessages ? { largeMessages } : {}),
   });
   closers.push(() => forwarder.closeAll());
   return { relay, forwarder };
@@ -216,6 +220,104 @@ describe.each(["tcp", "socket"] as const)("relay forwarder over %s", (mode) => {
     });
     expect(warnings.map((warning) => warning.messagePrefix)).toEqual([
       '{"tag":"orchestration.subscribeThread"}',
+    ]);
+  });
+
+  it("forwards a message over 1 MiB when the relay takes large messages", async () => {
+    const { server, target } = await startLocal(mode, () => undefined);
+    const text = `{"_tag":"Chunk","requestId":"7","values":["${"x".repeat(2 * 1024 * 1024)}"]}`;
+    server.on("upgrade", (request, socket: NodeStream.Duplex) => {
+      const accept = NodeCrypto.createHash("sha1")
+        .update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      const message = Buffer.from(text);
+      const header = Buffer.alloc(10);
+      header[0] = 0x81;
+      header[1] = 127;
+      header.writeBigUInt64BE(BigInt(message.byteLength), 2);
+      socket.write(Buffer.concat([header, message]));
+    });
+    const warnings: OversizedRelayMessage[] = [];
+    const largeMessages = makeLargeMessageSupport();
+    const { relay, forwarder } = connect(
+      target,
+      (details) => warnings.push(details),
+      largeMessages,
+    );
+    forwarder.receive(
+      makeJsonFrame(FrameType.WsOpen, 9, { path: "/ws", headers: [], protocols: [] }),
+    );
+
+    const forwarded = decodeWsMessage((await relay.next(FrameType.WsMessage, 9)).payload);
+    expect(new TextDecoder().decode(forwarded!.data)).toBe(text);
+    expect(warnings).toEqual([]);
+    // Unconfirmed until a pong: a drop now falls back to the old limit.
+    expect(largeMessages.noteDropped()).toBe(true);
+  });
+
+  it("fails only the request whose final reply is too big and keeps the socket", async () => {
+    const { server, target } = await startLocal(mode, () => undefined);
+    server.on("upgrade", (request, socket: NodeStream.Duplex) => {
+      const accept = NodeCrypto.createHash("sha1")
+        .update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      const writeText = (text: string) => {
+        const message = Buffer.from(text);
+        const header = Buffer.alloc(10);
+        header[0] = 0x81;
+        header[1] = 127;
+        header.writeBigUInt64BE(BigInt(message.byteLength), 2);
+        socket.write(Buffer.concat([header, message]));
+      };
+      socket.once("data", () => {
+        writeText(
+          `{"_tag":"Exit","requestId":"7","exit":{"_tag":"Success","value":{"secret":"DO_NOT_SEND","padding":"${"x".repeat(1024 * 1024)}"}}}`,
+        );
+        writeText('{"_tag":"Exit","requestId":"8","exit":{"_tag":"Success","value":1}}');
+      });
+    });
+    const warnings: OversizedRelayMessage[] = [];
+    const { relay, forwarder } = connect(target, (details) => warnings.push(details));
+    forwarder.receive(
+      makeJsonFrame(FrameType.WsOpen, 9, { path: "/ws", headers: [], protocols: [] }),
+    );
+    forwarder.receive(
+      makeFrame(
+        FrameType.WsMessage,
+        9,
+        encodeWsMessage(
+          "text",
+          new TextEncoder().encode(
+            '{"_tag":"Request","id":"7","tag":"server.updateProvider","payload":{}}',
+          ),
+        ),
+      ),
+    );
+
+    const read = async () =>
+      JSON.parse(
+        new TextDecoder().decode(
+          decodeWsMessage((await relay.next(FrameType.WsMessage, 9)).payload)!.data,
+        ),
+      );
+    const failed = await read();
+    expect(failed).toMatchObject({
+      _tag: "Exit",
+      requestId: "7",
+      exit: { _tag: "Failure", cause: [{ _tag: "Die" }] },
+    });
+    expect(failed.exit.cause[0].defect.message).toContain("server.updateProvider");
+    expect(JSON.stringify(failed)).not.toContain("DO_NOT_SEND");
+    // The socket is still open: the next reply arrives.
+    expect(await read()).toMatchObject({ requestId: "8", exit: { _tag: "Success" } });
+    expect(warnings.map((warning) => warning.messagePrefix)).toEqual([
+      '{"tag":"server.updateProvider"}',
     ]);
   });
 

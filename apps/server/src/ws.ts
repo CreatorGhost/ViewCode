@@ -23,7 +23,7 @@ import * as Schedule from "effect/Schedule";
 import * as Schema from "effect/Schema";
 import * as Result from "effect/Result";
 import * as Stream from "effect/Stream";
-import { rpcInitialItems } from "./rpcInitialItems.ts";
+import { budgetRpcStream, rpcInitialItems } from "./rpcInitialItems.ts";
 import { subscribeChatGptHandoff } from "./provider/CodexChatGptHandoff.ts";
 import { subscribeCodexAuthCallback } from "./provider/CodexAuthCallback.ts";
 import {
@@ -181,7 +181,10 @@ import * as ViewCodePushRpc from "./server/viewcodePushRpc.ts";
 import { makeViewCodeProviderRpcHandlers } from "./provider/viewcode/viewcodeProviderRpc.ts";
 import { guardAcpRegistryPrepare } from "./provider/viewcode/acpRegistryPolicy.ts";
 import { detectProviders } from "./provider/viewcode/providerDetection.ts";
-import { boundWorkspaceSnapshotsForWire } from "./provider/providerWire.ts";
+import {
+  boundProviderUpdateForWire,
+  boundWorkspaceSnapshotsForWire,
+} from "./provider/providerWire.ts";
 import * as ProviderInstanceRegistry from "./provider/ProviderInstanceRegistry.ts";
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import { isProviderDriverKind } from "@t3tools/contracts";
@@ -2339,7 +2342,7 @@ export const layerWsRpc = (
                 providers = yield* providerRegistry.refreshInstance(instance.instanceId);
               }
             }
-            return { providers: boundWorkspaceSnapshotsForWire(providers) };
+            return boundProviderUpdateForWire({ providers });
           }),
         [WS_METHODS.mcpAppsCallTool]: (input) => mcpAppRequests.callTool(input),
         [WS_METHODS.mcpAppsToolInfo]: (input) => mcpAppRequests.toolInfo(input),
@@ -2395,7 +2398,10 @@ export const layerWsRpc = (
             ),
           ),
         [WS_METHODS.serverUpdateProvider]: (input) =>
-          providerMaintenanceRunner.updateProvider(input),
+          // One message over Quick connect's 1 MiB closes the client's socket.
+          providerMaintenanceRunner
+            .updateProvider(input)
+            .pipe(Effect.map(boundProviderUpdateForWire)),
         [WS_METHODS.providerConsumeResetCredit]: (input) =>
           Effect.gen(function* () {
             if ("sourceId" in input) return yield* usageLimitSources.consumeResetCredit(input);
@@ -2950,7 +2956,7 @@ export const layerWsRpc = (
               terminalManager.attachStream(input, (event) => Queue.offer(queue, event)),
               (unsubscribe) => Effect.sync(unsubscribe),
             ).pipe(Effect.catchCause((cause) => Queue.failCause(queue, cause))),
-          ),
+          ).pipe(budgetRpcStream),
         [WS_METHODS.terminalWrite]: (input) => terminalManager.write(input),
         [WS_METHODS.terminalResize]: (input) => terminalManager.resize(input),
         [WS_METHODS.terminalClear]: (input) => terminalManager.clear(input),
@@ -2962,14 +2968,14 @@ export const layerWsRpc = (
               terminalManager.observeStream(input, (event) => Queue.offer(queue, event)),
               (unsubscribe) => Effect.sync(unsubscribe),
             ).pipe(Effect.catchCause((cause) => Queue.failCause(queue, cause))),
-          ),
+          ).pipe(budgetRpcStream),
         [WS_METHODS.subscribeTerminalEvents]: (_input) =>
           Stream.callback<TerminalEvent>((queue) =>
             Effect.acquireRelease(
               terminalManager.subscribe((event) => Queue.offer(queue, event)),
               (unsubscribe) => Effect.sync(unsubscribe),
             ),
-          ),
+          ).pipe(budgetRpcStream),
         [WS_METHODS.subscribeTerminalMetadata]: (_input) =>
           Stream.callback<TerminalMetadataStreamEvent>((queue) =>
             Effect.acquireRelease(
@@ -3205,7 +3211,7 @@ export const layerWsRpc = (
             Effect.map(resourceTelemetry.subscribe, ({ latest, changes }) =>
               Stream.concat(Stream.make(latest), changes),
             ),
-          ),
+          ).pipe(budgetRpcStream),
       } satisfies import("effect/rpc/RpcGroup").HandlersFrom<
         import("effect/rpc/RpcGroup").Rpcs<typeof ServerWsRpcGroup>
       >;

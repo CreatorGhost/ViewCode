@@ -1260,9 +1260,11 @@ export function useThreadOutboxDrain(): void {
         shellStatus,
         environmentConnected: environment?.connectionState === "connected",
         threadBusy: thread?.session?.status === "running" || thread?.session?.status === "starting",
-        supportsTurnSteering:
-          activeProvider?.supportsTurnSteering ??
-          (activeProvider?.driver ?? thread?.session?.providerName) !== "commandCode",
+        // The server queues a follow-up for a busy provider itself, where it can be
+        // steered; only a provider that says it takes none is held here.
+        ...(activeProvider?.supportsTurnSteering === undefined
+          ? {}
+          : { supportsTurnSteering: activeProvider.supportsTurnSteering }),
       });
       if (deliveryAction === "send" && !operableEnvironments.has(nextQueuedMessage.environmentId)) {
         continue;
@@ -1381,9 +1383,9 @@ export function useThreadOutboxDrain(): void {
             shellStatus,
             environmentConnected: environment?.connectionState === "connected",
             threadBusy: liveThreadBusy,
-            supportsTurnSteering:
-              liveProvider?.supportsTurnSteering ??
-              (liveProvider?.driver ?? liveThread?.session?.providerName) !== "commandCode",
+            ...(liveProvider?.supportsTurnSteering === undefined
+              ? {}
+              : { supportsTurnSteering: liveProvider.supportsTurnSteering }),
           });
           if (liveDeliveryAction !== "send") {
             return true;

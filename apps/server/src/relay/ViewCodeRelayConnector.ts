@@ -39,7 +39,12 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { normalizeRelayOrigin } from "./relayOrigin.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { createRelayForwarder, type RelayForwarder } from "./relayForwarder.ts";
+import {
+  createRelayForwarder,
+  makeLargeMessageSupport,
+  type LargeMessageSupport,
+  type RelayForwarder,
+} from "./relayForwarder.ts";
 import {
   classifyDialError,
   type DialFailure,
@@ -92,17 +97,21 @@ export const runRelaySession = (input: {
   readonly link: RelayLink;
   readonly makeForwarder: (send: (frame: Uint8Array) => void) => RelayForwarder;
   readonly networkSignals: Stream.Stream<void>;
+  readonly largeMessages?: LargeMessageSupport;
 }): Effect.Effect<string> =>
   Effect.gen(function* () {
     const { link } = input;
     const forwarder = input.makeForwarder((frame) => link.send(frame));
     let pingOutstanding = false;
     let missed = 0;
+    let pongs = 0;
     link.onMessage((message) => {
       if (typeof message === "string") {
         if (message === HOST_PONG_TEXT) {
           pingOutstanding = false;
           missed = 0;
+          pongs += 1;
+          input.largeMessages?.noteAlive();
         }
         return;
       }
@@ -124,10 +133,12 @@ export const runRelaySession = (input: {
     const probes = input.networkSignals.pipe(
       Stream.mapEffect(() =>
         Effect.gen(function* () {
-          pingOutstanding = true;
+          // Counted, not `pingOutstanding`: a regular ping sent just before the
+          // wait ends sets that flag again and made a healthy link look dead.
+          const before = pongs;
           link.send(HOST_PING_TEXT);
           yield* Effect.sleep(PROBE_PONG_WAIT);
-          return pingOutstanding ? Option.some(RELAY_REASON.silent) : Option.none<string>();
+          return pongs === before ? Option.some(RELAY_REASON.silent) : Option.none<string>();
         }),
       ),
       Stream.filterMap((reason) =>
@@ -204,6 +215,7 @@ export const runRelayConnection = (input: {
   readonly dial: RelayDial;
   readonly makeForwarder: (send: (frame: Uint8Array) => void) => RelayForwarder;
   readonly networkSignals: Stream.Stream<void>;
+  readonly largeMessages?: LargeMessageSupport;
 }): Effect.Effect<never> =>
   Effect.gen(function* () {
     const { holder } = input;
@@ -242,7 +254,13 @@ export const runRelayConnection = (input: {
         link: dialed.success,
         makeForwarder: input.makeForwarder,
         networkSignals: input.networkSignals,
+        ...(input.largeMessages ? { largeMessages: input.largeMessages } : {}),
       });
+      if (input.largeMessages?.noteDropped() === true) {
+        yield* Effect.logWarning(
+          "Quick connect dropped after a message over 1 MiB; keeping to 1 MiB until restart.",
+        );
+      }
       yield* holder.apply({ type: "dropped", reason });
       if ((yield* Clock.currentTimeMillis) - startedAt >= STABLE_CONNECTION_MS) {
         attempt = 0;
@@ -447,6 +465,7 @@ export const layer = Layer.effect(
             Stream.changesWith((left, right) => JSON.stringify(left) === JSON.stringify(right)),
           );
           const runFork = Effect.runForkWith(yield* Effect.context<never>());
+          const largeMessages = makeLargeMessageSupport();
           yield* followRelayDesire({
             desires,
             holder,
@@ -459,6 +478,7 @@ export const layer = Layer.effect(
                   createRelayForwarder({
                     target,
                     send,
+                    largeMessages,
                     onOversizedMessage: (details) => {
                       // Its own short span puts the warning in server.trace.ndjson. Without
                       // one it reached only the console (server-child.log on desktop): the
@@ -474,6 +494,7 @@ export const layer = Layer.effect(
                     },
                   }),
                 networkSignals: Stream.fromPubSub(signals),
+                largeMessages,
               }),
           });
         }).pipe(Effect.scoped),

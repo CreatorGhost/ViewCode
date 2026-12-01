@@ -1,6 +1,7 @@
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import { guardProviderInstance } from "./viewcode/providerLaunchGate.ts";
 import { resolveInstanceExecutable } from "./viewcode/providerDetection.ts";
+import { missingAfterPathRecovery } from "./viewcode/shellPathRecovery.ts";
 import * as AntigravityInstallation from "./AntigravityInstallation.ts";
 import { isAdminBlockedProvider } from "./viewcode/providerPolicyDrivers.ts";
 import {
@@ -164,11 +165,19 @@ const buildEntry = <R>(input: {
     const antigravity = yield* Effect.serviceOption(
       AntigravityInstallation.AntigravityInstallation,
     );
-    const executableMissing = resolveInstanceExecutable(entry.driver, entry).pipe(
-      Option.isSome(antigravity)
-        ? Effect.provideService(AntigravityInstallation.AntigravityInstallation, antigravity.value)
-        : (effect) => effect,
-      Effect.map((path) => path === null),
+    // A PATH read that timed out at startup hides every installed CLI, so a miss
+    // re-reads it once and looks again; the status probe then drops its stale "not found".
+    const executableMissing = missingAfterPathRecovery(
+      resolveInstanceExecutable(entry.driver, entry).pipe(
+        Option.isSome(antigravity)
+          ? Effect.provideService(
+              AntigravityInstallation.AntigravityInstallation,
+              antigravity.value,
+            )
+          : (effect) => effect,
+        Effect.map((path) => path === null),
+      ),
+      createResult.success.snapshot.refresh.pipe(Effect.ignore, Effect.forkDetach, Effect.asVoid),
     );
     return {
       kind: "live" as const,

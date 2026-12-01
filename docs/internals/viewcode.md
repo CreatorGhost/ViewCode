@@ -453,16 +453,20 @@ closes any left from a restart.
 ## Command Code
 
 - Native v2 driver `provider/viewcode/commandCodeAdapter.ts` uses the headless CLI (`cmd -p --output-format json`, `--resume <id>`). Its stdin
-  closes after the initial prompt, so it cannot accept mid-turn steering. Clients
-  queue follow-ups until completion, including after a provider handoff; tool
-  completion alone is not a safe send boundary. A rejected follow-up must not
-  mark the existing live turn as failed, since agent messaging uses that state
-  to decide when to deliver queued work and return results.
+  closes after the initial prompt, so nothing can reach a running turn. A follow-up
+  queues on the server like any other; a steer is delivered by interrupt and restart
+  (`supportsSteeringByInterruptRestart`): the turn is stopped and a new one resumes the
+  session, whose id arrives in `run_start` before any work. Never advertise active
+  steering. The phone no longer holds a Command Code follow-up in its outbox while the
+  thread is busy, because a message held there never became a queued run that could be
+  steered. Tool completion alone is not a safe send boundary. A rejected follow-up must
+  not mark the existing live turn as failed, since agent messaging uses that state to
+  decide when to deliver queued work and return results.
 - Its CLI loads MCP servers **only** from files (`~/.commandcode/projects/<slug>/mcp.json`,
   project `.mcp.json`, `~/.commandcode/mcp.json`); there is no flag, env var or
   mod API for a per-run config. Command Code does not advertise native MCP. It can work as a delegated
   worker (receive tasks, answers route back) and use authorized CLI service shims;
-  never advertise native agent tools, interactive approvals, steering or rollback
+  never advertise native agent tools, interactive approvals, active steering or rollback
   just because the shell can invoke a shim.
 - Usage reads Command Code's existing login and `/alpha/billing/*` endpoints
   for enabled, installed instances. `readAccountCredits` defaults on; an explicit
@@ -782,20 +786,29 @@ send as usual. There is no loop or queue behind it.
   stream as `viewcodeRelay`, like `managedTunnel`; the switch is the `viewcodeRelay.enabled`
   server setting and the host secret lives only in the secret store. The desktop backend is
   spawned with `--use-system-ca` so corporate TLS inspection does not break the socket.
-- Cloudflare's Durable Object caps each WebSocket message at 1 MiB. The forwarder
-  will not send a larger one: it closes the client's whole socket with 1009 and
-  names the RPC tag (`Message too big: <tag>`), so one oversized reply breaks every
-  request on that phone, sends included. Every server-to-client RPC message must
-  stay under it: bounded thread snapshots stop at `THREAD_SNAPSHOT_MAX_WIRE_BYTES`
-  even inside one long agent turn (Load earlier pages the rest over HTTP, which
-  the relay already chunks); replay and live batches split at
-  `RPC_STREAM_CHUNK_MAX_BYTES` (`rpcChunkBudget.ts`); config and provider status
-  messages carry only the newest workspace catalogs that fit
-  (`provider/providerWire.ts`). Clients hold back a subscription whose opening
-  data drew a 1009 rather than reconnect into the same close
-  (`isMessageTooBigFailure`). Splitting host frames alone cannot help, because the
-  phone expects one WebSocket message: it would need Durable Object reassembly,
-  a protocol capability check and a Worker redeploy.
+- Quick connect carries WebSocket messages of up to 16 MiB (`MAX_WS_MESSAGE_BYTES` in
+  `relay/relayForwarder.ts` and the Worker). Cloudflare lets a Durable Object receive
+  32 MiB per message; it was 1 MiB, and that old limit made one large reply close the
+  phone's or browser's whole socket. The host cannot ask the platform what it allows, so
+  a link that drops while a message over 1 MiB is unconfirmed (no pong since) falls back
+  to 1 MiB for the rest of the run (`makeLargeMessageSupport`). The Worker's own check
+  only guards client-to-host messages, so an already deployed Worker passes large
+  host-to-client messages unchanged and takes large client messages after a redeploy.
+  Past the limit in force, a request's final reply (`Exit`) is swapped for a small
+  failure of that one request and the socket stays up (`oversizedReplyFailure`); a stream
+  chunk still closes the client's socket with 1009 and names the RPC tag
+  (`Message too big: <tag>`), because the server would keep sending into a request the
+  client no longer has. The server-side budgets stay as they are, since they keep phones
+  fast and cover the fallback: bounded thread snapshots stop at
+  `THREAD_SNAPSHOT_MAX_WIRE_BYTES` (Load earlier pages the rest over HTTP, which the relay
+  chunks); replay and live batches split at `RPC_STREAM_CHUNK_MAX_BYTES`
+  (`rpcChunkBudget.ts`); config and provider status messages, and the replies to
+  refreshing or updating a provider, carry only the newest workspace catalogs that fit
+  (`provider/providerWire.ts`). A stream fed by a callback queue (terminal output,
+  resource telemetry) goes through `budgetRpcStream`: while a client is slow to
+  acknowledge, the queue fills and the next pull would otherwise send the whole backlog
+  as one message. Clients hold back a subscription whose opening data drew a 1009
+  rather than reconnect into the same close (`isMessageTooBigFailure`).
 - Quick connect is set up from the app by the server (`relay/ViewCodeRelaySetup.ts`), which
   runs `npx --yes wrangler@4` from PATH. A desktop without Node 22+ still works where the server
   is Electron-as-node (not Apple Silicon, whose backend is standalone ViewCode
@@ -843,6 +856,19 @@ send as usual. There is no loop or queue behind it.
   the config is dynamic, so `eas init` cannot write the ID itself, and the cloud
   builder re-evaluates the config, so the ID must also be an EAS environment
   variable (`docs/user/android-app.md`). Without an ID, OTA updates are off.
+- A provider that ships as an npm package and is not installed gets an npm install
+  action when npm is on PATH (`offerNpmInstallWhenMissing` in provider-core's
+  `maintenanceResolver.ts`), and Settings shows it as Install
+  (`providerInstallPresentation.ts`). It reuses the update runner, which verifies the
+  provider afterwards. A configured binary path gets no offer, since npm would not put
+  the executable there. Upstream stays manual-only for a missing provider.
+- A provider command that is not found re-reads the login shell's PATH once before the launch
+  is refused (`provider/viewcode/shellPathRecovery.ts`, wired where `ProviderInstanceRegistry`
+  builds `executableMissing`, so every driver shares it). The startup read has a 5 second
+  limit in the desktop app and in `os-jank.ts`; a shell that is slow right after a reboot
+  misses it, and until a restart every installed CLI was "not found". The retry is
+  asynchronous, shared between callers and held to once a minute, so a provider that is
+  really not installed does not start a shell on every launch. POSIX only.
 - A checkpoint leaves out what the server cannot read instead of failing: unreadable files
   keep their indexed version (upstream #38862, ported by hand), and a directory that can
   be listed but not entered is excluded (`GitVcsDriver.ts`, guard

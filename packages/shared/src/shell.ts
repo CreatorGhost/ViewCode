@@ -452,6 +452,35 @@ function resolveCommandCandidates(
   return Array.from(new Set(candidates));
 }
 
+/**
+ * The same read without blocking the event loop, for a retry while the server
+ * is already serving. Rejects when the shell fails or outlives `timeoutMs`.
+ */
+export const readEnvironmentFromLoginShellAsync = (
+  shell: string,
+  names: ReadonlyArray<string>,
+  options: { readonly timeoutMs: number; readonly signal?: AbortSignal },
+): Promise<Partial<Record<string, string>>> =>
+  new Promise((resolve, reject) => {
+    NodeChildProcess.execFile(
+      shell,
+      ["-ilc", buildEnvironmentCaptureCommand(names)],
+      { encoding: "utf8", timeout: options.timeoutMs, signal: options.signal },
+      (error, output) => {
+        if (error) {
+          reject(error);
+          return;
+        }
+        const environment: Partial<Record<string, string>> = {};
+        for (const name of names) {
+          const value = extractEnvironmentValue(output, name);
+          if (value !== undefined) environment[name] = value;
+        }
+        resolve(environment);
+      },
+    );
+  });
+
 // Explicit-path resolution is never cached - callers probe paths they have
 // just written (e.g. managed binary installs). A "not-found" outcome is also
 // cached for the TTL, so a just-installed binary can stay invisible for up to

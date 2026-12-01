@@ -53,8 +53,11 @@ export interface Env {
 }
 
 const HOST_TAG = "host";
-/** The platform limit is 1 MiB per WebSocket message; frames add a 6 byte header. */
-const MAX_WS_MESSAGE_BYTES = 1024 * 1024 - 64;
+/**
+ * Cloudflare lets a Durable Object receive 32 MiB per WebSocket message (it was
+ * 1 MiB). Half of that, as on the host, leaves room for the frame around it.
+ */
+const MAX_WS_MESSAGE_BYTES = 16 * 1024 * 1024;
 const RESPONSE_HEAD_TIMEOUT_MS = 120_000;
 const NULL_BODY_STATUSES = new Set([101, 204, 205, 304]);
 

@@ -74,6 +74,7 @@ import {
   getProviderVersionLabel,
   type ProviderStatusKey,
 } from "./providerStatus";
+import { getProviderInstallPresentation } from "./providerInstallPresentation";
 
 const ENVIRONMENT_VARIABLE_NAME_PATTERN = /^[a-zA-Z_][a-zA-Z0-9_]*$/;
 
@@ -681,11 +682,17 @@ export function ProviderInstanceCard({
       ? (liveProvider.auth.label ?? liveProvider.auth.type ?? null)
       : null;
   const versionLabel = getProviderVersionLabel(liveProvider?.version);
-  const versionAdvisory = getProviderVersionAdvisoryPresentation(
-    liveProvider?.versionAdvisory,
-    liveProvider?.compatibilityAdvisory,
-    enabled,
-  );
+  const installOffer = getProviderInstallPresentation({
+    installed: liveProvider?.installed,
+    advisory: liveProvider?.versionAdvisory,
+  });
+  const versionAdvisory =
+    installOffer ??
+    getProviderVersionAdvisoryPresentation(
+      liveProvider?.versionAdvisory,
+      liveProvider?.compatibilityAdvisory,
+      enabled,
+    );
   const updateCommand = versionAdvisory?.updateCommand ?? null;
   const updateState = liveProvider?.updateState;
   const updateProgress = isUpdating
@@ -701,7 +708,11 @@ export function ProviderInstanceCard({
     compatibility !== undefined &&
     compatibility.status !== "supported" &&
     compatibility.status !== "unknown";
-  const VersionAdvisoryIcon = hasCompatibilityWarning ? AlertTriangleIcon : ArrowUpCircleIcon;
+  const VersionAdvisoryIcon = hasCompatibilityWarning
+    ? AlertTriangleIcon
+    : installOffer
+      ? DownloadIcon
+      : ArrowUpCircleIcon;
   const onRunVersionAction = readOnly
     ? undefined
     : versionAdvisory?.targetVersion
@@ -715,8 +726,8 @@ export function ProviderInstanceCard({
     onCopy: ({ providerName }) => {
       toastManager.add({
         type: "success",
-        title: `${providerName} update command copied`,
-        description: "Run it in a terminal when you are ready to update.",
+        title: `${providerName} ${installOffer ? "install" : "update"} command copied`,
+        description: `Run it in a terminal when you are ready to ${installOffer ? "install" : "update"}.`,
       });
     },
     onError: (error, { providerName }) => {
@@ -951,10 +962,14 @@ export function ProviderInstanceCard({
             >
               {isUpdating ? <Spinner /> : <DownloadIcon />}
               {isUpdating
-                ? "Updating"
+                ? installOffer
+                  ? "Installing"
+                  : "Updating"
                 : versionAdvisory.targetVersion
                   ? `Install ${getProviderVersionLabel(versionAdvisory.targetVersion)}`
-                  : "Update now"}
+                  : installOffer
+                    ? "Install now"
+                    : "Update now"}
             </Button>
           ) : null}
           {updateProgress || updateProblem ? (
@@ -971,7 +986,7 @@ export function ProviderInstanceCard({
           {onRunVersionAction && updateCommand ? (
             <div className="flex items-center gap-2 text-3xs font-medium uppercase tracking-wider text-muted-foreground">
               <span aria-hidden className="h-px flex-1 bg-border" />
-              or, update manually using
+              or, {installOffer ? "install" : "update"} manually using
               <span aria-hidden className="h-px flex-1 bg-border" />
             </div>
           ) : null}
@@ -989,7 +1004,7 @@ export function ProviderInstanceCard({
                       variant="ghost-muted"
                       className="shrink-0"
                       onClick={() => copyToClipboard(updateCommand, { providerName: displayName })}
-                      aria-label="Copy update command"
+                      aria-label={installOffer ? "Copy install command" : "Copy update command"}
                     >
                       <CopyIcon className="size-3" />
                     </Button>
