@@ -21,6 +21,11 @@ import {
   type RelayDial,
   type RelayLink,
 } from "./ViewCodeRelayConnector.ts";
+import {
+  LEGACY_MAX_WS_MESSAGE_BYTES,
+  makeLargeMessageSupport,
+  MAX_WS_MESSAGE_BYTES,
+} from "./relayForwarder.ts";
 import { DIAL_TIMEOUT_MS, RELAY_REASON, type DialFailure } from "./viewCodeRelayHealth.ts";
 
 const config: RelayConnectionConfig = {
@@ -361,6 +366,64 @@ describe("runRelaySession", () => {
       yield* Effect.yieldNow;
       expect(fiber.pollUnsafe()).toBeUndefined();
       yield* Fiber.interrupt(fiber);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+});
+
+describe("runRelaySession probe and large messages", () => {
+  it.effect("keeps a link whose regular ping goes out just before the check ends", () =>
+    Effect.gen(function* () {
+      const fake = yield* makeFakeLink;
+      const signals = yield* makeSignals;
+      const fiber = yield* Effect.forkChild(
+        runRelaySession({
+          link: fake.link,
+          makeForwarder: makeFakeForwarder().make,
+          networkSignals: signals.stream,
+        }),
+      );
+      yield* Effect.yieldNow;
+      // The check starts at 10s and ends at 20s, the moment the regular ping is sent.
+      yield* TestClock.adjust(Duration.seconds(10));
+      yield* signals.send;
+      yield* Effect.yieldNow;
+      fake.emit(HOST_PONG_TEXT);
+      yield* TestClock.adjust(Duration.seconds(10));
+      yield* Effect.yieldNow;
+      expect(fake.pings()).toBe(2);
+      expect(fiber.pollUnsafe()).toBeUndefined();
+      yield* Fiber.interrupt(fiber);
+    }).pipe(Effect.provide(TestClock.layer())),
+  );
+
+  it.effect("a pong confirms a large message, and a drop before one turns them off", () =>
+    Effect.gen(function* () {
+      const largeMessages = makeLargeMessageSupport();
+      const run = (fake: FakeLink) =>
+        Effect.forkChild(
+          runRelaySession({
+            link: fake.link,
+            makeForwarder: makeFakeForwarder().make,
+            networkSignals: Stream.never,
+            largeMessages,
+          }),
+        ).pipe(Effect.tap(() => Effect.yieldNow));
+
+      const first = yield* makeFakeLink;
+      const firstFiber = yield* run(first);
+      largeMessages.noteSent();
+      first.emit(HOST_PONG_TEXT);
+      yield* first.drop;
+      yield* Fiber.join(firstFiber);
+      expect(largeMessages.noteDropped()).toBe(false);
+      expect(largeMessages.maxMessageBytes()).toBe(MAX_WS_MESSAGE_BYTES);
+
+      largeMessages.noteSent();
+      expect(largeMessages.noteDropped()).toBe(true);
+      expect(largeMessages.maxMessageBytes()).toBe(LEGACY_MAX_WS_MESSAGE_BYTES);
+      // Only the first such drop reports the change.
+      largeMessages.noteSent();
+      expect(largeMessages.noteDropped()).toBe(false);
     }).pipe(Effect.provide(TestClock.layer())),
   );
 });

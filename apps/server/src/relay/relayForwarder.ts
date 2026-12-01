@@ -35,8 +35,47 @@ import {
 
 import type { LocalTarget } from "./viewCodeRelayHealth.ts";
 
-/** Durable Object sockets carry at most 1 MiB per message; frames add a header. */
-const MAX_WS_MESSAGE_BYTES = 1024 * 1024 - 64;
+/** What a Durable Object socket carried per message until Cloudflare raised it; frames add a header. */
+export const LEGACY_MAX_WS_MESSAGE_BYTES = 1024 * 1024 - 64;
+/**
+ * Cloudflare now lets a Durable Object receive 32 MiB per WebSocket message.
+ * Half of that leaves room for the frame and for a phone to parse the result.
+ */
+export const MAX_WS_MESSAGE_BYTES = 16 * 1024 * 1024;
+
+/**
+ * Whether this relay takes messages over the old 1 MiB. A relay that does not
+ * closes the host's connection on the first one, which drops every client, so
+ * a drop while a large message is unconfirmed falls back to the old limit for
+ * the rest of this run. A pong after the message confirms it went through.
+ */
+export interface LargeMessageSupport {
+  readonly maxMessageBytes: () => number;
+  readonly noteSent: () => void;
+  readonly noteAlive: () => void;
+  /** True when this drop is what turned large messages off. */
+  readonly noteDropped: () => boolean;
+}
+
+export const makeLargeMessageSupport = (): LargeMessageSupport => {
+  let refused = false;
+  let unconfirmed = false;
+  return {
+    maxMessageBytes: () => (refused ? LEGACY_MAX_WS_MESSAGE_BYTES : MAX_WS_MESSAGE_BYTES),
+    noteSent: () => {
+      unconfirmed = true;
+    },
+    noteAlive: () => {
+      unconfirmed = false;
+    },
+    noteDropped: () => {
+      const turnedOff = unconfirmed && !refused;
+      if (unconfirmed) refused = true;
+      unconfirmed = false;
+      return turnedOff;
+    },
+  };
+};
 /** Client messages that arrive before the local WebSocket opens wait here. */
 const MAX_PENDING_WS_BYTES = 4 * 1024 * 1024;
 const KNOWN_RPC_TAGS = new Set<string>([
@@ -163,6 +202,8 @@ export function createRelayForwarder(options: {
   /** Sends one binary message to the relay. */
   readonly send: (message: Uint8Array) => void;
   readonly onOversizedMessage: (details: OversizedRelayMessage) => void;
+  /** Absent keeps the old 1 MiB limit. */
+  readonly largeMessages?: LargeMessageSupport;
 }): RelayForwarder {
   const { target, send } = options;
   const streams = new Map<number, HttpStream | WsStream>();
@@ -302,7 +343,9 @@ export function createRelayForwarder(options: {
         typeof event.data === "string"
           ? new TextEncoder().encode(event.data)
           : new Uint8Array(event.data as ArrayBuffer);
-      if (data.byteLength > MAX_WS_MESSAGE_BYTES) {
+      const maxMessageBytes =
+        options.largeMessages?.maxMessageBytes() ?? LEGACY_MAX_WS_MESSAGE_BYTES;
+      if (data.byteLength > maxMessageBytes) {
         const tag = messageTag(data, stream.requestTags);
         options.onOversizedMessage({
           byteLength: data.byteLength,
@@ -330,6 +373,7 @@ export function createRelayForwarder(options: {
         endStream(streamId);
         return;
       }
+      if (data.byteLength > LEGACY_MAX_WS_MESSAGE_BYTES) options.largeMessages?.noteSent();
       send(
         makeFrame(
           FrameType.WsMessage,

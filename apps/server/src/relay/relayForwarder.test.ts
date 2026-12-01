@@ -27,6 +27,8 @@ import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import {
   createRelayForwarder,
+  makeLargeMessageSupport,
+  type LargeMessageSupport,
   type OversizedRelayMessage,
   type RelayForwarder,
 } from "./relayForwarder.ts";
@@ -115,12 +117,14 @@ async function startLocal(
 function connect(
   target: LocalTarget,
   onOversizedMessage?: (details: OversizedRelayMessage) => void,
+  largeMessages?: LargeMessageSupport,
 ) {
   const relay = makeRelayEnd();
   const forwarder: RelayForwarder = createRelayForwarder({
     target,
     send: relay.onFrame,
     onOversizedMessage: onOversizedMessage ?? (() => {}),
+    ...(largeMessages ? { largeMessages } : {}),
   });
   closers.push(() => forwarder.closeAll());
   return { relay, forwarder };
@@ -217,6 +221,41 @@ describe.each(["tcp", "socket"] as const)("relay forwarder over %s", (mode) => {
     expect(warnings.map((warning) => warning.messagePrefix)).toEqual([
       '{"tag":"orchestration.subscribeThread"}',
     ]);
+  });
+
+  it("forwards a message over 1 MiB when the relay takes large messages", async () => {
+    const { server, target } = await startLocal(mode, () => undefined);
+    const text = `{"_tag":"Chunk","requestId":"7","values":["${"x".repeat(2 * 1024 * 1024)}"]}`;
+    server.on("upgrade", (request, socket: NodeStream.Duplex) => {
+      const accept = NodeCrypto.createHash("sha1")
+        .update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.write(
+        `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
+      );
+      const message = Buffer.from(text);
+      const header = Buffer.alloc(10);
+      header[0] = 0x81;
+      header[1] = 127;
+      header.writeBigUInt64BE(BigInt(message.byteLength), 2);
+      socket.write(Buffer.concat([header, message]));
+    });
+    const warnings: OversizedRelayMessage[] = [];
+    const largeMessages = makeLargeMessageSupport();
+    const { relay, forwarder } = connect(
+      target,
+      (details) => warnings.push(details),
+      largeMessages,
+    );
+    forwarder.receive(
+      makeJsonFrame(FrameType.WsOpen, 9, { path: "/ws", headers: [], protocols: [] }),
+    );
+
+    const forwarded = decodeWsMessage((await relay.next(FrameType.WsMessage, 9)).payload);
+    expect(new TextDecoder().decode(forwarded!.data)).toBe(text);
+    expect(warnings).toEqual([]);
+    // Unconfirmed until a pong: a drop now falls back to the old limit.
+    expect(largeMessages.noteDropped()).toBe(true);
   });
 
   it("fails only the request whose final reply is too big and keeps the socket", async () => {

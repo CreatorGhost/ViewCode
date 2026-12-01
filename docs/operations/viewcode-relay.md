@@ -147,8 +147,9 @@ transcoding, so pages arrived undecodable (blank `GET /`).
 
 - One host per Worker. A new host connection replaces the old one.
 - Request and response bodies stream in chunks of at most 256 KiB, with 1 MiB
-  in flight per stream. Individual WebSocket messages must stay under 1 MiB (the
-  Durable Object limit).
+  in flight per stream. Individual WebSocket messages must stay under 16 MiB
+  (Cloudflare lets a Durable Object receive 32 MiB). Messages from the phone to
+  the computer keep the old 1 MiB limit until the Worker is redeployed.
 - The relay's response to a phone WebSocket is sent before the computer accepts
   it, so a refused connection shows up as an immediate close, not an HTTP error.
 - Cloudflare's free plan applies (Workers and SQLite-backed Durable Objects).
