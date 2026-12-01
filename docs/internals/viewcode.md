@@ -1273,6 +1273,10 @@ rail, markers and chips.
 - The turn that just finished stays open (`keepLatestTurnOpen`). Closing it is
   recorded in `collapsedRunIds`, not by removing it from `expandedRunIds`,
   because find and citations also add to that set and must never close a turn.
+  The next turn starting folds it, which removes a tall block above a list that
+  is following the end. Legend then lands at the top of the chat and stops
+  following, so `MessagesTimeline` holds a following reader at the end through
+  that fold, the same way it does for a fold closed by hand.
 - The rail stops short of each marker rather than hiding behind a filled
   backdrop: the timeline's background differs per theme and surface.
 - There is no FLIP push for new steps. The timeline already follows the end

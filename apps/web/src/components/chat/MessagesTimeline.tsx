@@ -819,6 +819,35 @@ const ConversationTimeline = memo(function ConversationTimeline({
     });
   };
 
+  // ViewCode: the previous turn stays open until the next one starts (`keepLatestTurnOpen`), so a
+  // send folds a tall work log away just as the list follows the end. Legend then lands at the
+  // top of the chat and stops following. A reader following the end is held there through the
+  // fold, exactly as when they close a turn by hand. Guarded by MessagesTimeline.followUpSend.viewcode.browser.test.tsx.
+  const foldFollowRef = useRef({ identity: listIdentityKey, runId: latestRun?.runId ?? null });
+  useLayoutEffect(() => {
+    const previous = foldFollowRef.current;
+    const runId = latestRun?.runId ?? null;
+    foldFollowRef.current = { identity: listIdentityKey, runId };
+    if (
+      previous.identity !== listIdentityKey ||
+      previous.runId === null ||
+      runId === null ||
+      previous.runId === runId ||
+      !liveFollowEnabled ||
+      collapsedRunIds.has(previous.runId)
+    ) {
+      return;
+    }
+    disclosureAnchorKeyRef.current = `turn-fold:${previous.runId}`;
+    disclosureCollapsedRef.current = false;
+    disclosurePinsEndRef.current = true;
+    // A layout effect, so end following is off before the folded rows paint.
+    setDisclosureToggleSettling(true);
+    pinDisclosureToEnd();
+    scheduleDisclosureSettle();
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- Only a new latest run folds the previous turn.
+  }, [latestRun?.runId, listIdentityKey]);
+
   const previousLatestRunRef = useRef({ identity: listIdentityKey, run: latestRun });
   useEffect(() => {
     const { identity, run: previous } = previousLatestRunRef.current;
