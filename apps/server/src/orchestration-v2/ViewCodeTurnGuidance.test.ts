@@ -69,12 +69,19 @@ describe("ViewCode goal/debug turn guidance", () => {
         playbookPath: null,
         computerUseText: help,
       });
+      // One channel per turn: Codex reads app context, the rest read the text. Claude and ACP
+      // adapters also deliver app context, so text-guided turns must leave it out of there.
+      const native = driver === "codex";
       expect(enabled.appContext.find((entry) => entry.key === "viewcode_computer_use")?.text).toBe(
-        help,
+        native ? help : undefined,
       );
-      expect(enabled.message.text.includes(help)).toBe(driver !== "codex");
+      expect(enabled.message.text.includes(help)).toBe(!native);
+      // A grant left in app context by an earlier turn is replaced, never carried forward.
       const disabled = withViewCodeTurnGuidance(
-        { ...input, appContext: enabled.appContext },
+        {
+          ...input,
+          appContext: [...input.appContext, { key: "viewcode_computer_use", text: help }],
+        },
         {
           driver,
           playbookPath: null,
@@ -83,11 +90,14 @@ describe("ViewCode goal/debug turn guidance", () => {
       );
       expect(
         disabled.appContext.filter((entry) => entry.key === "viewcode_computer_use"),
-      ).toHaveLength(1);
+      ).toHaveLength(native ? 1 : 0);
       expect(
-        disabled.appContext.find((entry) => entry.key === "viewcode_computer_use")?.text,
+        native
+          ? disabled.appContext.find((entry) => entry.key === "viewcode_computer_use")?.text
+          : disabled.message.text,
       ).toContain("not enabled");
       expect(disabled.appContext.some((entry) => entry.text === help)).toBe(false);
+      expect(disabled.message.text.includes(help)).toBe(false);
     }
     const slash = withViewCodeTurnGuidance(
       { ...input, message: { text: "/compact" } },

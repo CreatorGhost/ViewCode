@@ -2094,7 +2094,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
 
         yield* service.updateSettings({ defaultAutoPull: true });
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
-        assert.equal(stored.defaultRuntimeMode, "auto");
+        // ViewCode: Auto is the default, so the file keeps it by leaving it out.
+        assert.isUndefined(stored.defaultRuntimeMode);
         assert.equal(stored.projectSettingsOverrides[raised].defaultRuntimeMode, "full-access");
       }).pipe(
         Effect.provide(
@@ -2147,6 +2148,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
               [cursorId]: { driver: cursor, enabled: true },
               // A default instance id is no proof of its driver.
               codex: { driver: cursor, enabled: true },
+              // ViewCode keeps providers the user never turned on off.
+              claudeAgent: { driver: claude, enabled: true },
             },
             textGenerationModelSelection: { instanceId: cursorId, model: "auto" },
           }),
@@ -2182,12 +2185,15 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
           .pipe(Effect.flip);
         assert.equal(perProject.operation, "use-disallowed-provider");
 
-        // The client echoes a default instance that was running before it was configured.
-        yield* service.updateProviderInstance({
-          operation: "upsert",
-          instanceId: ProviderInstanceId.make("cursor"),
-          instance: { driver: cursor, enabled: true },
-        });
+        // ViewCode records the never-chosen default instance as off, so echoing it as on enables it.
+        const echoed = yield* service
+          .updateProviderInstance({
+            operation: "upsert",
+            instanceId: ProviderInstanceId.make("cursor"),
+            instance: { driver: cursor, enabled: true },
+          })
+          .pipe(Effect.flip);
+        assert.equal(echoed.operation, "use-disallowed-provider");
 
         // Turning it off, or removing it, is still the user's call.
         yield* service.updateProviderInstance({
@@ -2314,11 +2320,14 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
         assert.deepEqual(stored.providerInstances[claudeId], {
           driver: claude,
+          // ViewCode records a provider the user never turned on as off.
+          enabled: false,
           displayName: "Claude (work)",
           environment: [{ ...bedrock, value: "0" }, { ...bedrock, value: "2" }, userVariable],
           config: { binaryPath: "/usr/local/bin/claude" },
         });
-        assert.isUndefined(stored.providerInstances[codexId]);
+        // ViewCode records a provider the user never turned on as off.
+        assert.deepEqual(stored.providerInstances[codexId], { driver: codex, enabled: false });
 
         // Unlocked fields are the user's to override.
         yield* service.updateProviderInstance({
@@ -2530,6 +2539,8 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))(
         const stored = JSON.parse(yield* fs.readFileString(config.settingsPath));
         assert.deepEqual(stored.providerInstances[claudeId], {
           ...storedClaude,
+          // ViewCode records a provider the user never turned on as off.
+          enabled: false,
           displayName: "Claude (work)",
           config: { ...storedClaude.config, autoCompactWindow: "400000" },
         });

@@ -322,12 +322,17 @@ const cleanupFixture = (
     ]) {
       yield* fs.makeDirectory(directory, { recursive: true });
     }
+    const path = yield* Path.Path;
     // Cleanup intentionally reports canonical paths; macOS temp paths may use /var aliases.
+    // Only the logs folder's parent is resolved: a symlinked logs folder itself is under test.
     const config = {
       ...configured,
       worktreesDir: yield* fs.realPath(configured.worktreesDir),
       browserArtifactsDir: yield* fs.realPath(configured.browserArtifactsDir),
-      logsDir: yield* fs.realPath(configured.logsDir),
+      logsDir: path.join(
+        yield* fs.realPath(path.dirname(configured.logsDir)),
+        path.basename(configured.logsDir),
+      ),
     };
     const git = yield* GitVcsDriver.GitVcsDriver;
     const repo = yield* fs.realPath(yield* fs.makeTempDirectoryScoped({ prefix: "cleanup-repo-" }));

@@ -864,7 +864,10 @@ describe("orchestration v2 provider switching", () => {
             assert.lengthOf(edited.text.split(original), 2);
             assert.notInclude(edited.text, "original destination");
             assert.notInclude(edited.text, "discard later prompt");
-            assert.equal(turns.at(-1)!.text, "continue normally");
+            assert.equal(
+              turns.at(-1)!.text,
+              expectedCurrentTurnText(turns.at(-1)!, "continue normally"),
+            );
             assert.equal(turns.at(-1)!.nativeThreadId, edited.nativeThreadId);
             const final = yield* orchestrator.getThreadProjection(threadId);
             assert.deepEqual(
@@ -922,7 +925,10 @@ describe("orchestration v2 provider switching", () => {
             assert.notInclude(reEdited.text, "continue normally");
             assert.notInclude(reEdited.text, "original destination");
             assert.notInclude(reEdited.text, "discard later prompt");
-            assert.equal(afterReEditTurns.at(-1)!.text, "continue after replacement");
+            assert.equal(
+              afterReEditTurns.at(-1)!.text,
+              expectedCurrentTurnText(afterReEditTurns.at(-1)!, "continue after replacement"),
+            );
             assert.equal(afterReEditTurns.at(-1)!.nativeThreadId, reEdited.nativeThreadId);
             return;
           }
@@ -950,7 +956,10 @@ describe("orchestration v2 provider switching", () => {
             assert.include(recovered.text, "recover the conversation");
             assert.notInclude(recovered.text, "original destination");
             assert.notInclude(recovered.text, "discard later prompt");
-            assert.equal(turns.at(-1)!.text, "continue normally");
+            assert.equal(
+              turns.at(-1)!.text,
+              expectedCurrentTurnText(turns.at(-1)!, "continue normally"),
+            );
             assert.equal(turns.at(-1)!.nativeThreadId, recovered.nativeThreadId);
             const final = yield* orchestrator.getThreadProjection(threadId);
             assert.equal(
@@ -969,7 +978,10 @@ describe("orchestration v2 provider switching", () => {
           assert.lengthOf(edited.split(original), 2);
           assert.notInclude(edited, "discard later prompt");
           assert.notInclude(edited, "original destination");
-          assert.equal(turns.at(-1)!.text, "continue normally");
+          assert.equal(
+            turns.at(-1)!.text,
+            expectedCurrentTurnText(turns.at(-1)!, "continue normally"),
+          );
           const final = yield* orchestrator.getThreadProjection(threadId);
           assert.deepEqual(
             final.contextHandoffs.map((record) => record.id),
@@ -1461,9 +1473,10 @@ describe("orchestration v2 provider switching", () => {
             "completed",
           );
           assert.equal(yield* Ref.get(generation), 2);
+          const recoveredTurn = (yield* Ref.get(capturedTurns)).at(-1)!;
           assert.equal(
-            (yield* Ref.get(capturedTurns)).at(-1)!.text,
-            "Continue after automatic recovery",
+            recoveredTurn.text,
+            expectedCurrentTurnText(recoveredTurn, "Continue after automatic recovery"),
           );
           assert.deepEqual(yield* Ref.get(injectedHistory), historyBeforeFollowup);
           if (scenario.includes("target-estimate")) {
@@ -4711,7 +4724,10 @@ describe("orchestration v2 provider switching", () => {
           );
           assert.notEqual(turnFor("beta").providerThreadId, turnFor("alpha").providerThreadId);
           assert.notEqual(turnFor("beta").nativeThreadId, turnFor("alpha").nativeThreadId);
-          assert.equal(turnFor("beta").text, "Prompt beta");
+          assert.equal(
+            turnFor("beta").text,
+            expectedCurrentTurnText(turnFor("beta"), "Prompt beta"),
+          );
           if (queued) {
             assert.equal(turnFor("gamma").providerThreadId, turnFor("beta").providerThreadId);
           }
@@ -5148,7 +5164,8 @@ describe("orchestration v2 provider switching", () => {
           turnFor("user-first")!.nativeThreadId,
         );
         // The task belongs to the user's session; the scheduled side session never saw it.
-        const wake = turns.find((turn) => turn.text.startsWith(`Delegated task ${taskId}`));
+        // ViewCode's turn guidance precedes the wake text, so it does not start the turn.
+        const wake = turns.find((turn) => turn.text.includes(`Delegated task ${taskId}`));
         assert.equal(wake?.nativeThreadId, turnFor("user-first")!.nativeThreadId);
       }).pipe(
         Effect.provide(

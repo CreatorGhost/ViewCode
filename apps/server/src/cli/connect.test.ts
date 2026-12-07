@@ -15,7 +15,6 @@ import * as Option from "effect/Option";
 import * as TestConsole from "effect/testing/TestConsole";
 import { Command } from "effect/cli";
 
-import { makeCli } from "../binCli.ts";
 import { CLOUD_CLI_DESIRED_LINK_SECRET } from "../cloud/CliState.ts";
 import {
   CLOUD_ENDPOINT_RUNTIME_CONFIG,
@@ -27,6 +26,7 @@ import {
   persistServerRuntimeState,
 } from "../serverRuntimeState.ts";
 import { acquireRelayClientForLink } from "./connect.ts";
+import { connectCommand } from "./up.ts";
 
 const managedExecutable = {
   status: "available",
@@ -135,12 +135,10 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer))
               );
         }
 
-        yield* Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" })([
-          "connect",
-          options?.command ?? "unlink",
-          "--base-dir",
-          baseDir,
-        ]).pipe(
+        // ViewCode's CLI leaves `connect` out (upstream promotions are off); its code is kept.
+        yield* Command.runWith(Command.make("t3").pipe(Command.withSubcommands([connectCommand])), {
+          version: "0.0.0",
+        })(["connect", options?.command ?? "unlink", "--base-dir", baseDir]).pipe(
           // TestConsole has no reader for Console.warn.
           Effect.updateService(Console.Console, (console) => ({
             ...console,

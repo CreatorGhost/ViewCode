@@ -3,7 +3,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as SqlClient from "effect/sql/SqlClient";
-import { runMigrations } from "./Migrations.ts";
+import { migrationManifest, runMigrations } from "./Migrations.ts";
 import { repairViewCodeMigrationLedger, runViewCodeMigrations } from "./ViewCodeMigrations.ts";
 
 // Reproduce the ledger shipped before the split, after its schema has run.
@@ -32,6 +32,9 @@ const readLedger = (table: "effect_sql_migrations" | "viewcode_sql_migrations") 
 
 const layer = NodeSqliteClient.layer({ filename: ":memory:" });
 
+/** Upstream's newest migration: the upstream ledger ends there once the fork's moved out. */
+const latestUpstreamMigration = Math.max(...migrationManifest.map(([id]) => id));
+
 describe("ViewCode migration ledger", () => {
   it.effect("repairs the released ledger once without changing fork values or timestamps", () =>
     Effect.gen(function* () {
@@ -52,12 +55,25 @@ describe("ViewCode migration ledger", () => {
       yield* runMigrations();
       const upstream = yield* readLedger("effect_sql_migrations");
       const fork = yield* readLedger("viewcode_sql_migrations");
-      assert.equal(upstream.at(-1)?.migration_id, 63);
+      assert.equal(upstream.at(-1)?.migration_id, latestUpstreamMigration);
       assert.equal(fork.length, 6);
       assert.isTrue(fork.every((row) => row.created_at === "2026-10-01 00:00:00"));
-      assert.deepStrictEqual(yield* sql`SELECT * FROM projection_threads`, threads);
-      assert.deepStrictEqual(yield* sql`SELECT * FROM projection_projects`, projects);
-      assert.deepStrictEqual(yield* sql`SELECT * FROM projection_thread_pull_requests`, prs);
+      // Upstream migrations after 54 add columns; every value the rows had stays.
+      const kept = (after: ReadonlyArray<object>, before: ReadonlyArray<object>) =>
+        after.map((row, index) =>
+          Object.fromEntries(
+            Object.entries(row).filter(([key]) => Object.hasOwn(before[index] ?? {}, key)),
+          ),
+        );
+      assert.deepStrictEqual(kept(yield* sql`SELECT * FROM projection_threads`, threads), threads);
+      assert.deepStrictEqual(
+        kept(yield* sql`SELECT * FROM projection_projects`, projects),
+        projects,
+      );
+      assert.deepStrictEqual(
+        kept(yield* sql`SELECT * FROM projection_thread_pull_requests`, prs),
+        prs,
+      );
       yield* runMigrations();
       assert.deepStrictEqual(yield* readLedger("effect_sql_migrations"), upstream);
       assert.deepStrictEqual(yield* readLedger("viewcode_sql_migrations"), fork);
@@ -72,7 +88,10 @@ describe("ViewCode migration ledger", () => {
         yield* legacyLedger;
         yield* sql`DELETE FROM effect_sql_migrations WHERE migration_id > ${last}`;
         yield* runMigrations();
-        assert.equal((yield* readLedger("effect_sql_migrations")).at(-1)?.migration_id, 63);
+        assert.equal(
+          (yield* readLedger("effect_sql_migrations")).at(-1)?.migration_id,
+          latestUpstreamMigration,
+        );
         assert.equal((yield* readLedger("viewcode_sql_migrations")).length, 6);
       }).pipe(Effect.provide(layer)),
   );
@@ -89,7 +108,10 @@ describe("ViewCode migration ledger", () => {
         columns.map((column) => column.name),
         ["parent_thread_id", "kind", "goal_json", "debug_mode"],
       );
-      assert.equal((yield* readLedger("effect_sql_migrations")).at(-1)?.migration_id, 63);
+      assert.equal(
+        (yield* readLedger("effect_sql_migrations")).at(-1)?.migration_id,
+        latestUpstreamMigration,
+      );
       assert.equal((yield* readLedger("viewcode_sql_migrations")).length, 6);
     }).pipe(Effect.provide(layer)),
   );

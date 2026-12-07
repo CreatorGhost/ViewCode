@@ -65,34 +65,16 @@ async function fixture(commands: ReadonlyArray<string>) {
   };
 }
 
-it.live.each([
-  { commands: ["agy"], agent: undefined, command: "agy", model: undefined },
-  { commands: ["agy", "codex"], agent: "codex", command: "codex", model: "test-model" },
-])(
-  "launches $command with the triage prompt (agent=$agent, model=$model)",
-  ({ commands, agent, command, model }) =>
-    Effect.promise(async () => {
-      await using setup = await fixture(commands);
-      const result = await setup.run([
-        ...(agent === undefined ? [] : ["--agent", agent]),
-        ...(model === undefined ? [] : ["--model", model]),
-      ]);
-      expect(result.code, result.stdout + result.stderr).toBe(0);
-      const launch = JSON.parse(await NodeFSP.readFile(setup.record, "utf8")) as {
-        command: string;
-        args: string[];
-        cwd: string;
-      };
-      expect(launch.command).toBe(command);
-      expect(launch.args.slice(0, -1)).toEqual([
-        ...(model === undefined ? [] : ["--model", model]),
-        ...(command === "agy" ? ["--prompt-interactive"] : []),
-      ]);
-      expect(launch.args.at(-1)).toContain(NodePath.join(launch.cwd, "triage-playbook.md"));
-      expect(
-        await NodeFSP.readFile(NodePath.join(launch.cwd, "triage-playbook.md"), "utf8"),
-      ).toContain("context.md");
-    }),
+// ViewCode ships without doctor/triage (viewcodeProductPolicy.doctor), so the CLI refuses the
+// command and launches no agent.
+it.live("does not offer triage in ViewCode's CLI", () =>
+  Effect.promise(async () => {
+    await using setup = await fixture(["agy", "codex"]);
+    const result = await setup.run([]);
+    expect(result.code).not.toBe(0);
+    expect(result.stdout + result.stderr).toContain('Unknown command "triage"');
+    await expect(NodeFSP.access(setup.record)).rejects.toThrow();
+  }),
 );
 
 it.each([

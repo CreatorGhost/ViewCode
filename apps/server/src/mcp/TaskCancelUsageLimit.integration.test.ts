@@ -15,6 +15,7 @@ import {
   type OrchestrationV2DomainEvent,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import { ViewCodeUsageResumeEnabled } from "../agents/UsageResumePolicy.ts";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
@@ -364,7 +365,11 @@ it.effect.each([
           childAfter.messages.flatMap((message) => (message.role === "user" ? [message.text] : [])),
           resumed ? ["Review the change", "Continue where you left off."] : ["Review the change"],
         );
-      }).pipe(Effect.provide(layerTest));
+      }).pipe(
+        Effect.provide(layerTest),
+        // ViewCode's own scheduler normally resumes limited threads; this covers the native worker.
+        Effect.provideService(ViewCodeUsageResumeEnabled, false),
+      );
     }),
 );
 

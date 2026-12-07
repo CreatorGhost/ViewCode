@@ -803,7 +803,9 @@ it.layer(layerTest)("Antigravity provider snapshots", (it) => {
         });
         yield* harness.provider.snapshot.refresh;
         yield* Deferred.await(failedReadApplied);
-        expect((yield* harness.provider.snapshot.getSnapshot).usageLimits).toEqual(limits);
+        const retained = (yield* harness.provider.snapshot.getSnapshot).usageLimits;
+        expect(retained).toMatchObject(limits);
+        expect(retained?.refreshError).toBe("Could not refresh usage.");
         // Refreshes are serialized: this one waits out the failed read's republish, so only
         // sign-out itself can clear the published limits below.
         yield* harness.provider.snapshot.refresh;

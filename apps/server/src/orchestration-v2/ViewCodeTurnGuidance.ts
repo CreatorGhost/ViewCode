@@ -53,7 +53,11 @@ function viewCodeTurnContext(
   ];
 }
 
-/** Codex has a native context channel; other adapters receive ordinary-turn guidance in text. */
+/**
+ * Guidance goes in exactly one channel. Codex, slash commands and compaction carry it as keyed
+ * app context. Ordinary turns elsewhere carry it as text, and their app context leaves it out:
+ * the Claude and ACP adapters deliver app context too, so keeping it would send it twice.
+ */
 export function withViewCodeTurnGuidance<
   Input extends {
     readonly appThread: Pick<OrchestrationV2AppThread, "viewcodeGoal" | "debugMode" | "kind">;
@@ -82,27 +86,24 @@ export function withViewCodeTurnGuidance<
           },
         ]),
   ];
-  const appContext = [
-    ...(input.appContext ?? []).filter(
-      (entry) =>
-        entry.key !== GOAL_KEY &&
-        entry.key !== DEBUG_KEY &&
-        entry.key !== ROCKBOT_KEY &&
-        (options.computerUseText === undefined || entry.key !== COMPUTER_KEY),
-    ),
-    ...guidance,
-  ];
+  const otherContext = (input.appContext ?? []).filter(
+    (entry) =>
+      entry.key !== GOAL_KEY &&
+      entry.key !== DEBUG_KEY &&
+      entry.key !== ROCKBOT_KEY &&
+      (options.computerUseText === undefined || entry.key !== COMPUTER_KEY),
+  );
   const userText = input.message.text;
   if (
     options.driver === "codex" ||
     options.compact === true ||
     userText.trimStart().startsWith("/")
   )
-    return { ...input, appContext };
+    return { ...input, appContext: [...otherContext, ...guidance] };
   const prelude = guidance.map(({ key, text }) => `<${key}>\n${text}\n</${key}>`).join("\n\n");
   return {
     ...input,
-    appContext,
+    appContext: otherContext,
     message: {
       ...input.message,
       // Cursor turns a leading $skill into a native /skill invocation.

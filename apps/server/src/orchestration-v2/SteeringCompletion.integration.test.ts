@@ -3257,7 +3257,8 @@ const goalHarness = Effect.fn("goalHarness")(function* (
           .filter((run) => run.status === "queued")
           .toSorted((left, right) => (left.queuePosition ?? 0) - (right.queuePosition ?? 0))
           .map(textOf),
-        started: harness.started.map((turn) => turn.message.text),
+        // ViewCode's turn guidance precedes the prompt on non-Codex drivers.
+        started: harness.started.map((turn) => turn.message.text.split("\n").at(-1)),
         stopRequested: projection.turnItems.some(
           (item) =>
             item.type === "run_interrupt_request" && item.runId === harness.started[0]?.runId,

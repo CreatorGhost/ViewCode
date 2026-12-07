@@ -213,6 +213,8 @@ const T3_CLI_COMMANDS: ReadonlyArray<string> = [
   "t3 connect request cancel",
   "t3 connect status",
   "t3 connect unlink",
+  // ViewCode's own commands.
+  "t3 quick-connect",
 ];
 
 export type FeedbackInput = typeof FeedbackInput.Type;

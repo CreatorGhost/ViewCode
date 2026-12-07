@@ -308,6 +308,19 @@ export function materializeReplayTranscriptRuntimeInstructions(
           notes: recordedNotes !== undefined || resend ? expected : undefined,
           compactionsAtSend: compactionCounts.get(promptSessionId) ?? 0,
         };
+        // ViewCode: a recorded block is upstream's wording; this build sends its own for that model.
+        if (recordedNotes !== undefined && recordedNotes !== expected) {
+          return {
+            ...entry,
+            frame: {
+              ...frame,
+              params: {
+                ...frame.params,
+                prompt: [...prompt.slice(0, -1), { type: "text", text: expected }],
+              },
+            },
+          };
+        }
         if (!resend) return entry;
         return {
           ...entry,

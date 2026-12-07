@@ -35,6 +35,15 @@ export function materializeViewCodeReplayGuidance(
       ? `${text.slice(0, start + marker.length)}${prependPlain(text.slice(start + marker.length, end))}${text.slice(end)}`
       : prependPlain(text);
   };
+  // Cursor's restart quotes the interrupted request and the new one, each already guided.
+  const restartPreface =
+    "Your previous turn was interrupted and is missing from your history. Some of its work may already be done. Its request was:\n\n";
+  const restartJoin = "\n\nThe new message, which may continue or change that request:\n\n";
+  const prependCursorRestart = (text: string) => {
+    if (!text.startsWith(restartPreface) || !text.includes(restartJoin)) return prepend(text);
+    const [interrupted, ...rest] = text.slice(restartPreface.length).split(restartJoin);
+    return `${restartPreface}${prepend(interrupted ?? "")}${restartJoin}${prepend(rest.join(restartJoin))}`;
+  };
   const textParts = (parts: ReadonlyArray<unknown>, skipRuntime = false) => {
     let applied = false;
     return parts.map((part: unknown) => {
@@ -98,12 +107,14 @@ export function materializeViewCodeReplayGuidance(
             message:
               driver === "cursor" && transcript.scenario === "skill_invocation"
                 ? `${frame.message}\n\n${guidance.message.text}`
-                : prepend(frame.message),
+                : driver === "cursor"
+                  ? prependCursorRestart(frame.message)
+                  : prepend(frame.message),
           },
         };
       }
       if (
-        (driver === "grok" || driver === "acpRegistry") &&
+        (driver === "grok" || driver === "acpRegistry" || driver === "fx" || driver === "kiro") &&
         frame.method === "session/prompt" &&
         isRecord(frame.params) &&
         Array.isArray(frame.params.prompt)
@@ -172,7 +183,9 @@ export function materializeViewCodeReplayGuidance(
         frame.type !== "prompt.offer" ||
         !isRecord(frame.message) ||
         !isRecord(frame.message.message) ||
-        frame.message.priority === "now"
+        // A steer (offered "now" by older builds, "next" since) joins the turn without guidance.
+        frame.message.priority === "now" ||
+        frame.message.priority === "next"
       )
         return entry;
       const message = frame.message.message;

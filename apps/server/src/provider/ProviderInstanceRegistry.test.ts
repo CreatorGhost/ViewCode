@@ -27,6 +27,7 @@ import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
+import * as Stream from "effect/Stream";
 import * as Exit from "effect/Exit";
 import * as Scope from "effect/Scope";
 import * as Fiber from "effect/Fiber";
@@ -919,7 +920,18 @@ describe("ProviderInstanceRegistry secret environment", () => {
         Effect.sync(() => {
           created.push(input.environment);
           configs.push(input.config);
-          return { instanceId: input.instanceId, enabled: input.enabled } as ProviderInstance;
+          // ViewCode's launch gate wraps the snapshot while the instance is built.
+          const snapshot: Partial<ProviderInstance["snapshot"]> = {
+            getSnapshot: Effect.die("unused"),
+            refresh: Effect.die("unused"),
+            streamChanges: Stream.empty,
+          };
+          const instance: Partial<ProviderInstance> = {
+            instanceId: input.instanceId,
+            enabled: input.enabled,
+            snapshot: snapshot as ProviderInstance["snapshot"],
+          };
+          return instance as ProviderInstance;
         }),
     };
     const gate = Deferred.makeUnsafe<void>();

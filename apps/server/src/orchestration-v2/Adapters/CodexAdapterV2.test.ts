@@ -76,6 +76,7 @@ import { resolveProviderCompatibility } from "../../provider/providerCompatibili
 import * as CodexAdapterV2 from "./CodexAdapterV2.ts";
 import { withCodexReplayChildMetadata } from "./CodexAdapterV2.testkit.ts";
 import * as CodexAdapterV2Testkit from "./CodexAdapterV2.testkit.ts";
+import { withViewCodeTurnGuidance } from "../ViewCodeTurnGuidance.ts";
 
 const replayTranscriptJson = Schema.fromJsonString(CodexReplay.CodexAppServerReplayTranscript);
 const encodeReplayTranscriptJson = Schema.encodeEffect(replayTranscriptJson);
@@ -905,6 +906,50 @@ function withConfigReads(
   threadName?: string,
 ): CodexReplay.CodexAppServerReplayTranscript {
   return { ...transcript, entries: withConfigReadBeforeTurnStart(transcript.entries, threadName) };
+}
+
+/** Orchestrated Codex turns carry ViewCode's cleared goal/debug/computer-use context. */
+const VIEWCODE_CODEX_CONTEXT = Object.fromEntries(
+  (
+    withViewCodeTurnGuidance(
+      {
+        appThread: {},
+        message: { text: "" },
+        appContext: [] as ReadonlyArray<{ readonly key: string; readonly text: string }>,
+      },
+      { driver: "codex", playbookPath: null, computerUseText: null },
+    ).appContext ?? []
+  ).map(({ key, text }) => [key, { kind: "untrusted", value: text }]),
+);
+
+function withViewCodeGuidance(
+  transcript: CodexReplay.CodexAppServerReplayTranscript,
+): CodexReplay.CodexAppServerReplayTranscript {
+  return {
+    ...transcript,
+    entries: transcript.entries.map((entry) =>
+      entry.type === "expect_outbound" &&
+      Predicate.isObject(entry.frame) &&
+      entry.frame.method === "turn/start" &&
+      Predicate.isObject(entry.frame.params)
+        ? {
+            ...entry,
+            frame: {
+              ...entry.frame,
+              params: {
+                ...entry.frame.params,
+                additionalContext: {
+                  ...(Predicate.isObject(entry.frame.params.additionalContext)
+                    ? entry.frame.params.additionalContext
+                    : {}),
+                  ...VIEWCODE_CODEX_CONTEXT,
+                },
+              },
+            },
+          }
+        : entry,
+    ),
+  };
 }
 
 function makeCodexReplayTranscript(input: {
@@ -5550,7 +5595,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           )).replaceAll(yield* encodeStringJson("/workspace"), yield* encodeStringJson(cwd)),
         );
         const driver = yield* CodexReplay.makeReplayDriver(
-          withConfigReads(localTranscript, "Capacity retry"),
+          withViewCodeGuidance(withConfigReads(localTranscript, "Capacity retry")),
         );
         yield* Effect.gen(function* () {
           const orchestrator = yield* Orchestrator.OrchestratorV2;
@@ -7642,7 +7687,7 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         ),
       );
       const replayDriver = yield* CodexReplay.makeReplayDriver(
-        withConfigReads(localTranscript, "Background stop"),
+        withViewCodeGuidance(withConfigReads(localTranscript, "Background stop")),
       );
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
       assert.equal(
@@ -7849,7 +7894,9 @@ describe("CodexAdapterV2 post-settle continuation", () => {
           ProviderReplayHarness.layerWithRegistry(
             { name: "codex-background-stop-untracked", runtimePolicyOverride: { cwd } },
             CodexAdapterV2Testkit.layer({
-              transcript: withConfigReads(localTranscript, "Background stop untracked"),
+              transcript: withViewCodeGuidance(
+                withConfigReads(localTranscript, "Background stop untracked"),
+              ),
             }),
             { runEffectWorker: false },
           ),

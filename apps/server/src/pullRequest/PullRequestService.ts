@@ -532,6 +532,7 @@ const SOURCE_CONTROL_NAMES: Partial<Record<string, string>> = {
  * reader lookup or the repository's own read; null when the host named no reader at all.
  */
 function unreadableRepositoryMessage(
+  requirementOf: UnavailableRequirementOf,
   project: Pick<SupportedProject, "api" | "host" | "repository" | "project">,
   error: PullRequestProviderError | null,
 ): string {
@@ -549,7 +550,7 @@ function unreadableRepositoryMessage(
     const signIn = project.api.kind === "github" ? " with `gh auth login`" : "";
     return `No signed-in ${name} account can see ${where}, or it no longer exists. Sign in to ${name} as an account that can see it${signIn}, then refresh.`;
   }
-  const detail = error.detail.trim();
+  const detail = providerDetail(requirementOf, error).trim();
   const bounded = detail.length > 300 ? `${detail.slice(0, 299)}…` : detail;
   return bounded.length === 0
     ? `${where} could not be read.`
@@ -1753,10 +1754,16 @@ export const make = Effect.gen(function* () {
       viewerRoots,
       refinedProjectIdsByHost,
     } = yield* listWorkspaceProjects(input);
-    const projectCounts = new Map<string, number>();
-    for (const { host } of projects) {
-      projectCounts.set(host, (projectCounts.get(host) ?? 0) + 1);
+    // ViewCode: a fork lists its own repository beside its upstream's; count each project once.
+    const projectIdsByHost = new Map<string, Set<ProjectId>>();
+    for (const { host, project } of projects) {
+      const held = projectIdsByHost.get(host);
+      if (held === undefined) projectIdsByHost.set(host, new Set([project.id]));
+      else held.add(project.id);
     }
+    const projectCounts = new Map(
+      [...projectIdsByHost].map(([host, projectIds]) => [host, projectIds.size]),
+    );
 
     const viewerResults = yield* resolveViewers(projects, viewerRoots);
     const viewers: Record<string, string> = {};
@@ -1802,6 +1809,7 @@ export const make = Effect.gen(function* () {
         projectId: project.project.id,
         projectTitle: project.project.title,
         message: unreadableRepositoryMessage(
+          requirementOf,
           project,
           viewerResults.find((result) => result.host === project.host)?.error ?? null,
         ),
@@ -1915,7 +1923,7 @@ export const make = Effect.gen(function* () {
                   {
                     projectId: project.project.id,
                     projectTitle: project.project.title,
-                    message: unreadableRepositoryMessage(project, error),
+                    message: unreadableRepositoryMessage(requirementOf, project, error),
                     ...(error.reason === "failed" ? {} : { reason: error.reason }),
                   },
                 ],

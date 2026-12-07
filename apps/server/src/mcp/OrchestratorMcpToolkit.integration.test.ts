@@ -41,6 +41,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { checkpointWorkspace } from "@t3tools/provider-testing/replayWorkspace";
 import * as ProviderReplayHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import { materializeReplayTranscriptRuntimeInstructions } from "../orchestration-v2/testkit/ReplayRuntimeInstructions.ts";
 import {
   decodeProviderReplayNdjson,
   materializeReplayTranscriptWorkspace,
@@ -214,7 +215,11 @@ describe("orchestrator MCP toolkit", () => {
       const cwd = yield* checkpointWorkspace("delegated-task-status");
       const rawTranscript = yield* readDelegatedTaskStatusTranscript(result);
       const transcript = yield* CodexOrchestratorReplayHarness.decodeTranscript(
-        materializeReplayTranscriptWorkspace(rawTranscript, cwd),
+        // ViewCode: the recording predates its per-turn guidance context.
+        materializeReplayTranscriptRuntimeInstructions(
+          materializeReplayTranscriptWorkspace(rawTranscript, cwd),
+          { driver: ProviderDriverKind.make("codex"), model: codexModel },
+        ),
       );
       const layerOrchestrator = ProviderReplayHarness.layerProviderReplay(
         {

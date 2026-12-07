@@ -215,7 +215,7 @@ const inlineForkDeltaMessage = Effect.fnUntraced(function* (input: {
     "Context handoff (merge_back / fork_delta_summary):",
     `Provider context handoff. Thread: ${input.sourceThreadId}. Covered app runs: 1-1.`,
     `Source item range: ${userItemId} through ${checkpointItemId}.`,
-    `Recover omitted history using t3_thread_read({threadId:"${input.sourceThreadId}",view:"activity",limit:20,maxCharsPerItem:4000}); paginate with afterPosition=nextPosition. For an individual item use itemId and textOffset=nextTextOffset until null. Run/item IDs identify historical activity; no foreign tool calls are replayed.`,
+    `Recover an omitted item only when the request needs it, with t3_thread_read({threadId:"${input.sourceThreadId}",view:"activity",itemId:"<omitted item ID>",maxCharsPerItem:4000}); continue long text with textOffset=nextTextOffset until null. Items included below need no read. Run/item IDs identify historical activity; no foreign tool calls are replayed.`,
   ].join("\n");
   const selected = selectHistory({ messages, coverage, budget: Infinity });
   return `${renderHistory(selected.messages, selected.context)}\n\nUser message:\n${input.userText}`;

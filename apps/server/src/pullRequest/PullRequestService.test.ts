@@ -4150,11 +4150,12 @@ it.effect("lists a fork's own pull requests beside its upstream's, marking the u
     assert.deepStrictEqual(result.errors, []);
     assert.strictEqual(result.providers[0]?.projectCount, 1);
 
-    // A fork row opens against the fork, not the upstream the project is identified by.
+    // A fork row opens against the fork, not the upstream the project is identified by. Listed
+    // rows seed their previews, so this reads one the list did not return.
     const preview = yield* service.preview({
       projectId: "fork" as ProjectId,
       repository: "CreatorGhost/ViewCode",
-      number: 70,
+      number: 71,
     });
     assert.strictEqual(preview.title, "CreatorGhost/ViewCode");
 
@@ -4230,6 +4231,11 @@ it.effect("says why a host could not be read, and which account to sign in to", 
       ],
       providers: [
         fakePullRequestProvider(SourceControlProviderKind.make("github"), {
+          unavailableRequirement: {
+            missing: "Install the GitHub CLI.",
+            unauthenticated:
+              "GitHub has no working credential for this host. Run `gh auth login`, or check the account and hosts in Settings → Source control & issues.",
+          },
           getViewer: ({ host }) =>
             host === "github.com"
               ? Effect.succeed("bilal")
@@ -4261,7 +4267,7 @@ it.effect("says why a host could not be read, and which account to sign in to", 
         ],
         [
           "p3",
-          "acme/api on github.acme.dev could not be read: GitHub has no working credential for this host. Run `gh auth login`, or check the account and hosts in Settings → Source Control.",
+          "acme/api on github.acme.dev could not be read: GitHub has no working credential for this host. Run `gh auth login`, or check the account and hosts in Settings → Source control & issues.",
         ],
       ],
     );

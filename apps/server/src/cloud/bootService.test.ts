@@ -1271,9 +1271,11 @@ it.layer(NodeServices.layer)("ViewCode managed runtime policy", (it) => {
         undefined,
         false,
       );
+      // Building the service reads the systemd unit directory; install itself must run nothing.
+      const commandsBeforeInstall = commands.length;
       const error = yield* service.install().pipe(Effect.flip);
       expect(error.message).toContain("disabled for ViewCode");
-      expect(commands).toEqual([]);
+      expect(commands.slice(commandsBeforeInstall)).toEqual([]);
       expect(yield* fs.exists(statePath)).toBe(false);
     }),
   );

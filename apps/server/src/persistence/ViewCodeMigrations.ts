@@ -18,8 +18,13 @@ const entries = [
   [6, "ProjectionThreadsParentThreadIdIndex", parentThreadIdIndex],
 ] as const;
 
+// Checked first: a query_only connection refuses even a no-op CREATE TABLE IF NOT EXISTS.
 const ensureLedger = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
+  const existing = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'viewcode_sql_migrations'
+  `;
+  if (existing.length > 0) return;
   yield* sql`
     CREATE TABLE IF NOT EXISTS viewcode_sql_migrations (
       migration_id INTEGER PRIMARY KEY NOT NULL,
@@ -33,6 +38,22 @@ const ensureLedger = Effect.gen(function* () {
 export const repairViewCodeMigrationLedger = Effect.fn("repairViewCodeMigrationLedger")(
   function* () {
     const sql = yield* SqlClient.SqlClient;
+    // Read first: the transaction takes the write lock, which a query_only connection refuses.
+    const tables = yield* sql`
+      SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
+    `;
+    if (tables.length === 0) return;
+    yield* ensureLedger;
+    const pending = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+      SELECT migration_id, name FROM effect_sql_migrations
+      WHERE migration_id BETWEEN 55 AND ${54 + entries.length}
+    `;
+    if (
+      !entries.some(([id, name]) =>
+        pending.some((row) => row.migration_id === id + 54 && row.name === name),
+      )
+    )
+      return;
     yield* sql.withTransaction(
       Effect.gen(function* () {
         const tables = yield* sql`
@@ -72,8 +93,24 @@ export const repairViewCodeMigrationLedger = Effect.fn("repairViewCodeMigrationL
 const run = Migrator.make({});
 
 export const runViewCodeMigrations = Effect.fn("runViewCodeMigrations")(function* () {
-  yield* ensureLedger;
   const sql = yield* SqlClient.SqlClient;
+  // A current schema is left unwritten, like upstream's: CLI startup reads the live database.
+  const ledger = yield* sql`
+    SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'viewcode_sql_migrations'
+  `;
+  if (ledger.length > 0) {
+    const applied = yield* sql<{ readonly migration_id: number; readonly name: string }>`
+      SELECT migration_id, name FROM viewcode_sql_migrations
+    `;
+    if (
+      entries.every(([id, name]) =>
+        applied.some((row) => row.migration_id === id && row.name === name),
+      )
+    ) {
+      return [];
+    }
+  }
+  yield* ensureLedger;
   const recorded = yield* sql<{ readonly migration_id: number; readonly name: string }>`
     SELECT migration_id, name FROM viewcode_sql_migrations
   `;

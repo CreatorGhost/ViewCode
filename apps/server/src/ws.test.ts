@@ -231,6 +231,7 @@ import { projectIdentitiesDigest } from "./orchestration-v2/ShellStream.ts";
 import * as OrchestrationEventStore from "./persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "./persistence/Sqlite.ts";
 import { layerUnusedViewCodeRpcServices } from "./testUtils/viewcodeRpcServices.ts";
+import * as ViewCodeRelayLayers from "./server/viewcodeRelayLayers.ts";
 import * as ExternalLauncher from "./process/externalLauncher.ts";
 import * as ProjectEnrichment from "./project/ProjectEnrichmentService.ts";
 import * as ProjectService from "./project/ProjectService.ts";
@@ -2298,6 +2299,10 @@ it.effect("access changes made while the snapshot loads reach the client after i
         ),
       );
     const revokedElsewhere = AuthSessionId.make("revoked-elsewhere");
+    const relayFields = {
+      viewcodeRelay: { status: "off" as const, configured: false },
+      viewcodeRelaySetup: { status: "idle" as const },
+    };
     const responses = yield* Queue.unbounded<AuthAccessStreamEvent>();
     const server = yield* RpcServer.makeNoSerialization(WsRpcGroup, {
       ...WS_RPC_SERVER_OPTIONS,
@@ -2329,6 +2334,11 @@ it.effect("access changes made while the snapshot loads reach the client after i
           Layer.provide(
             Layer.mergeAll(
               layerUnusedConfigRpcServices,
+              // ViewCode: the access snapshot carries Quick connect's relay state.
+              Layer.mock(ViewCodeRelayLayers.ViewCodeRelayRuntime)({
+                accessFields: Effect.succeed(relayFields),
+                changes: Stream.never,
+              }),
               Layer.mock(ExternalLauncher.ExternalLauncher)({}),
               Layer.mock(ProviderRegistry.ProviderRegistry)({}),
               Layer.mock(UsageLimitSources.UsageLimitSources)({}),
@@ -2395,7 +2405,7 @@ it.effect("access changes made while the snapshot loads reach the client after i
       version: 1,
       revision: 4,
       type: "snapshot",
-      payload: { pairingLinks: [], clientSessions: [], connectDevices: [] },
+      payload: { pairingLinks: [], clientSessions: [], connectDevices: [], ...relayFields },
     });
     yield* server.write(0, { _tag: "Interrupt", requestId, interruptors: [] });
   }).pipe(
@@ -5583,7 +5593,8 @@ it.effect(
       );
       assert.isDefined(decodedCompactBootstrap.config.sparseSettings);
       assert.equal(decodedCompactBootstrap.config.sparseSettings?.idleCompaction, "onReturn");
-      assert.isAtMost(Object.keys(decodedCompactBootstrap.config.sparseSettings ?? {}).length, 3);
+      // ViewCode's defaults add two: new chats in Auto, and built-in providers recorded off.
+      assert.isAtMost(Object.keys(decodedCompactBootstrap.config.sparseSettings ?? {}).length, 5);
 
       const expandedBootstrap = {
         ...expandCompactServerConfig(decodedCompactBootstrap.config),

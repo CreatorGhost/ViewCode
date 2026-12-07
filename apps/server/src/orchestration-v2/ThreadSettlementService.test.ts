@@ -1400,7 +1400,13 @@ describe("ThreadSettlementServiceV2 worker", () => {
       yield* TestClock.setTime(Date.parse(NOW));
       const freshState = yield* Ref.make<"open" | "merged">("open");
       const fixture = yield* makeHarness({
-        snapshot: makeSnapshot([makeThread("merged-branch", { branch: "merged-feature" })]),
+        snapshot: makeSnapshot([
+          makeThread("merged-branch", {
+            branch: "merged-feature",
+            // ViewCode: a run ended after the merge, so the merge settles directly.
+            latestRunCompletedAt: DateTime.makeUnsafe(NOW),
+          }),
+        ]),
         settings: { ...DEFAULT_SERVER_SETTINGS, sidebarAutoSettleAfterDays: null },
         branchPullRequest: (_input, lookupOptions) =>
           readsFreshGitState(lookupOptions)
@@ -1503,7 +1509,12 @@ describe("ThreadSettlementServiceV2 worker", () => {
           mergedAt: NOW,
         },
       };
-      const owner = makeThread("pr-owner", { branch: "feature", pullRequests: [mergedLink] });
+      const owner = makeThread("pr-owner", {
+        branch: "feature",
+        pullRequests: [mergedLink],
+        // ViewCode: a run ended after the merge, so the merge settles directly.
+        latestRunCompletedAt: DateTime.makeUnsafe(NOW),
+      });
       const sibling = makeThread("local-sibling", {
         branch: "feature",
         createdAt: DateTime.makeUnsafe("2026-08-27T00:00:00.000Z"),
@@ -1524,6 +1535,8 @@ describe("ThreadSettlementServiceV2 worker", () => {
         branch: "feature",
         createdAt: DateTime.makeUnsafe("2026-08-27T00:00:00.000Z"),
         latestUserMessageAt: DateTime.makeUnsafe("2026-08-27T00:00:00.000Z"),
+        // ViewCode: a run ended after the merge, so the merge settles directly.
+        latestRunCompletedAt: DateTime.makeUnsafe(NOW),
         linkedPullRequest: cachedSibling.branchPullRequest,
       });
       const fixture = yield* makeHarness({
@@ -1578,6 +1591,8 @@ describe("ThreadSettlementServiceV2 worker", () => {
           makeThread(id, {
             projectId,
             branch: "feature",
+            // ViewCode: a run ended after the merge, so the merge settles directly.
+            latestRunCompletedAt: DateTime.makeUnsafe(NOW),
             branchPullRequest: {
               projectId,
               repository,
@@ -1956,7 +1971,11 @@ describe("isSnoozed", () => {
 
     const input = {
       thread,
-      pullRequest: { state: "merged" as const, mergedAt: DateTime.formatIso(at(-1)) },
+      // Older than ViewCode's merge wake window, so it settles directly.
+      pullRequest: {
+        state: "merged" as const,
+        mergedAt: DateTime.formatIso(at(-7 * 60 * 60 * 1_000)),
+      },
       nowMs: NOW_MS,
       autoSettleAfterDays: 0,
       autoSettleOnMerge: true,
