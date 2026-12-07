@@ -1,4 +1,5 @@
 import {
+  projectViewerKey,
   pullRequestListKey,
   type PullRequestListControls,
 } from "@t3tools/client-runtime/pull-request-list";
@@ -35,6 +36,7 @@ export {
   pullRequestListKey,
   pullRequestListRowsAreEqual,
   pullRequestProjectChoices,
+  projectViewerKey,
   toggledPullRequestLabels,
   withoutScratchProjectScope,
   type PullRequestListControls,
@@ -168,6 +170,9 @@ export function mergeEnvironmentPullRequestPages(
     entries.push(...pages.entries.map((entry) => ({ ...entry, environmentId })));
     for (const [host, viewer] of Object.entries(pages.head.viewers))
       viewers[`${environmentId} ${host}`] = viewer;
+    // ViewCode: a project read through its own (work) account counts that account as "me".
+    for (const [projectId, account] of Object.entries(pages.head.accounts ?? {}))
+      viewers[projectViewerKey(environmentId, projectId)] = account;
     for (const provider of pages.head.providers)
       if (!provider.searchesOnHost) localSearchHosts.add(`${environmentId} ${provider.host}`);
     errors.push(...pages.head.errors.map((error) => ({ ...error, environmentId })));

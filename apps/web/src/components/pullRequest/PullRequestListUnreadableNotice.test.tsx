@@ -1,8 +1,20 @@
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { PullRequestListEmptyState } from "./PullRequestListEmptyState";
 import { PullRequestListUnreadableNotice } from "./PullRequestListUnreadableNotice";
+vi.mock("gt-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react")>()),
+  T: ({ children }: { children: ReactNode }) => children,
+  Var: ({ children }: { children: ReactNode }) => children,
+  useGT:
+    () =>
+    (strings: TemplateStringsArray | string, ...values: unknown[]) =>
+      typeof strings === "string"
+        ? strings
+        : strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), ""),
+}));
+
 let renderer: ReactTestRenderer;
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
 afterEach(() => {

@@ -109,6 +109,7 @@ function makeFullThreadShell(
     latestUserAuthoredMessageAt: null,
     hasActionableProposedPlan: false,
     pendingBackgroundTasks: [],
+    runningSubagentThreadIds: [],
     providerInstanceHistory: [],
     goal: null,
     itemCount: 0,

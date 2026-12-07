@@ -3322,19 +3322,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? (file: File) => resolveLocalFilePath(file, window.desktopBridge?.getPathForFile)
       : null;
 
-  const commitLocalFileFallbackPaths = (
-    paths: ReadonlyArray<string>,
-    options: {
-      readonly originTargetKey: string;
-      readonly selection?: { start: number; end: number };
-      readonly focus?: boolean;
-    },
-    verifiedTarget?: FolderDropTarget,
-  ): boolean => {
-    if (!canUseLocalFileFallback(verifiedTarget)) return false;
-    return insertLocalFilePathLinks(paths, options);
-  };
-  const commitLocalFileFallbackPathsStable = useStableCallback(commitLocalFileFallbackPaths);
 
   const insertLocalFilePathLinks = (
     paths: ReadonlyArray<string>,
@@ -3377,6 +3364,20 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       getPathForFile: window.desktopBridge?.getPathForFile,
     });
   const insertLocalFilePathLinksStable = useStableCallback(insertLocalFilePathLinks);
+
+  const commitLocalFileFallbackPaths = (
+    paths: ReadonlyArray<string>,
+    options: {
+      readonly originTargetKey: string;
+      readonly selection?: { start: number; end: number };
+      readonly focus?: boolean;
+    },
+    verifiedTarget?: FolderDropTarget,
+  ): boolean => {
+    if (!canUseLocalFileFallback(verifiedTarget)) return false;
+    return insertLocalFilePathLinks(paths, options);
+  };
+  const commitLocalFileFallbackPathsStable = useStableCallback(commitLocalFileFallbackPaths);
 
   const insertLocalFileFallbackPaths = async (
     entries: ReadonlyArray<LocalFilePathFallbackEntry>,

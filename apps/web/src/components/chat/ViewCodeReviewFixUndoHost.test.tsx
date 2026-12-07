@@ -4,7 +4,7 @@ import { Atom, AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { makeThread, threadRef, threadKey } from "./reviewFixUndo.test.fixtures";
+import { makeThread, rolledBackThread, threadRef, threadKey } from "./reviewFixUndo.test.fixtures";
 
 const controls = vi.hoisted(() => ({
   canOperate: true,
@@ -89,13 +89,9 @@ function button(label: string) {
   return renderer.root.findAllByType("button").find((node) => node.children.includes(label))!;
 }
 function rollback() {
-  const projection = makeThread({ messages: [], checkpoints: [] });
   appAtomRegistry.set(state, {
     ...EMPTY_ENVIRONMENT_THREAD_STATE,
-    data: Option.some({
-      ...projection,
-      runs: projection.runs.map((run) => ({ ...run, status: "rolled_back" as const })),
-    }),
+    data: Option.some(rolledBackThread()),
   });
 }
 beforeEach(() => {

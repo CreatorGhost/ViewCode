@@ -22,7 +22,10 @@ const LEGACY_WORKTREE_BRANCH_PREFIXES = ["t3code", "t3"];
 /** Local branch a cross-repository pull request is checked out to: `<prefix><number>/<head>`. */
 export const PULL_REQUEST_WORKTREE_BRANCH_PREFIX = `${WORKTREE_BRANCH_PREFIX}/pr-`;
 
-const KNOWN_WORKTREE_BRANCH_PREFIXES = [WORKTREE_BRANCH_PREFIX, ...LEGACY_WORKTREE_BRANCH_PREFIXES];
+export const KNOWN_WORKTREE_BRANCH_PREFIXES = [
+  WORKTREE_BRANCH_PREFIX,
+  ...LEGACY_WORKTREE_BRANCH_PREFIXES,
+];
 // Canonical form is `<prefix>/<8 hex>`. Older mobile builds generated `t3code/<uuid>`
 // via Crypto.randomUUID() (always RFC 4122 v4), so the matcher also accepts exactly
 // that shape — version nibble `4`, variant nibble `[89ab]` — to keep those threads

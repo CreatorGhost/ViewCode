@@ -267,6 +267,8 @@ export function liveWorkEntryLabel(
   active: boolean,
   resolve: MessageResolver = m,
   windowsHost = false,
+  /** ViewCode's on-screen step name ("Running git status"); spoken announcements keep upstream's. */
+  friendlyLabel = true,
 ) {
   const status = liveActivityToolStatus(entry.toolLifecycleStatus, active);
   const agentLabel = agentToolkitLabel(entry, status);
@@ -283,7 +285,7 @@ export function liveWorkEntryLabel(
     resolve,
   );
   if (toolPresentation) return toolPresentation.displayName;
-  const friendly = status === "inProgress" ? workLogLiveLabel(entry) : null;
+  const friendly = friendlyLabel && status === "inProgress" ? workLogLiveLabel(entry) : null;
   if (friendly) return friendly;
   const command = entry.command?.trim();
   if (command) {

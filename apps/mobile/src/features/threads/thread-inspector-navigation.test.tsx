@@ -15,6 +15,10 @@ const harness = vi.hoisted(() => ({
 vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   useWorkspacePaneState: () => ({ fileInspector: { supported: harness.inspectorSupported } }),
+  // ViewCode's workspace layout exposes the inspector through its layout context.
+  useAdaptiveWorkspaceLayout: () => ({
+    fileInspector: { supported: harness.inspectorSupported },
+  }),
 }));
 vi.mock("@react-navigation/native", async () => {
   const { createRequire } = await import("node:module");

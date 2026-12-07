@@ -20,6 +20,26 @@ vi.mock("react/compiler-runtime", async () => {
   return { c: reactHookHarness.useMemoCache };
 });
 
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return {
+    ...gt,
+    useMessages: () => gt.mFallback,
+    useGT:
+      () =>
+      (strings: TemplateStringsArray | string, ...values: unknown[]) =>
+        typeof strings === "string"
+          ? strings
+          : strings.reduce((text, part, index) => {
+              // `gt` interpolates named values: `${{ fileManager: name }}`.
+              const value = values[index];
+              const shown =
+                value !== null && typeof value === "object" ? Object.values(value)[0] : value;
+              return text + part + String(shown ?? "");
+            }, ""),
+  };
+});
+
 vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => ({}),
 }));

@@ -22,7 +22,8 @@ vi.mock("expo-linking", () => ({
   createURL: (path: string) => `t3://${path}`,
 }));
 
-vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance from the lib context so components stay below feature modules.
+vi.mock("../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({
     themeMode: "dark",
     themeAppearance: "dark",

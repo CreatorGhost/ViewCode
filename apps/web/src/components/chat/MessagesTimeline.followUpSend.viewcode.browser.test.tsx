@@ -193,7 +193,10 @@ describe("MessagesTimeline follow-up send", () => {
 
     await follow(true);
     await go("sent");
-    await act(() => list.scrollToEnd({ animated: false }));
+    // Legend's scrollToEnd promise can stay pending once the jump lands; ChatView does not await it.
+    await act(async () => {
+      void list.scrollToEnd({ animated: false });
+    });
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
 
     // The fold lands first; the list must still be at the end once it has.

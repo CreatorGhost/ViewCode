@@ -29,8 +29,30 @@ const { newThread, prepareThread, refresh, Wrapper, Trigger } = vi.hoisted(() =>
     </>
   ),
 }));
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  // `gt` as English source text: the same message `msg` builds, resolved without a provider.
+  const createMessage = gt.msg as (...args: unknown[]) => unknown;
+  const english = (message: unknown) => gt.mFallback(message as Parameters<typeof gt.mFallback>[0]);
+  const translate = (...args: unknown[]) => {
+    const message = createMessage(...args);
+    return typeof message === "function"
+      ? (...rest: unknown[]) => english((message as (...a: unknown[]) => unknown)(...rest))
+      : english(message);
+  };
+  return {
+    ...gt,
+    T: Wrapper,
+    Var: Wrapper,
+    useMessages: () => gt.mFallback,
+    useGT: () => translate,
+  };
+});
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
-vi.mock("~/state/server", () => ({ primaryServerKeybindingsAtom: {} }));
+vi.mock("~/state/server", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/server")>()),
+  primaryServerKeybindingsAtom: {},
+}));
 vi.mock("~/state/entities", () => ({ useProjects: () => [], useServerConfigs: () => new Map() }));
 vi.mock("~/state/environments", () => ({
   useEnvironments: () => ({ environments: [] }),
@@ -44,28 +66,36 @@ vi.mock("~/hooks/useSettings", () => ({
 }));
 vi.mock("~/hooks/useLiveRefresh", () => ({ useLiveRefresh: () => {} }));
 vi.mock("~/hooks/useHandleNewThread", () => ({ useNewThreadHandler: () => newThread }));
-vi.mock("~/lib/sourceControlActions", () => ({
+vi.mock("~/state/sourceControlActions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/sourceControlActions")>()),
   usePreparePullRequestThreadAction: () => ({ run: prepareThread, isAllowed: true }),
 }));
 vi.mock("~/state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
 vi.mock("~/state/pullRequests", async (importOriginal) => {
   const actual = await importOriginal<typeof import("~/state/pullRequests")>();
+  const { AsyncResult, Atom } = await import("effect/reactivity");
+  const activity = { reviewThreads: [], comments: [], commentsTruncated: false };
   return {
     ...actual,
     pullRequestEnvironment: {
       ...actual.pullRequestEnvironment,
       detail: () => "detail",
-      activity: () => "activity",
+      // Fix findings reads the activity on demand when its tab never loaded it.
+      activity: () => Atom.make(AsyncResult.success(activity)),
     },
     usePullRequestTurnRefresh: () => 0,
     useSharedPullRequestSummary: () => null,
   };
 });
-vi.mock("~/state/session", () => ({
+vi.mock("~/state/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/state/session")>()),
   readEnvironmentScope: () => true,
   useEnvironmentScope: () => true,
 }));
-vi.mock("~/state/vcs", () => ({ vcsEnvironment: { listRefs: () => null } }));
+vi.mock("~/state/vcs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("~/state/vcs")>();
+  return { ...actual, vcsEnvironment: { ...actual.vcsEnvironment, listRefs: () => null } };
+});
 vi.mock("~/state/query", () => ({
   useEnvironmentQuery: (query: string) => ({
     data: query === "detail" ? detail : null,
@@ -90,6 +120,9 @@ vi.mock("../ui/tooltip", () => ({
   Tooltip: Wrapper,
   TooltipTrigger: Trigger,
   TooltipPopup: () => null,
+  TooltipScrollDismissArea: Wrapper,
+  useTooltipHoldPositionOnExit: () => false,
+  useTooltipScrollTracker: () => null,
 }));
 vi.mock("../ui/menu", () => ({
   Menu: Wrapper,
@@ -245,7 +278,7 @@ beforeEach(() => {
     .mockResolvedValue({ draftId: newDraftId, threadId: ThreadId.make("new-thread") });
   prepareThread.mockReset().mockResolvedValue({
     _tag: "Success",
-    value: { branch: "feature", worktreePath: "/workspace/pr" },
+    value: { branch: "feature", worktreePath: "/workspace/pr", pullRequest: { url: detail.url } },
   });
 });
 afterEach(() => {
@@ -356,7 +389,12 @@ describe.each([
     if (action === "Add to agent") {
       expect(draft?.prompt).toContain("Fix this line");
       expect(draft?.reviewComments).toEqual(
-        expect.arrayContaining([expect.objectContaining({ id: "note-1", diff: "+broken()" })]),
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: `pull-request-selection:${detail.url}:note-1`,
+            diff: "+broken()",
+          }),
+        ]),
       );
     }
     if (target) {

@@ -9,6 +9,7 @@
 import {
   isSkippedElement,
   sanitizedHtmlFrom,
+  serializeCodeBlockToMarkdown,
   serializeRenderedMarkdownFragment,
   wrapInlineMarker,
 } from "../markdown-clipboard";
@@ -270,9 +271,33 @@ const DIALECTS: Record<Exclude<MessageFormat, "markdown">, Dialect> = {
   whatsapp: WHATSAPP,
 };
 
+function codeBlockLanguage(pre: Element): string | null {
+  const declared =
+    pre.closest("[data-language]")?.getAttribute("data-language") ??
+    /(?:^|\s)language-(\S+)/.exec(pre.querySelector("code")?.className ?? "")?.[1] ??
+    null;
+  return declared && declared !== "text" ? declared : null;
+}
+
+/**
+ * Selection copy writes code blocks without fences (a command copied with prose pastes
+ * straight into a terminal), but "Copy as Markdown" must keep them Markdown. A copy of the
+ * message gets each block's fenced source as the `data-markdown-copy` the serializer prefers.
+ */
+function serializeMarkdown(root: Node): string {
+  const copy = root.cloneNode(true) as Element;
+  for (const pre of copy.querySelectorAll("pre")) {
+    pre.setAttribute(
+      "data-markdown-copy",
+      serializeCodeBlockToMarkdown(pre.textContent ?? "", codeBlockLanguage(pre)),
+    );
+  }
+  return serializeRenderedMarkdownFragment(copy);
+}
+
 /** The message inside `root` (not `root` itself) in `format`. */
 export function formatRenderedMessage(root: Node, format: MessageFormat): string {
-  if (format === "markdown") return serializeRenderedMarkdownFragment(root);
+  if (format === "markdown") return serializeMarkdown(root);
   const walk: Walk = { dialect: DIALECTS[format], code: [] };
   return children(root, walk)
     .replace(/[ \t]+(?=\n)/g, "")

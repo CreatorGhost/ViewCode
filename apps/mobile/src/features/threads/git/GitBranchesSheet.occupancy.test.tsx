@@ -43,6 +43,8 @@ vi.mock("../../../state/use-thread-selection", () => ({
 }));
 vi.mock("../../../state/use-thread-detail", () => ({
   useSelectedThreadWorktreePath: () => checkout.worktreePath,
+  // ViewCode's thread state reads the worktree from the selected thread's detail.
+  useSelectedThreadDetail: () => ({ worktreePath: checkout.worktreePath }),
 }));
 vi.mock("../../../state/use-selected-thread-git-state", () => ({
   useSelectedThreadGitState: () => ({

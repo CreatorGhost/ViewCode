@@ -10,7 +10,10 @@ import {
   EventId,
   MessageId,
   ProjectId,
+  ProviderDriverKind,
   ProviderInstanceId,
+  ProviderSessionId,
+  ProviderThreadId,
   REVIEW_FIX_STARTED_ACTIVITY_KIND,
   ThreadId,
   TurnId,
@@ -37,6 +40,7 @@ const fixStarted = {
 
 const at = DateTime.makeUnsafe(now);
 const runId = RunId.make(fixTurnId);
+const providerThreadId = ProviderThreadId.make("fix-provider-thread");
 function makeThread(
   overrides: Partial<OrchestrationV2ThreadProjection> = {},
 ): OrchestrationV2ThreadProjection {
@@ -55,7 +59,7 @@ function makeThread(
       interactionMode: "default",
       branch: null,
       worktreePath: "/workspace/worktrees/review-fix",
-      activeProviderThreadId: null,
+      activeProviderThreadId: providerThreadId,
       lineage: {
         parentThreadId: null,
         relationshipToParent: null,
@@ -147,7 +151,29 @@ function makeThread(
     nodes: [],
     subagents: [],
     providerSessions: [],
-    providerThreads: [],
+    providerThreads: [
+      {
+        id: providerThreadId,
+        driver: ProviderDriverKind.make("codex"),
+        providerInstanceId: instanceId,
+        providerSessionId: ProviderSessionId.make("fix-provider-session"),
+        appThreadId: threadRef.threadId,
+        ownerNodeId: null,
+        nativeThreadRef: null,
+        nativeConversationHeadRef: null,
+        status: "idle",
+        firstRunOrdinal: 1,
+        lastRunOrdinal: 1,
+        handoffIds: [],
+        forkedFrom: null,
+        pendingBackgroundTasks: [],
+        contextUsage: null,
+        nativeMetadata: null,
+        goal: null,
+        createdAt: at,
+        updatedAt: at,
+      },
+    ],
     providerTurns: [],
     runtimeRequests: [],
     plans: [],
@@ -161,4 +187,17 @@ function makeThread(
 }
 const importTurnItemId = TurnItemId.make("fix-started");
 
-export { threadRef, threadKey, otherThreadKey, makeThread, fixStarted };
+/** The thread once the fix is rolled back: its run rolled back and the provider thread rewound. */
+function rolledBackThread(): OrchestrationV2ThreadProjection {
+  const projection = makeThread({ messages: [], checkpoints: [] });
+  return {
+    ...projection,
+    runs: projection.runs.map((run) => ({ ...run, status: "rolled_back" as const })),
+    providerThreads: projection.providerThreads.map((thread) => ({
+      ...thread,
+      lastRunOrdinal: null,
+    })),
+  };
+}
+
+export { threadRef, threadKey, otherThreadKey, makeThread, rolledBackThread, fixStarted };

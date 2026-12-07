@@ -2225,9 +2225,7 @@ it("renders lone in-progress tools on settled failed turns in WorkGroupSection",
     />,
   );
   await expect.element(screen.getByText("The provider stopped this turn.")).toBeVisible();
-  expect(screen.container.querySelector('[data-work-entry-id="cmd-before-error"]')).toBeNull();
-
-  await click(screen.button(/^Worked/));
+  // ViewCode keeps the latest finished turn open, so its steps show without opening the fold.
   await vi.waitFor(() => {
     const row = screen.container.querySelector('[data-work-entry-id="cmd-before-error"]');
     expect(row).not.toBeNull();

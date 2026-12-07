@@ -103,6 +103,7 @@ export function PullRequestMedia(props: {
         <ThreadMarkdownImageView
           uri={media.uri}
           sourceKey={props.url}
+          cacheKey={media.cacheKey}
           unavailable={media.unavailable}
           alt={name}
           onPressPreview={(source) =>

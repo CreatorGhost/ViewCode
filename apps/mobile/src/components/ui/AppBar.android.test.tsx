@@ -37,7 +37,8 @@ vi.mock("./useToolbarLayout", () => ({
 }));
 vi.mock("../../native/StackHeader", () => ({ NativeStackScreenOptions: () => null }));
 vi.mock("../../features/layout/useSidebarToggle", () => ({ useSidebarToggle: () => null }));
-vi.mock("../../features/settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance from the lib context so components stay below feature modules.
+vi.mock("../../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({ themeVariables: {} }),
 }));
 

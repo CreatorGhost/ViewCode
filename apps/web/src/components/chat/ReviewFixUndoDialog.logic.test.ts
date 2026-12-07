@@ -9,7 +9,13 @@ import { useComposerDraftStore } from "../../composerDraftStore";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { undoReviewFixes } from "./ReviewFixUndoDialog.logic";
-import { threadRef, threadKey, otherThreadKey, makeThread } from "./reviewFixUndo.test.fixtures";
+import {
+  threadRef,
+  threadKey,
+  otherThreadKey,
+  makeThread,
+  rolledBackThread,
+} from "./reviewFixUndo.test.fixtures";
 
 let requestId = CommandId.make("not-dispatched");
 function observeThread() {
@@ -22,13 +28,6 @@ function updateThread(
   projection: OrchestrationV2ThreadProjection,
 ) {
   appAtomRegistry.set(atom, { ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(projection) });
-}
-function rolledBack() {
-  const projection = makeThread({ messages: [], checkpoints: [] });
-  return {
-    ...projection,
-    runs: projection.runs.map((run) => ({ ...run, status: "rolled_back" as const })),
-  };
 }
 
 function deferred<T>() {
@@ -62,7 +61,7 @@ describe("review-fix undo rewind lock", () => {
     expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(true);
     updateThread(atom, makeThread({ messages: [] }));
     expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(true);
-    updateThread(atom, rolledBack());
+    updateThread(atom, rolledBackThread());
     await expect(result).resolves.toBe(true);
     expect([...useComposerDraftStore.getState().rewindingThreadKeys]).toEqual([otherThreadKey]);
   });
@@ -103,7 +102,7 @@ describe("review-fix undo rewind lock", () => {
     const response = deferred<typeof success>();
     const dispatched = deferred<void>();
     const result = undoReviewFixes(threadRef, () => {
-      updateThread(atom, rolledBack());
+      updateThread(atom, rolledBackThread());
       dispatched.resolve();
       return response.promise;
     });

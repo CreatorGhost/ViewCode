@@ -1,3 +1,5 @@
+// @effect-diagnostics nodeBuiltinImport:off - build config reading tsconfig.json.
+import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
 import { defineConfig, normalizePath } from "vite-plus";
@@ -59,6 +61,20 @@ const reactTests = [
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;
 const require = NodeModule.createRequire(import.meta.url);
+// ViewCode: upstream mobile files ViewCode's shell does not use stay out of tsconfig.json, and
+// their tests stay out of the run, so one exclude list keeps both in step.
+// tsconfig.json allows comments, so TypeScript's own parser reads it.
+const typescript = require("typescript") as {
+  parseConfigFileTextToJson: (
+    fileName: string,
+    text: string,
+  ) => { config: { exclude: ReadonlyArray<string> } };
+};
+const dormantUpstreamFiles = typescript.parseConfigFileTextToJson(
+  "tsconfig.json",
+  NodeFS.readFileSync(new URL("./tsconfig.json", import.meta.url), "utf8"),
+).config.exclude;
+
 const babel: {
   transformAsync: (
     code: string,
@@ -82,7 +98,7 @@ export default defineConfig({
         test: {
           name: "unit",
           include: ["**/*.test.{ts,tsx,mjs}"],
-          exclude: ["**/node_modules/**", ...reactTests],
+          exclude: ["**/node_modules/**", ...reactTests, ...dormantUpstreamFiles],
           setupFiles: [
             "../../packages/shared/src/testing/longTempDir.ts",
             "../../packages/shared/src/testing/providerEnv.ts",
@@ -133,6 +149,7 @@ export default defineConfig({
         test: {
           name: "react",
           include: reactTests,
+          exclude: [...dormantUpstreamFiles],
           // Native components mock React Native and render through react-dom in these tests.
           environment: "jsdom",
           setupFiles: [

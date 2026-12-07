@@ -25,7 +25,7 @@ import {
   ThreadMarkdownImageUnavailable,
 } from "../threads/ThreadMarkdownImage";
 import { ThreadMarkdownVideo } from "../threads/ThreadMarkdownVideo";
-import { markdownFileEmbedLabel, resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
+import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
 import {
   normalizeNativeMarkdownUrl,
   resolveMarkdownLinkPresentation,
@@ -33,7 +33,6 @@ import {
 import { AppText as Text } from "../../components/ui/AppText";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
-import { useMarkdownImageSource } from "../../native/useMarkdownImageSource";
 import { useAppearancePreferences } from "../../lib/appearancePreferencesContext";
 import {
   SelectableMarkdownText,
@@ -52,7 +51,7 @@ interface MarkdownPreviewStyles {
 }
 
 export function useMarkdownPreviewStyles(): MarkdownPreviewStyles {
-  const { appearance, fontFamilies, monoFontFamily } = useAppearancePreferences();
+  const { appearance, fontFamilies } = useAppearancePreferences();
   const nativeMarkdownTypography = resolveNativeMarkdownTypography(appearance.baseFontSize);
   const theme = useUniwindTheme();
   const body = theme["--color-md-body"];
@@ -167,6 +166,7 @@ export function FileMarkdownPreview(props: {
           sourceKey={media.uri}
           unavailable={false}
           alt={image.alt}
+          format={media.mimeType === "image/svg+xml" ? "svg" : undefined}
           actionsSource={preview?.source.actionsSource}
           onPressPreview={setExpandedFile}
         />
@@ -194,12 +194,6 @@ export function FileMarkdownPreview(props: {
     );
   };
   const styles = useMarkdownPreviewStyles();
-  const resolveImageSource = useMarkdownImageSource({
-    environmentId: props.environmentId,
-    threadId: props.threadId,
-    workspaceRoot: markdownDirectory,
-    captured: props.captured,
-  });
   const openMedia = (href: string, imageEmbed = false) => {
     const media = resolveMarkdownMediaPreview(href, {
       environmentId: props.environmentId,
@@ -228,9 +222,6 @@ export function FileMarkdownPreview(props: {
     if (media.kind === "video") setExpandedVideo(media.source);
     else setExpandedFile(media.source);
     return true;
-  };
-  const onImagePress = (href: string) => {
-    openMedia(href, true);
   };
   const onLinkPress = (href: string) => {
     if (!openMedia(href)) void tryOpenWebLink(href, "markdown-link");

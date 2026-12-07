@@ -101,7 +101,7 @@ function stepLabel(
   if (work.itemType === "reasoning") return m(msg("Thinking"));
   const status = work.toolLifecycleStatus;
   if (status === "failed" || status === "declined" || status === "stopped") return null;
-  const label = liveWorkEntryLabel(work, workspaceRoot, true, m, windowsHost)
+  const label = liveWorkEntryLabel(work, workspaceRoot, true, m, windowsHost, false)
     .replace(/\s+/g, " ")
     .trim();
   if (label === "") return null;

@@ -73,6 +73,9 @@ class FakeElement {
     return this.attributes[name] ?? null;
   }
 
+  setAttribute(name: string, value: string): void {
+    this.attributes[name] = value;
+  }
   hasAttribute(name: string): boolean {
     return Object.hasOwn(this.attributes, name);
   }

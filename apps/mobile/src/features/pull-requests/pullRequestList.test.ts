@@ -75,7 +75,8 @@ describe("mobile PR list pagination", () => {
       state: "open",
       query: "fix",
       filters: { draft: "hide" },
-      limit: 30,
+      // ViewCode continues with its smaller phone page, whatever the first request asked for.
+      limit: PR_LIST_PAGE_SIZE,
       cursors: { "github.com org/repo": "opaque-boundary" },
     });
     const next = appendPullRequestListPage(first, page([entry(2), entry(1)]), {

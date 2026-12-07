@@ -21,6 +21,10 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => hooks.result,
   useAtomRefresh: () => hooks.refresh,
 }));
+vi.mock("gt-react-native", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react-native")>();
+  return { ...gt, useMessages: () => gt.mFallback };
+});
 import { useEnvironmentQuery } from "./query";
 
 const atom = Atom.make(AsyncResult.initial<string, Error>());

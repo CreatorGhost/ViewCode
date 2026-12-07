@@ -172,6 +172,14 @@ export function pullRequestLabelColor(color: string | null) {
   return hex && /^[\da-f]{6}$/i.test(hex) ? `#${hex}` : null;
 }
 
+/**
+ * ViewCode: where a project's own reader sits in the viewer map, the account its repository is
+ * read as when several are signed in to the host and only that one can see it (a work account).
+ */
+export function projectViewerKey(environmentId: string | undefined, projectId: string): string {
+  return environmentId ? `${environmentId} project:${projectId}` : `project:${projectId}`;
+}
+
 export function filterPullRequestList<
   Entry extends PullRequestListEntry & { environmentId?: string },
 >(
@@ -192,7 +200,12 @@ export function filterPullRequestList<
     if (controls.projectEnvironmentId && entry.environmentId !== controls.projectEnvironmentId)
       return false;
     const viewerKey = entry.environmentId ? `${entry.environmentId} ${entry.host}` : entry.host;
-    const viewer = viewers[viewerKey];
+    // ViewCode: "me" is the account the row's repository was read as, then the project's
+    // account, and only then the host's active account.
+    const viewer =
+      entry.viewerLogin ??
+      viewers[projectViewerKey(entry.environmentId, entry.projectId)] ??
+      viewers[viewerKey];
     if (controls.involvement === "reviewing" && !entry.viewerReviewRequested) return false;
     if (
       controls.involvement === "authored" &&
@@ -295,6 +308,7 @@ export function pullRequestListRowsAreEqual(
       previous.checksState === next.checksState &&
       previous.reviewDecision === next.reviewDecision &&
       previous.viewerReviewRequested === next.viewerReviewRequested &&
+      previous.viewerLogin === next.viewerLogin &&
       previous.author?.login === next.author?.login &&
       previous.author?.avatarUrl === next.author?.avatarUrl &&
       previous.stack?.position === next.stack?.position &&

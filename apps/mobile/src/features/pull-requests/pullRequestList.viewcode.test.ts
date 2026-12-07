@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EnvironmentId, type PullRequestListEntry } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  type PullRequestListEntry,
+  type PullRequestListResult,
+} from "@t3tools/contracts";
 
-import { groupPullRequestListByProject } from "./pullRequestList";
+import {
+  DEFAULT_PR_LIST_CONTROLS,
+  filterPullRequestList,
+  groupPullRequestListByProject,
+  mergeEnvironmentPullRequestPages,
+  pullRequestListHead,
+  pullRequestListRowsAreEqual,
+} from "./pullRequestList";
 
 // Guards ViewCode's per-project folding and fork-upstream grouping of the phone's PR list.
 function entry(number: number, patch: Partial<PullRequestListEntry> = {}): PullRequestListEntry {
@@ -91,5 +102,66 @@ describe("groupPullRequestListByProject", () => {
       "#2",
       "#1",
     ]);
+  });
+});
+
+// Guards dc779d7450 and 85c82be5ab: "By you" and author:me judge a row by the account its
+// repository was read as (a work account that alone can see it), not gh's active account.
+describe("the account a pull request list reads as", () => {
+  const cups = EnvironmentId.make("cups");
+  const authored = (login: string, patch: Partial<PullRequestListEntry> = {}) =>
+    entry(5, { state: "open", author: { login, name: null, avatarUrl: null }, ...patch });
+  const page = (
+    entries: readonly PullRequestListEntry[],
+    patch: Partial<PullRequestListResult> = {},
+  ): PullRequestListResult => ({
+    entries,
+    nextCursors: {},
+    truncated: false,
+    viewers: { "github.com": "octocat" },
+    providers: [],
+    errors: [],
+    ...patch,
+  });
+
+  it("counts a project's pull requests as yours when its own account opened them", () => {
+    const work = authored("work-user", { projectId: "work" as PullRequestListEntry["projectId"] });
+    const merged = mergeEnvironmentPullRequestPages([
+      {
+        environmentId: cups,
+        pages: pullRequestListHead(null, {
+          ...page([work, authored("someone", { number: 1 })]),
+          viewers: { "github.com": "personal-user" },
+          accounts: { ["work" as PullRequestListEntry["projectId"]]: "work-user" },
+        }),
+      },
+    ]);
+    const rows = filterPullRequestList(
+      merged.entries,
+      { ...DEFAULT_PR_LIST_CONTROLS, involvement: "authored" },
+      merged.viewers,
+      "",
+      merged.localSearchHosts,
+    );
+    expect(rows.map((row) => row.number)).toEqual([5]);
+  });
+
+  it("keeps a row's own viewer when the host's active account is personal", () => {
+    const work = authored("work-user", { viewerLogin: "work-user" });
+    const viewers = { "github.com": "personal-user" };
+    for (const controls of [
+      { ...DEFAULT_PR_LIST_CONTROLS, involvement: "authored" as const },
+      { ...DEFAULT_PR_LIST_CONTROLS, filters: { author: "me" } },
+    ]) {
+      expect(
+        filterPullRequestList([work], controls, viewers, "", new Set()).map((row) => row.number),
+      ).toEqual([5]);
+    }
+    expect(
+      pullRequestListRowsAreEqual(
+        { ...work, environmentId: cups },
+        { ...work, environmentId: cups, viewerLogin: "personal-user" },
+      ),
+    ).toBe(false);
   });
 });

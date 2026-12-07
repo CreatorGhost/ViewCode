@@ -74,7 +74,8 @@ vi.mock("../../components/ui/AppText", () => ({
 vi.mock("../../components/ui/FrostedCutout", () => ({ FrostedCutout: () => null }));
 vi.mock("../../components/ui/AppSymbol", () => ({ SymbolView: () => null }));
 vi.mock("../../lib/useUniwindTheme", () => ({ useUniwindTheme: () => ({}) }));
-vi.mock("../settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance from the lib context so components stay below feature modules.
+vi.mock("../../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({ themeAppearance: "dark" }),
 }));
 vi.mock("../settings/components/SettingsScreen", () => ({

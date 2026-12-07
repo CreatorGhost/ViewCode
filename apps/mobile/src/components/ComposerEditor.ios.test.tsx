@@ -135,7 +135,8 @@ vi.mock("../lib/useUniwindTheme", () => ({
 }));
 vi.mock("../lib/nativeComposerTheme", () => ({ createNativeComposerTheme: () => ({}) }));
 vi.mock("../lib/contextChipIconSource", () => ({ contextChipIconUri: () => "" }));
-vi.mock("../features/settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance from the lib context so components stay below feature modules.
+vi.mock("../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({ fontFamilies: { regular: "System" } }),
 }));
 vi.mock("../features/settings/appearance/useScaledTextRole", () => ({

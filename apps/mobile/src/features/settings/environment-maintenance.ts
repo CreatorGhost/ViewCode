@@ -1,5 +1,6 @@
 import {
-  AuthOrchestrationOperateScope,
+  AuthEnvironmentMaintainScope,
+  sessionGrantsScope,
   type AuthSessionState,
   type ExecutionEnvironmentCapabilities,
   type ServerProvider,
@@ -20,7 +21,7 @@ export function canMaintainEnvironment(session: AuthSessionState | null, connect
   return (
     connected &&
     session?.authenticated === true &&
-    session.scopes?.includes(AuthOrchestrationOperateScope) === true
+    sessionGrantsScope(session, AuthEnvironmentMaintainScope)
   );
 }
 
@@ -63,7 +64,6 @@ async function fetchReleases(url: string, accept: string, signal: AbortSignal) {
   return response;
 }
 
-/** Preserve the host's release channel and never offer a downgrade. */
 export async function findEnvironmentUpdate(currentVersion: string, signal: AbortSignal) {
   const channel = cliReleaseChannelOf(currentVersion);
   // Public release pages avoid the anonymous API quota shared by devices on the same network.

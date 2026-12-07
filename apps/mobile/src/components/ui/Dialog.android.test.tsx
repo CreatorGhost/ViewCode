@@ -32,10 +32,11 @@ vi.mock("@expo/ui/jetpack-compose", () => {
 vi.mock("./NativeThemeHost.android", () => ({
   NativeThemeHost: (props: { readonly children?: ReactNode }) => <div>{props.children}</div>,
 }));
-vi.mock("../../features/settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance from the lib context so components stay below feature modules.
+vi.mock("../../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({ themeVariables: {} }),
 }));
-vi.mock("../../features/settings/appearance/useScaledTextRole", () => ({
+vi.mock("../../lib/useScaledTextRole", () => ({
   useScaledTextRole: () => ({}),
 }));
 vi.mock("../../lib/mobileTheme", () => ({ themeColorWithContrast: () => "#ffffff" }));

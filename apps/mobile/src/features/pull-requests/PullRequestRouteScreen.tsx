@@ -55,7 +55,6 @@ import {
 import { usePullRequestDiffHighlightFiles } from "./usePullRequestDiffHighlightFiles";
 import { isTestChangedFile } from "@t3tools/shared/changedFileKind";
 import {
-  useFocusEffect,
   useNavigation,
   useRoute,
   type StaticScreenProps,
@@ -89,8 +88,7 @@ import { AppText as Text } from "../../components/ui/AppText";
 import { AppBar, type AppBarMenu } from "../../components/ui/AppBar";
 import { useContentTopInset } from "../../components/ui/useBarInset";
 import { useAndroidControlSizing } from "../../components/ui/useAndroidControlSizing";
-import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
-import { useAndroidWorkspaceBack } from "../layout/workspace/useAndroidWorkspaceNavigation";
+import { useDetailBack } from "../../native/useDetailBack";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { SymbolView } from "../../components/ui/AppSymbol";
@@ -428,8 +426,8 @@ function usePullRequestToolbarHeight(bottomInset: number) {
 }
 
 export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestParams>) {
-  const returnToList = useAndroidWorkspaceBack();
-  const { layout } = useAdaptiveWorkspaceLayout();
+  // ViewCode: PRs open from Settings, so Back keeps PR history and a cold link lands on the list.
+  const returnToList = useDetailBack("PullRequests");
   const navigation = useNavigation();
   const gt = useGT();
   const messages = useMessages();
@@ -574,8 +572,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const detailAtom = composerPullRequests.detail(requestTarget(params));
   const result = useEnvironmentQuery(detailAtom);
   const pullRefresh = usePullToRefresh(detailAtom);
-  const { refresh: refreshDetail } = result;
-  useFocusEffect(refreshDetail);
+  // ViewCode: no refresh on focus. The detail atom revalidates stale reads and mutations
+  // invalidate it, so returning to this screen must not restart a load already in flight.
   const pr = usePullRequestLiveChecks(params, result.data);
   const summary = params.initialSummary;
   const identity = pr ?? summary;
@@ -834,7 +832,8 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
           subtitle={
             connected ? params.repository : gt`${{ repository: params.repository }} · Offline`
           }
-          onBack={layout.usesSplitView ? undefined : returnToList}
+          // ViewCode: the split-view sidebar lists chats, not pull requests, so the pane keeps Back.
+          onBack={returnToList}
           menus={verticalControls ? undefined : [pullRequestMenu]}
         />
         <ScreenContent onLayout={(event) => setViewportHeight(event.nativeEvent.layout.height)}>
@@ -1081,8 +1080,6 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
       ...(pickedPath ? [pickedPath] : []),
     ],
   );
-  const { refresh: refreshDetail } = detail;
-  useFocusEffect(refreshDetail);
   const { loadMore } = result;
   const parsed = filter.parsed;
   const [commitViewedPaths, setCommitViewedPaths] = useState<ReadonlySet<string>>(() => new Set());

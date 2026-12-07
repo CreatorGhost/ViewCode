@@ -24,8 +24,7 @@ import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { scopedPullRequestListKey, type EnvironmentPullRequestListEntry } from "./pullRequestList";
 import { copyPullRequestLink, sharePullRequestLink } from "./pullRequestLink";
 import { pullRequestTarget } from "./usePullRequestDiff";
-import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
-import { useOpenWorkspaceDetail } from "../layout/useOpenWorkspaceDetail";
+import { StackActions, useNavigation } from "@react-navigation/native";
 import { m as resolveMessage } from "../../i18n/messages";
 
 // Keyed by the ids' text: the caller rebuilds the id array on every environment update, and a new
@@ -47,8 +46,8 @@ export function usePullRequestListActions(
   const registry = use(RegistryContext);
   const gt = useGT();
   const m = useMessages();
-  const selectDetail = useSelectWorkspaceDetail();
-  const openDetail = useOpenWorkspaceDetail();
+  // ViewCode's stack has no workspace detail router: the PR list is a route, details push over it.
+  const navigation = useNavigation();
   const writableEnvironments = useAtomValue(
     writableEnvironmentsAtom(JSON.stringify(environmentIds)),
   );
@@ -98,10 +97,7 @@ export function usePullRequestListActions(
               },
             )}.`,
           );
-        openDetail(
-          { name: "PullRequest", params: params(entry) },
-          { name: "PullRequestReviewers", params: params(entry) },
-        );
+        navigation.navigate("PullRequestReviewers", params(entry));
         return;
       }
       if (
@@ -151,7 +147,7 @@ export function usePullRequestListActions(
   };
   const select = (entry: EnvironmentPullRequestListEntry, action: string) => {
     if (action === "open") {
-      selectDetail({ name: "PullRequest", params: params(entry) });
+      navigation.dispatch(StackActions.push("PullRequest", params(entry)));
       return;
     }
     if (action === "request-review") {
