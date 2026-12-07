@@ -114,7 +114,7 @@ describe("subscription widget snapshots", () => {
     );
     expect(snapshot.providers.map((entry) => [entry.name, entry.detail])).toEqual([
       ["Claude", ""],
-      // Upstream shows the Cursor driver as Grok Build since #46363.
+      // Upstream shows the Cursor driver as Grok Build.
       ["Grok Build", ""],
       ["Command Code", "No data yet"],
     ]);

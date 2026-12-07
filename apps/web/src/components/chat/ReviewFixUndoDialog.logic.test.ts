@@ -15,7 +15,7 @@ import {
   otherThreadKey,
   makeThread,
   rolledBackThread,
-} from "./reviewFixUndo.test.fixtures";
+} from "./reviewFixUndo.test-fixtures";
 
 let requestId = CommandId.make("not-dispatched");
 function observeThread() {

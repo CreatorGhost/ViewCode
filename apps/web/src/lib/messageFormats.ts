@@ -1,10 +1,7 @@
 /**
- * Converts a drafted message, as rendered in a reply, into the text a destination
- * expects: Slack mrkdwn, WhatsApp's markers, Markdown, or plain text.
- *
- * It walks the rendered DOM rather than re-parsing the Markdown source: the DOM is
- * exactly what the user sees (file chips, highlighted code, escaped literal `*`), so
- * nothing is re-interpreted. Markdown reuses markdown-clipboard's serializer as is.
+ * Converts a drafted message into Slack mrkdwn, WhatsApp markers, Markdown, or plain text by
+ * walking the rendered DOM, not the Markdown source, so file chips, code and escaped `*` come
+ * out as the user sees them.
  */
 import {
   isSkippedElement,

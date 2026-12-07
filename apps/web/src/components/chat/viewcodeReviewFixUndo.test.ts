@@ -1,6 +1,6 @@
 import { EventId, RunId, TurnItemId, ThreadId } from "@t3tools/contracts";
 import { expect, it } from "vite-plus/test";
-import { makeThread, fixStarted, threadRef } from "./reviewFixUndo.test.fixtures";
+import { makeThread, fixStarted, threadRef } from "./reviewFixUndo.test-fixtures";
 import {
   viewCodeReviewFixUndo,
   viewCodeReviewFixUndoUnavailableReason,

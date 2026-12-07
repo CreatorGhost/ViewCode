@@ -1,10 +1,11 @@
-import { act, type ReactNode } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
 import { Atom, AsyncResult } from "effect/reactivity";
 import * as Option from "effect/Option";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "@t3tools/client-runtime/state/threads";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { makeThread, rolledBackThread, threadRef, threadKey } from "./reviewFixUndo.test.fixtures";
+import { expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
+import "~/index.css";
+import { act, render } from "../../../test/render";
+import { makeThread, rolledBackThread, threadRef, threadKey } from "./reviewFixUndo.test-fixtures";
 
 const controls = vi.hoisted(() => ({
   canOperate: true,
@@ -54,15 +55,6 @@ vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => controls.
 vi.mock("../ui/toast", () => ({
   toastManager: { add: (value: unknown) => controls.toast(value) },
 }));
-vi.mock("../ui/alert-dialog", () => ({
-  AlertDialog: ({ children }: { children: ReactNode }) => <div role="dialog">{children}</div>,
-  AlertDialogPopup: "div",
-  AlertDialogHeader: "div",
-  AlertDialogTitle: "h2",
-  AlertDialogDescription: "p",
-  AlertDialogFooter: "footer",
-  AlertDialogClose: "button",
-}));
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { environmentThreadDetails } from "../../state/threads";
 import { useComposerDraftStore } from "../../composerDraftStore";
@@ -72,7 +64,6 @@ import {
   ViewCodeReviewFixUndoButton,
 } from "./ViewCodeReviewFixUndoHost";
 
-let renderer: ReactTestRenderer;
 let state: ReturnType<typeof stateAtom>;
 function stateAtom() {
   return Atom.make({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(makeThread()) });
@@ -85,18 +76,19 @@ function content() {
     </ViewCodeReviewFixUndoHost>
   );
 }
-function button(label: string) {
-  return renderer.root.findAllByType("button").find((node) => node.children.includes(label))!;
-}
+const button = (name: string) => page.getByRole("button", { name, exact: true });
+const dialogs = () => page.getByRole("alertdialog").elements();
 function rollback() {
   appAtomRegistry.set(state, {
     ...EMPTY_ENVIRONMENT_THREAD_STATE,
     data: Option.some(rolledBackThread()),
   });
 }
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("window", new EventTarget());
+const openFromPalette = () =>
+  act(() => window.dispatchEvent(new Event(REVIEW_FIX_UNDO_OPEN_EVENT)));
+// The mocked modules and stores are shared by the whole file; each test resets them and the
+// returned handle restores the spy and the send lock when the test ends.
+function setup(): Disposable {
   controls.canOperate = true;
   controls.capable = true;
   controls.focused = true;
@@ -105,17 +97,18 @@ beforeEach(() => {
   controls.command.mockReset();
   controls.toast.mockReset();
   state = stateAtom();
-  vi.spyOn(environmentThreadDetails, "stateAtom").mockReturnValue(state);
+  const spy = vi.spyOn(environmentThreadDetails, "stateAtom").mockReturnValue(state);
   useComposerDraftStore.setState({ rewindingThreadKeys: new Set() });
-});
-afterEach(() => {
-  act(() => renderer?.unmount());
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
-  useComposerDraftStore.setState({ rewindingThreadKeys: new Set() });
-});
+  return {
+    [Symbol.dispose]() {
+      spy.mockRestore();
+      useComposerDraftStore.setState({ rewindingThreadKeys: new Set() });
+    },
+  };
+}
 
 it("confirms the native fix rollback and keeps sending locked until its projection arrives", async () => {
+  using _setup = setup();
   let accepted = () => {};
   const dispatched = new Promise<void>((resolve) => {
     accepted = resolve;
@@ -124,89 +117,77 @@ it("confirms the native fix rollback and keeps sending locked until its projecti
     accepted();
     return AsyncResult.success({ turnCount: 0, undoneTurns: 1 });
   });
-  act(() => {
-    renderer = create(content());
-  });
-  expect(
-    renderer.root
-      .findAllByType("button")
-      .filter((node) => node.children.includes("Undo review fixes")),
-  ).toHaveLength(1);
-  act(() => button("Undo review fixes").props.onClick());
-  expect(renderer.root.findByProps({ role: "dialog" })).toBeDefined();
-  await act(async () => {
-    button("Undo fixes").props.onClick();
-    await dispatched;
-  });
+  await using _screen = await render(content());
+  expect(button("Undo review fixes").elements()).toHaveLength(1);
+  await button("Undo review fixes").click();
+  await expect.element(page.getByRole("alertdialog")).toBeVisible();
+  await button("Undo fixes").click();
+  await act(() => dispatched);
   expect(controls.command.mock.calls[0]?.[0]).toMatchObject({
     environmentId: threadRef.environmentId,
     input: { threadId: threadRef.threadId, commandId: expect.any(String) },
   });
   expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(true);
-  expect(button("Undoing...").props.disabled).toBe(true);
-  await act(async () => {
-    rollback();
-  });
-  expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
+  await expect.element(button("Undoing...")).toBeDisabled();
+  await act(() => rollback());
+  await expect.poll(dialogs).toHaveLength(0);
   expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(false);
 });
 
 it("keeps a failed rollback visible and releases the send lock", async () => {
+  using _setup = setup();
   controls.command.mockRejectedValue(new Error("Checkpoint unavailable"));
-  act(() => {
-    renderer = create(content());
-  });
-  act(() => button("Undo review fixes").props.onClick());
-  await act(async () => {
-    button("Undo fixes").props.onClick();
-  });
-  expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
-  expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(false);
-  expect(controls.toast).toHaveBeenCalledWith(
-    expect.objectContaining({
-      title: "Could not undo the review fixes",
-      description: "Checkpoint unavailable",
-    }),
+  await using _screen = await render(content());
+  await button("Undo review fixes").click();
+  await button("Undo fixes").click();
+  await vi.waitFor(() =>
+    expect(controls.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        title: "Could not undo the review fixes",
+        description: "Checkpoint unavailable",
+      }),
+    ),
   );
+  expect(dialogs()).toHaveLength(1);
+  expect(useComposerDraftStore.getState().rewindingThreadKeys.has(threadKey)).toBe(false);
 });
 
-it("routes the existing window action only to the focused permitted pane", () => {
+it("routes the existing window action only to the focused permitted pane", async () => {
+  using _setup = setup();
   controls.focused = false;
-  act(() => {
-    renderer = create(content());
-  });
-  act(() => window.dispatchEvent(new Event(REVIEW_FIX_UNDO_OPEN_EVENT)));
-  expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
+  await using screen = await render(content());
+  await openFromPalette();
+  expect(dialogs()).toHaveLength(0);
   controls.focused = true;
-  act(() => renderer.update(content()));
-  act(() => window.dispatchEvent(new Event(REVIEW_FIX_UNDO_OPEN_EVENT)));
-  expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(1);
+  await screen.rerender(content());
+  await openFromPalette();
+  await expect.poll(dialogs).toHaveLength(1);
 });
 
-it.each(["permission", "capability"])("hides undo when the server lacks %s", (reason) => {
+it.each(["permission", "capability"])("hides undo when the server lacks %s", async (reason) => {
+  using _setup = setup();
   if (reason === "permission") controls.canOperate = false;
   else controls.capable = false;
-  act(() => {
-    renderer = create(content());
-  });
-  expect(renderer.root.findAllByType("button")).toHaveLength(0);
-  act(() => window.dispatchEvent(new Event(REVIEW_FIX_UNDO_OPEN_EVENT)));
-  expect(renderer.root.findAllByProps({ role: "dialog" })).toHaveLength(0);
+  await using screen = await render(content());
+  expect(screen.getByRole("button").elements()).toHaveLength(0);
+  await openFromPalette();
+  expect(dialogs()).toHaveLength(0);
   expect(controls.command).not.toHaveBeenCalled();
 });
 
 it.each(["root", "shared"])(
   "explains %s checkout admission without submitting an unsafe undo",
-  (mode) => {
+  async (mode) => {
+    using _setup = setup();
     controls.rootCheckout = mode === "root";
     controls.sharedCheckout = mode === "shared";
-    act(() => {
-      renderer = create(content());
-    });
-    act(() => button("Undo review fixes").props.onClick());
-    expect(button("Undo fixes").props.disabled).toBe(true);
-    expect(renderer.root.findByType("p").children.join("")).toContain("exclusive worktree");
-    act(() => button("Undo fixes").props.onClick());
+    await using _screen = await render(content());
+    await button("Undo review fixes").click();
+    await expect.element(button("Undo fixes")).toBeDisabled();
+    await expect
+      .element(page.getByRole("alertdialog").getByText(/exclusive worktree/))
+      .toBeVisible();
+    await act(() => (button("Undo fixes").element() as HTMLButtonElement).click());
     expect(controls.command).not.toHaveBeenCalled();
     expect(useComposerDraftStore.getState().rewindingThreadKeys.size).toBe(0);
   },

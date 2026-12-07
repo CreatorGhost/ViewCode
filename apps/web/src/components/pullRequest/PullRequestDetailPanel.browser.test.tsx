@@ -12,42 +12,18 @@ import {
   DEFAULT_UNIFIED_SETTINGS,
   type UnifiedSettings,
 } from "@t3tools/contracts/settings";
-import { act, type ReactNode, type ReactElement, type ComponentProps } from "react";
-import { create, type ReactTestRenderer } from "react-test-renderer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import type { ComponentProps, ReactNode } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
+import { page } from "vite-plus/test/browser";
 import { DraftId, useComposerDraftStore } from "~/composerDraftStore";
+import { render } from "../../../test/render";
 
-const { newThread, prepareThread, refresh, Wrapper, Trigger } = vi.hoisted(() => ({
+const { newThread, prepareThread, refresh, Wrapper } = vi.hoisted(() => ({
   newThread: vi.fn(),
   prepareThread: vi.fn(),
   refresh: vi.fn(),
   Wrapper: ({ children }: { children?: ReactNode }) => children,
-  Trigger: ({ children, render }: { children?: ReactNode; render?: ReactElement }) => (
-    <>
-      {render}
-      {children}
-    </>
-  ),
 }));
-vi.mock("gt-react", async (importOriginal) => {
-  const gt = await importOriginal<typeof import("gt-react")>();
-  // `gt` as English source text: the same message `msg` builds, resolved without a provider.
-  const createMessage = gt.msg as (...args: unknown[]) => unknown;
-  const english = (message: unknown) => gt.mFallback(message as Parameters<typeof gt.mFallback>[0]);
-  const translate = (...args: unknown[]) => {
-    const message = createMessage(...args);
-    return typeof message === "function"
-      ? (...rest: unknown[]) => english((message as (...a: unknown[]) => unknown)(...rest))
-      : english(message);
-  };
-  return {
-    ...gt,
-    T: Wrapper,
-    Var: Wrapper,
-    useMessages: () => gt.mFallback,
-    useGT: () => translate,
-  };
-});
 vi.mock("@effect/atom-react", () => ({ useAtomValue: () => [] }));
 vi.mock("~/state/server", async (importOriginal) => ({
   ...(await importOriginal<typeof import("~/state/server")>()),
@@ -115,34 +91,6 @@ vi.mock("~/state/usePullRequestStack", () => ({
   }),
 }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: vi.fn(), update: vi.fn() } }));
-vi.mock("../ui/tooltip", () => ({
-  TooltipProvider: Wrapper,
-  Tooltip: Wrapper,
-  TooltipTrigger: Trigger,
-  TooltipPopup: () => null,
-  TooltipScrollDismissArea: Wrapper,
-  useTooltipHoldPositionOnExit: () => false,
-  useTooltipScrollTracker: () => null,
-}));
-vi.mock("../ui/menu", () => ({
-  Menu: Wrapper,
-  MenuPopup: Wrapper,
-  MenuTrigger: Trigger,
-  MenuItem: "button",
-  MenuRadioGroup: Wrapper,
-  MenuRadioItem: "button",
-  MenuSeparator: () => null,
-  MenuShortcut: () => null,
-}));
-vi.mock("../ui/alert-dialog", () => ({
-  AlertDialog: () => null,
-  AlertDialogPopup: Wrapper,
-  AlertDialogHeader: Wrapper,
-  AlertDialogTitle: Wrapper,
-  AlertDialogDescription: Wrapper,
-  AlertDialogFooter: Wrapper,
-  AlertDialogClose: Wrapper,
-}));
 vi.mock("./PullRequestMarkdown", () => ({
   PullRequestMarkdownContext: Wrapper,
   PullRequestMarkdown: () => null,
@@ -267,11 +215,10 @@ const threadRef: ScopedThreadRef = {
 };
 const draftId = DraftId.make("draft-1");
 const newDraftId = DraftId.make("new-draft");
-let renderer: ReactTestRenderer;
 
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+// The mocked modules and stores are shared by the whole file, so every test starts by
+// resetting them.
+function setup() {
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
   newThread
     .mockReset()
@@ -280,28 +227,16 @@ beforeEach(() => {
     _tag: "Success",
     value: { branch: "feature", worktreePath: "/workspace/pr", pullRequest: { url: detail.url } },
   });
-});
-afterEach(() => {
-  act(() => renderer?.unmount());
-  vi.unstubAllGlobals();
-});
+}
 
 async function click(label: string) {
-  const button = renderer.root
-    .findAllByType("button")
-    .find(
-      (node) =>
-        node.props["aria-label"] === label ||
-        node.findAll((child) => child.children.includes(label)).length > 0,
-    );
-  expect(button, label).toBeDefined();
-  await act(async () =>
-    button!.props.onClick({
-      nativeEvent: new Event("click"),
-      preventDefault() {},
-      stopPropagation() {},
-    }),
-  );
+  if (["Ask a question", "Explain this PR"].includes(label) || label.startsWith("Fix findings")) {
+    await page.getByRole("button", { name: "More pull request actions" }).click();
+    // Menu items carry a description under their label.
+    await page.getByRole("menuitem", { name: new RegExp(`^${label}`) }).click();
+    return;
+  }
+  await page.getByRole("button", { name: label, exact: true }).click();
 }
 
 const actions = [
@@ -347,8 +282,8 @@ describe.each([
 ] as const)("%s", (_name, thread, target) => {
   const context = thread ? pullRequestPanelContext(thread, surface) : "page";
 
-  function render() {
-    renderer = create(
+  function renderPanel() {
+    return render(
       <PullRequestDetailPanel
         environmentId={threadRef.environmentId}
         reference={detail}
@@ -368,24 +303,31 @@ describe.each([
   }
 
   it(`${thread === stackThread ? "hides" : "offers"} the checkout`, async () => {
-    await act(async () => render());
-    const checkout = renderer.root
-      .findAllByType("button")
-      .filter((node) => node.props["aria-label"] === "Check out");
-    expect(checkout).toHaveLength(thread === stackThread ? 0 : 1);
+    setup();
+    await using _screen = await renderPanel();
+    await expect.element(page.getByText("Test pull request").first()).toBeVisible();
+    expect(page.getByRole("button", { name: "Check out" }).elements()).toHaveLength(
+      thread === stackThread ? 0 : 1,
+    );
   });
 
   it.each(actions)("%s writes to the correct composer", async (action) => {
+    setup();
     if (target) useComposerDraftStore.getState().setPrompt(target, "Keep my draft");
-    await act(async () => render());
+    await using _screen = await renderPanel();
     if (action === "Add to agent") await click("Code");
     await click(target ? action : action.replace("in this thread", "in a thread"));
-    const draft = useComposerDraftStore.getState().getComposerDraft(target ?? newDraftId);
-    if (action === "Resolve conflicts") expect(draft?.prompt).toContain("resolve every conflict");
-    else if (action === "Fix check") expect(draft?.prompt).toContain("Fix the failing check");
-    else if (action.startsWith("Fix findings"))
-      expect(draft?.prompt).toContain("Fix the actionable findings");
-    else expect(draft?.reviewComments?.length).toBeGreaterThan(0);
+    const composerDraft = () =>
+      useComposerDraftStore.getState().getComposerDraft(target ?? newDraftId);
+    await vi.waitFor(() => {
+      const draft = composerDraft();
+      if (action === "Resolve conflicts") expect(draft?.prompt).toContain("resolve every conflict");
+      else if (action === "Fix check") expect(draft?.prompt).toContain("Fix the failing check");
+      else if (action.startsWith("Fix findings"))
+        expect(draft?.prompt).toContain("Fix the actionable findings");
+      else expect(draft?.reviewComments?.length).toBeGreaterThan(0);
+    });
+    const draft = composerDraft();
     if (action === "Add to agent") {
       expect(draft?.prompt).toContain("Fix this line");
       expect(draft?.reviewComments).toEqual(
