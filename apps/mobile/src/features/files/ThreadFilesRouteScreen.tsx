@@ -16,7 +16,7 @@ import { mediaFileReference } from "@t3tools/client-runtime/media-reference";
 import { MaterialScreenContent } from "../../components/MaterialScreenContent";
 import { AudioFilePreview } from "../../components/AudioFilePreview";
 import { EmptyState } from "../../components/EmptyState";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/FilePreviewModal";
+import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { resolveFileSelectionNavigationAction } from "../../lib/adaptive-navigation";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
@@ -552,7 +552,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
           <EnvironmentConnectionNotice
             environmentLabel={environment.presentation?.entry.target.label ?? "Environment"}
             connection={connection}
-            resourceName="files"
+            resource="preview"
             onRetry={retryConnection}
           />
         ) : (

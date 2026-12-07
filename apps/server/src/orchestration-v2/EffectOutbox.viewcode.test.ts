@@ -44,9 +44,7 @@ it.layer(layer)("EffectOutbox spoken summary lane", (it) => {
         summary("d"),
       ]);
       const claim = (workerId: string) =>
-        outbox
-          .claimNext({ workerId, leaseDurationMs: 30_000 })
-          .pipe(Effect.map(Option.map((effect) => effect.id)));
+        outbox.claimNext({ workerId }).pipe(Effect.map(Option.map((effect) => effect.id)));
 
       assert.deepEqual(yield* claim("summary-worker"), Option.some(summary("a").id));
       assert.deepEqual(

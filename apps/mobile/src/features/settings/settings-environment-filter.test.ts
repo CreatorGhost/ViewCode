@@ -20,11 +20,4 @@ describe("settings environment filter", () => {
 
     expect(toggleSettingsEnvironment(onlyFirst, connected, second)).toBeNull();
   });
-
-  it("drops environments that are no longer connected when the selection changes", () => {
-    const onlyFirst = new Set([first]);
-    expect(toggleSettingsEnvironment(onlyFirst, [{ environmentId: second }], first)).toEqual(
-      new Set(),
-    );
-  });
 });

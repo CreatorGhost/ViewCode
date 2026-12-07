@@ -4,6 +4,7 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
@@ -98,6 +99,7 @@ const SendResult = Schema.Struct({
   note: Schema.optional(Schema.String),
 });
 
+// Every agent tool acts as its calling thread, so a client outside a thread is not offered it.
 const ListAgentsTool = Tool.make("viewcode_list_agents", {
   description:
     "List the ViewCode agents in your agent tree (your root agent and all of its descendants), with their model, reasoning effort and status, including outOfUsage when an agent's provider is out of usage and when it resets. Use the ids with viewcode_send_message, viewcode_read_transcript and viewcode_configure_agent.",
@@ -109,7 +111,8 @@ const ListAgentsTool = Tool.make("viewcode_list_agents", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ListModelsTool = Tool.make("viewcode_list_models", {
   description:
@@ -158,7 +161,8 @@ const ListModelsTool = Tool.make("viewcode_list_models", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const SpawnAgentTool = Tool.make("viewcode_spawn_agent", {
   description:
@@ -199,7 +203,8 @@ const SpawnAgentTool = Tool.make("viewcode_spawn_agent", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const SendMessageTool = Tool.make("viewcode_send_message", {
   description:
@@ -223,7 +228,8 @@ const SendMessageTool = Tool.make("viewcode_send_message", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ReadTranscriptTool = Tool.make("viewcode_read_transcript", {
   description: "Read the recent conversation of another agent in your tree.",
@@ -241,7 +247,8 @@ const ReadTranscriptTool = Tool.make("viewcode_read_transcript", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const SearchHistoryTool = Tool.make("viewcode_search_history", {
   description:
@@ -265,7 +272,8 @@ const SearchHistoryTool = Tool.make("viewcode_search_history", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ConfigureAgentTool = Tool.make("viewcode_configure_agent", {
   description:
@@ -285,7 +293,8 @@ const ConfigureAgentTool = Tool.make("viewcode_configure_agent", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, false)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const AgentsToolkit = Toolkit.make(
   ListAgentsTool,

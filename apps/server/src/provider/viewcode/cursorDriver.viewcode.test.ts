@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodePath from "node:path";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -13,7 +14,6 @@ import {
   RunAttemptId,
   RunId,
   ThreadId,
-  type BackgroundPolicySnapshot,
   type HostPowerSnapshot,
   type ModelSelection,
 } from "@t3tools/contracts";
@@ -43,6 +43,7 @@ import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEve
 import type { ProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as ModelManifest from "../ModelManifest.ts";
@@ -121,37 +122,26 @@ const turnInput = (input: {
   };
 };
 
-const hostPower = (suspended: boolean): BackgroundPolicySnapshot => {
-  const now = DateTime.makeUnsafe("2026-10-22T09:00:00.000Z");
-  const power: HostPowerSnapshot = {
-    source: "electron-main",
-    idle: "false",
-    idleSeconds: 0,
-    locked: "false",
-    suspended,
-    onBattery: "false",
-    lowPowerMode: "false",
-    thermalState: "nominal",
-    stale: false,
-    updatedAt: now,
-  };
-  return {
-    hostPower: power,
-    leases: [],
-    activeForegroundLeaseCount: 0,
-    activeScopeKeys: [],
-    shouldRunOpportunisticWork: false,
-    updatedAt: now,
-  };
-};
+const hostPower = (suspended: boolean): HostPowerSnapshot => ({
+  source: "electron-main",
+  idle: "false",
+  idleSeconds: 0,
+  locked: "false",
+  suspended,
+  onBattery: "false",
+  lowPowerMode: "false",
+  thermalState: "nominal",
+  stale: false,
+  updatedAt: DateTime.makeUnsafe("2026-10-22T09:00:00.000Z"),
+});
 
-class PolicyChanges extends Context.Service<PolicyChanges, Queue.Queue<BackgroundPolicySnapshot>>()(
+class PolicyChanges extends Context.Service<PolicyChanges, Queue.Queue<HostPowerSnapshot>>()(
   "t3/provider/viewcode/cursorDriver.viewcode.test/PolicyChanges",
 ) {}
 
 // Room for one: an offer returns once the snapshot before it was taken, so the
 // two trailing offers return only after the prompt's watch handled the wake.
-const layerPolicyChanges = Layer.effect(PolicyChanges, Queue.bounded<BackgroundPolicySnapshot>(1));
+const layerPolicyChanges = Layer.effect(PolicyChanges, Queue.bounded<HostPowerSnapshot>(1));
 const hostWakes = Effect.gen(function* () {
   const changes = yield* PolicyChanges;
   for (const suspended of [true, false, false, false]) {
@@ -163,7 +153,7 @@ const layerTest = ProviderHostLive.layer.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
   Layer.provideMerge(
     ServerConfig.layerTest(process.cwd(), { prefix: "t3-cursor-agent-sleep-" }).pipe(
-      Layer.provideMerge(NodeServices.layer),
+      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
       Layer.provideMerge(
         Layer.succeed(
           HttpClient.HttpClient,
@@ -176,13 +166,15 @@ const layerTest = ProviderHostLive.layer.pipe(
           Effect.gen(function* () {
             const changes = yield* PolicyChanges;
             // No client is asking for background work, as when the page is closed or paused.
-            return Layer.mock(BackgroundPolicy.BackgroundPolicy)({
-              shouldRunScopeWork: () => Effect.succeed(false),
-              subscribe: Effect.succeed({
-                latest: hostPower(false),
-                changes: Stream.fromQueue(changes),
+            return Layer.merge(
+              Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+                shouldRunScopeWork: () => Effect.succeed(false),
               }),
-            });
+              Layer.mock(HostPowerMonitor.HostPowerMonitor)({
+                snapshot: Effect.succeed(hostPower(false)),
+                streamChanges: Stream.fromQueue(changes),
+              }),
+            );
           }),
         ).pipe(Layer.provideMerge(layerPolicyChanges)),
       ),

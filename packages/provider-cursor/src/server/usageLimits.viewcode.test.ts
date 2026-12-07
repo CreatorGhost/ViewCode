@@ -9,15 +9,19 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CURSOR_KEYCHAIN_USAGE_OFF_MESSAGE } from "@t3tools/shared/usageLimits";
 import * as Effect from "effect/Effect";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as CursorKeychain from "./CursorKeychain.ts";
 import { readCursorUsageLimits } from "./usageLimits.ts";
 
 const read = (environment: NodeJS.ProcessEnv) =>
   readCursorUsageLimits({ apiEndpoint: "" }, environment, false).pipe(
     Effect.provideService(HostProcess.Platform, "darwin"),
+    // Refuses every request: an API key is exchanged first, and refused keys read no usage.
     Effect.provideService(
       HttpClient.HttpClient,
-      HttpClient.make(() => Effect.die("must not request usage")),
+      HttpClient.make((request) =>
+        Effect.succeed(HttpClientResponse.fromWeb(request, new Response("", { status: 401 }))),
+      ),
     ),
     Effect.provideService(CursorKeychain.CursorKeychain, {
       accessToken: Effect.die("must not read Keychain"),

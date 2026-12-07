@@ -7,7 +7,7 @@ const read = (file: string) =>
   NodeFS.readFileSync(NodePath.join(import.meta.dirname, file), "utf8");
 
 // ViewCode's composer features are their own modules, reached only through call sites in
-// upstream's ChatComposer.tsx and ComposerPrimaryActions.tsx. Rendering the composer needs
+// upstream's ChatComposer.tsx, ComposerControlsBar.tsx and ComposerPrimaryActions.tsx. Rendering the composer needs
 // the whole app, and a merge that takes upstream's copy of either file drops these call
 // sites without a conflict or a type error, so this checks the wiring itself.
 describe("ViewCode composer wiring", () => {
@@ -24,7 +24,7 @@ describe("ViewCode composer wiring", () => {
 
   // 48cbb4797
   it("offers debug mode in the compact menu when the mode controls fold into it", () => {
-    expect(read("ChatComposer.tsx")).toContain(
+    expect(read("ComposerControlsBar.tsx")).toContain(
       "debugMode: { on: props.debugMode, onChange: props.onDebugModeChange }",
     );
     expect(read("CompactComposerControlsMenu.tsx")).toContain("Debug mode");
@@ -45,6 +45,29 @@ describe("ViewCode composer wiring", () => {
   // e34009140
   it("keeps ViewCode's extras menu in the composer", () => {
     expect(read("ChatComposer.tsx")).toContain("<ComposerExtrasMenu");
+  });
+
+  // 2f806a52c, 9983299a2
+  it("uses ViewCode's model and effort pill for a single-model composer", () => {
+    expect(read("ComposerControlsBar.tsx")).toContain("<ComposerModelEffortPicker");
+  });
+
+  // 962f7be3b
+  it("circles the composer's edge while the agent works", () => {
+    expect(read("ChatComposer.tsx")).toContain("<ComposerSurface.LiveRing />");
+  });
+
+  // 0b7c5b234
+  it("handles /goal, /debug and /default in the composer", () => {
+    const composer = read("ChatComposer.tsx");
+    expect(composer).toContain("parseThreadSlashCommand(promptRef.current)");
+    expect(read("useComposerMenuItems.ts")).toContain('id: "slash:goal"');
+  });
+
+  // 1feead481
+  it("puts a local file in as its path", () => {
+    expect(read("ChatComposer.tsx")).toContain("localFileAttachmentPath({");
+    expect(read("useComposerAttachmentIntake.ts")).toContain("resolveLocalAttachmentPath(");
   });
 
   // a8d7dda46

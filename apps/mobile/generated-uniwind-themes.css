@@ -32,6 +32,8 @@
       --color-inline-skill-border: rgba(27, 78, 216, 0.42);
       --color-inline-skill-foreground: #18181b;
       --color-primary: #1b4ed8;
+      --color-prominent-action: #27272a;
+      --color-prominent-action-foreground: #fcfcfc;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #1b4ed8;
       --color-primary-shadow: #000000;
@@ -105,6 +107,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -179,6 +183,8 @@
       --color-inline-skill-border: rgba(52, 107, 241, 0.42);
       --color-inline-skill-foreground: #f5f5f5;
       --color-primary: #346bf1;
+      --color-prominent-action: #f5f5f5;
+      --color-prominent-action-foreground: #0a0a0a;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #4b7cf3;
       --color-primary-shadow: #000000;
@@ -252,6 +258,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -326,6 +334,8 @@
       --color-inline-skill-border: rgba(15, 133, 119, 0.42);
       --color-inline-skill-foreground: #0f8577;
       --color-primary: #0f8577;
+      --color-prominent-action: #0f8577;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #0e7a6e;
       --color-primary-shadow: #000000;
@@ -399,6 +409,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -473,6 +485,8 @@
       --color-inline-skill-border: rgba(45, 212, 191, 0.42);
       --color-inline-skill-foreground: #7fe3d6;
       --color-primary: #2dd4bf;
+      --color-prominent-action: #2dd4bf;
+      --color-prominent-action-foreground: #042420;
       --color-primary-foreground: #042420;
       --color-primary-text: #2dd4bf;
       --color-primary-shadow: #000000;
@@ -546,6 +560,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -620,6 +636,8 @@
       --color-inline-skill-border: rgba(154, 87, 20, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #9a5714;
+      --color-prominent-action: #9a5714;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #9a5714;
       --color-primary-shadow: #000000;
@@ -693,6 +711,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -767,6 +787,8 @@
       --color-inline-skill-border: rgba(224, 161, 90, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #e0a15a;
+      --color-prominent-action: #e0a15a;
+      --color-prominent-action-foreground: #1a1206;
       --color-primary-foreground: #1a1206;
       --color-primary-text: #e0a15a;
       --color-primary-shadow: #000000;
@@ -840,6 +862,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -914,6 +938,8 @@
       --color-inline-skill-border: rgba(219, 39, 119, 0.42);
       --color-inline-skill-foreground: #454554;
       --color-primary: #db2777;
+      --color-prominent-action: #501854;
+      --color-prominent-action-foreground: #fdf7fd;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #aa1e5d;
       --color-primary-shadow: #000000;
@@ -987,6 +1013,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -1061,6 +1089,8 @@
       --color-inline-skill-border: rgba(163, 0, 76, 0.42);
       --color-inline-skill-foreground: #f8f1f5;
       --color-primary: #a3004c;
+      --color-prominent-action: #fbd0e8;
+      --color-prominent-action-foreground: #a3004c;
       --color-primary-foreground: #fbd0e8;
       --color-primary-text: #d07ea4;
       --color-primary-shadow: #000000;
@@ -1134,6 +1164,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -1208,6 +1240,8 @@
       --color-inline-skill-border: rgba(27, 125, 80, 0.42);
       --color-inline-skill-foreground: #241523;
       --color-primary: #8f6410;
+      --color-prominent-action: #8f6410;
+      --color-prominent-action-foreground: #fffaff;
       --color-primary-foreground: #fffaff;
       --color-primary-text: #8d6210;
       --color-primary-shadow: #000000;
@@ -1281,6 +1315,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -1355,6 +1391,8 @@
       --color-inline-skill-border: rgba(105, 214, 154, 0.42);
       --color-inline-skill-foreground: #fffaff;
       --color-primary: #e3b34e;
+      --color-prominent-action: #e3b34e;
+      --color-prominent-action-foreground: #241523;
       --color-primary-foreground: #241523;
       --color-primary-text: #e3b34e;
       --color-primary-shadow: #000000;
@@ -1428,6 +1466,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -1502,6 +1542,8 @@
       --color-inline-skill-border: rgba(38, 114, 175, 0.42);
       --color-inline-skill-foreground: #241523;
       --color-primary: #0a6f75;
+      --color-prominent-action: #0a6f75;
+      --color-prominent-action-foreground: #fffaff;
       --color-primary-foreground: #fffaff;
       --color-primary-text: #0a6f75;
       --color-primary-shadow: #000000;
@@ -1575,6 +1617,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -1649,6 +1693,8 @@
       --color-inline-skill-border: rgba(112, 185, 238, 0.42);
       --color-inline-skill-foreground: #fffaff;
       --color-primary: #5bd0d6;
+      --color-prominent-action: #5bd0d6;
+      --color-prominent-action-foreground: #241523;
       --color-primary-foreground: #241523;
       --color-primary-text: #5bd0d6;
       --color-primary-shadow: #000000;
@@ -1722,6 +1768,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -1796,6 +1844,8 @@
       --color-inline-skill-border: rgba(174, 85, 42, 0.42);
       --color-inline-skill-foreground: #241523;
       --color-primary: #b23535;
+      --color-prominent-action: #b23535;
+      --color-prominent-action-foreground: #fffaff;
       --color-primary-foreground: #fffaff;
       --color-primary-text: #b23535;
       --color-primary-shadow: #000000;
@@ -1869,6 +1919,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -1943,6 +1995,8 @@
       --color-inline-skill-border: rgba(240, 154, 100, 0.42);
       --color-inline-skill-foreground: #fffaff;
       --color-primary: #f78a7a;
+      --color-prominent-action: #f78a7a;
+      --color-prominent-action-foreground: #241523;
       --color-primary-foreground: #241523;
       --color-primary-text: #f78a7a;
       --color-primary-shadow: #000000;
@@ -2016,6 +2070,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -2090,6 +2146,8 @@
       --color-inline-skill-border: rgba(114, 83, 185, 0.42);
       --color-inline-skill-foreground: #241523;
       --color-primary: #a82c87;
+      --color-prominent-action: #a82c87;
+      --color-prominent-action-foreground: #fffaff;
       --color-primary-foreground: #fffaff;
       --color-primary-text: #a82c87;
       --color-primary-shadow: #000000;
@@ -2163,6 +2221,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -2237,6 +2297,8 @@
       --color-inline-skill-border: rgba(157, 125, 242, 0.42);
       --color-inline-skill-foreground: #fffaff;
       --color-primary: #f099d8;
+      --color-prominent-action: #f099d8;
+      --color-prominent-action-foreground: #241523;
       --color-primary-foreground: #241523;
       --color-primary-text: #f099d8;
       --color-primary-shadow: #000000;
@@ -2310,6 +2372,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -2384,6 +2448,8 @@
       --color-inline-skill-border: rgba(193, 95, 60, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #c15f3c;
+      --color-prominent-action: #c15f3c;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #101010;
       --color-primary-text: #aa5335;
       --color-primary-shadow: #000000;
@@ -2457,6 +2523,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -2531,6 +2599,8 @@
       --color-inline-skill-border: rgba(193, 95, 60, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #c15f3c;
+      --color-prominent-action: #c15f3c;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #101010;
       --color-primary-text: #ca7759;
       --color-primary-shadow: #000000;
@@ -2604,6 +2674,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -2678,6 +2750,8 @@
       --color-inline-skill-border: rgba(136, 57, 239, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #8839ef;
+      --color-prominent-action: #8839ef;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #8839ee;
       --color-primary-shadow: #000000;
@@ -2751,6 +2825,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -2825,6 +2901,8 @@
       --color-inline-skill-border: rgba(203, 166, 247, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #cba6f7;
+      --color-prominent-action: #cba6f7;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #cba6f7;
       --color-primary-shadow: #000000;
@@ -2898,6 +2976,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -2972,6 +3052,8 @@
       --color-inline-skill-border: rgba(175, 58, 3, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #af3a03;
+      --color-prominent-action: #af3a03;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #af3a03;
       --color-primary-shadow: #000000;
@@ -3045,6 +3127,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -3119,6 +3203,8 @@
       --color-inline-skill-border: rgba(254, 128, 25, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #fe8019;
+      --color-prominent-action: #fe8019;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #fe8019;
       --color-primary-shadow: #000000;
@@ -3192,6 +3278,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -3266,6 +3354,8 @@
       --color-inline-skill-border: rgba(38, 139, 210, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #268bd2;
+      --color-prominent-action: #268bd2;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #1e1e1e;
       --color-primary-text: #1f70aa;
       --color-primary-shadow: #000000;
@@ -3339,6 +3429,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -3413,6 +3505,8 @@
       --color-inline-skill-border: rgba(38, 139, 210, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #268bd2;
+      --color-prominent-action: #268bd2;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #1e1e1e;
       --color-primary-text: #4199d8;
       --color-primary-shadow: #000000;
@@ -3486,6 +3580,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -3560,6 +3656,8 @@
       --color-inline-skill-border: rgba(9, 105, 218, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #0969da;
+      --color-prominent-action: #0969da;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #0969da;
       --color-primary-shadow: #000000;
@@ -3633,6 +3731,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -3707,6 +3807,8 @@
       --color-inline-skill-border: rgba(68, 147, 248, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #4493f8;
+      --color-prominent-action: #4493f8;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #2c2c2c;
       --color-primary-text: #4493f8;
       --color-primary-shadow: #000000;
@@ -3780,6 +3882,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -3854,6 +3958,8 @@
       --color-inline-skill-border: rgba(189, 147, 249, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #bd93f9;
+      --color-prominent-action: #bd93f9;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #bd93f9;
       --color-primary-shadow: #000000;
@@ -3927,6 +4033,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4001,6 +4109,8 @@
       --color-inline-skill-border: rgba(122, 162, 247, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #7aa2f7;
+      --color-prominent-action: #7aa2f7;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #3a3a3a;
       --color-primary-text: #7aa2f7;
       --color-primary-shadow: #000000;
@@ -4074,6 +4184,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4148,6 +4260,8 @@
       --color-inline-skill-border: rgba(136, 192, 208, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #88c0d0;
+      --color-prominent-action: #88c0d0;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #88c0d0;
       --color-primary-shadow: #000000;
@@ -4221,6 +4335,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4295,6 +4411,8 @@
       --color-inline-skill-border: rgba(97, 175, 239, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #61afef;
+      --color-prominent-action: #61afef;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #61afef;
       --color-primary-shadow: #000000;
@@ -4368,6 +4486,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4442,6 +4562,8 @@
       --color-inline-skill-border: rgba(167, 192, 128, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #a7c080;
+      --color-prominent-action: #a7c080;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #a7c080;
       --color-primary-shadow: #000000;
@@ -4515,6 +4637,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4589,6 +4713,8 @@
       --color-inline-skill-border: rgba(126, 156, 216, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #7e9cd8;
+      --color-prominent-action: #7e9cd8;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #343434;
       --color-primary-text: #7e9cd8;
       --color-primary-shadow: #000000;
@@ -4662,6 +4788,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4736,6 +4864,8 @@
       --color-inline-skill-border: rgba(235, 111, 146, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #eb6f92;
+      --color-prominent-action: #eb6f92;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #303030;
       --color-primary-text: #eb6f92;
       --color-primary-shadow: #000000;
@@ -4809,6 +4939,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -4883,6 +5015,8 @@
       --color-inline-skill-border: rgba(219, 39, 119, 0.42);
       --color-inline-skill-foreground: #262626;
       --color-primary: #db2777;
+      --color-prominent-action: #db2777;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #ffffff;
       --color-primary-text: #ca246e;
       --color-primary-shadow: #000000;
@@ -4956,6 +5090,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 12%);
       --color-adaptive-emerald-600-400: oklch(59.6% 0.145 163.225);
       --color-adaptive-emerald-700-300: oklch(50.8% 0.118 165.612);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(66.7% 0.295 322.15 / 50%);
+      --color-adaptive-fuchsia-600-300: oklch(59.1% 0.293 322.896);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 12%);
       --color-adaptive-indigo-600-300: oklch(51.1% 0.262 276.966);
       --color-adaptive-indigo-700-300: oklch(45.7% 0.24 277.023);
@@ -5030,6 +5166,8 @@
       --color-inline-skill-border: rgba(244, 114, 182, 0.42);
       --color-inline-skill-foreground: #f9a8d4;
       --color-primary: #f472b6;
+      --color-prominent-action: #f472b6;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #f472b6;
       --color-primary-shadow: #000000;
@@ -5103,6 +5241,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5177,6 +5317,8 @@
       --color-inline-skill-border: rgba(230, 180, 80, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #e6b450;
+      --color-prominent-action: #e6b450;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #e6b450;
       --color-primary-shadow: #000000;
@@ -5250,6 +5392,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5324,6 +5468,8 @@
       --color-inline-skill-border: rgba(130, 170, 255, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #82aaff;
+      --color-prominent-action: #82aaff;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #82aaff;
       --color-primary-shadow: #000000;
@@ -5397,6 +5543,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5471,6 +5619,8 @@
       --color-inline-skill-border: rgba(249, 38, 114, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #f92672;
+      --color-prominent-action: #f92672;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #1c1c1c;
       --color-primary-text: #fa5a93;
       --color-primary-shadow: #000000;
@@ -5544,6 +5694,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5618,6 +5770,8 @@
       --color-inline-skill-border: rgba(217, 70, 239, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #d946ef;
+      --color-prominent-action: #d946ef;
+      --color-prominent-action-foreground: #ffffff;
       --color-primary-foreground: #232323;
       --color-primary-text: #d946ef;
       --color-primary-shadow: #000000;
@@ -5691,6 +5845,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5765,6 +5921,8 @@
       --color-inline-skill-border: rgba(136, 192, 208, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #88c0d0;
+      --color-prominent-action: #88c0d0;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #88c0d0;
       --color-primary-shadow: #000000;
@@ -5838,6 +5996,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);
@@ -5912,6 +6072,8 @@
       --color-inline-skill-border: rgba(61, 220, 151, 0.42);
       --color-inline-skill-foreground: #dededf;
       --color-primary: #3ddc97;
+      --color-prominent-action: #3ddc97;
+      --color-prominent-action-foreground: #101010;
       --color-primary-foreground: #101010;
       --color-primary-text: #3ddc97;
       --color-primary-shadow: #000000;
@@ -5985,6 +6147,8 @@
       --color-adaptive-emerald-500-a12-a16: oklch(69.6% 0.17 162.48 / 16%);
       --color-adaptive-emerald-600-400: oklch(76.5% 0.177 163.223);
       --color-adaptive-emerald-700-300: oklch(84.5% 0.143 164.978);
+      --color-adaptive-fuchsia-500-a50-300-a40: oklch(83.3% 0.145 321.434 / 40%);
+      --color-adaptive-fuchsia-600-300: oklch(83.3% 0.145 321.434);
       --color-adaptive-indigo-500-a12-a16: oklch(58.5% 0.233 277.117 / 16%);
       --color-adaptive-indigo-600-300: oklch(78.5% 0.115 274.713);
       --color-adaptive-indigo-700-300: oklch(78.5% 0.115 274.713);

@@ -1,17 +1,17 @@
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useCallback, useMemo } from "react";
 
 import { environmentCatalog } from "../../connection/catalog";
 import {
   connectPairingUrl as connectPairingUrlAtom,
   updateBearerConnection,
 } from "../../connection/onboarding";
-import { useEnvironments } from "../../state/environments";
+import { useWorkspaceEnvironments } from "../../state/workspace";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { projectWorkspaceEnvironment, type WorkspaceEnvironment } from "../../state/workspaceModel";
 
+// ViewCode mobile has no T3 Connect: environments come only from pairing or a direct URL, so
+// there is no relay discovery here.
 export function useConnectionController() {
-  const { environments } = useEnvironments();
+  const connectedEnvironments = useWorkspaceEnvironments();
   const connectPairingUrlMutation = useAtomCommand(connectPairingUrlAtom, {
     reportFailure: false,
   });
@@ -22,44 +22,32 @@ export function useConnectionController() {
     environmentCatalog.setEnabled,
     "environment toggle",
   );
+  const setEnvironmentPinnedMutation = useAtomCommand(
+    environmentCatalog.setPinned,
+    "environment pin",
+  );
 
-  const connectedEnvironments = useMemo<ReadonlyArray<WorkspaceEnvironment>>(
-    () => environments.map(projectWorkspaceEnvironment),
-    [environments],
-  );
-  const connectPairingUrl = useCallback(
-    (pairingUrl: string, expectedEnvironmentId?: EnvironmentId) =>
-      connectPairingUrlMutation({
-        pairingUrl,
-        ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
-      }),
-    [connectPairingUrlMutation],
-  );
-  const removeEnvironment = useCallback(
-    (environmentId: EnvironmentId) => removeEnvironmentMutation(environmentId),
-    [removeEnvironmentMutation],
-  );
-  const retryEnvironment = useCallback(
-    (environmentId: EnvironmentId) => retryEnvironmentMutation(environmentId),
-    [retryEnvironmentMutation],
-  );
-  const setEnvironmentEnabled = useCallback(
-    (environmentId: EnvironmentId, enabled: boolean) =>
-      setEnvironmentEnabledMutation({ environmentId, enabled }),
-    [setEnvironmentEnabledMutation],
-  );
-  const updateEnvironment = useCallback(
-    (
-      environmentId: EnvironmentId,
-      updates: { readonly label: string; readonly displayUrl: string },
-    ) =>
-      updateBearer({
-        environmentId,
-        label: updates.label,
-        httpBaseUrl: updates.displayUrl,
-      }),
-    [updateBearer],
-  );
+  const connectPairingUrl = (pairingUrl: string, expectedEnvironmentId?: EnvironmentId) =>
+    connectPairingUrlMutation({
+      pairingUrl,
+      ...(expectedEnvironmentId === undefined ? {} : { expectedEnvironmentId }),
+    });
+  const removeEnvironment = (environmentId: EnvironmentId) =>
+    removeEnvironmentMutation(environmentId);
+  const retryEnvironment = (environmentId: EnvironmentId) =>
+    retryEnvironmentMutation(environmentId);
+  const setEnvironmentEnabled = (environmentId: EnvironmentId, enabled: boolean) =>
+    setEnvironmentEnabledMutation({ environmentId, enabled });
+  const setEnvironmentPinned = (environmentId: EnvironmentId, pinned: boolean) =>
+    setEnvironmentPinnedMutation({ environmentId, pinned });
+  const updateEnvironment = (
+    environmentId: EnvironmentId,
+    updates: { readonly displayUrl: string },
+  ) =>
+    updateBearer({
+      environmentId,
+      httpBaseUrl: updates.displayUrl,
+    });
 
   return {
     connectedEnvironments,
@@ -67,6 +55,7 @@ export function useConnectionController() {
     removeEnvironment,
     retryEnvironment,
     setEnvironmentEnabled,
+    setEnvironmentPinned,
     updateEnvironment,
   };
 }

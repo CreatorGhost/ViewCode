@@ -1,7 +1,7 @@
 import { EllipsisIcon, PanelsTopLeftIcon, ScaleIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
-import { useT3ProjectFileScripts } from "../../hooks/useT3ProjectFileScripts";
+import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
 import type { EnvironmentId } from "@t3tools/contracts";
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
@@ -114,7 +114,10 @@ export function ViewCodeHeaderProjectActions({
   onOpenThreadDetails?: () => void;
 }) {
   const visible = useClientSettings((settings) => settings.headerActionsVisible);
-  const fileScripts = useT3ProjectFileScripts(scripts.environmentId, visible ? projectCwd : null);
+  const fileScripts = useT3ProjectFileState(
+    scripts.environmentId,
+    visible ? projectCwd : null,
+  ).scripts;
   const [open, setOpen] = useState(false);
   const showProjectShortcuts = visible && projectCwd !== null;
   const hasMenuItems =

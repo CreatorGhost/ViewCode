@@ -25,6 +25,7 @@ import * as NodeURL from "node:url";
 
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 
 import * as T3CodeHistoryV2 from "./T3CodeHistoryV2.ts";
@@ -103,7 +104,10 @@ const REQUIRED_COLUMNS: Record<string, ReadonlyArray<string>> = {
   projection_thread_messages: ["message_id", "thread_id", "role", "text", "created_at"],
 };
 
-class UnsupportedSchema extends Error {}
+class UnsupportedSchema extends Schema.TaggedError<UnsupportedSchema>()("UnsupportedSchema", {
+  detail: Schema.String,
+}) {}
+const isUnsupportedSchema = Schema.is(UnsupportedSchema);
 
 function columnsOf(db: NodeSqlite.DatabaseSync, table: string): Set<string> {
   return new Set(
@@ -123,11 +127,11 @@ function readSchema(db: NodeSqlite.DatabaseSync): T3Schema {
   );
   const columns = new Map<string, Set<string>>();
   for (const [table, required] of Object.entries(REQUIRED_COLUMNS)) {
-    if (!tables.has(table)) throw new UnsupportedSchema(`missing table ${table}`);
+    if (!tables.has(table)) throw new UnsupportedSchema({ detail: `missing table ${table}` });
     const present = columnsOf(db, table);
     const missing = required.filter((column) => !present.has(column));
     if (missing.length > 0) {
-      throw new UnsupportedSchema(`${table} is missing ${missing.join(", ")}`);
+      throw new UnsupportedSchema({ detail: `${table} is missing ${missing.join(", ")}` });
     }
     columns.set(table, present);
   }
@@ -138,7 +142,8 @@ function readSchema(db: NodeSqlite.DatabaseSync): T3Schema {
     : threadColumns.has("model")
       ? "model"
       : null;
-  if (modelColumn === null) throw new UnsupportedSchema("projection_threads has no model column");
+  if (modelColumn === null)
+    throw new UnsupportedSchema({ detail: "projection_threads has no model column" });
   const runtimeColumns = tables.has("provider_session_runtime")
     ? columnsOf(db, "provider_session_runtime")
     : null;
@@ -188,7 +193,7 @@ function withSnapshot<A>(
     db.exec("DETACH DATABASE t3");
     return { _tag: "Read", databasePath, value: read(db, schema) };
   } catch (cause) {
-    if (cause instanceof UnsupportedSchema) return { _tag: "Unsupported", detail: cause.message };
+    if (isUnsupportedSchema(cause)) return { _tag: "Unsupported", detail: cause.detail };
     return { _tag: "Unreadable", detail: cause instanceof Error ? cause.message : String(cause) };
   } finally {
     try {
@@ -413,13 +418,14 @@ export const layerFromDatabasePaths = (databasePaths: ReadonlyArray<string>) =>
         ? ({ _tag: "NotFound" } as const)
         : readT3CodeProjects(databasePath);
     }),
-    threads: (projectIds) =>
+    threads: Effect.fn("T3CodeHistory.threads")((projectIds) =>
       Effect.sync(() => {
         const databasePath = databasePaths.find((candidate) => NodeFS.existsSync(candidate));
         return databasePath === undefined
           ? ({ _tag: "NotFound" } as const)
           : readT3CodeThreads(databasePath, projectIds);
       }),
+    ),
   });
 
 /**

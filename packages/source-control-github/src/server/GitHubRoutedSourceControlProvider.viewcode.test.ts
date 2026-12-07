@@ -3,12 +3,13 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterEach, assert, beforeEach, describe, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
-import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import * as TestClock from "effect/testing/TestClock";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
@@ -155,7 +156,9 @@ function harness(options: { readonly sshHostname?: string } = {}) {
     Layer.provideMerge(sourceHost),
     Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(http),
-    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(NodeServices.layer, SourceControlRateLimit.layer, FeatureFlags.layerTest()),
+    ),
   );
   return { layer, tokenHosts, requests, commands };
 }
@@ -175,21 +178,18 @@ describe("GitHub Enterprise remotes", () => {
   afterEach(() => vi.unstubAllEnvs());
 
   // The chat's pull request card and the git status poll find a branch's pull request this way.
-  it.effect("looks a branch's pull request up on the remote's own host", () => {
+  // Live clock: the credential fingerprint is real async work that lands before the batch window.
+  it.live("looks a branch's pull request up on the remote's own host", () => {
     const { layer, tokenHosts, requests } = harness();
     return Effect.gen(function* () {
       const provider = yield* GitHubRoutedSourceControlProvider.make;
-      const listing = yield* provider
-        .listChangeRequests({
-          cwd: "/repo",
-          context,
-          headSelector: "feature",
-          state: "open",
-          limit: 1,
-        })
-        .pipe(Effect.forkChild);
-      yield* TestClock.adjust("1 second");
-      const found = yield* Fiber.join(listing);
+      const found = yield* provider.listChangeRequests({
+        cwd: "/repo",
+        context,
+        headSelector: "feature",
+        state: "open",
+        limit: 1,
+      });
       assert.deepStrictEqual(
         found.map((pullRequest) => pullRequest.number),
         [7],
@@ -227,7 +227,6 @@ describe("GitHub Enterprise remotes", () => {
       });
     const mockApi = Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
       getViewerLogin: (input) => Effect.as(read("viewer", input.host), "me"),
-      listActorAvatars: () => Effect.succeed(new Map()),
       listPullRequests: (input) =>
         Effect.as(read("list", input.host), { items: [], truncated: false, continues: false }),
       searchPullRequests: (input) =>

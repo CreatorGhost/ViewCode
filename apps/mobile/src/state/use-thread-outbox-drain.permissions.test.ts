@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import {
   AuthOrchestrationOperateScope,
   CommandId,
@@ -85,6 +86,7 @@ vi.mock("./git", () => ({ gitEnvironment: { preparePullRequestThread: state.chec
 vi.mock("../lib/modelOptions", () => ({ isModelSelectionUnavailable: () => false }));
 vi.mock("../lib/uuid", () => ({ uuidv4: () => "uuid", randomHex: () => "abcd" }));
 vi.mock("../lib/attachmentUpload", () => ({ prepareTurnAttachments: state.prepare }));
+vi.mock("./composer-attachment-uploads", () => ({ uploadComposerAttachmentShared: vi.fn() }));
 vi.mock("./use-remote-environment-registry", () => ({
   setPendingConnectionError: vi.fn(),
   useRemoteConnectionStatus: () => ({
@@ -185,12 +187,14 @@ beforeEach(() => {
   ]) {
     command.mockReset().mockResolvedValue(AsyncResult.success(undefined));
   }
-  state.prepare.mockReset().mockImplementation(async ({ attachments }) => ({
-    status: "ready",
-    attachments: [],
-    draftAttachments: attachments,
-    pendingAttachmentIds: [],
-  }));
+  state.prepare.mockReset().mockImplementation(({ attachments }) =>
+    Effect.succeed({
+      status: "ready",
+      attachments: [],
+      draftAttachments: attachments,
+      pendingAttachmentIds: [],
+    }),
+  );
 });
 
 describe("queued PR checkout", () => {
@@ -417,16 +421,20 @@ describe("queued task operation access", () => {
           : {},
       );
       await state.manager.enqueue(queued);
-      state.prepare.mockImplementationOnce(async ({ attachments }) => {
-        state.grantedEnvironments.delete("secondary");
-        if (uploadFails) throw new Error("This connection cannot upload attachments.");
-        return {
-          status: "ready",
-          attachments: [],
-          draftAttachments: attachments,
-          pendingAttachmentIds: [],
-        };
-      });
+      state.prepare.mockImplementationOnce(({ attachments }) =>
+        Effect.suspend(() => {
+          state.grantedEnvironments.delete("secondary");
+          if (uploadFails) {
+            return Effect.fail(new Error("This connection cannot upload attachments."));
+          }
+          return Effect.succeed({
+            status: "ready",
+            attachments: [],
+            draftAttachments: attachments,
+            pendingAttachmentIds: [],
+          });
+        }),
+      );
       await runDrain();
       expect(state.prepare).toHaveBeenCalledOnce();
       expect(state.start).not.toHaveBeenCalled();

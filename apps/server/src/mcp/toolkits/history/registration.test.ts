@@ -16,6 +16,7 @@ const TestLayer = McpHttpServer.layerHistoryToolkit.pipe(
       NodeCrypto.layer,
     ),
   ),
+  Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(McpServer.McpServer.layer),
 );
 it.effect("registers the native history import tools through production access declarations", () =>

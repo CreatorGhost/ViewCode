@@ -1,5 +1,5 @@
-import type { ProviderInteractionMode } from "@t3tools/contracts";
-import { BugIcon, PaperclipIcon, PencilRulerIcon, PlusIcon } from "lucide-react";
+import { BugIcon, FolderIcon, PaperclipIcon, PlusIcon } from "lucide-react";
+import { T } from "gt-react";
 import { memo } from "react";
 
 import { Menu, MenuCheckboxItem, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
@@ -9,18 +9,17 @@ import { useComposerMenuProps } from "./composerEventScope";
 
 /**
  * The leading "+" capsule of the composer toolbar: one place for the extras
- * that used to sit as loose buttons (attach files, plan mode). Dropping files
- * and pasting still work without it; this only consolidates the entry points.
+ * that would otherwise sit as loose buttons (attach files or a folder, debug mode). Dropping
+ * files and pasting still work without it; this only consolidates the entry points.
  * The modes are switch items, laid out like the plain items so icons share one edge.
  */
 export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
   showAttach: boolean;
   disabled?: boolean;
-  showInteractionModeToggle: boolean;
-  interactionMode: ProviderInteractionMode;
   debugMode: boolean;
   onAttach: () => void;
-  onToggleInteractionMode: () => void;
+  /** Present when a folder can be attached. */
+  onPickFolder?: (() => void) | undefined;
   onDebugModeChange: (debugMode: boolean) => void;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -43,7 +42,7 @@ export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
         >
           <ComposerControlIcon icon={PlusIcon} opticalSize="large" />
         </TooltipTrigger>
-        <TooltipPopup side="top">Attach files, plan and debug mode</TooltipPopup>
+        <TooltipPopup side="top">Attach files and debug mode</TooltipPopup>
       </Tooltip>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
         {props.showAttach ? (
@@ -52,16 +51,11 @@ export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
             Attach files
           </MenuItem>
         ) : null}
-        {props.showInteractionModeToggle ? (
-          <MenuCheckboxItem
-            variant="switch"
-            disabled={props.disabled}
-            checked={props.interactionMode === "plan"}
-            onCheckedChange={props.onToggleInteractionMode}
-          >
-            <PencilRulerIcon />
-            Plan mode
-          </MenuCheckboxItem>
+        {props.showAttach && props.onPickFolder ? (
+          <MenuItem disabled={props.disabled} onClick={props.onPickFolder}>
+            <FolderIcon />
+            <T context="composer + menu item, opens a folder picker">Attach folder</T>
+          </MenuItem>
         ) : null}
         <MenuCheckboxItem
           variant="switch"

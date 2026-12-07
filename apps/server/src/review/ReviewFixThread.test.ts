@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EventId,
@@ -285,7 +286,7 @@ describe("ReviewFixThread", () => {
       expect(text).toContain('from "Review: #42 Cache the probe" on PR #42');
       expect(text).toContain("verify each against the code first");
       expect(text).toContain("1. Cache never expires");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses a checkout where another session is running or has an active turn", () =>
@@ -312,7 +313,7 @@ describe("ReviewFixThread", () => {
         expect(yield* Ref.get(harness.checkouts)).toHaveLength(1);
         expect(yield* Ref.get(harness.commands)).toEqual([]);
       }
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("allows an idle session to share the pull request's checkout", () =>
@@ -343,7 +344,7 @@ describe("ReviewFixThread", () => {
         { type: "review.activity.record" },
         { type: "message.dispatch", threadId: result.threadId },
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("works where a local review did, on the reviewer's model without a default", () =>
@@ -367,7 +368,7 @@ describe("ReviewFixThread", () => {
         branch: "feature",
         worktreePath: "/workspace/project-feature",
       });
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("undoes a fix session back to before its fix through the checkpoint revert", () =>
@@ -388,7 +389,7 @@ describe("ReviewFixThread", () => {
           restoreFiles: true,
         },
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("undoes nothing that is not a fix, still running, or already undone", () =>
@@ -404,7 +405,7 @@ describe("ReviewFixThread", () => {
         expect(error).toMatchObject({ _tag: "ReviewUndoFixesError", stage });
         expect(yield* Ref.get(harness.commands)).toEqual([]);
       }
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("creates nothing when the checkout fails, and says why", () =>
@@ -416,6 +417,6 @@ describe("ReviewFixThread", () => {
       expect(error).toMatchObject({ _tag: "ReviewFixThreadError", stage: "checkout" });
       expect(error.message).toContain("the branch is checked out in the main repository");
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });

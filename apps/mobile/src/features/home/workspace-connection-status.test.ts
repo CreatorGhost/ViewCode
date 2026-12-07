@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { WorkspaceState } from "../../state/workspaceModel";
 import type { WorkspaceEnvironment } from "../../state/workspaceModel";
 import {
   environmentConnectionLabel,
   selectedEnvironmentHealth,
-  workspaceConnectionStatusPresentation,
   workspaceFleetSubtitle,
 } from "./workspace-connection-status";
 
@@ -17,108 +15,15 @@ function environment(
     environmentId: id as never,
     environmentLabel: id,
     displayUrl: "",
+    isRelayManaged: false,
     isEnabled: true,
+    isPinned: false,
     connectionState: "connected",
     connectionError: null,
     connectionErrorTraceId: null,
     ...overrides,
-  };
+  } as WorkspaceEnvironment;
 }
-
-function workspaceState(overrides: Partial<WorkspaceState> = {}): WorkspaceState {
-  return {
-    isLoadingConnections: false,
-    hasConnections: true,
-    hasLoadedShellSnapshot: true,
-    hasPendingShellSnapshot: false,
-    hasReadyEnvironment: true,
-    hasConnectingEnvironment: false,
-    connectingEnvironments: [],
-    connectionState: "connected",
-    connectionError: null,
-    shellSnapshotError: null,
-    latestCachedSnapshotReceivedAt: null,
-    networkStatus: "online",
-    ...overrides,
-  };
-}
-
-describe("workspace connection status", () => {
-  it("stays hidden while a ready environment is connected", () => {
-    expect(workspaceConnectionStatusPresentation(workspaceState())).toBeNull();
-  });
-
-  it("surfaces offline snapshots", () => {
-    const state = workspaceState({ networkStatus: "offline", hasReadyEnvironment: false });
-
-    expect(workspaceConnectionStatusPresentation(state)).toEqual({
-      label: "You are offline",
-      detail: "You are offline",
-      showsProgress: false,
-    });
-  });
-
-  it("keeps the environment name out of the title but in the detail", () => {
-    const state = workspaceState({
-      hasConnectingEnvironment: true,
-      hasReadyEnvironment: false,
-      connectingEnvironments: [
-        {
-          environmentId: "environment-1" as never,
-          environmentLabel: "Julius’s Mac mini",
-          displayUrl: "",
-          isEnabled: true,
-          connectionState: "reconnecting",
-          connectionError: null,
-          connectionErrorTraceId: null,
-        },
-      ],
-    });
-
-    expect(workspaceConnectionStatusPresentation(state)).toEqual({
-      label: "Reconnecting…",
-      detail: "Reconnecting to Julius’s Mac mini",
-      showsProgress: true,
-    });
-  });
-
-  it("surfaces connection errors before the generic disconnected fallback", () => {
-    const state = workspaceState({
-      connectionError: "Could not reach Julius’s Mac mini",
-      hasLoadedShellSnapshot: false,
-      hasReadyEnvironment: false,
-    });
-
-    expect(workspaceConnectionStatusPresentation(state)).toEqual({
-      label: "Can't connect",
-      detail: "Could not reach Julius’s Mac mini",
-      showsProgress: false,
-    });
-  });
-
-  it("shows shell catch-up while cached threads remain visible", () => {
-    const state = workspaceState({ hasPendingShellSnapshot: true });
-
-    expect(workspaceConnectionStatusPresentation(state)).toEqual({
-      label: "Syncing threads...",
-      detail: "Syncing threads...",
-      showsProgress: true,
-    });
-  });
-
-  it("distinguishes initial shell loading from cached catch-up", () => {
-    const state = workspaceState({
-      hasLoadedShellSnapshot: false,
-      hasPendingShellSnapshot: true,
-    });
-
-    expect(workspaceConnectionStatusPresentation(state)).toEqual({
-      label: "Loading threads...",
-      detail: "Loading threads...",
-      showsProgress: true,
-    });
-  });
-});
 
 describe("workspace fleet subtitle", () => {
   it("counts online computers and singularises one", () => {

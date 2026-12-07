@@ -74,7 +74,7 @@ import { ModelPickerContent } from "./ModelPickerContent";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { resolveModelPickerTrigger, useModelPickerScrollLock } from "./viewcodeModelPicker";
 import type { ModelEsque } from "./providerIconUtils";
-import type { TraitsPersistence } from "./TraitsPicker";
+import type { PromptUltrathink, TraitsPersistence } from "./TraitsPicker";
 import { useTraitsController } from "./viewcodeTraitsController";
 
 export type ComposerModelEffortView = "effort" | "model";
@@ -91,8 +91,10 @@ export type ComposerModelEffortTraits = {
   model: string;
   models: ReadonlyArray<ServerProviderModel>;
   modelOptions: ReadonlyArray<ProviderOptionSelection> | undefined;
-  prompt: string;
+  promptUltrathink: PromptUltrathink;
   planModeEnabled: boolean;
+  /** Runs after a pick is written to the draft, so a started thread applies it at once. */
+  onDraftModelOptionsChange?: () => void;
 };
 
 /**
@@ -131,6 +133,19 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
   const size = props.size ?? "sm";
   const open = view !== null;
   useModelPickerScrollLock(view === "model");
+  // The model list opens inside an already open popover, so its search takes focus here
+  // rather than through the popover's initial focus.
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // A touch keyboard would cover the list it just opened.
+  const isCoarsePointer = useMediaQuery({ pointer: "coarse" });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves DOM focus into the model list's search when that view opens
+  useEffect(() => {
+    if (view !== "model" || isCoarsePointer) return;
+    const frame = window.requestAnimationFrame(() =>
+      searchInputRef.current?.focus({ preventScroll: true }),
+    );
+    return () => window.cancelAnimationFrame(frame);
+  }, [view, isCoarsePointer]);
 
   const activeEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.activeInstanceId) ?? null;
@@ -142,8 +157,12 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
   const showInstanceBadge =
     activeEntry !== null && shouldShowInstanceBadge(activeEntry, props.instanceEntries);
 
+  const onDraftModelOptionsChange = traits.onDraftModelOptionsChange;
   const persistence: TraitsPersistence = traits.threadRef
-    ? { threadRef: traits.threadRef }
+    ? {
+        threadRef: traits.threadRef,
+        ...(onDraftModelOptionsChange ? { onDraftModelOptionsChange } : {}),
+      }
     : traits.draftId
       ? { draftId: traits.draftId }
       : {};
@@ -160,7 +179,7 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
     instanceId: traits.instanceId,
     models: traits.models,
     model: traits.model,
-    prompt: traits.prompt,
+    promptUltrathink: traits.promptUltrathink,
     modelOptions: selections,
     planModeEnabled: traits.planModeEnabled,
     persistence,
@@ -342,6 +361,7 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
                 <span className="font-semibold text-sm">Select model</span>
               </div>
               <ModelPickerContent
+                searchInputRef={searchInputRef}
                 {...(props.selectedModels === undefined
                   ? {}
                   : { selectedModels: props.selectedModels })}

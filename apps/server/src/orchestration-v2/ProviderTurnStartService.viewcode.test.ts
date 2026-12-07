@@ -40,6 +40,10 @@ import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ProviderTurnStart from "./ProviderTurnStartService.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
+import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import { layerNoTaskFolders } from "./ProviderTurnStartService.testkit.ts";
+import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
+import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
 
 const now = DateTime.makeUnsafe("2026-11-07T12:00:00Z");
 const driver = ProviderDriverKind.make("codex");
@@ -107,6 +111,7 @@ function makeForkHarness() {
       projectId: ProjectId.make("project-fork"),
       branch: null,
       worktreePath: null,
+      lineage: { parentThreadId: null, relationshipToParent: null, rootThreadId: threadId },
     } as OrchestrationV2ThreadProjection["thread"],
     runs: [
       {
@@ -284,11 +289,22 @@ function makeForkHarness() {
       return { storedEvents: [] };
     }),
   );
-  const withConversation = () => ({ ...projection, hasConversation: true });
+  const withConversation = () => ({ ...projection, hasConversation: true, routableSubagents: [] });
 
   const layer = ProviderTurnStart.layer.pipe(
     Layer.provide(
       Layer.mergeAll(
+        Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
+          runForThread: () => Effect.succeed({ status: "no-script" }),
+        }),
+        Layer.mock(ThreadWorktreeRestore)({
+          markSetupPending: () => Effect.void,
+          pendingSetup: () => Effect.undefined,
+          setupDone: () => Effect.void,
+          runSetupOnce: (_worktreePath, setup) => setup,
+        }),
+        Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
+        layerNoTaskFolders,
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({ prepareProviderHandoff }),
         Layer.mock(EventSink.EventSinkV2)({ write, writeIfRunCurrent } as never),
         IdAllocator.layer,
@@ -303,13 +319,18 @@ function makeForkHarness() {
           createWorktree: () => Effect.succeed({} as never),
         }),
         Layer.mock(ProjectService.ProjectService)({
-          getById: () => Effect.succeed(Option.some({ workspaceRoot: "/tmp/fork" } as never)),
+          getById: () => Effect.succeedSome({ workspaceRoot: "/tmp/fork" } as never),
         }),
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getThreadRecords: () => Effect.succeed(projection),
           getTurnStartContext: () => Effect.succeed(withConversation()),
           getRuntimeRecoveryProjection: () => Effect.succeed(withConversation()),
           getTurnStartHistory: () => Effect.succeed([]),
+          getInheritedBackgroundTurnItems: () => Effect.succeed([]),
+          // The fork carries the source run it was cut from.
+          getForkSourceRunIds: () => Effect.succeed([sourceRunId]),
+          getRun: (_threadId, id) =>
+            Effect.succeed(projection.runs.find((entry) => entry.id === id)),
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open: () => Effect.succeed(session as never),
@@ -317,7 +338,10 @@ function makeForkHarness() {
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),
         }),
-        Layer.mock(RunExecutionService.RunExecutionServiceV2)({ startRootRun }),
+        Layer.mock(RunExecutionService.RunExecutionServiceV2)({
+          startRootRun,
+          forkBaseline: () => Effect.succeed(Effect.void),
+        }),
         Layer.mock(RuntimePolicy.RuntimePolicyV2)({
           resolve: () => Effect.succeed({ cwd: "/tmp/fork-target" } as never),
         }),

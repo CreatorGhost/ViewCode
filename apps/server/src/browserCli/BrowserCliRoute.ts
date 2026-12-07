@@ -8,12 +8,11 @@
  * comes from that credential. Refusals answer 200 with `ok: false` so the CLI
  * can print them; only a bad credential is 401.
  */
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Option from "effect/Option";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as McpToolAccess from "../mcp/McpToolAccess.ts";
 import * as Cause from "effect/Cause";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -46,7 +45,7 @@ import {
 /** Evaluated expressions are capped at 64k characters; leave room for JSON escaping. */
 const MAX_BODY_BYTES = 256 * 1024;
 
-const decodeJson = Schema.decodeUnknownExit(Schema.fromJsonString(Schema.Unknown));
+const decodeJson = Schema.decodeUnknownExit(Schema.fromJsonString(Schema.Json));
 
 const decodeToolInputs = Record.map(PreviewToolkit.tools, (tool) =>
   Schema.decodeUnknownEffect(tool.parametersSchema),
@@ -72,26 +71,28 @@ const unauthorized = HttpServerResponse.jsonUnsafe(
   { status: 401, headers: { ...noStore, "www-authenticate": "Bearer" } },
 );
 
-class BrowserCliInvalidInput extends Data.TaggedError("BrowserCliInvalidInput")<{
-  readonly message: string;
-}> {}
+class BrowserCliInvalidInput extends Schema.TaggedError<BrowserCliInvalidInput>()(
+  "BrowserCliInvalidInput",
+  { message: Schema.String },
+) {}
 
 class BodyTooLarge {
   readonly _tag = "BodyTooLarge";
 }
 
-const readBoundedBody = (request: HttpServerRequest.HttpServerRequest) =>
-  Effect.gen(function* () {
-    const chunks: Array<Uint8Array> = [];
-    let size = 0;
-    yield* Stream.runForEach(request.stream, (chunk: Uint8Array) => {
-      size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES) return Effect.fail(new BodyTooLarge());
-      chunks.push(chunk);
-      return Effect.void;
-    });
-    return Buffer.concat(chunks).toString("utf8");
+const readBoundedBody = Effect.fn("readBoundedBody")(function* (
+  request: HttpServerRequest.HttpServerRequest,
+) {
+  const chunks: Array<Uint8Array> = [];
+  let size = 0;
+  yield* Stream.runForEach(request.stream, (chunk: Uint8Array) => {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) return Effect.fail(new BodyTooLarge());
+    chunks.push(chunk);
+    return Effect.void;
   });
+  return Buffer.concat(chunks).toString("utf8");
+});
 
 const isTool = (value: unknown): value is BrowserCliTool =>
   typeof value === "string" && (BROWSER_CLI_TOOLS as ReadonlyArray<string>).includes(value);
@@ -130,35 +131,39 @@ type Snapshot = SnapshotMetadata & {
  * shell cannot receive an image: the PNG is saved and its path returned,
  * unless the agent asked for text only.
  */
-const snapshotResult = (snapshot: Snapshot, includeImage: boolean) =>
-  Effect.gen(function* () {
-    const { screenshot, ...page } = snapshot;
-    const screenshotPath = includeImage
-      ? yield* saveScreenshot(snapshot.url, new Uint8Array(Buffer.from(screenshot.data, "base64")))
-      : undefined;
-    const bounded = boundSnapshotMetadata({
-      ...page,
-      url: snapshot.url,
-      screenshot: {
-        mimeType: screenshot.mimeType,
-        width: screenshot.width,
-        height: screenshot.height,
-      },
-      ...(screenshotPath === undefined ? {} : { screenshotPath }),
-    } as SnapshotMetadata);
-    return bounded.omitted.length === 0
-      ? bounded.value
-      : { ...bounded.value, omitted: bounded.omitted };
-  });
+const snapshotResult = Effect.fn("snapshotResult")(function* (
+  snapshot: Snapshot,
+  includeImage: boolean,
+) {
+  const { screenshot, ...page } = snapshot;
+  const screenshotPath = includeImage
+    ? yield* saveScreenshot(snapshot.url, new Uint8Array(Buffer.from(screenshot.data, "base64")))
+    : undefined;
+  const bounded = boundSnapshotMetadata({
+    ...page,
+    url: snapshot.url,
+    screenshot: {
+      mimeType: screenshot.mimeType,
+      width: screenshot.width,
+      height: screenshot.height,
+    },
+    ...(screenshotPath === undefined ? {} : { screenshotPath }),
+  } as SnapshotMetadata);
+  return bounded.omitted.length === 0
+    ? bounded.value
+    : { ...bounded.value, omitted: bounded.omitted };
+});
 
 /** Runs one tool for a credential scope: the same decoding and handler as the MCP tool. */
 const runBrowserTool = (
   scope: McpInvocationContext.McpInvocationScope,
   tool: BrowserCliTool,
-  input: unknown,
+  input: Schema.Json | undefined,
 ) =>
   Effect.gen(function* () {
-    const decoded = yield* decodeToolInputs[tool](input ?? {}).pipe(
+    const params = input ?? {};
+    // Decoded here too, so a bad input is a usage error the CLI can explain.
+    const decoded = yield* decodeToolInputs[tool](params).pipe(
       Effect.mapError(
         (issue) =>
           new BrowserCliInvalidInput({
@@ -174,7 +179,7 @@ const runBrowserTool = (
         ),
       ),
     );
-    const stream = yield* toolkit.handle(tool, decoded);
+    const stream = yield* toolkit.handle(tool, params);
     const final = yield* Stream.runLast(stream);
     if (Option.isNone(final))
       return yield* new BrowserCliInvalidInput({
@@ -191,7 +196,7 @@ export const browserCliRouteLayer = Layer.unwrap(
     const registry = yield* McpSessionRegistry.McpSessionRegistry;
     const services = yield* Effect.context<
       | PreviewAutomationBroker.PreviewAutomationBroker
-      | Crypto.Crypto
+      | SecureRandom.SecureRandom
       | ThreadManagement.ThreadManagementService
       | ServerConfig.ServerConfig
       | FileSystem.FileSystem
@@ -235,7 +240,7 @@ export const browserCliRouteLayer = Layer.unwrap(
         if (body._tag === "Failure" || !isTool(tool)) {
           return refuse("usage", "The request must be a JSON object naming a preview tool.");
         }
-        const input = (body.value as { input?: unknown }).input;
+        const input = (body.value as { input?: Schema.Json }).input;
         // The thread is the credential's, never anything the body claims; a
         // credential without browser access fails in the handler with the
         // same message the MCP tools give.

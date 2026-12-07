@@ -79,36 +79,35 @@ export function peerExchangeStep(
  * forks and subagents of a chat this agent launched stay connected. An agent-made chat with no
  * messages yet has nothing of anyone's in it. Reads records only when the trees differ.
  */
-export const isSeparateChat = (
+export const isSeparateChat = Effect.fn("isSeparateChat")(function* (
   threads: Pick<ThreadManagement.ThreadManagementService["Service"], "getThreadRecords">,
   caller: ChatIdentity,
   target: ChatIdentity & { readonly createdBy: string },
-) =>
-  Effect.gen(function* () {
-    if (!isIndependentChat(caller, target)) return false;
-    /** Who sent an agent-made chat's opening message: null for none, undefined when not agent-made. */
-    const launcher = (threadId: ThreadId) =>
-      threads.getThreadRecords(threadId, ["messages"], { messageRoles: ["user"] }).pipe(
-        Effect.map((records) => {
-          if (records.thread.createdBy !== "agent") return undefined;
-          const first = records.messages.toSorted(
-            (left, right) =>
-              DateTime.toEpochMillis(left.createdAt) - DateTime.toEpochMillis(right.createdAt),
-          )[0];
-          return first === undefined ? null : first.senderThreadId;
-        }),
-      );
-    const callerRoot = caller.lineage.rootThreadId;
-    const targetRoot = target.lineage.rootThreadId;
-    const [targetLauncher, callerLauncher] = yield* Effect.all([
-      launcher(targetRoot),
-      launcher(callerRoot),
-    ]);
-    if (targetLauncher === caller.id || targetLauncher === callerRoot) return false;
-    if (callerLauncher === target.id || callerLauncher === targetRoot) return false;
-    if (target.createdBy === "agent") {
-      const own = target.id === targetRoot ? targetLauncher : yield* launcher(target.id);
-      if (own === null) return false;
-    }
-    return true;
-  });
+) {
+  if (!isIndependentChat(caller, target)) return false;
+  /** Who sent an agent-made chat's opening message: null for none, undefined when not agent-made. */
+  const launcher = (threadId: ThreadId) =>
+    threads.getThreadRecords(threadId, ["messages"], { messageRoles: ["user"] }).pipe(
+      Effect.map((records) => {
+        if (records.thread.createdBy !== "agent") return undefined;
+        const first = records.messages.toSorted(
+          (left, right) =>
+            DateTime.toEpochMillis(left.createdAt) - DateTime.toEpochMillis(right.createdAt),
+        )[0];
+        return first === undefined ? null : first.senderThreadId;
+      }),
+    );
+  const callerRoot = caller.lineage.rootThreadId;
+  const targetRoot = target.lineage.rootThreadId;
+  const [targetLauncher, callerLauncher] = yield* Effect.all([
+    launcher(targetRoot),
+    launcher(callerRoot),
+  ]);
+  if (targetLauncher === caller.id || targetLauncher === callerRoot) return false;
+  if (callerLauncher === target.id || callerLauncher === targetRoot) return false;
+  if (target.createdBy === "agent") {
+    const own = target.id === targetRoot ? targetLauncher : yield* launcher(target.id);
+    if (own === null) return false;
+  }
+  return true;
+});

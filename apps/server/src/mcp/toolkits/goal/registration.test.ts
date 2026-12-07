@@ -12,6 +12,7 @@ const TestLayer = McpHttpServer.layerGoalToolkit.pipe(
   Layer.provide(
     Layer.mergeAll(Layer.mock(ThreadManagement.ThreadManagementService)({}), NodeCrypto.layer),
   ),
+  Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
   Layer.provideMerge(McpServer.McpServer.layer),
 );
 

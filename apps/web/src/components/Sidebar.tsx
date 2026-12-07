@@ -7,7 +7,10 @@ import {
   useViewCodeThreadShells as useThreadShells,
 } from "../state/viewcodeThreadShells";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
-import { resolveThreadCurrentPullRequestLink } from "@t3tools/shared/threadPullRequests";
+import {
+  resolveThreadCurrentPullRequestLink,
+  resolveThreadPullRequestBadge,
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { useAtomValue } from "@effect/atom-react";
 import { replaceComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import { closestCenter, DndContext, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -97,6 +100,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type AnimationEvent,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
@@ -117,13 +121,10 @@ import { isElectron } from "../env";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
-  shouldShowThreadJumpHintsForModifiers,
   threadJumpCommandForIndex,
   threadJumpIndexFromCommand,
   threadTraversalDirectionFromCommand,
 } from "../keybindings";
-import { useShortcutModifierState } from "../shortcutModifierState";
-import { useTerminalFocus } from "../hooks/useTerminalFocus";
 import { isTerminalFocused } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { deriveProjectIdentity } from "../projectIdentity";
@@ -153,7 +154,7 @@ import { useHandleNewThread } from "../hooks/useHandleNewThread";
 import { isCommandPaletteOpen, openCommandPalette } from "../commandPaletteBus";
 import { startNewThreadFromContext } from "../lib/chatThreadActions";
 import { useClientSettings } from "../hooks/useSettings";
-import { useCopyToClipboard } from "../hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "../hooks/useCopyToClipboard";
 import { useNowMinute } from "../hooks/useNowMinute";
 import { useEnvironments, usePrimaryEnvironmentId } from "../state/environments";
 import { useAllEnvironmentProjectSnapshotsReady, useProjects } from "../state/entities";
@@ -174,7 +175,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
 import { EnvironmentMachineIcon } from "./EnvironmentMachineIcon";
 import { ProjectEnvironmentBadge } from "./ProjectEnvironmentBadge";
-import { buildThreadActionMenuItems } from "./threadActionMenu.logic";
+import { buildThreadActionMenuItems, canMarkLatestRunUnread } from "./threadActionMenu.logic";
 import {
   openImportSessionsDialog,
   openRemoveImportedSessionsDialog,
@@ -201,11 +202,11 @@ import {
   sortPinnedThreadsForSidebar,
   useRetainedValue,
   useSidebarRowSubscriptionLease,
-  useThreadJumpHintVisibility,
+  useThreadJumpHintsVisible,
   isSidebarTopLevelFork,
 } from "./Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "./BranchToolbar.logic";
-import { SidebarDragLifecycle, SidebarPointerSensor } from "./Sidebar.pointer";
+import { SidebarPointerSensor } from "./Sidebar.pointer";
 import {
   collectSidebarTreeThreads,
   filterSidebarFolderSections,
@@ -227,9 +228,7 @@ import {
   ThreadPullRequestBadgeControl,
   ThreadPullRequestsMiniList,
   prStatusIndicator,
-  resolveThreadPullRequestBadge,
   terminalStatusFromRunningIds,
-  synchronizeTerminalPulse,
   type TerminalStatusIndicator,
   useLinkedThreadPullRequest,
 } from "./ThreadStatusIndicators";
@@ -237,7 +236,7 @@ import { ProjectFavicon, type ProjectFaviconProject } from "./ProjectFavicon";
 import { ThreadSearchMatchExcerpt } from "./ThreadSearchMatch";
 import { makeWorkspaceFileDropHandlers } from "./chat/workspaceFileDrop";
 import { ProviderInstanceIcon } from "./chat/ProviderInstanceIcon";
-import { getTriggerDisplayModelLabel } from "./chat/providerIconUtils";
+import { getTriggerDisplayModelName } from "./chat/providerIconUtils";
 import {
   deriveProviderEntriesByEnvironment,
   shouldShowInstanceBadge,
@@ -283,6 +282,23 @@ import {
   type ComposerThreadDraftState,
   type DraftSessionState,
 } from "../composerDraftStore";
+export { sidebarProviderEntriesAtom } from "./sidebar/sidebarProviderEntries";
+
+// Search unmounts the drag context while its owning Sidebar remains mounted.
+function SidebarDragLifecycle({ onUnmount }: { onUnmount: () => void }) {
+  useLayoutEffect(() => onUnmount, [onUnmount]);
+  return null;
+}
+
+// Restarts each terminal pulse at the same moment, so the sidebar's pulses beat together.
+function synchronizeTerminalPulse(event: AnimationEvent<SVGSVGElement>) {
+  if (event.animationName !== "status-pulse") return;
+  for (const animation of event.currentTarget.getAnimations()) {
+    if ("animationName" in animation && animation.animationName === "status-pulse") {
+      animation.startTime = 0;
+    }
+  }
+}
 
 // Droppy-style geometry: a 20px icon slot after an 8px inset, so child-agent
 // connectors run down the middle of their parent's slot (x = 18) and every
@@ -541,7 +557,11 @@ function SidebarThreadTooltip({
         </div>
         {supportsMultiplePullRequests && thread.pullRequests.length > 0 ? (
           <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
-            <ThreadPullRequestsMiniList pullRequests={thread.pullRequests} />
+            <ThreadPullRequestsMiniList
+              environmentId={thread.environmentId}
+              projectId={thread.projectId}
+              pullRequests={thread.pullRequests}
+            />
           </div>
         ) : null}
       </div>
@@ -994,7 +1014,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     (model) => model.slug === thread.modelSelection.model,
   );
   const modelLabel = selectedModel
-    ? getTriggerDisplayModelLabel(selectedModel)
+    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : thread.modelSelection.model;
 
   // The local environment is "this machine" and needs no marker; every other
@@ -1111,6 +1131,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
       <ThreadPullRequestBadgeControl
         render={<InlineButton />}
         badge={prBadgeShape}
+        environmentId={thread.environmentId}
+        projectId={thread.projectId}
         pullRequests={thread.pullRequests}
         number={pr?.number ?? currentLinkedPr?.number}
         url={pr?.url ?? currentLinkedPr?.url}
@@ -1831,7 +1853,7 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
     (model) => model.slug === thread.modelSelection.model,
   );
   const modelLabel = selectedModel
-    ? getTriggerDisplayModelLabel(selectedModel)
+    ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : thread.modelSelection.model;
   const runningTerminalIds = useThreadRunningTerminalIds({
     environmentId: thread.environmentId,
@@ -1993,7 +2015,7 @@ export default function Sidebar() {
     },
   });
   const { copyToClipboard: copyBranchToClipboard } = useCopyToClipboard<{ branch: string }>({
-    target: "branch name",
+    target: namedClipboardTarget("branch name"),
     onCopy: ({ branch }) => {
       toastManager.add({
         type: "success",
@@ -2732,7 +2754,6 @@ export default function Sidebar() {
     }
     return mapping;
   })();
-  const { showThreadJumpHints, updateThreadJumpHintsVisibility } = useThreadJumpHintVisibility();
 
   const { openSplitWith } = useSplitActions();
   const navigateToThread = (threadRef: ScopedThreadRef) => {
@@ -3274,6 +3295,7 @@ export default function Sidebar() {
               isRegeneratingTitle,
               isRunning:
                 thread.session?.status === "running" && thread.session.activeTurnId != null,
+              hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
               supports: {
                 settlement: !isChildAgent && capabilities?.threadSettlement === true,
                 autoSettleOptOut: !isChildAgent && capabilities?.threadAutoSettleOptOut === true,
@@ -3618,25 +3640,8 @@ export default function Sidebar() {
     threadByKey,
   ]);
 
-  // Hints show only while the held modifiers exactly match a thread-jump
-  // binding.
-  const shortcutModifiers = useShortcutModifierState();
-  const terminalFocused = useTerminalFocus();
-  const shouldShowJumpHintsNow = shouldShowThreadJumpHintsForModifiers(
-    shortcutModifiers,
-    keybindings,
-    {
-      platform: navigator.platform,
-      context: {
-        terminalFocus: terminalFocused,
-        terminalOpen: routeTerminalOpen,
-        modelPickerOpen: isModelPickerOpen(),
-      },
-    },
-  );
-  useEffect(() => {
-    updateThreadJumpHintsVisibility(shouldShowJumpHintsNow);
-  }, [shouldShowJumpHintsNow, updateThreadJumpHintsVisibility]);
+  // Hints show once the jump modifiers have been held for a moment, and hide on release.
+  const showThreadJumpHints = useThreadJumpHintsVisible(keybindings, routeThreadRef);
 
   // New thread defaults to the project you're in (active thread's project,
   // falling back to the top project) — same resolution the command palette
@@ -3644,7 +3649,13 @@ export default function Sidebar() {
   const handleNewThreadClick = (event?: ReactMouseEvent) => {
     // One project: nothing to pick, create immediately. Shift+click creates
     // directly in the current project even with several projects.
-    if (shouldCreateNewThreadInCurrentProject(event?.shiftKey ?? false, projectGroups.length)) {
+    if (
+      shouldCreateNewThreadInCurrentProject(
+        event?.shiftKey ?? false,
+        projectGroups.length,
+        projectGroups.length,
+      )
+    ) {
       if (isMobile) setOpenMobile(false);
       void startNewThreadFromContext({
         activeDraftThread: newThreadContext.activeDraftThread,

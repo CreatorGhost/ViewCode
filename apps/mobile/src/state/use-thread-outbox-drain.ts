@@ -14,6 +14,7 @@ import {
 } from "@t3tools/contracts";
 import { buildTemporaryWorktreeBranchName } from "@t3tools/shared/git";
 import * as Cause from "effect/Cause";
+import * as Effect from "effect/Effect";
 import { AsyncResult } from "effect/reactivity";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
@@ -23,6 +24,7 @@ import { scopedThreadKey } from "../lib/scopedEntities";
 import { buildProjectThreadStartTurnInput } from "../lib/projectThreadStartTurn";
 import { serializeComposerMessageForServer, uploadedComposerContext } from "../lib/composerContext";
 import { prepareTurnAttachments, type PreparedTurnAttachments } from "../lib/attachmentUpload";
+import { uploadComposerAttachmentShared } from "./composer-attachment-uploads";
 import { randomHex } from "../lib/uuid";
 import {
   describeUnavailableModelSelection,
@@ -242,23 +244,29 @@ export async function prepareQueuedMessageAttachments(
   }
   let persistedMessage = queuedMessage;
   let deliveryRevision = revision;
-  const result = await prepareTurnAttachments({
-    environmentId: queuedMessage.environmentId,
-    attachments: queuedMessage.attachments,
-    supportsImageUploads,
-    persistUploadedReferences: async (draftAttachments) => {
-      if (appAtomRegistry.get(editingQueuedMessageIdsAtom)[queuedMessage.messageId]) {
-        return "abandon";
-      }
-      const updatedMessage = { ...queuedMessage, attachments: draftAttachments };
-      if (!(await updateThreadOutboxMessage(updatedMessage, revision))) {
-        return "abandon";
-      }
-      persistedMessage = updatedMessage;
-      deliveryRevision = revision + 1;
-      return "persisted";
-    },
-  });
+  // A failed upload rejects, and the drain retries the message like a failed delivery.
+  const result = await Effect.runPromise(
+    prepareTurnAttachments({
+      environmentId: queuedMessage.environmentId,
+      attachments: queuedMessage.attachments,
+      supportsImageUploads,
+      uploadAttachment: (attachment) =>
+        uploadComposerAttachmentShared(queuedMessage.environmentId, attachment),
+      persistUploadedReferences: (draftAttachments) =>
+        Effect.promise(async () => {
+          if (appAtomRegistry.get(editingQueuedMessageIdsAtom)[queuedMessage.messageId]) {
+            return "abandon" as const;
+          }
+          const updatedMessage = { ...queuedMessage, attachments: draftAttachments };
+          if (!(await updateThreadOutboxMessage(updatedMessage, revision))) {
+            return "abandon" as const;
+          }
+          persistedMessage = updatedMessage;
+          deliveryRevision = revision + 1;
+          return "persisted" as const;
+        }),
+    }),
+  );
   if (
     result.status === "abandoned" ||
     !isQueuedMessagePayloadCurrent(persistedMessage, deliveryRevision)
@@ -381,7 +389,7 @@ export async function recoverEditedCreationAfterDelivery(
   const draftKey = scopedThreadKey(kept.environmentId, kept.threadId);
   try {
     // Merge before removing: the draft's reference keeps the removal sweep
-    // from deleting the attachment files. allowOverflow mirrors the
+    // from deleting the attachment files. A restore append mirrors the
     // send-failure restore; the send path refuses over-cap drafts, so the
     // state stays recoverable.
     await mergeComposerDraftContent(draftKey, {
@@ -401,7 +409,7 @@ export async function recoverEditedCreationAfterDelivery(
     appendComposerDraftAttachments(
       draftKey,
       kept.attachments.filter((attachment) => !existingAttachmentIds.has(attachment.id)),
-      { allowOverflow: true },
+      { restore: true },
     );
     // Only settings the queued message actually carries: spreading explicit
     // undefined would clear choices the user already made on the draft.
@@ -940,7 +948,6 @@ export function useThreadOutboxDrain(): void {
                 queuedMessage.attachments,
                 prepared.attachments,
               ),
-              currentConfig.environment.capabilities.inlineMessageContext === true,
             ),
             attachments: prepared.attachments,
           },
@@ -1109,7 +1116,6 @@ export function useThreadOutboxDrain(): void {
               queuedMessage.attachments,
               prepared.attachments,
             ),
-            currentConfig.environment.capabilities.inlineMessageContext === true,
           ),
           uploadedAttachments: prepared.attachments,
           modelSelection: sendSettings.modelSelection,

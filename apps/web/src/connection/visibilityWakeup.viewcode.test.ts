@@ -26,12 +26,12 @@ describe("visibleWakeup", () => {
     const deviceType = browserDeviceType(IPHONE_SAFARI);
     expect(visibleWakeup({ deviceType, hiddenForMs: 2_000 })).toBe("application-active-probe");
     expect(visibleWakeup({ deviceType, hiddenForMs: null })).toBe("application-active-probe");
-    expect(visibleWakeup({ deviceType, hiddenForMs: 10_000 })).toBe("application-active-reconnect");
+    expect(visibleWakeup({ deviceType, hiddenForMs: 10_000 })).toBe("application-active-long");
   });
 
   it("treats an iPad that reports a Mac user agent as a phone browser", () => {
     expect(visibleWakeup({ deviceType: browserDeviceType(IPAD_SAFARI), hiddenForMs: 60_000 })).toBe(
-      "application-active-reconnect",
+      "application-active-long",
     );
   });
 
@@ -53,7 +53,7 @@ describe("makeVisibilityWakeups", () => {
     expect(at(0, "visible")).toBe("application-active-probe");
     expect(at(1_000, "hidden")).toBeNull();
     expect(at(9_000, "hidden")).toBeNull();
-    expect(at(11_000, "visible")).toBe("application-active-reconnect");
+    expect(at(11_000, "visible")).toBe("application-active-long");
     expect(at(12_000, "hidden")).toBeNull();
     expect(at(13_000, "visible")).toBe("application-active-probe");
   });

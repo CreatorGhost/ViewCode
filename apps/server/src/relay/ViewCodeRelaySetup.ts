@@ -230,496 +230,484 @@ const forAccount = (session: WranglerSession, accountId: string | null): Wrangle
     ? session
     : { ...session, run: (args, options) => session.run(args, { ...options, accountId }) };
 
-export const makeRelaySetup = (deps: RelaySetupDeps) =>
-  Effect.gen(function* () {
-    const state = yield* SubscriptionRef.make<ViewCodeRelaySetupState>(idleState);
-    const handle = yield* FiberHandle.make<void, never>();
-    /** What `continueSetup` and `chooseAccount` repeat. */
-    let pending: DeployOptions | null = null;
-    /** Secrets to redact from anything kept from this run's output. */
-    let secrets: Array<string | null> = [];
-    let details = "";
+export const makeRelaySetup = Effect.fn("makeRelaySetup")(function* (deps: RelaySetupDeps) {
+  const state = yield* SubscriptionRef.make<ViewCodeRelaySetupState>(idleState);
+  const handle = yield* FiberHandle.make<void, never>();
+  /** What `continueSetup` and `chooseAccount` repeat. */
+  let pending: DeployOptions | null = null;
+  /** Secrets to redact from anything kept from this run's output. */
+  let secrets: Array<string | null> = [];
+  let details = "";
 
-    const publish = (next: ViewCodeRelaySetupState) => SubscriptionRef.set(state, next);
-    const withDetails = (next: ViewCodeRelaySetupState): ViewCodeRelaySetupState =>
-      details === "" ? next : { ...next, details };
-    /** A new step restarts `stepStartedAt`; a new message for the same step keeps it. */
-    const setStep = (step: ViewCodeRelaySetupStep, extra: Partial<ViewCodeRelaySetupState> = {}) =>
-      Effect.flatMap(Clock.currentTimeMillis, (now) =>
-        SubscriptionRef.update(state, (current) =>
+  const publish = (next: ViewCodeRelaySetupState) => SubscriptionRef.set(state, next);
+  const withDetails = (next: ViewCodeRelaySetupState): ViewCodeRelaySetupState =>
+    details === "" ? next : { ...next, details };
+  /** A new step restarts `stepStartedAt`; a new message for the same step keeps it. */
+  const setStep = (step: ViewCodeRelaySetupStep, extra: Partial<ViewCodeRelaySetupState> = {}) =>
+    Effect.flatMap(Clock.currentTimeMillis, (now) =>
+      SubscriptionRef.update(state, (current) =>
+        withDetails({
+          status: "running",
+          step,
+          stepStartedAt:
+            current.status === "running" && current.step === step
+              ? (current.stepStartedAt ?? now)
+              : now,
+          message: STEP_MESSAGE[step],
+          ...extra,
+        }),
+      ),
+    );
+  const showToolProgress = (message: string) => setStep("checking-tools", { message });
+  const redact = (text: string) => redactSecrets(stripAnsi(text), secrets);
+  const appendDetails = (text: string) => {
+    const kept = redact(text).trim();
+    if (kept !== "")
+      details = `${details}${details === "" ? "" : "\n\n"}${kept}`.slice(-DETAILS_MAX_CHARS);
+  };
+  const keep = (result: WranglerResult) => Effect.sync(() => appendDetails(result.output));
+  const fail = (message: string) => new RelaySetupFailure({ message });
+
+  /** Signs in with the device flow unless wrangler already has a login. */
+  const signIn = Effect.fn("signIn")(function* (session: WranglerSession) {
+    // The first wrangler run also downloads it, so this is still "getting ready".
+    const whoami = yield* session.run(["whoami"]);
+    if (!wranglerNeedsLogin(redact(whoami.output), whoami.exitCode)) return;
+    yield* setStep("signing-in", { signIn: { lines: [] } });
+
+    const chunks = yield* Queue.unbounded<string>();
+    let printed = "";
+    const showPrompt = Queue.take(chunks).pipe(
+      Effect.flatMap((chunk) => {
+        printed += chunk;
+        const text = redact(printed);
+        const prompt = parseDeviceLoginPrompt(text);
+        const openUrl = deviceLoginOpenUrl(prompt);
+        const lines = text
+          .split("\n")
+          .map((line) => line.trimEnd())
+          .filter((line) => line.trim() !== "")
+          .slice(-SIGN_IN_LINES);
+        return setStep("signing-in", {
+          signIn: {
+            ...(prompt.url === null ? {} : { url: prompt.url }),
+            ...(prompt.code === null ? {} : { code: prompt.code }),
+            ...(openUrl === null ? {} : { openUrl }),
+            lines,
+          },
+        });
+      }),
+      Effect.forever,
+      Effect.forkChild,
+    );
+    const pump = yield* showPrompt;
+    // `--browser=false`: the app shows the link and code (and the desktop app
+    // opens it); wrangler opening a browser on the server's machine would be
+    // wrong for a remote client. Completes once the person approves.
+    const login = yield* session.run(["login", "--device", "--browser=false"], {
+      onOutput: (text) => {
+        Queue.offerUnsafe(chunks, text);
+      },
+    });
+    yield* Fiber.interrupt(pump);
+    yield* keep(login);
+    if (login.exitCode !== 0) {
+      return yield* fail("Cloudflare sign-in did not finish. Try again.");
+    }
+  });
+
+  /**
+   * The Cloudflare account to deploy to: `preferred` (just chosen, or
+   * remembered) while the sign-in still reaches it, else the only one. With
+   * several and none of them known, the person chooses. Wrangler itself
+   * cannot ask when it runs non-interactively, and fails instead.
+   */
+  const resolveAccount = Effect.fn("resolveAccount")(function* (
+    session: WranglerSession,
+    preferred: string | null,
+  ) {
+    const whoami = yield* session.run(["whoami", "--json"]);
+    const accounts = whoami.exitCode === 0 ? parseWhoamiAccounts(whoami.output) : null;
+    // Unreadable: deploy as before and let wrangler decide (or explain).
+    if (accounts === null || accounts.length === 0) return { accountId: preferred };
+    if (preferred !== null && accounts.some((account) => account.id === preferred)) {
+      return { accountId: preferred };
+    }
+    if (accounts.length === 1) return { accountId: accounts[0]!.id };
+    return { choices: accounts };
+  });
+
+  /**
+   * Gives an account without a workers.dev subdomain one, so the person is
+   * never sent to the dashboard to pick it. False, with the reason in the
+   * details, when it cannot; setup then asks the person after all.
+   */
+  const createWorkersDevSubdomain = Effect.fn("createWorkersDevSubdomain")(function* (
+    session: WranglerSession,
+    deployOutput: string,
+    knownAccountId: string | null,
+  ) {
+    yield* setStep("deploying", { message: "Creating your free workers.dev address…" });
+    const accountId = knownAccountId ?? parseDeployAccountId(deployOutput);
+    if (accountId === null) {
+      appendDetails("Could not tell which Cloudflare account needs the workers.dev address.");
+      return false;
+    }
+    // This output is the Cloudflare sign-in itself, so it is never kept.
+    const auth = yield* session.run(["auth", "token", "--json"]);
+    const token = auth.exitCode === 0 ? parseWranglerAuthToken(auth.output) : null;
+    if (token === null) {
+      appendDetails("Could not read the Cloudflare sign-in to create the workers.dev address.");
+      return false;
+    }
+    secrets = [...secrets, token];
+    return yield* registerWorkersDevSubdomain({ accountId, token }).pipe(
+      Effect.provideService(HttpClient.HttpClient, deps.http),
+      Effect.matchEffect({
+        onFailure: (error) =>
+          Effect.sync(() => {
+            appendDetails(`Could not create a workers.dev address. ${error.message}`);
+            return false;
+          }),
+        onSuccess: (subdomain) =>
+          Effect.sync(() => {
+            appendDetails(`Created ${subdomain}.workers.dev for this account.`);
+            return true;
+          }),
+      }),
+    );
+  });
+
+  const verify = Effect.fn("verify")(function* (url: string, secret: string) {
+    yield* setStep("verifying");
+    let rejections = 0;
+    for (let attempt = 0; ; attempt += 1) {
+      const outcome = yield* deps.probe(url, secret);
+      if (outcome.kind === "ok") {
+        yield* publish({ status: "succeeded", message: "Quick connect is set up." });
+        return;
+      }
+      rejections = outcome.problem === "credential-rejected" ? rejections + 1 : 0;
+      const delay = VERIFY_DELAYS_SECONDS[attempt];
+      if (rejections >= CREDENTIAL_REJECTIONS_BEFORE_REPORTING || delay === undefined) {
+        // Saved settings stay: the connector keeps retrying on its own.
+        yield* publish(
           withDetails({
-            status: "running",
-            step,
-            stepStartedAt:
-              current.status === "running" && current.step === step
-                ? (current.stepStartedAt ?? now)
-                : now,
-            message: STEP_MESSAGE[step],
-            ...extra,
+            status: "unreachable",
+            problem: outcome.problem,
+            message: UNREACHABLE_MESSAGE[outcome.problem],
+          }),
+        );
+        return;
+      }
+      yield* setStep("verifying", {
+        problem: outcome.problem,
+        message: WAITING_MESSAGE[outcome.problem],
+      });
+      yield* Effect.sleep(Duration.seconds(delay));
+    }
+  });
+
+  const deploy = Effect.fn("deploy")(function* (options: DeployOptions) {
+    yield* setStep("checking-tools");
+    const wrangler = withTimeouts(yield* deps.prepare(showToolProgress));
+    const remembered = yield* deps.store.readRelayState;
+    const name =
+      remembered !== null && isValidWorkerName(remembered.name)
+        ? remembered.name
+        : DEFAULT_WORKER_NAME;
+    const storedSecret = yield* deps.store.readSecret;
+    secrets = [storedSecret];
+
+    yield* signIn(wrangler);
+    const account = yield* resolveAccount(
+      wrangler,
+      options.accountId ?? remembered?.accountId ?? null,
+    );
+    if ("choices" in account) {
+      pending = options;
+      yield* publish(
+        withDetails({
+          status: "needs-account",
+          accounts: account.choices,
+          message: "Your Cloudflare sign-in has several accounts. Choose one for the relay.",
+        }),
+      );
+      return;
+    }
+    const { accountId } = account;
+    const session = forAccount(wrangler, accountId);
+
+    yield* setStep("deploying");
+    const runDeploy = session
+      .run(["deploy", "--config", session.configPath, "--name", name])
+      .pipe(Effect.tap(keep));
+    let deployed = yield* runDeploy;
+    let url = parseWorkerUrl(deployed.output, name);
+    // Checked before the exit code: without a subdomain wrangler may exit non-zero.
+    if (url === null && detectMissingWorkersDevSubdomain(deployed.output)) {
+      if (yield* createWorkersDevSubdomain(session, deployed.output, accountId)) {
+        yield* setStep("deploying");
+        deployed = yield* runDeploy;
+        url = parseWorkerUrl(deployed.output, name);
+      }
+    }
+    if (url === null && detectMissingWorkersDevSubdomain(deployed.output)) {
+      pending = accountId === null ? options : { ...options, accountId };
+      yield* publish(
+        withDetails({
+          status: "needs-subdomain",
+          message:
+            "Your Cloudflare account needs a free workers.dev address first. Open Cloudflare, choose one under Workers & Pages, then come back.",
+        }),
+      );
+      return;
+    }
+    if (deployed.exitCode !== 0) {
+      return yield* fail("Cloudflare did not accept the relay. Try again.");
+    }
+    if (url === null) {
+      return yield* fail(
+        "The relay was deployed, but Cloudflare did not report its address. Try again.",
+      );
+    }
+
+    yield* setStep("storing-secret");
+    // Rotating is only ever explicit: an unchanged secret keeps a working relay working.
+    const secret = (options.rotateSecret ? null : storedSecret) ?? generateHostSecret();
+    secrets = [...secrets, secret];
+    const put = yield* session.run(
+      ["secret", "put", "HOST_SECRET", "--name", name, "--config", session.configPath],
+      { input: `${secret}\n` },
+    );
+    yield* keep(put);
+    if (put.exitCode !== 0) {
+      return yield* fail(
+        "Could not store the relay's secret on Cloudflare. Nothing changed on this computer. Try again.",
+      );
+    }
+    // Secret first: the settings write is what the connector reacts to. A Cancel
+    // here must not leave the secret and the address out of step.
+    yield* Effect.uninterruptible(
+      Effect.gen(function* () {
+        yield* deps.store.writeSecret(secret);
+        yield* deps.store.writeRelayState({
+          name,
+          url,
+          ...(accountId === null ? {} : { accountId }),
+        });
+        yield* deps.store.saveRelaySettings({ enabled: true, url });
+      }),
+    );
+
+    yield* verify(url, secret);
+  }, Effect.scoped);
+
+  const reuse = Effect.gen(function* () {
+    const url = yield* deps.store.readRelayUrl;
+    const secret = yield* deps.store.readSecret;
+    if (url === null || secret === null) {
+      return yield* fail("No relay is set up on this computer yet. Set up Quick connect instead.");
+    }
+    secrets = [secret];
+    yield* deps.store.saveRelaySettings({ enabled: true });
+    yield* verify(url, secret);
+  });
+
+  const clearLocal = Effect.gen(function* () {
+    yield* deps.store.saveRelaySettings({ enabled: false, url: null });
+    yield* deps.store.removeSecret;
+    yield* deps.store.removeRelayState;
+  });
+
+  const removeRelay = Effect.fn("removeRelay")(function* (localOnly: boolean) {
+    const remembered = yield* deps.store.readRelayState;
+    if (remembered !== null && !localOnly) {
+      const deleted = yield* Effect.gen(function* () {
+        yield* setStep("checking-tools");
+        const wrangler = withTimeouts(yield* deps.prepare(showToolProgress));
+        secrets = [yield* deps.store.readSecret];
+        yield* signIn(wrangler);
+        // A relay set up before the account was remembered relies on wrangler's own choice.
+        const session = forAccount(wrangler, remembered.accountId ?? null);
+        yield* setStep("removing");
+        const result = yield* session.run([
+          "delete",
+          "--name",
+          remembered.name,
+          "--config",
+          session.configPath,
+          "--force",
+        ]);
+        yield* keep(result);
+        return result.exitCode === 0 || detectWorkerAlreadyDeleted(result.output);
+      }).pipe(
+        Effect.scoped,
+        Effect.catch((failure) =>
+          Effect.sync(() => {
+            appendDetails(failure.message);
+            return false;
           }),
         ),
       );
-    const showToolProgress = (message: string) => setStep("checking-tools", { message });
-    const redact = (text: string) => redactSecrets(stripAnsi(text), secrets);
-    const appendDetails = (text: string) => {
-      const kept = redact(text).trim();
-      if (kept !== "")
-        details = `${details}${details === "" ? "" : "\n\n"}${kept}`.slice(-DETAILS_MAX_CHARS);
-    };
-    const keep = (result: WranglerResult) => Effect.sync(() => appendDetails(result.output));
-    const fail = (message: string) => new RelaySetupFailure({ message });
-
-    /** Signs in with the device flow unless wrangler already has a login. */
-    const signIn = (session: WranglerSession) =>
-      Effect.gen(function* () {
-        // The first wrangler run also downloads it, so this is still "getting ready".
-        const whoami = yield* session.run(["whoami"]);
-        if (!wranglerNeedsLogin(redact(whoami.output), whoami.exitCode)) return;
-        yield* setStep("signing-in", { signIn: { lines: [] } });
-
-        const chunks = yield* Queue.unbounded<string>();
-        let printed = "";
-        const showPrompt = Queue.take(chunks).pipe(
-          Effect.flatMap((chunk) => {
-            printed += chunk;
-            const text = redact(printed);
-            const prompt = parseDeviceLoginPrompt(text);
-            const openUrl = deviceLoginOpenUrl(prompt);
-            const lines = text
-              .split("\n")
-              .map((line) => line.trimEnd())
-              .filter((line) => line.trim() !== "")
-              .slice(-SIGN_IN_LINES);
-            return setStep("signing-in", {
-              signIn: {
-                ...(prompt.url === null ? {} : { url: prompt.url }),
-                ...(prompt.code === null ? {} : { code: prompt.code }),
-                ...(openUrl === null ? {} : { openUrl }),
-                lines,
-              },
-            });
-          }),
-          Effect.forever,
-          Effect.forkChild,
-        );
-        const pump = yield* showPrompt;
-        // `--browser=false`: the app shows the link and code (and the desktop app
-        // opens it); wrangler opening a browser on the server's machine would be
-        // wrong for a remote client. Completes once the person approves.
-        const login = yield* session.run(["login", "--device", "--browser=false"], {
-          onOutput: (text) => {
-            Queue.offerUnsafe(chunks, text);
-          },
-        });
-        yield* Fiber.interrupt(pump);
-        yield* keep(login);
-        if (login.exitCode !== 0) {
-          return yield* fail("Cloudflare sign-in did not finish. Try again.");
-        }
-      });
-
-    /**
-     * The Cloudflare account to deploy to: `preferred` (just chosen, or
-     * remembered) while the sign-in still reaches it, else the only one. With
-     * several and none of them known, the person chooses. Wrangler itself
-     * cannot ask when it runs non-interactively, and fails instead.
-     */
-    const resolveAccount = (session: WranglerSession, preferred: string | null) =>
-      Effect.gen(function* () {
-        const whoami = yield* session.run(["whoami", "--json"]);
-        const accounts = whoami.exitCode === 0 ? parseWhoamiAccounts(whoami.output) : null;
-        // Unreadable: deploy as before and let wrangler decide (or explain).
-        if (accounts === null || accounts.length === 0) return { accountId: preferred };
-        if (preferred !== null && accounts.some((account) => account.id === preferred)) {
-          return { accountId: preferred };
-        }
-        if (accounts.length === 1) return { accountId: accounts[0]!.id };
-        return { choices: accounts };
-      });
-
-    /**
-     * Gives an account without a workers.dev subdomain one, so the person is
-     * never sent to the dashboard to pick it. False, with the reason in the
-     * details, when it cannot; setup then asks the person after all.
-     */
-    const createWorkersDevSubdomain = (
-      session: WranglerSession,
-      deployOutput: string,
-      knownAccountId: string | null,
-    ) =>
-      Effect.gen(function* () {
-        yield* setStep("deploying", { message: "Creating your free workers.dev address…" });
-        const accountId = knownAccountId ?? parseDeployAccountId(deployOutput);
-        if (accountId === null) {
-          appendDetails("Could not tell which Cloudflare account needs the workers.dev address.");
-          return false;
-        }
-        // This output is the Cloudflare sign-in itself, so it is never kept.
-        const auth = yield* session.run(["auth", "token", "--json"]);
-        const token = auth.exitCode === 0 ? parseWranglerAuthToken(auth.output) : null;
-        if (token === null) {
-          appendDetails("Could not read the Cloudflare sign-in to create the workers.dev address.");
-          return false;
-        }
-        secrets = [...secrets, token];
-        return yield* registerWorkersDevSubdomain({ accountId, token }).pipe(
-          Effect.provideService(HttpClient.HttpClient, deps.http),
-          Effect.matchEffect({
-            onFailure: (error) =>
-              Effect.sync(() => {
-                appendDetails(`Could not create a workers.dev address. ${error.message}`);
-                return false;
-              }),
-            onSuccess: (subdomain) =>
-              Effect.sync(() => {
-                appendDetails(`Created ${subdomain}.workers.dev for this account.`);
-                return true;
-              }),
+      if (!deleted) {
+        // Nothing local changed, so a retry can still find the Worker.
+        yield* publish(
+          withDetails({
+            status: "remove-failed",
+            message:
+              "Could not delete the relay from Cloudflare. Nothing changed on this computer. Try again, or remove it from this computer only.",
           }),
         );
-      });
-
-    const verify = (url: string, secret: string) =>
-      Effect.gen(function* () {
-        yield* setStep("verifying");
-        let rejections = 0;
-        for (let attempt = 0; ; attempt += 1) {
-          const outcome = yield* deps.probe(url, secret);
-          if (outcome.kind === "ok") {
-            yield* publish({ status: "succeeded", message: "Quick connect is set up." });
-            return;
-          }
-          rejections = outcome.problem === "credential-rejected" ? rejections + 1 : 0;
-          const delay = VERIFY_DELAYS_SECONDS[attempt];
-          if (rejections >= CREDENTIAL_REJECTIONS_BEFORE_REPORTING || delay === undefined) {
-            // Saved settings stay: the connector keeps retrying on its own.
-            yield* publish(
-              withDetails({
-                status: "unreachable",
-                problem: outcome.problem,
-                message: UNREACHABLE_MESSAGE[outcome.problem],
-              }),
-            );
-            return;
-          }
-          yield* setStep("verifying", {
-            problem: outcome.problem,
-            message: WAITING_MESSAGE[outcome.problem],
-          });
-          yield* Effect.sleep(Duration.seconds(delay));
-        }
-      });
-
-    const deploy = (options: DeployOptions) =>
-      Effect.gen(function* () {
-        yield* setStep("checking-tools");
-        const wrangler = withTimeouts(yield* deps.prepare(showToolProgress));
-        const remembered = yield* deps.store.readRelayState;
-        const name =
-          remembered !== null && isValidWorkerName(remembered.name)
-            ? remembered.name
-            : DEFAULT_WORKER_NAME;
-        const storedSecret = yield* deps.store.readSecret;
-        secrets = [storedSecret];
-
-        yield* signIn(wrangler);
-        const account = yield* resolveAccount(
-          wrangler,
-          options.accountId ?? remembered?.accountId ?? null,
-        );
-        if ("choices" in account) {
-          pending = options;
-          yield* publish(
-            withDetails({
-              status: "needs-account",
-              accounts: account.choices,
-              message: "Your Cloudflare sign-in has several accounts. Choose one for the relay.",
-            }),
-          );
-          return;
-        }
-        const { accountId } = account;
-        const session = forAccount(wrangler, accountId);
-
-        yield* setStep("deploying");
-        const runDeploy = session
-          .run(["deploy", "--config", session.configPath, "--name", name])
-          .pipe(Effect.tap(keep));
-        let deployed = yield* runDeploy;
-        let url = parseWorkerUrl(deployed.output, name);
-        // Checked before the exit code: without a subdomain wrangler may exit non-zero.
-        if (url === null && detectMissingWorkersDevSubdomain(deployed.output)) {
-          if (yield* createWorkersDevSubdomain(session, deployed.output, accountId)) {
-            yield* setStep("deploying");
-            deployed = yield* runDeploy;
-            url = parseWorkerUrl(deployed.output, name);
-          }
-        }
-        if (url === null && detectMissingWorkersDevSubdomain(deployed.output)) {
-          pending = accountId === null ? options : { ...options, accountId };
-          yield* publish(
-            withDetails({
-              status: "needs-subdomain",
-              message:
-                "Your Cloudflare account needs a free workers.dev address first. Open Cloudflare, choose one under Workers & Pages, then come back.",
-            }),
-          );
-          return;
-        }
-        if (deployed.exitCode !== 0) {
-          return yield* fail("Cloudflare did not accept the relay. Try again.");
-        }
-        if (url === null) {
-          return yield* fail(
-            "The relay was deployed, but Cloudflare did not report its address. Try again.",
-          );
-        }
-
-        yield* setStep("storing-secret");
-        // Rotating is only ever explicit: an unchanged secret keeps a working relay working.
-        const secret = (options.rotateSecret ? null : storedSecret) ?? generateHostSecret();
-        secrets = [...secrets, secret];
-        const put = yield* session.run(
-          ["secret", "put", "HOST_SECRET", "--name", name, "--config", session.configPath],
-          { input: `${secret}\n` },
-        );
-        yield* keep(put);
-        if (put.exitCode !== 0) {
-          return yield* fail(
-            "Could not store the relay's secret on Cloudflare. Nothing changed on this computer. Try again.",
-          );
-        }
-        // Secret first: the settings write is what the connector reacts to. A Cancel
-        // here must not leave the secret and the address out of step.
-        yield* Effect.uninterruptible(
-          Effect.gen(function* () {
-            yield* deps.store.writeSecret(secret);
-            yield* deps.store.writeRelayState({
-              name,
-              url,
-              ...(accountId === null ? {} : { accountId }),
-            });
-            yield* deps.store.saveRelaySettings({ enabled: true, url });
-          }),
-        );
-
-        yield* verify(url, secret);
-      }).pipe(Effect.scoped);
-
-    const reuse = Effect.gen(function* () {
-      const url = yield* deps.store.readRelayUrl;
-      const secret = yield* deps.store.readSecret;
-      if (url === null || secret === null) {
-        return yield* fail(
-          "No relay is set up on this computer yet. Set up Quick connect instead.",
-        );
+        return;
       }
-      secrets = [secret];
-      yield* deps.store.saveRelaySettings({ enabled: true });
-      yield* verify(url, secret);
+    }
+    yield* setStep("removing");
+    yield* clearLocal;
+    yield* publish({
+      status: "idle",
+      message:
+        remembered === null && !localOnly
+          ? "Quick connect is removed from this computer. If you set up its relay elsewhere, delete it in the Cloudflare dashboard."
+          : localOnly
+            ? "Quick connect is removed from this computer. The relay is still on your Cloudflare account."
+            : "Quick connect is removed.",
     });
+  });
 
-    const clearLocal = Effect.gen(function* () {
-      yield* deps.store.saveRelaySettings({ enabled: false, url: null });
-      yield* deps.store.removeSecret;
-      yield* deps.store.removeRelayState;
-    });
-
-    const removeRelay = (localOnly: boolean) =>
-      Effect.gen(function* () {
-        const remembered = yield* deps.store.readRelayState;
-        if (remembered !== null && !localOnly) {
-          const deleted = yield* Effect.gen(function* () {
-            yield* setStep("checking-tools");
-            const wrangler = withTimeouts(yield* deps.prepare(showToolProgress));
-            secrets = [yield* deps.store.readSecret];
-            yield* signIn(wrangler);
-            // A relay set up before the account was remembered relies on wrangler's own choice.
-            const session = forAccount(wrangler, remembered.accountId ?? null);
-            yield* setStep("removing");
-            const result = yield* session.run([
-              "delete",
-              "--name",
-              remembered.name,
-              "--config",
-              session.configPath,
-              "--force",
-            ]);
-            yield* keep(result);
-            return result.exitCode === 0 || detectWorkerAlreadyDeleted(result.output);
-          }).pipe(
-            Effect.scoped,
-            Effect.catch((failure) =>
-              Effect.sync(() => {
-                appendDetails(failure.message);
-                return false;
+  /** Claims the single slot and forks `operation`; failures become the state. */
+  const launch = Effect.fn("launch")(function* (
+    first: ViewCodeRelaySetupState,
+    operation: Effect.Effect<void, RelaySetupFailure>,
+  ) {
+    const now = yield* Clock.currentTimeMillis;
+    const claimed = yield* SubscriptionRef.modify(state, (current) =>
+      current.status === "running" ? [false, current] : [true, { ...first, stepStartedAt: now }],
+    );
+    if (!claimed) {
+      return yield* new ViewCodeRelaySetupError({
+        detail: "Quick connect setup is already running.",
+      });
+    }
+    details = "";
+    secrets = [];
+    yield* FiberHandle.run(
+      handle,
+      operation.pipe(
+        // Anything but Cancel ends as `failed`: an unexpected error must not
+        // leave the dialog on "running" for good.
+        Effect.catchCause((cause) => {
+          if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+          const failure = Option.getOrElse(
+            Cause.findErrorOption(cause),
+            () =>
+              new RelaySetupFailure({
+                message: "Quick connect setup stopped unexpectedly. Try again.",
+                details: String(Cause.squash(cause)),
               }),
+          );
+          return Effect.logWarning("Quick connect setup stopped", {
+            reason: failure.message,
+          }).pipe(
+            Effect.andThen(
+              publish(
+                withDetails({
+                  status: "failed",
+                  message: failure.message,
+                  ...(failure.details === undefined ? {} : { details: redact(failure.details) }),
+                  ...(failure.action === undefined ? {} : { action: failure.action }),
+                }),
+              ),
             ),
           );
-          if (!deleted) {
-            // Nothing local changed, so a retry can still find the Worker.
-            yield* publish(
-              withDetails({
-                status: "remove-failed",
-                message:
-                  "Could not delete the relay from Cloudflare. Nothing changed on this computer. Try again, or remove it from this computer only.",
-              }),
-            );
-            return;
-          }
-        }
-        yield* setStep("removing");
-        yield* clearLocal;
-        yield* publish({
-          status: "idle",
-          message:
-            remembered === null && !localOnly
-              ? "Quick connect is removed from this computer. If you set up its relay elsewhere, delete it in the Cloudflare dashboard."
-              : localOnly
-                ? "Quick connect is removed from this computer. The relay is still on your Cloudflare account."
-                : "Quick connect is removed.",
-        });
-      });
+        }),
+      ),
+    );
+  });
 
-    /** Claims the single slot and forks `operation`; failures become the state. */
-    const launch = (
-      first: ViewCodeRelaySetupState,
-      operation: Effect.Effect<void, RelaySetupFailure>,
-    ) =>
-      Effect.gen(function* () {
-        const now = yield* Clock.currentTimeMillis;
-        const claimed = yield* SubscriptionRef.modify(state, (current) =>
-          current.status === "running"
-            ? [false, current]
-            : [true, { ...first, stepStartedAt: now }],
-        );
-        if (!claimed) {
-          return yield* new ViewCodeRelaySetupError({
-            detail: "Quick connect setup is already running.",
-          });
-        }
-        details = "";
-        secrets = [];
-        yield* FiberHandle.run(
-          handle,
-          operation.pipe(
-            // Anything but Cancel ends as `failed`: an unexpected error must not
-            // leave the dialog on "running" for good.
-            Effect.catchCause((cause) => {
-              if (Cause.hasInterruptsOnly(cause)) return Effect.void;
-              const failure = Option.getOrElse(
-                Cause.findErrorOption(cause),
-                () =>
-                  new RelaySetupFailure({
-                    message: "Quick connect setup stopped unexpectedly. Try again.",
-                    details: String(Cause.squash(cause)),
-                  }),
-              );
-              return Effect.logWarning("Quick connect setup stopped", {
-                reason: failure.message,
-              }).pipe(
-                Effect.andThen(
-                  publish(
-                    withDetails({
-                      status: "failed",
-                      message: failure.message,
-                      ...(failure.details === undefined
-                        ? {}
-                        : { details: redact(failure.details) }),
-                      ...(failure.action === undefined ? {} : { action: failure.action }),
-                    }),
-                  ),
-                ),
-              );
-            }),
-          ),
-        );
-      });
-
-    const start = (input: ViewCodeRelaySetupStartInput) => {
-      if (input.mode === "reuse") {
-        return launch(
-          { status: "running", step: "verifying", message: STEP_MESSAGE.verifying },
-          reuse,
-        );
-      }
-      const options: DeployOptions = {
-        mode: input.mode,
-        rotateSecret: input.mode === "redeploy" && input.rotateSecret === true,
-      };
-      pending = null;
+  const start = (input: ViewCodeRelaySetupStartInput) => {
+    if (input.mode === "reuse") {
       return launch(
+        { status: "running", step: "verifying", message: STEP_MESSAGE.verifying },
+        reuse,
+      );
+    }
+    const options: DeployOptions = {
+      mode: input.mode,
+      rotateSecret: input.mode === "redeploy" && input.rotateSecret === true,
+    };
+    pending = null;
+    return launch(
+      { status: "running", step: "checking-tools", message: STEP_MESSAGE["checking-tools"] },
+      deploy(options),
+    );
+  };
+
+  const service: ViewCodeRelaySetupShape = {
+    changes: SubscriptionRef.changes(state),
+    current: SubscriptionRef.get(state),
+    start,
+    cancel: Effect.gen(function* () {
+      const current = yield* SubscriptionRef.get(state);
+      if (current.status === "idle" || current.status === "succeeded") return;
+      if (current.status !== "running") {
+        pending = null;
+        yield* publish(idleState);
+        return;
+      }
+      yield* FiberHandle.clear(handle);
+      yield* publish({
+        status: "idle",
+        message:
+          current.step === "verifying"
+            ? "Stopped checking. Quick connect stays set up and keeps trying to connect."
+            : "Setup cancelled.",
+      });
+    }),
+    continueSetup: Effect.gen(function* () {
+      const current = yield* SubscriptionRef.get(state);
+      const options = pending;
+      if (current.status !== "needs-subdomain" || options === null) {
+        return yield* new ViewCodeRelaySetupError({ detail: "There is no setup to continue." });
+      }
+      yield* launch(
         { status: "running", step: "checking-tools", message: STEP_MESSAGE["checking-tools"] },
         deploy(options),
       );
-    };
-
-    const service: ViewCodeRelaySetupShape = {
-      changes: SubscriptionRef.changes(state),
-      current: SubscriptionRef.get(state),
-      start,
-      cancel: Effect.gen(function* () {
-        const current = yield* SubscriptionRef.get(state);
-        if (current.status === "idle" || current.status === "succeeded") return;
-        if (current.status !== "running") {
-          pending = null;
-          yield* publish(idleState);
-          return;
-        }
-        yield* FiberHandle.clear(handle);
-        yield* publish({
-          status: "idle",
-          message:
-            current.step === "verifying"
-              ? "Stopped checking. Quick connect stays set up and keeps trying to connect."
-              : "Setup cancelled.",
+    }),
+    chooseAccount: Effect.fn("chooseAccount")(function* (accountId) {
+      const current = yield* SubscriptionRef.get(state);
+      const options = pending;
+      if (current.status !== "needs-account" || options === null) {
+        return yield* new ViewCodeRelaySetupError({ detail: "There is no setup to continue." });
+      }
+      if (!current.accounts?.some((account) => account.id === accountId)) {
+        return yield* new ViewCodeRelaySetupError({
+          detail: "That Cloudflare account is not one of the choices.",
         });
-      }),
-      continueSetup: Effect.gen(function* () {
-        const current = yield* SubscriptionRef.get(state);
-        const options = pending;
-        if (current.status !== "needs-subdomain" || options === null) {
-          return yield* new ViewCodeRelaySetupError({ detail: "There is no setup to continue." });
-        }
-        yield* launch(
-          { status: "running", step: "checking-tools", message: STEP_MESSAGE["checking-tools"] },
-          deploy(options),
-        );
-      }),
-      chooseAccount: (accountId) =>
-        Effect.gen(function* () {
-          const current = yield* SubscriptionRef.get(state);
-          const options = pending;
-          if (current.status !== "needs-account" || options === null) {
-            return yield* new ViewCodeRelaySetupError({ detail: "There is no setup to continue." });
-          }
-          if (!current.accounts?.some((account) => account.id === accountId)) {
-            return yield* new ViewCodeRelaySetupError({
-              detail: "That Cloudflare account is not one of the choices.",
-            });
-          }
-          yield* launch(
-            { status: "running", step: "checking-tools", message: STEP_MESSAGE["checking-tools"] },
-            deploy({ ...options, accountId }),
-          );
-        }),
-      relayConnected: Effect.gen(function* () {
-        const current = yield* SubscriptionRef.get(state);
-        if (current.status === "unreachable") {
-          yield* publish(idleState);
-        } else if (current.status === "running" && current.step === "verifying") {
-          yield* FiberHandle.clear(handle);
-          yield* publish({ status: "succeeded", message: "Quick connect is set up." });
-        }
-      }),
-      remove: (input) =>
-        launch(
-          { status: "running", step: "removing", message: STEP_MESSAGE.removing },
-          removeRelay(input.localOnly === true),
-        ),
-    };
-    return service;
-  });
+      }
+      yield* launch(
+        { status: "running", step: "checking-tools", message: STEP_MESSAGE["checking-tools"] },
+        deploy({ ...options, accountId }),
+      );
+    }),
+    relayConnected: Effect.gen(function* () {
+      const current = yield* SubscriptionRef.get(state);
+      if (current.status === "unreachable") {
+        yield* publish(idleState);
+      } else if (current.status === "running" && current.step === "verifying") {
+        yield* FiberHandle.clear(handle);
+        yield* publish({ status: "succeeded", message: "Quick connect is set up." });
+      }
+    }),
+    remove: (input) =>
+      launch(
+        { status: "running", step: "removing", message: STEP_MESSAGE.removing },
+        removeRelay(input.localOnly === true),
+      ),
+  };
+  return service;
+});
 
 const PROBE_TIMEOUT = Duration.seconds(10);
 
@@ -755,67 +743,66 @@ export type RelaySettingsAccess = Pick<RelaySetupStore, "readRelayUrl" | "saveRe
  * service; `viewcode quick-connect` runs beside a server and passes the
  * settings file instead, which that server watches.
  */
-export const makeForHome = (settingsAccess: RelaySettingsAccess) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const config = yield* ServerConfig;
-    const secretStore = yield* ServerSecretStore.ServerSecretStore;
-    const http = yield* HttpClient.HttpClient;
-    const relayStatePath = path.join(config.stateDir, RELAY_STATE_FILE);
-    const storeFailure = (message: string) => () => new RelaySetupFailure({ message });
+export const makeForHome = Effect.fn("makeForHome")(function* (
+  settingsAccess: RelaySettingsAccess,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const config = yield* ServerConfig;
+  const secretStore = yield* ServerSecretStore.ServerSecretStore;
+  const http = yield* HttpClient.HttpClient;
+  const relayStatePath = path.join(config.stateDir, RELAY_STATE_FILE);
+  const storeFailure = (message: string) => () => new RelaySetupFailure({ message });
 
-    const store: RelaySetupStore = {
-      readSecret: secretStore.get(RELAY_HOST_SECRET_NAME).pipe(
-        Effect.map((bytes) => {
-          const value = Option.isSome(bytes) ? new TextDecoder().decode(bytes.value).trim() : "";
-          return value === "" ? null : value;
-        }),
-        Effect.orElseSucceed(() => null),
+  const store: RelaySetupStore = {
+    readSecret: secretStore.get(RELAY_HOST_SECRET_NAME).pipe(
+      Effect.map((bytes) => {
+        const value = Option.isSome(bytes) ? new TextDecoder().decode(bytes.value).trim() : "";
+        return value === "" ? null : value;
+      }),
+      Effect.orElseSucceed(() => null),
+    ),
+    writeSecret: (secret) =>
+      secretStore
+        .set(RELAY_HOST_SECRET_NAME, new TextEncoder().encode(secret))
+        .pipe(Effect.mapError(storeFailure("Could not save the relay's secret on this computer."))),
+    removeSecret: secretStore
+      .remove(RELAY_HOST_SECRET_NAME)
+      .pipe(
+        Effect.mapError(storeFailure("Could not remove the relay's secret from this computer.")),
       ),
-      writeSecret: (secret) =>
-        secretStore
-          .set(RELAY_HOST_SECRET_NAME, new TextEncoder().encode(secret))
-          .pipe(
-            Effect.mapError(storeFailure("Could not save the relay's secret on this computer.")),
-          ),
-      removeSecret: secretStore
-        .remove(RELAY_HOST_SECRET_NAME)
+    readRelayState: fs.readFileString(relayStatePath).pipe(
+      Effect.map(parseRelayState),
+      Effect.orElseSucceed(() => null),
+    ),
+    writeRelayState: (relay) =>
+      fs
+        .writeFileString(relayStatePath, `${JSON.stringify(relay)}\n`, { mode: 0o600 })
         .pipe(
-          Effect.mapError(storeFailure("Could not remove the relay's secret from this computer.")),
+          Effect.mapError(storeFailure("Could not save the relay's address on this computer.")),
         ),
-      readRelayState: fs.readFileString(relayStatePath).pipe(
-        Effect.map(parseRelayState),
-        Effect.orElseSucceed(() => null),
+    removeRelayState: fs
+      .remove(relayStatePath, { force: true })
+      .pipe(
+        Effect.mapError(storeFailure("Could not remove the relay's address from this computer.")),
       ),
-      writeRelayState: (relay) =>
-        fs
-          .writeFileString(relayStatePath, `${JSON.stringify(relay)}\n`, { mode: 0o600 })
-          .pipe(
-            Effect.mapError(storeFailure("Could not save the relay's address on this computer.")),
-          ),
-      removeRelayState: fs
-        .remove(relayStatePath, { force: true })
-        .pipe(
-          Effect.mapError(storeFailure("Could not remove the relay's address from this computer.")),
-        ),
-      ...settingsAccess,
-    };
+    ...settingsAccess,
+  };
 
-    return yield* makeRelaySetup({
-      prepare: (showProgress) =>
-        prepareNodeWrangler({
-          here: import.meta.dirname,
-          cacheDir: path.join(config.baseDir, "caches"),
-        })(showProgress).pipe(
-          Effect.provideService(FileSystem.FileSystem, fs),
-          Effect.provideService(Path.Path, path),
-        ),
-      store,
-      probe: probeRelay,
-      http,
-    });
+  return yield* makeRelaySetup({
+    prepare: (showProgress) =>
+      prepareNodeWrangler({
+        here: import.meta.dirname,
+        cacheDir: path.join(config.baseDir, "caches"),
+      })(showProgress).pipe(
+        Effect.provideService(FileSystem.FileSystem, fs),
+        Effect.provideService(Path.Path, path),
+      ),
+    store,
+    probe: probeRelay,
+    http,
   });
+});
 
 export const layer = Layer.effect(
   ViewCodeRelaySetup,

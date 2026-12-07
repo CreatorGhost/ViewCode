@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   DEFAULT_SERVER_SETTINGS,
@@ -14,17 +15,19 @@ import * as ServerConfig from "../../config.ts";
 import * as Settings from "../../serverSettings.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
+import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 
 const encodeSettings = Schema.encodeSync(Schema.fromJsonString(ServerSettings));
 const decodeSettings = Schema.decodeEffect(Schema.fromJsonString(ServerSettings));
 const layer = Settings.layer.pipe(
   Layer.provide(ServerSecretStore.layer),
+  Layer.provide(ManagedPolicy.layerTest()),
   Layer.provideMerge(Layer.fresh(SqlitePersistence.layerMemory)),
   Layer.provideMerge(
     Layer.fresh(ServerConfig.layerTest(process.cwd(), { prefix: "viewcode-provider-gate-" })),
   ),
-  Layer.provideMerge(NodeServices.layer),
+  Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
 );
 
 describe("provider launch settings", () => {

@@ -84,14 +84,19 @@ import {
   composerAttachmentUploadsAtom,
 } from "./composer-attachment-uploads";
 
-export function appendReviewCommentToDraft(input: {
-  readonly environmentId: EnvironmentId;
-  readonly threadId: ThreadId;
-  readonly text: string;
-  readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
-}): void {
+export function appendReviewCommentToDraft(
+  input: {
+    readonly environmentId: EnvironmentId;
+    readonly threadId: ThreadId;
+    readonly attachments?: ReadonlyArray<DraftComposerImageAttachment>;
+  } & (
+    | { readonly text: string }
+    // Upstream's review comment sheet builds the structured context itself.
+    | { readonly draft: ReturnType<typeof upgradeLegacyContextMessage> }
+  ),
+): void {
   const threadKey = scopedThreadKey(input.environmentId, input.threadId);
-  const upgraded = upgradeLegacyContextMessage(input.text);
+  const upgraded = "draft" in input ? input.draft : upgradeLegacyContextMessage(input.text);
   if (
     !insertComposerDraftContext(
       threadKey,
@@ -127,6 +132,7 @@ export function useThreadDraftForThread(input: {
 
   return {
     draftMessage: draft.text,
+    draftContext: draft.context,
     draftAttachments: draft.attachments,
   };
 }
@@ -394,7 +400,7 @@ export function useThreadComposerState() {
     if (text.length === 0 && attachments.length === 0) {
       return null;
     }
-    // A send-failure restore appends with allowOverflow so it never drops the
+    // A send-failure restore appends with `restore` so it never drops the
     // user's files, which can leave the draft over the cap. Sending it anyway
     // would enqueue a message that outbox recovery rejects forever, so block
     // here until the user removes attachments.
@@ -516,7 +522,7 @@ export function useThreadComposerState() {
           context: draft.context,
           attachments: [],
         });
-        appendComposerDraftAttachments(threadKey, attachments, { allowOverflow: true });
+        appendComposerDraftAttachments(threadKey, attachments, { restore: true });
         setThreadComposerError(
           threadKey,
           error instanceof Error ? error.message : "Failed to save the queued message.",
@@ -711,7 +717,7 @@ export function useThreadComposerState() {
       const threadKey = scopedThreadKey(selectedThreadShell.environmentId, selectedThreadShell.id);
       const insertion = captureComposerDraftInsertion(threadKey);
       try {
-        const images = await convertPastedImagesToAttachments({
+        const { attachments: images } = await convertPastedImagesToAttachments({
           uris,
           existingCount: countComposerDraftAttachmentsAfterSelection(threadKey, insertion),
         });

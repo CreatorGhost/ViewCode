@@ -1,6 +1,13 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
 
 import { highlightCodeSnippet } from "./shikiReviewHighlighter";
+
+// The native lexer, swapped for its WebAssembly build under vitest.
+vi.mock("react-native-nitro-modules", async () => {
+  const { createWasmHighlightsModule } = await import("../../lib/highlights.testing");
+  const highlights = createWasmHighlightsModule();
+  return { NitroModules: { hasHybridObject: () => true, createHybridObject: () => highlights } };
+});
 
 const FENCES = {
   tsx: [

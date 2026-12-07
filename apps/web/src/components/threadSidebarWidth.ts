@@ -1,10 +1,19 @@
 export const THREAD_SIDEBAR_WIDTH_STORAGE_KEY = "chat_thread_sidebar_width";
 const THREAD_SIDEBAR_DEFAULT_WIDTH = 16 * 16;
-export const THREAD_SIDEBAR_MIN_WIDTH = 13 * 16;
+const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;
+export const THREAD_SIDEBAR_MIN_WIDTH = THREAD_SIDEBAR_MIN_WIDTH_REM * 16;
 export const THREAD_MAIN_CONTENT_MIN_WIDTH = 40 * 16;
 
-export function resolveThreadSidebarMinimumWidth(brandWidth: number): number {
-  return Math.max(THREAD_SIDEBAR_MIN_WIDTH, Math.ceil(brandWidth));
+// The sidebar's rows and footer are sized in rem, so a larger interface font needs a wider minimum.
+export function resolveThreadSidebarMinimumWidth(
+  brandWidth: number,
+  interfaceFontSize: number,
+): number {
+  return Math.max(
+    THREAD_SIDEBAR_MIN_WIDTH,
+    THREAD_SIDEBAR_MIN_WIDTH_REM * interfaceFontSize,
+    Math.ceil(brandWidth),
+  );
 }
 
 export function resolveThreadSidebarMaximumWidth(
@@ -24,13 +33,16 @@ export function clampThreadSidebarWidth(
 
 export function resolveInitialThreadSidebarWidth(
   storedWidth: number | null,
-  viewportWidth: number,
+  /** ViewCode: the width beside the rail (`threadLayoutWidth`), so a narrow window keeps main. */
+  viewportWidth?: number,
 ): number {
   const preferredWidth =
     storedWidth === null
       ? THREAD_SIDEBAR_DEFAULT_WIDTH
       : Math.max(THREAD_SIDEBAR_MIN_WIDTH, storedWidth);
-  return Math.min(preferredWidth, resolveThreadSidebarMaximumWidth(viewportWidth));
+  return viewportWidth === undefined
+    ? preferredWidth
+    : Math.min(preferredWidth, resolveThreadSidebarMaximumWidth(viewportWidth));
 }
 
 /** The always-visible AppRail strip left of the sidebar (`w-12`, `--app-rail-width: 3rem`). */

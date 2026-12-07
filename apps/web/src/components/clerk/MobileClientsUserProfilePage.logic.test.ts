@@ -71,6 +71,8 @@ describe("mobile client presentation", () => {
       "iOS · ViewCode 1.2.3",
     );
     expect(mobileClientPlatformLabel(device({ appVersion: null }))).toBe("iOS 18");
-    expect(mobileClientUpdatedAtLabel("not-a-date")).toBe("Update time unavailable");
+    expect(mobileClientUpdatedAtLabel("not-a-date", undefined, "locale")).toBe(
+      "Update time unavailable",
+    );
   });
 });

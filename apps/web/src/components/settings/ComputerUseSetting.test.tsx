@@ -28,7 +28,7 @@ vi.mock("./useScopedSettings", () => ({
   useScopedSettingsMixed: () => false,
   useUpdateScopedSettings: () => vi.fn(),
 }));
-vi.mock("./settingsSearch", () => ({ searchableSetting: () => ({}) }));
+vi.mock("./settingsSearch", () => ({ useSearchableSetting: () => () => ({}) }));
 vi.mock("./settingsLayout", () => ({
   SettingsRow: ({
     status,

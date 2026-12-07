@@ -304,7 +304,7 @@ export function ProviderUsageCard({
           const member = window.members[0]?.window;
           if (!member) return [];
           const details =
-            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id) : undefined;
+            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool) : undefined;
           return [{ ...member, label: details?.label ?? member.label }];
         }),
         now,
@@ -351,7 +351,7 @@ export function ProviderUsageCard({
           ? rows.map((row) => <UsageWindowRow key={row.id} row={row} />)
           : windows.map((window) => {
               const details =
-                pool.driver === "cursor" ? cursorUsageWindowDetails(window.id) : undefined;
+                pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool) : undefined;
               return (
                 <PoolWindow
                   key={`${window.kind}:${window.id}`}
@@ -359,7 +359,7 @@ export function ProviderUsageCard({
                   color={driverColor(colors, pool.driver)}
                   now={now}
                   environmentIds={environmentIds}
-                  label={details?.label}
+                  label={details?.label ?? undefined}
                   description={details?.description}
                 />
               );

@@ -6,7 +6,7 @@ import {
   type RockBotOpenInput,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -83,15 +83,24 @@ const dispatchError = (message: string) => (cause: unknown) =>
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagementService.ThreadManagementService;
   const folders = yield* ManagedProjectFolders.ManagedProjectFolders;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto
-    .randomUUIDv4()
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random
+    .uuidV4()
     .pipe(Effect.mapError(dispatchError("Could not make an id for RockBot.")));
 
   const open = Effect.fn("RockBotService.open")(function* (input: RockBotOpenInput) {
-    const active = yield* threads
-      .listProjectThreads({ includeSubagents: true })
-      .pipe(Effect.mapError(dispatchError("Could not list threads to find RockBot.")));
+    // The shell snapshot, as list entries no longer carry the shell fields read below.
+    const active = yield* threads.getShellSnapshot().pipe(
+      Effect.map((snapshot) =>
+        snapshot.threads
+          .filter((thread) => thread.archivedAt === null && thread.deletedAt === null)
+          .toSorted(
+            (left, right) =>
+              DateTime.toEpochMillis(right.updatedAt) - DateTime.toEpochMillis(left.updatedAt),
+          ),
+      ),
+      Effect.mapError(dispatchError("Could not list threads to find RockBot.")),
+    );
     const existing = pickRockBotChat(active, input.newChat === true);
     if (existing !== null) return { threadId: existing };
 

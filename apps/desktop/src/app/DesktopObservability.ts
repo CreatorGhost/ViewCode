@@ -2,11 +2,14 @@ import { PRIMARY_LOCAL_ENVIRONMENT_ID } from "@t3tools/contracts";
 import {
   makeLocalFileTracer,
   makeTraceSink,
+  nodeProcessRuntimeAttributes,
+  processServiceInstanceId,
   type SignalExport,
 } from "@t3tools/shared/observability";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as SharedObservability from "@t3tools/shared/observability";
 import * as OtelEnvironment from "@t3tools/shared/otelEnvironment";
+import { releaseChannelOf, releaseResourceAttributes } from "@t3tools/shared/releaseResource";
 import {
   parsePersistedServerObservabilitySettings,
   type PersistedServerObservabilitySettings,
@@ -28,6 +31,8 @@ import * as Semaphore from "effect/Semaphore";
 import * as SynchronizedRef from "effect/SynchronizedRef";
 import * as Tracer from "effect/Tracer";
 import { OtlpExporter, OtlpLogger, OtlpTracer } from "effect/observability";
+
+import desktopPackageJson from "../../package.json" with { type: "json" };
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
@@ -193,13 +198,16 @@ export const makeRotatingLogFileWriter = Effect.fn("makeRotatingLogFileWriter")(
     const entries = yield* fileSystem.readDirectory(directory).pipe(Effect.orElseSucceed(() => []));
     for (const entry of entries) {
       if (!entry.startsWith(`${baseName}.`)) continue;
-      const suffix = Number(entry.slice(baseName.length + 1));
-      if (!Number.isInteger(suffix) || suffix <= maxFiles) continue;
+      const suffixText = entry.slice(baseName.length + 1);
+      const suffix = Number(suffixText);
+      if (!Number.isInteger(suffix) || String(suffix) !== suffixText || suffix <= maxFiles)
+        continue;
       yield* fileSystem.remove(path.join(directory, entry), { force: true }).pipe(Effect.ignore);
     }
   });
 
-  const rotate = Effect.gen(function* () {
+  const staged = `${input.filePath}.rotating`;
+  const publishStaged = Effect.gen(function* () {
     yield* fileSystem.remove(withSuffix(maxFiles), { force: true }).pipe(Effect.ignore);
     for (let index = maxFiles - 1; index >= 1; index -= 1) {
       const source = withSuffix(index);
@@ -208,11 +216,18 @@ export const makeRotatingLogFileWriter = Effect.fn("makeRotatingLogFileWriter")(
         yield* fileSystem.rename(source, withSuffix(index + 1));
       }
     }
-    const currentExists = yield* fileSystem
-      .exists(input.filePath)
-      .pipe(Effect.orElseSucceed(() => false));
-    if (currentExists) {
-      yield* fileSystem.rename(input.filePath, withSuffix(1));
+    yield* fileSystem.rename(staged, withSuffix(1));
+  });
+
+  const rotate = Effect.gen(function* () {
+    const exists = (filePath: string) =>
+      fileSystem.exists(filePath).pipe(Effect.orElseSucceed(() => false));
+    // A log left staged by an interrupted rotation becomes a backup first.
+    if (yield* exists(staged)) yield* publishStaged;
+    // Move the active log aside before touching backups: while it cannot move, none is aged out.
+    if (yield* exists(input.filePath)) {
+      yield* fileSystem.rename(input.filePath, staged);
+      yield* publishStaged;
     }
     yield* Ref.set(currentSize, 0);
   }).pipe(
@@ -301,19 +316,19 @@ const resolveOtlpEndpoints = Effect.gen(function* () {
       otel,
       "traces",
       { url: Option.getOrUndefined(environment.otlpTracesUrl), export: signalExport },
-      persisted.otlpTracesUrl,
+      { bootstrapUrl: undefined, settingsUrl: persisted.otlpTracesUrl },
     ),
     metrics: OtelEnvironment.resolveSignalEndpoint(
       otel,
       "metrics",
       { url: Option.getOrUndefined(environment.otlpMetricsUrl), export: signalExport },
-      persisted.otlpMetricsUrl,
+      { bootstrapUrl: undefined, settingsUrl: persisted.otlpMetricsUrl },
     ),
     logs: OtelEnvironment.resolveSignalEndpoint(
       otel,
       "logs",
       { url: Option.getOrUndefined(environment.otlpLogsUrl), export: signalExport },
-      persisted.otlpLogsUrl,
+      { bootstrapUrl: undefined, settingsUrl: persisted.otlpLogsUrl },
     ),
     warnings: otel.warnings,
     resourceAttributes: otel.resourceAttributes,
@@ -330,15 +345,15 @@ const writeDevelopmentConsoleOutput = (
   }).pipe(Effect.ignore);
 
 // Untraced: it runs once per output chunk, which would flood desktop.trace.ndjson.
-const writeBackendChildLogRecord = (
-  logFile: RotatingLogFileWriter,
-  input: {
-    readonly message: string;
-    readonly level: "INFO" | "ERROR";
-    readonly annotations: Record<string, unknown>;
-  },
-): Effect.Effect<void> =>
-  Effect.gen(function* () {
+const writeBackendChildLogRecord = Effect.fnUntraced(
+  function* (
+    logFile: RotatingLogFileWriter,
+    input: {
+      readonly message: string;
+      readonly level: "INFO" | "ERROR";
+      readonly annotations: Record<string, unknown>;
+    },
+  ) {
     const timestamp = DateTime.formatIso(yield* DateTime.now);
     const encoded = yield* encodeDesktopBackendChildLogRecord({
       message: input.message,
@@ -349,7 +364,9 @@ const writeBackendChildLogRecord = (
       fiberId: DESKTOP_BACKEND_CHILD_LOG_FIBER_ID,
     });
     yield* logFile.writeText(`${encoded}\n`);
-  }).pipe(Effect.ignore({ log: true }));
+  },
+  Effect.ignore({ log: true }),
+);
 
 const PRIMARY_BACKEND_LOG_INSTANCE_ID = PRIMARY_LOCAL_ENVIRONMENT_ID;
 
@@ -359,8 +376,7 @@ const backendLogFilePathForInstance = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   id: string,
 ): string => {
-  // Primary keeps the historical "server-child.log" path so ops scripts
-  // and packaged-build log inspection still find it where it always lived.
+  // Keep the primary log path stable for ops scripts and packaged-build inspection.
   if (id === PRIMARY_BACKEND_LOG_INSTANCE_ID) {
     return environment.path.join(environment.logDir, "server-child.log");
   }
@@ -368,8 +384,7 @@ const backendLogFilePathForInstance = (
   return environment.path.join(environment.logDir, `server-child-${sanitized}.log`);
 };
 
-// Cacheable by resolved file path so two ids that sanitize to the same filename
-// share a single RotatingLogFileWriter (no race on currentSize tracking).
+// IDs sharing a sanitized filename must share a writer to avoid currentSize races.
 const makeBackendOutputSinkForInstance = (
   environment: DesktopEnvironment.DesktopEnvironment["Service"],
   id: string,
@@ -393,87 +408,86 @@ const makeBackendOutputLogShape = (
 ): Effect.Effect<DesktopBackendOutputLogShape> =>
   Option.match(sink, {
     onNone: () => Effect.succeed(DesktopBackendOutputLogNoop),
-    onSome: (logFile) =>
-      Effect.gen(function* () {
-        const sessionRef = yield* Ref.make(Option.none<BackendOutputSession>());
-        const writeRecord = (
-          runId: string,
-          message: string,
-          level: "INFO" | "ERROR",
-          annotations: Record<string, unknown>,
-        ) =>
-          writeBackendChildLogRecord(logFile, {
-            message,
-            level,
-            annotations: {
-              component: "desktop-backend-child",
-              runId,
-              instanceId: id,
-              ...annotations,
-            },
-          });
-        const writeFailure = (session: BackendOutputSession, phase: string, details: string) =>
-          writeRecord(session.runId, "backend child process failure", "ERROR", {
-            phase,
+    onSome: Effect.fn("desktop.observability.backendOutput.make")(function* (logFile) {
+      const sessionRef = yield* Ref.make(Option.none<BackendOutputSession>());
+      const writeRecord = (
+        runId: string,
+        message: string,
+        level: "INFO" | "ERROR",
+        annotations: Record<string, unknown>,
+      ) =>
+        writeBackendChildLogRecord(logFile, {
+          message,
+          level,
+          annotations: {
+            component: "desktop-backend-child",
+            runId,
+            instanceId: id,
+            ...annotations,
+          },
+        });
+      const writeFailure = (session: BackendOutputSession, phase: string, details: string) =>
+        writeRecord(session.runId, "backend child process failure", "ERROR", {
+          phase,
+          details: sanitizeLogValue(details),
+        });
+      return {
+        beginSession: Effect.fn("desktop.observability.backendOutput.beginSession")(function* ({
+          details,
+        }) {
+          const session: BackendOutputSession = {
+            runId: yield* currentDesktopRunId,
+            decoders: { stdout: new TextDecoder(), stderr: new TextDecoder() },
+          };
+          yield* Ref.set(sessionRef, Option.some(session));
+          yield* writeRecord(session.runId, "backend child process started", "INFO", {
+            phase: "START",
             details: sanitizeLogValue(details),
           });
-        return {
-          beginSession: Effect.fn("desktop.observability.backendOutput.beginSession")(function* ({
-            details,
-          }) {
-            const session: BackendOutputSession = {
-              runId: yield* currentDesktopRunId,
-              decoders: { stdout: new TextDecoder(), stderr: new TextDecoder() },
-            };
-            yield* Ref.set(sessionRef, Option.some(session));
-            yield* writeRecord(session.runId, "backend child process started", "INFO", {
-              phase: "START",
-              details: sanitizeLogValue(details),
-            });
-          }),
-          writeOutputChunk: Effect.fnUntraced(function* (streamName, chunk) {
-            if (environment.isDevelopment) {
-              yield* writeDevelopmentConsoleOutput(streamName, chunk);
-            }
-            if (chunk.byteLength === 0) return;
-            const session = yield* Ref.get(sessionRef);
-            const runId = Option.isSome(session) ? session.value.runId : yield* currentDesktopRunId;
-            // A chunk boundary can split a multi-byte character; the stream
-            // decoder carries the partial bytes into the next chunk.
-            const text = Option.isSome(session)
-              ? session.value.decoders[streamName].decode(chunk, { stream: true })
-              : new TextDecoder().decode(chunk);
-            yield* writeRecord(
-              runId,
-              "backend child process output",
-              streamName === "stderr" ? "ERROR" : "INFO",
-              { stream: streamName, text },
-            );
-          }),
-          persistFailureSnapshot: Effect.fn(
-            "desktop.observability.backendOutput.persistFailureSnapshot",
-          )(function* ({ details }) {
-            const session = yield* Ref.get(sessionRef);
-            if (Option.isSome(session)) {
-              yield* writeFailure(session.value, "FAILURE", details);
-            }
-          }),
-          persistFailure: Effect.fn("desktop.observability.backendOutput.persistFailure")(
-            function* ({ details }) {
-              const session = yield* Ref.modify(sessionRef, (current) => [current, Option.none()]);
-              if (Option.isNone(session)) return;
-              yield* writeFailure(session.value, "END", details);
-            },
-          ),
-          discardSession: Effect.gen(function* () {
-            const session = yield* Ref.modify(sessionRef, (current) => [current, Option.none()]);
-            if (Option.isNone(session)) return;
-            yield* writeRecord(session.value.runId, "backend child process stopped", "INFO", {
-              phase: "END",
-            });
-          }),
-        } satisfies DesktopBackendOutputLogShape;
-      }),
+        }),
+        writeOutputChunk: Effect.fnUntraced(function* (streamName, chunk) {
+          if (environment.isDevelopment) {
+            yield* writeDevelopmentConsoleOutput(streamName, chunk);
+          }
+          if (chunk.byteLength === 0) return;
+          const session = yield* Ref.get(sessionRef);
+          const runId = Option.isSome(session) ? session.value.runId : yield* currentDesktopRunId;
+          // A chunk boundary can split a multi-byte character; the stream
+          // decoder carries the partial bytes into the next chunk.
+          const text = Option.isSome(session)
+            ? session.value.decoders[streamName].decode(chunk, { stream: true })
+            : new TextDecoder().decode(chunk);
+          yield* writeRecord(
+            runId,
+            "backend child process output",
+            streamName === "stderr" ? "ERROR" : "INFO",
+            { stream: streamName, text },
+          );
+        }),
+        persistFailureSnapshot: Effect.fn(
+          "desktop.observability.backendOutput.persistFailureSnapshot",
+        )(function* ({ details }) {
+          const session = yield* Ref.get(sessionRef);
+          if (Option.isSome(session)) {
+            yield* writeFailure(session.value, "FAILURE", details);
+          }
+        }),
+        persistFailure: Effect.fn("desktop.observability.backendOutput.persistFailure")(function* ({
+          details,
+        }) {
+          const session = yield* Ref.modify(sessionRef, (current) => [current, Option.none()]);
+          if (Option.isNone(session)) return;
+          yield* writeFailure(session.value, "END", details);
+        }),
+        discardSession: Effect.gen(function* () {
+          const session = yield* Ref.modify(sessionRef, (current) => [current, Option.none()]);
+          if (Option.isNone(session)) return;
+          yield* writeRecord(session.value.runId, "backend child process stopped", "INFO", {
+            phase: "END",
+          });
+        }),
+      } satisfies DesktopBackendOutputLogShape;
+    }),
   });
 
 const layerBackendOutputLogFactory = Layer.effect(
@@ -520,7 +534,9 @@ const layerBackendOutputLogFactory = Layer.effect(
       });
 
     return DesktopBackendOutputLogFactory.of({
-      forInstance: (id) => makeForId(id),
+      forInstance: Effect.fn("DesktopBackendOutputLogFactory.forInstance")(function (id) {
+        return makeForId(id);
+      }),
     });
   }),
 );
@@ -529,27 +545,28 @@ const layerTelemetry = Layer.unwrap(
   Effect.gen(function* () {
     const environment = yield* DesktopEnvironment.DesktopEnvironment;
     const endpoints = yield* resolveOtlpEndpoints;
+    // Unpackaged runs launch a script, so Electron reports its own version.
+    const serviceVersion = environment.isPackaged
+      ? environment.appVersion
+      : desktopPackageJson.version;
     const resource = {
       serviceName: "t3code-desktop",
-      serviceVersion: environment.appVersion,
+      serviceVersion,
       attributes: {
         "service.namespace": "t3code",
         "service.runtime": "desktop",
-        "service.mode": environment.isDevelopment ? "development" : "packaged",
+        "t3code.desktop.mode": environment.isDevelopment ? "development" : "packaged",
+        "service.instance.id": processServiceInstanceId(endpoints.resourceAttributes),
+        ...releaseResourceAttributes(
+          environment.isDevelopment ? "dev" : releaseChannelOf(serviceVersion),
+          endpoints.resourceAttributes,
+        ),
         "host.name": endpoints.resourceAttributes["host.name"] || (yield* HostProcess.Hostname),
+        ...nodeProcessRuntimeAttributes(),
       },
     };
 
-    // `Logger.layer` writes the whole logger set rather than adding to it, so
-    // every logger the main process wants has to be named in this one call.
-    // Splitting the OTLP logger back out into a layer of its own silently
-    // drops either it or the console output.
-    // Swapping `Logger.tracerLogger` out for the OTLP logger matches the
-    // server: both reach a collector, but the tracer logger covers only
-    // messages logged inside a recorded span and files them under traces,
-    // while the OTLP logger carries every message as a log record stamped
-    // with its trace and span ids. Keeping both would export every in-span
-    // message twice.
+    // Logger.layer replaces the logger set. tracerLogger would duplicate OTLP in-span messages.
     const layerLogger = Logger.layer(
       endpoints.logs === undefined
         ? [Logger.consolePretty(), Logger.tracerLogger]
@@ -581,6 +598,8 @@ const layerTelemetry = Layer.unwrap(
           maxFiles: DESKTOP_LOG_FILE_MAX_FILES,
           batchWindowMs: DESKTOP_TRACE_BATCH_WINDOW_MS,
         });
+        // Unscoped: Electron can exit without closing the app scope, e.g. when the display drops.
+        process.once("exit", sink.flushSync);
         const delegate =
           endpoints.traces === undefined
             ? undefined

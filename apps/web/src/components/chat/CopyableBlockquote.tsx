@@ -2,7 +2,7 @@ import * as Schema from "effect/Schema";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { type ComponentProps, createContext, useContext, useEffect, useRef, useState } from "react";
 
-import { writeTextToClipboard } from "../../hooks/useCopyToClipboard";
+import { namedClipboardTarget, writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import {
   DRAFT_COPY_FORMAT_LABELS,
@@ -39,7 +39,7 @@ function CopyOverlay(props: { readonly target: () => HTMLElement | null; readonl
     const root = props.target();
     if (!root) return;
     const { text, flavors } = draftClipboardPayload(root, as);
-    void writeTextToClipboard(text, "message", flavors).then(
+    void writeTextToClipboard(text, namedClipboardTarget("message"), flavors).then(
       () => {
         setCopied(true);
         if (timer.current) clearTimeout(timer.current);

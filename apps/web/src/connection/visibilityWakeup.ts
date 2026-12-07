@@ -17,7 +17,7 @@ export function visibleWakeup(input: {
     return "application-active";
   }
   return input.hiddenForMs !== null && input.hiddenForMs >= PHONE_BROWSER_RECONNECT_AFTER_MS
-    ? "application-active-reconnect"
+    ? "application-active-long"
     : "application-active-probe";
 }
 

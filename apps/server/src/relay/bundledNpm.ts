@@ -170,62 +170,59 @@ const download = Effect.tryPromise({
  * side folder and renamed into place, so a half-written copy is never used.
  * Fails with one sentence for the setup details.
  */
-export const ensureBundledNpm = (input: {
+export const ensureBundledNpm = Effect.fn("ensureBundledNpm")(function* (input: {
   readonly cacheDir: string;
   readonly onDownload: Effect.Effect<void>;
-}) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const npmDir = path.join(input.cacheDir, `npm-${BUNDLED_NPM_VERSION}`);
-    const ready = yield* fs
-      .exists(path.join(npmDir, ...NPX_CLI_PATH))
-      .pipe(Effect.orElseSucceed(() => false));
-    if (ready) return npmDir;
+}) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const npmDir = path.join(input.cacheDir, `npm-${BUNDLED_NPM_VERSION}`);
+  const ready = yield* fs
+    .exists(path.join(npmDir, ...NPX_CLI_PATH))
+    .pipe(Effect.orElseSucceed(() => false));
+  if (ready) return npmDir;
 
-    yield* input.onDownload;
-    const tarball = yield* download;
-    if (!matchesIntegrity(tarball, BUNDLED_NPM_INTEGRITY)) {
-      return yield* Effect.fail(
-        `The downloaded npm ${BUNDLED_NPM_VERSION} did not match its expected checksum.`,
-      );
-    }
-    const files = yield* gunzip(tarball).pipe(
-      Effect.flatMap((tar) =>
-        Effect.try({
-          try: () => readTarFiles(tar),
-          catch: (cause) => `Could not unpack npm: ${String(cause)}`,
+  yield* input.onDownload;
+  const tarball = yield* download;
+  if (!matchesIntegrity(tarball, BUNDLED_NPM_INTEGRITY)) {
+    return yield* Effect.fail(
+      `The downloaded npm ${BUNDLED_NPM_VERSION} did not match its expected checksum.`,
+    );
+  }
+  const files = yield* gunzip(tarball).pipe(
+    Effect.flatMap((tar) =>
+      Effect.try({
+        try: () => readTarFiles(tar),
+        catch: (cause) => `Could not unpack npm: ${String(cause)}`,
+      }),
+    ),
+  );
+
+  const writeFailed = (cause: unknown) => `Could not save npm on this computer: ${String(cause)}`;
+  yield* fs.makeDirectory(input.cacheDir, { recursive: true }).pipe(Effect.mapError(writeFailed));
+  const partial = yield* fs
+    .makeTempDirectory({ directory: input.cacheDir, prefix: `npm-${BUNDLED_NPM_VERSION}-` })
+    .pipe(Effect.mapError(writeFailed));
+  const install = Effect.gen(function* () {
+    const dirs = new Set(files.map((file) => path.dirname(path.join(partial, file.path))));
+    yield* Effect.forEach(dirs, (dir) => fs.makeDirectory(dir, { recursive: true }), {
+      concurrency: WRITE_CONCURRENCY,
+      discard: true,
+    });
+    yield* Effect.forEach(
+      files,
+      (file) =>
+        fs.writeFile(path.join(partial, file.path), file.data, {
+          mode: file.mode === 0 ? 0o644 : file.mode,
         }),
-      ),
+      { concurrency: WRITE_CONCURRENCY, discard: true },
     );
-
-    const writeFailed = (cause: unknown) => `Could not save npm on this computer: ${String(cause)}`;
-    yield* fs.makeDirectory(input.cacheDir, { recursive: true }).pipe(Effect.mapError(writeFailed));
-    const partial = yield* fs
-      .makeTempDirectory({ directory: input.cacheDir, prefix: `npm-${BUNDLED_NPM_VERSION}-` })
-      .pipe(Effect.mapError(writeFailed));
-    const install = Effect.gen(function* () {
-      const dirs = new Set(files.map((file) => path.dirname(path.join(partial, file.path))));
-      yield* Effect.forEach(dirs, (dir) => fs.makeDirectory(dir, { recursive: true }), {
-        concurrency: WRITE_CONCURRENCY,
-        discard: true,
-      });
-      yield* Effect.forEach(
-        files,
-        (file) =>
-          fs.writeFile(path.join(partial, file.path), file.data, {
-            mode: file.mode === 0 ? 0o644 : file.mode,
-          }),
-        { concurrency: WRITE_CONCURRENCY, discard: true },
-      );
-      // Not a usable copy (the check above failed), e.g. one left by an older crash.
-      yield* fs.remove(npmDir, { recursive: true, force: true });
-      yield* fs.rename(partial, npmDir);
-    }).pipe(Effect.mapError(writeFailed));
-    yield* install.pipe(
-      Effect.onError(() =>
-        fs.remove(partial, { recursive: true, force: true }).pipe(Effect.ignore),
-      ),
-    );
-    return npmDir;
-  });
+    // Not a usable copy (the check above failed), e.g. one left by an older crash.
+    yield* fs.remove(npmDir, { recursive: true, force: true });
+    yield* fs.rename(partial, npmDir);
+  }).pipe(Effect.mapError(writeFailed));
+  yield* install.pipe(
+    Effect.onError(() => fs.remove(partial, { recursive: true, force: true }).pipe(Effect.ignore)),
+  );
+  return npmDir;
+});

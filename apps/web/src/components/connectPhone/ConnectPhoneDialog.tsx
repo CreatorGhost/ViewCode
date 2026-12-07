@@ -9,14 +9,14 @@ import { CheckIcon, CopyIcon, SmartphoneIcon, TriangleAlertIcon } from "lucide-r
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
+import { isLoopbackHostname } from "~/environments/primary";
 import {
   createServerPairingCredential,
-  isLoopbackHostname,
   revokeServerPairingLink,
-  usePrimarySessionState,
-} from "~/environments/primary";
+} from "~/environments/primary/auth";
+import { useEnvironmentSessionState } from "~/state/session";
 import { authEnvironment } from "~/state/auth";
 import {
   desktopNetworkAccessStateAtom,
@@ -160,8 +160,8 @@ function useConnectPhoneState(): ConnectPhoneState {
   const desktopNetwork = useEnvironmentQuery(
     desktopBridge && !localEnvironmentDisabled ? desktopNetworkAccessStateAtom : null,
   );
-  const session = usePrimarySessionState();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const session = useEnvironmentSessionState(primaryEnvironmentId);
   if (desktopBridge) {
     const snapshot = desktopNetwork.data;
     return resolveConnectPhoneState({
@@ -177,18 +177,18 @@ function useConnectPhoneState(): ConnectPhoneState {
       web: null,
     });
   }
-  const sessionData = session.data;
+  const sessionData = primaryEnvironmentId === null ? null : session.data;
   const web =
     sessionData !== null
       ? {
-          hasServer: sessionData.authenticated && primaryEnvironmentId !== null,
+          hasServer: sessionData.authenticated,
           canManageAccess: sessionData.authenticated
             ? (sessionData.scopes?.includes(AuthAccessWriteScope) ?? false)
             : false,
           origin: window.location.origin,
           originIsLoopback: isLoopbackHostname(window.location.hostname),
         }
-      : session.error !== null
+      : primaryEnvironmentId === null || session.hasError
         ? { hasServer: false, canManageAccess: false, origin: "", originIsLoopback: false }
         : null;
   return resolveConnectPhoneState({ desktop: null, web });
@@ -615,7 +615,9 @@ function ReadyBody({
   note?: string;
 }) {
   const [endpointId, setEndpointId] = useState<string | null>(null);
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "pairing link" });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    target: namedClipboardTarget("pairing link"),
+  });
   const endpoint = endpoints.find((candidate) => candidate.id === endpointId) ?? endpoints[0];
   const {
     code,

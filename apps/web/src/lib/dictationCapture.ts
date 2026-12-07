@@ -1,18 +1,22 @@
-import type { DictationErrorReason } from "./dictation.logic";
+import * as Schema from "effect/Schema";
+
 import type { DictationCaptureFrame } from "./dictationCapture.worklet";
 // Bundled like a worker (so its imports resolve) and served from the app's own
 // origin, which the desktop app's script policy allows; a blob: worklet it does not.
 import captureWorkletUrl from "./dictationCapture.worklet.ts?worker&url";
 
-export class DictationCaptureError extends Error {
-  readonly reason: DictationErrorReason;
-
-  constructor(reason: DictationErrorReason, message: string) {
-    super(message);
-    this.name = "DictationCaptureError";
-    this.reason = reason;
-  }
-}
+export class DictationCaptureError extends Schema.TaggedError<DictationCaptureError>()(
+  "DictationCaptureError",
+  {
+    reason: Schema.Literals([
+      "unsupported",
+      "permission-denied",
+      "no-microphone",
+      "microphone-busy",
+    ]),
+    message: Schema.String,
+  },
+) {}
 
 export interface DictationCapture {
   /** Releases the microphone; the browser's recording indicator goes away. */
@@ -41,21 +45,25 @@ function captureError(error: unknown): DictationCaptureError {
   switch (name) {
     case "NotAllowedError":
     case "SecurityError":
-      return new DictationCaptureError("permission-denied", blockedMessage());
+      return new DictationCaptureError({ reason: "permission-denied", message: blockedMessage() });
     case "NotFoundError":
     case "OverconstrainedError":
-      return new DictationCaptureError(
-        "no-microphone",
-        "No microphone was found. Connect one, then try again.",
-      );
+      return new DictationCaptureError({
+        reason: "no-microphone",
+        message: "No microphone was found. Connect one, then try again.",
+      });
     case "NotReadableError":
     case "AbortError":
-      return new DictationCaptureError(
-        "microphone-busy",
-        "The microphone is in use by another app, or couldn't be started. Close the other app, then try again.",
-      );
+      return new DictationCaptureError({
+        reason: "microphone-busy",
+        message:
+          "The microphone is in use by another app, or couldn't be started. Close the other app, then try again.",
+      });
     default:
-      return new DictationCaptureError("microphone-busy", "Couldn't start the microphone.");
+      return new DictationCaptureError({
+        reason: "microphone-busy",
+        message: "Couldn't start the microphone.",
+      });
   }
 }
 
@@ -68,7 +76,10 @@ export async function openDictationCapture(options: {
   readonly onEnded: () => void;
 }): Promise<DictationCapture> {
   if (!isDictationSupported()) {
-    throw new DictationCaptureError("unsupported", "This browser can't dictate.");
+    throw new DictationCaptureError({
+      reason: "unsupported",
+      message: "This browser can't dictate.",
+    });
   }
   let stream: MediaStream;
   try {
@@ -95,7 +106,10 @@ export async function openDictationCapture(options: {
   } catch {
     stopTracks();
     void context.close();
-    throw new DictationCaptureError("unsupported", "Couldn't start dictation's audio processing.");
+    throw new DictationCaptureError({
+      reason: "unsupported",
+      message: "Couldn't start dictation's audio processing.",
+    });
   }
   const source = context.createMediaStreamSource(stream);
   const node = new AudioWorkletNode(context, "dictation-capture", {

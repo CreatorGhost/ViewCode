@@ -33,8 +33,8 @@ export const layer = Layer.effect(
   Effect.gen(function* () {
     const projections = yield* ProjectionStore.ProjectionStoreV2;
     return ComputerUseThreadState.of({
-      running: (caller) =>
-        Effect.gen(function* () {
+      running: Effect.fn("ComputerUseThreadState.running")(
+        function* (caller) {
           const context = yield* projections.getThreadProviderContext(
             caller.threadId,
             caller.providerInstanceId,
@@ -66,12 +66,15 @@ export const layer = Layer.effect(
             fullAccess:
               thread.runtimeMode === "full-access" && run.viewcodeRuntimeMode === "full-access",
           };
-        }).pipe(Effect.orElseSucceed(() => undefined)),
-      activeTurn: (threadId) =>
+        },
+        Effect.orElseSucceed(() => undefined),
+      ),
+      activeTurn: Effect.fn("ComputerUseThreadState.activeTurn")((threadId) =>
         projections.getRunningTurnContext(threadId).pipe(
           Effect.map(({ run }) => (run === undefined ? undefined : TurnId.make(run.id))),
           Effect.orElseSucceed(() => undefined),
         ),
+      ),
     });
   }),
 );

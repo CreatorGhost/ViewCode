@@ -5,7 +5,8 @@ import { SettingsControlRow } from "./SettingsControlRow";
 
 export function SettingsSwitchRow(
   props: Omit<ComponentProps<typeof SettingsControlRow>, "children"> & {
-    readonly value: boolean;
+    /** Null when the selected environments disagree; the switch then shows off. */
+    readonly value: boolean | null;
     readonly onValueChange: (value: boolean) => void;
   },
 ) {
@@ -21,7 +22,7 @@ export function SettingsSwitchRow(
         accessibilityLabel={props.label}
         disabled={props.disabled}
         onValueChange={props.onValueChange}
-        value={props.value}
+        value={props.value === true}
       />
     </SettingsControlRow>
   );

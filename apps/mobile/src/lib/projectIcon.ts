@@ -1,4 +1,8 @@
-import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import { ProjectIconColor, type ProjectIconOverride } from "@t3tools/contracts";
+import { isProjectFaviconFallbackUrl } from "@t3tools/shared/projectFavicon";
+import { projectMonogram } from "@t3tools/shared/projectMonogram";
+import type { AppSymbolName } from "../components/ui/AppSymbol";
 
 /** Lucide names projectLucideIcons.ts draws; kept here so this module stays native-free. */
 const DRAWN_LUCIDE_ICON_NAMES: ReadonlySet<string> = new Set([
@@ -35,31 +39,28 @@ export type ProjectIconGlyph =
   | { readonly kind: "lucide"; readonly name: string; readonly color: ProjectIconColor }
   | { readonly kind: "monogram"; readonly text: string; readonly color: ProjectIconColor };
 
-/**
- * Visible glyph count for sizing monogram text. Hermes has no Intl.Segmenter, so combining
- * marks are folded into their base character instead of full grapheme segmentation.
- */
+/** Hermes lacks Intl.Segmenter; fold combining marks into base characters instead. */
 export function countGlyphs(text: string): number {
   return Array.from(text.replace(/\p{M}/gu, "")).length;
 }
 
-/** Mirrors the automatic monogram web derives from a project name when it has no favicon. */
-export function projectMonogram(projectName: string): string {
-  const words =
-    projectName
-      .normalize("NFKC")
-      .trim()
-      .match(/[\p{L}\p{N}]+/gu) ?? [];
-  const firstWord = words[0];
-  if (!firstWord) return "PR";
+function projectMonogramColor(projectName: string): ProjectIconColor {
+  // Same mapping as en-US, but Hermes on Android routes the locale-aware call through Java (~5 ms each).
+  const seed = projectName.normalize("NFKC").trim().toLowerCase() || "project";
+  let index = 0;
+  for (const glyph of seed) {
+    index = (index * 31 + (glyph.codePointAt(0) ?? 0)) % ProjectIconColor.literals.length;
+  }
+  return ProjectIconColor.literals[index] ?? "blue";
+}
 
-  const glyphs = Array.from(firstWord);
-  const first = glyphs[0] ?? "P";
-  const second =
-    glyphs.slice(1).find((glyph) => /\p{N}/u.test(glyph)) ??
-    (words.length > 1 ? Array.from(words.at(-1) ?? "")[0] : glyphs.at(-1)) ??
-    first;
-  return Array.from(`${first}${second}`.toUpperCase()).slice(0, 2).join("");
+export function projectAutoMonogram(projectTitle: string): ProjectIconGlyph | null {
+  if (!projectTitle.trim()) return null;
+  return {
+    kind: "monogram",
+    text: projectMonogram(projectTitle),
+    color: projectMonogramColor(projectTitle),
+  };
 }
 
 /**
@@ -85,97 +86,151 @@ export function resolveProjectIconGlyph(
   }
 }
 
+const SYMBOL_BY_LUCIDE_NAME: Partial<Record<string, AppSymbolName>> = {
+  "message-square-dashed": "text.bubble",
+};
+
+export function resolveProjectIconSymbol(
+  projectIcon: ProjectIconOverride | null | undefined,
+): { readonly name: AppSymbolName; readonly color: ProjectIconColor } | null {
+  if (projectIcon?.kind !== "lucide") return null;
+  const name = SYMBOL_BY_LUCIDE_NAME[projectIcon.name];
+  return name ? { name, color: projectIcon.color } : null;
+}
+
+export type ProjectChipIcon = { readonly kind: "favicon"; readonly uri: string } | ProjectIconGlyph;
+
+export function resolveProjectChipIcon(
+  project: {
+    readonly title: string;
+    readonly workspaceRoot: string;
+    readonly projectIcon?: ProjectIconOverride | null;
+  } | null,
+  scratchWorkspaceRoot: string | null | undefined,
+  faviconUrl: () => string | null,
+): ProjectChipIcon | null {
+  if (!project || isScratchProject(project, scratchWorkspaceRoot)) return null;
+  const glyph = resolveProjectIconGlyph(project.projectIcon, project.title);
+  if (glyph) return glyph;
+  const url = faviconUrl();
+  if (url && !isProjectFaviconFallbackUrl(url)) return { kind: "favicon", uri: url };
+  return projectAutoMonogram(project.title);
+}
+
 const PROJECT_ICON_COLOR_CLASSES: Record<
   ProjectIconColor,
-  { readonly text: string; readonly background: string; readonly swatch: string }
+  {
+    readonly text: string;
+    readonly tint: string;
+    readonly background: string;
+    readonly swatch: string;
+  }
 > = {
   gray: {
     text: "text-gray-500",
+    tint: "accent-gray-500",
     background: "bg-gray-500/15",
     swatch: "bg-gray-500",
   },
   red: {
     text: "text-red-500",
+    tint: "accent-red-500",
     background: "bg-red-500/15",
     swatch: "bg-red-500",
   },
   orange: {
     text: "text-orange-500",
+    tint: "accent-orange-500",
     background: "bg-orange-500/15",
     swatch: "bg-orange-500",
   },
   amber: {
     text: "text-amber-500",
+    tint: "accent-amber-500",
     background: "bg-amber-500/15",
     swatch: "bg-amber-500",
   },
   yellow: {
     text: "text-yellow-500",
+    tint: "accent-yellow-500",
     background: "bg-yellow-500/15",
     swatch: "bg-yellow-500",
   },
   lime: {
     text: "text-lime-500",
+    tint: "accent-lime-500",
     background: "bg-lime-500/15",
     swatch: "bg-lime-500",
   },
   green: {
     text: "text-green-500",
+    tint: "accent-green-500",
     background: "bg-green-500/15",
     swatch: "bg-green-500",
   },
   emerald: {
     text: "text-emerald-500",
+    tint: "accent-emerald-500",
     background: "bg-emerald-500/15",
     swatch: "bg-emerald-500",
   },
   teal: {
     text: "text-teal-500",
+    tint: "accent-teal-500",
     background: "bg-teal-500/15",
     swatch: "bg-teal-500",
   },
   cyan: {
     text: "text-cyan-500",
+    tint: "accent-cyan-500",
     background: "bg-cyan-500/15",
     swatch: "bg-cyan-500",
   },
   sky: {
     text: "text-sky-500",
+    tint: "accent-sky-500",
     background: "bg-sky-500/15",
     swatch: "bg-sky-500",
   },
   blue: {
     text: "text-blue-500",
+    tint: "accent-blue-500",
     background: "bg-blue-500/15",
     swatch: "bg-blue-500",
   },
   indigo: {
     text: "text-indigo-500",
+    tint: "accent-indigo-500",
     background: "bg-indigo-500/15",
     swatch: "bg-indigo-500",
   },
   violet: {
     text: "text-violet-500",
+    tint: "accent-violet-500",
     background: "bg-violet-500/15",
     swatch: "bg-violet-500",
   },
   purple: {
     text: "text-purple-500",
+    tint: "accent-purple-500",
     background: "bg-purple-500/15",
     swatch: "bg-purple-500",
   },
   fuchsia: {
     text: "text-fuchsia-500",
+    tint: "accent-fuchsia-500",
     background: "bg-fuchsia-500/15",
     swatch: "bg-fuchsia-500",
   },
   pink: {
     text: "text-pink-500",
+    tint: "accent-pink-500",
     background: "bg-pink-500/15",
     swatch: "bg-pink-500",
   },
   rose: {
     text: "text-rose-500",
+    tint: "accent-rose-500",
     background: "bg-rose-500/15",
     swatch: "bg-rose-500",
   },

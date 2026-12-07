@@ -1,5 +1,6 @@
 import type { EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
+import { useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -13,6 +14,7 @@ import { TokenRows, TONE_FILL, UsagePaceLine, UsageTrack } from "../usage/UsageW
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatDuration, NO_USAGE_RECORDED_NOTICE } from "@t3tools/shared/usageLimits";
+import { resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
 import { ResetCreditDialog, useResetCredit } from "../usage/UsageLimits";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -161,7 +163,16 @@ function UsageCardBody({
   const rows = limits ? buildRailUsageCardRows(limits.windows, openedAt) : [];
   const plan = railPlanLabel(ring.entry.snapshot.auth.label, ring.entry.displayName);
   const credits = limits?.resetCredits;
-  const canRedeem = !!credits && credits.availableCount > 0 && credits.canRedeem !== false;
+  const m = useMessages();
+  // The rail offers one reset: the first credit the provider would spend.
+  const resetChoice = credits
+    ? resetCreditChoices(credits, { instanceId: ring.entry.instanceId }, openedAt, false, m)[0]
+    : undefined;
+  const canRedeem =
+    !!credits &&
+    credits.availableCount > 0 &&
+    credits.canRedeem !== false &&
+    resetChoice !== undefined;
   const hasTokens = usageProviderForDriver(ring.entry.driverKind) !== null;
   const hasDetails = !!credits || !!limits?.resetCreditsUnavailableReason || hasTokens;
   return (
@@ -256,7 +267,9 @@ function UsageCardBody({
                           size="xs"
                           variant="outline"
                           disabled={reset.busy}
-                          onClick={() => reset.setConfirming(true)}
+                          onClick={() => {
+                            if (resetChoice) reset.confirm(resetChoice);
+                          }}
                         >
                           {reset.busy ? "Using…" : "Use reset"}
                         </Button>
@@ -289,7 +302,7 @@ function UsageRingWithCard({
   environmentId: EnvironmentId;
 }) {
   const navigate = useNavigate();
-  const reset = useResetCredit(environmentId, { instanceId: ring.entry.instanceId });
+  const reset = useResetCredit(environmentId);
   return (
     <>
       <PreviewCard>
@@ -341,6 +354,7 @@ function UsageRingWithCard({
       <ResetCreditDialog
         open={reset.confirming}
         onOpenChange={reset.setConfirming}
+        choice={reset.choice}
         onConfirm={() => void reset.redeem()}
       />
     </>

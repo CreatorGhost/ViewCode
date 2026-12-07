@@ -20,7 +20,7 @@ import {
 } from "@t3tools/shared/agentMessages";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -238,8 +238,8 @@ const make = Effect.gen(function* () {
   const orchestrator = yield* OrchestratorMcpService.OrchestratorMcpService;
   const environment = yield* ServerEnvironment.ServerEnvironment;
   const activities = yield* ActivityStore.ReviewActivityStoreV2;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random.uuidV4().pipe(Effect.orDie);
   const deliveries = new Map<MessageId, Delivery>();
   const held = new Map<ThreadId, Delivery[]>();
   const interrupted = new Map<ThreadId, Delivery | null>();
@@ -493,8 +493,8 @@ const make = Effect.gen(function* () {
     treeOf(input.threadId).pipe(
       Effect.map(({ thread, tree }) => (input.scope === "thread" ? [thread] : tree)),
     );
-  const stop: AgentMessagingShape["stop"] = (input) =>
-    Effect.gen(function* () {
+  const stop: AgentMessagingShape["stop"] = Effect.fn("stop")(
+    function* (input) {
       const scope = yield* targets(input);
       for (const thread of scope) {
         paused.add(thread.id);
@@ -515,9 +515,12 @@ const make = Effect.gen(function* () {
       }
       yield* publish;
       return { threadIds: scope.map((thread) => thread.id) };
-    }).pipe(gate.withPermit, Effect.mapError(controlFailure));
-  const resume: AgentMessagingShape["resume"] = (input) =>
-    Effect.gen(function* () {
+    },
+    gate.withPermit,
+    Effect.mapError(controlFailure),
+  );
+  const resume: AgentMessagingShape["resume"] = Effect.fn("resume")(
+    function* (input) {
       const scope = yield* targets(input);
       for (const thread of scope) {
         paused.delete(thread.id);
@@ -555,9 +558,12 @@ const make = Effect.gen(function* () {
       }
       yield* publish;
       return { threadIds: scope.map((thread) => thread.id) };
-    }).pipe(gate.withPermit, Effect.mapError(controlFailure));
-  const discard: AgentMessagingShape["discard"] = (input) =>
-    Effect.gen(function* () {
+    },
+    gate.withPermit,
+    Effect.mapError(controlFailure),
+  );
+  const discard: AgentMessagingShape["discard"] = Effect.fn("discard")(
+    function* (input) {
       const scope = yield* targets(input);
       for (const thread of scope) {
         held.delete(thread.id);
@@ -576,7 +582,10 @@ const make = Effect.gen(function* () {
       }
       yield* publish;
       return { threadIds: scope.map((thread) => thread.id) };
-    }).pipe(gate.withPermit, Effect.mapError(controlFailure));
+    },
+    gate.withPermit,
+    Effect.mapError(controlFailure),
+  );
   const selectModel = Effect.fn("AgentMessagingV2.selectModel")(function* (
     thread: OrchestrationV2ThreadShell,
     input: {
@@ -633,69 +642,74 @@ const make = Effect.gen(function* () {
       ...(tuning.options === undefined ? {} : { options: tuning.options }),
     } satisfies ModelSelection;
   });
-  const spawnAgent: AgentMessagingShape["spawnAgent"] = (caller, input) =>
-    Effect.gen(function* () {
-      const thread = yield* requireThread(caller);
-      const selection = yield* selectModel(thread, input);
-      const supplied = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
-      if (Option.isSome(supplied) && supplied.value.thread?.threadId !== caller)
-        return yield* failure("The calling thread does not match this credential.");
-      const scope: McpInvocationContext.McpInvocationScope = Option.isSome(supplied)
-        ? supplied.value
-        : {
-            environmentId: yield* environment.getEnvironmentId,
-            requestNamespace: `viewcode:spawn:${yield* uuid}`,
-            thread: {
-              threadId: caller,
-              providerInstanceId: thread.modelSelection.instanceId,
-              providerSessionId: "viewcode-server",
-            },
-            client: undefined,
-            capabilities: new Set(["orchestration", "pull-requests"]),
-            issuedAt: 0,
-          };
-      const task = yield* orchestrator.delegateTask(scope, {
-        title: input.name,
-        task: input.prompt,
-        target: {
-          providerInstanceId: selection.instanceId,
-          model: selection.model,
-          options: selection.options,
-        },
-        isolation: "worktree",
-        mode: "async",
-      });
-      const messageId = MessageId.make(task.taskId);
-      const child = yield* requireThread(task.childThreadId);
-      yield* record(
-        thread,
-        child,
-        {
-          messageId,
-          fromThreadId: caller,
-          fromName: thread.title,
-          toThreadId: child.id,
-          body: input.prompt,
-          replyExpected: input.replyExpected ?? true,
-          inReplyTo: null,
-          chainId: messageId,
-          hop: 0,
-          runId: task.childRunId,
-          replied: false,
-        },
-        task.status === "queued" ? "queued" : "started",
-        "spawn",
-      );
-      return {
-        taskId: task.taskId,
-        agentId: child.id,
-        name: child.title,
+  const spawnAgent: AgentMessagingShape["spawnAgent"] = Effect.fn("spawnAgent")(function* (
+    caller,
+    input,
+  ) {
+    const thread = yield* requireThread(caller);
+    const selection = yield* selectModel(thread, input);
+    const supplied = yield* Effect.serviceOption(McpInvocationContext.McpInvocationContext);
+    if (Option.isSome(supplied) && supplied.value.thread?.threadId !== caller)
+      return yield* failure("The calling thread does not match this credential.");
+    const scope: McpInvocationContext.McpInvocationScope = Option.isSome(supplied)
+      ? supplied.value
+      : {
+          environmentId: yield* environment.getEnvironmentId,
+          requestNamespace: `viewcode:spawn:${yield* uuid}`,
+          thread: {
+            threadId: caller,
+            providerInstanceId: thread.modelSelection.instanceId,
+            providerSessionId: "viewcode-server",
+          },
+          client: undefined,
+          capabilities: new Set(["orchestration", "pull-requests"]),
+          issuedAt: 0,
+        };
+    const task = yield* orchestrator.delegateTask(scope, {
+      title: input.name,
+      task: input.prompt,
+      target: {
+        providerInstanceId: selection.instanceId,
+        model: selection.model,
+        options: selection.options,
+      },
+      isolation: "worktree",
+      mode: "async",
+    });
+    // Spawned agents always run here, so a task without a local child thread is a bug.
+    if (task.childThreadId === null)
+      return yield* failure("The new agent did not get a thread in this environment.");
+    const messageId = MessageId.make(task.taskId);
+    const child = yield* requireThread(task.childThreadId);
+    yield* record(
+      thread,
+      child,
+      {
         messageId,
-        delivery: task.status === "queued" ? ("queued" as const) : ("started" as const),
-      };
-    }).pipe(Effect.mapError(failure));
-  const continueWith = (threadId: ThreadId, messageId: MessageId, text: string) =>
-    Effect.gen(function* () {
+        fromThreadId: caller,
+        fromName: thread.title,
+        toThreadId: child.id,
+        body: input.prompt,
+        replyExpected: input.replyExpected ?? true,
+        inReplyTo: null,
+        chainId: messageId,
+        hop: 0,
+        runId: task.childRunId,
+        replied: false,
+      },
+      task.status === "queued" ? "queued" : "started",
+      "spawn",
+    );
+    return {
+      taskId: task.taskId,
+      agentId: child.id,
+      name: child.title,
+      messageId,
+      delivery: task.status === "queued" ? ("queued" as const) : ("started" as const),
+    };
+  }, Effect.mapError(failure));
+  const continueWith = Effect.fn("continueWith")(
+    function* (threadId: ThreadId, messageId: MessageId, text: string) {
       const thread = yield* threads.getThreadShell(threadId);
       if (thread === null || thread.archivedAt !== null) return "gone" as const;
       if (paused.has(threadId)) return "held" as const;
@@ -712,41 +726,43 @@ const make = Effect.gen(function* () {
         creationSource: "server",
       });
       return "started" as const;
-    }).pipe(gate.withPermit, Effect.mapError(failure));
+    },
+    gate.withPermit,
+    Effect.mapError(failure),
+  );
   return AgentMessaging.of({
-    listAgents: (caller) =>
-      Effect.gen(function* () {
-        const { thread: own, tree } = yield* treeOf(caller);
-        return tree.map((thread): AgentSummary => ({
-          id: thread.id,
-          name: thread.title,
-          parentId: thread.lineage.parentThreadId,
-          relation:
-            thread.id === caller
-              ? "you"
-              : thread.id === own.lineage.parentThreadId
-                ? "parent"
-                : thread.lineage.parentThreadId === caller
-                  ? "child"
-                  : thread.lineage.parentThreadId === own.lineage.parentThreadId
-                    ? "sibling"
-                    : "other",
-          provider: thread.modelSelection.instanceId,
-          model: thread.modelSelection.model,
-          ...(selectedEffort(thread.modelSelection.options) === undefined
-            ? {}
-            : { effort: selectedEffort(thread.modelSelection.options)! }),
-          status: paused.has(thread.id)
-            ? "paused"
-            : thread.status === "failed"
-              ? "error"
-              : thread.activeRunId !== null
-                ? "running"
-                : "idle",
-          queuedMessages: queuedCount(thread.id),
-        }));
-      }).pipe(Effect.mapError(failure)),
-    listModels: () =>
+    listAgents: Effect.fn("AgentMessaging.listAgents")(function* (caller) {
+      const { thread: own, tree } = yield* treeOf(caller);
+      return tree.map((thread): AgentSummary => ({
+        id: thread.id,
+        name: thread.title,
+        parentId: thread.lineage.parentThreadId,
+        relation:
+          thread.id === caller
+            ? "you"
+            : thread.id === own.lineage.parentThreadId
+              ? "parent"
+              : thread.lineage.parentThreadId === caller
+                ? "child"
+                : thread.lineage.parentThreadId === own.lineage.parentThreadId
+                  ? "sibling"
+                  : "other",
+        provider: thread.modelSelection.instanceId,
+        model: thread.modelSelection.model,
+        ...(selectedEffort(thread.modelSelection.options) === undefined
+          ? {}
+          : { effort: selectedEffort(thread.modelSelection.options)! }),
+        status: paused.has(thread.id)
+          ? "paused"
+          : thread.status === "failed"
+            ? "error"
+            : thread.activeRunId !== null
+              ? "running"
+              : "idle",
+        queuedMessages: queuedCount(thread.id),
+      }));
+    }, Effect.mapError(failure)),
+    listModels: Effect.fn("AgentMessaging.listModels")(() =>
       providerRegistry.getProviders.pipe(
         Effect.map((providers) =>
           providers.map((provider) => ({
@@ -766,74 +782,73 @@ const make = Effect.gen(function* () {
           })),
         ),
       ),
+    ),
     spawnAgent,
     sendMessage,
-    configureAgent: (caller, input) =>
-      Effect.gen(function* () {
-        const { target } = yield* resolve(caller, input.agent);
-        const modelSelection = yield* selectModel(target, input);
-        yield* threads.dispatch({
-          type: "thread.model-selection.set",
-          commandId: CommandId.make(`viewcode:configure:${yield* uuid}`),
-          threadId: target.id,
-          modelSelection,
-        });
-        return { agentId: target.id, appliesTo: "next-turn" as const };
-      }).pipe(Effect.mapError(failure)),
-    readTranscript: (caller, input) =>
-      Effect.gen(function* () {
-        const { target } = yield* resolve(caller, input.agent);
-        const records = yield* threads.getThreadRecords(target.id, ["messages"]);
-        return records.messages
-          .slice(-Math.min(100, Math.max(1, input.lastMessages ?? 30)))
-          .map((message) => `${message.role}: ${message.text}`)
-          .join("\n\n")
-          .slice(-24_000);
-      }).pipe(Effect.mapError(failure)),
-    searchHistory: (caller, input) =>
-      Effect.gen(function* () {
-        const { target } = yield* resolve(caller, input.agent ?? caller);
-        const records = yield* threads.getThreadRecords(target.id, ["messages", "turnItems"]);
-        return searchThreadHistory(
-          {
-            messages: records.messages.map((message) => ({
-              ...message,
-              createdAt: DateTime.formatIso(message.createdAt),
-            })),
-            activities: [
-              ...(yield* activities.list(target.id)),
-              ...records.turnItems
-                .filter((item) => item.type !== "user_message" && item.type !== "assistant_message")
-                .map((item) => ({
-                  kind: item.type,
-                  createdAt: DateTime.formatIso(item.updatedAt),
-                  summary: item.title ?? item.type,
-                  payload: item,
-                })),
-            ],
-          },
-          input.query,
-          Math.min(50, input.limit ?? 10),
-        );
-      }).pipe(Effect.mapError(failure)),
+    configureAgent: Effect.fn("AgentMessaging.configureAgent")(function* (caller, input) {
+      const { target } = yield* resolve(caller, input.agent);
+      const modelSelection = yield* selectModel(target, input);
+      yield* threads.dispatch({
+        type: "thread.model-selection.set",
+        commandId: CommandId.make(`viewcode:configure:${yield* uuid}`),
+        threadId: target.id,
+        modelSelection,
+      });
+      return { agentId: target.id, appliesTo: "next-turn" as const };
+    }, Effect.mapError(failure)),
+    readTranscript: Effect.fn("AgentMessaging.readTranscript")(function* (caller, input) {
+      const { target } = yield* resolve(caller, input.agent);
+      const records = yield* threads.getThreadRecords(target.id, ["messages"]);
+      return records.messages
+        .slice(-Math.min(100, Math.max(1, input.lastMessages ?? 30)))
+        .map((message) => `${message.role}: ${message.text}`)
+        .join("\n\n")
+        .slice(-24_000);
+    }, Effect.mapError(failure)),
+    searchHistory: Effect.fn("AgentMessaging.searchHistory")(function* (caller, input) {
+      const { target } = yield* resolve(caller, input.agent ?? caller);
+      const records = yield* threads.getThreadRecords(target.id, ["messages", "turnItems"]);
+      return searchThreadHistory(
+        {
+          messages: records.messages.map((message) => ({
+            ...message,
+            createdAt: DateTime.formatIso(message.createdAt),
+          })),
+          activities: [
+            ...(yield* activities.list(target.id)),
+            ...records.turnItems
+              .filter((item) => item.type !== "user_message" && item.type !== "assistant_message")
+              .map((item) => ({
+                kind: item.type,
+                createdAt: DateTime.formatIso(item.updatedAt),
+                summary: item.title ?? item.type,
+                payload: item,
+              })),
+          ],
+        },
+        input.query,
+        Math.min(50, input.limit ?? 10),
+      );
+    }, Effect.mapError(failure)),
     stop,
     resume,
     discard,
-    continueAfterLimit: (threadId, messageId, reason) =>
-      continueWith(
-        threadId,
-        messageId,
-        reason === "usage" ? USAGE_RESET_CONTINUE_PROMPT : AGENT_CONTINUE_PROMPT,
-      ).pipe(Effect.map((status) => (status === "held" ? "paused" : status))),
+    continueAfterLimit: Effect.fn("AgentMessaging.continueAfterLimit")(
+      (threadId, messageId, reason) =>
+        continueWith(
+          threadId,
+          messageId,
+          reason === "usage" ? USAGE_RESET_CONTINUE_PROMPT : AGENT_CONTINUE_PROMPT,
+        ).pipe(Effect.map((status) => (status === "held" ? "paused" : status))),
+    ),
     wake: continueWith,
-    setUsageResume: (threadId, state) =>
-      Effect.gen(function* () {
-        if (state === null) usage.delete(threadId);
-        else usage.set(threadId, state);
-        yield* publish;
-      }),
+    setUsageResume: Effect.fn("AgentMessaging.setUsageResume")(function* (threadId, state) {
+      if (state === null) usage.delete(threadId);
+      else usage.set(threadId, state);
+      yield* publish;
+    }),
     controlChanges: SubscriptionRef.changes(controls),
-    start: () =>
+    start: Effect.fn("AgentMessaging.start")(() =>
       Effect.suspend(() => {
         if (started) return Effect.void;
         started = true;
@@ -842,6 +857,7 @@ const make = Effect.gen(function* () {
           Effect.asVoid,
         );
       }),
+    ),
     drain: worker.drain,
   });
 });

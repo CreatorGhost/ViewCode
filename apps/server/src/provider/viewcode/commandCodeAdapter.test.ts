@@ -26,6 +26,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
+import type * as CommandLine from "effect/process/CommandLine";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -53,8 +54,8 @@ const layer = Layer.mergeAll(
 
 const makeHarness = Effect.gen(function* () {
   const processes: Array<{
-    readonly args: ReadonlyArray<string>;
-    readonly env: NodeJS.ProcessEnv | undefined;
+    readonly args: ReadonlyArray<CommandLine.Word>;
+    readonly env: Readonly<Record<string, CommandLine.Word | undefined>> | undefined;
     readonly input: Deferred.Deferred<string>;
     readonly stdout: Queue.Queue<Uint8Array, Cause.Done>;
     readonly exit: Deferred.Deferred<ChildProcessSpawner.ExitCode>;
@@ -80,6 +81,9 @@ const makeHarness = Effect.gen(function* () {
       return ChildProcessSpawner.makeHandle({
         pid: ChildProcessSpawner.ProcessId(999_999_999),
         exitCode: Deferred.await(exit),
+        exitStatus: Deferred.await(exit).pipe(
+          Effect.map((code) => ({ _tag: "Exited" as const, code })),
+        ),
         isRunning: Effect.succeed(true),
         kill: () =>
           Effect.sync(() => {
@@ -89,13 +93,14 @@ const makeHarness = Effect.gen(function* () {
             Effect.andThen(Deferred.succeed(exit, ChildProcessSpawner.ExitCode(130))),
           ),
         unref: Effect.succeed(Effect.void),
+        // The adapter writes the prompt in several chunks; it is whole once stdin ends.
         stdin: Sink.forEach((bytes: Uint8Array) =>
           Effect.sync(() => {
             prompt += new TextDecoder().decode(bytes);
-          }).pipe(
-            Effect.andThen(
-              Effect.suspend(() => (prompt.length ? Deferred.succeed(input, prompt) : Effect.void)),
-            ),
+          }),
+        ).pipe(
+          Sink.ensuring(
+            Effect.suspend(() => (prompt.length ? Deferred.succeed(input, prompt) : Effect.void)),
           ),
         ),
         stdout: Stream.fromQueue(stdout),
@@ -252,7 +257,6 @@ describe("Command Code v2 adapter", () => {
         }),
         h.runtime.respondToRuntimeRequest({
           requestId: RuntimeRequestId.make("request-unsupported"),
-          response: {},
         }),
       ];
       for (const operation of operations) {
@@ -276,11 +280,14 @@ describe("Command Code v2 adapter", () => {
         const first = yield* h.start();
         assert.equal(first.env?.VIEWCODE_REVIEW_ENDPOINT, "http://localhost/reviews");
         assert.equal(first.env?.VIEWCODE_REVIEW_AUTH, "test-review-auth");
-        assert.include(first.env?.PATH ?? "", "/tmp/review-shim");
+        const path = first.env?.PATH;
+        assert.include(typeof path === "string" ? path : "", "/tmp/review-shim");
         const prompt = yield* Deferred.await(first.input);
         assert.include(prompt, "Earlier conversation context");
         assert.include(prompt, "secret prompt goes on stdin");
-        assert.isFalse(first.args.some((arg) => arg.includes("secret prompt")));
+        assert.isFalse(
+          first.args.some((arg) => typeof arg === "string" && arg.includes("secret prompt")),
+        );
         assert.include(first.args, "--yolo");
         const events = yield* h.finish([
           event({ type: "run_start", sessionId: "native-cc-1" }),

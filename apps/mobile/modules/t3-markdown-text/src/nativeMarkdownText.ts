@@ -31,7 +31,9 @@ export function composerChipSizeSuffix(record?: {
   readonly sizeBytes?: number;
 }): string {
   if (record?.kind !== "file" && record?.kind !== "image") return "";
-  return typeof record.sizeBytes === "number" ? formatAttachmentSize(record.sizeBytes) : "";
+  return typeof record.sizeBytes === "number"
+    ? formatAttachmentSize(record.sizeBytes, undefined, undefined)
+    : "";
 }
 
 /**

@@ -1,9 +1,9 @@
 # Import browser sessions
 
 The desktop app can import cookies from another browser so you can reuse its signed-in sessions
-in the preview browser.
+in the [preview browser](./browser.md).
 
-Open **Settings → Integrations → Browser profiles → Add profile**, then choose a browser under
+Open **Settings → Browser → Browser profiles → Add profile**, then choose a browser under
 **Import from**. Close the source browser before importing, and allow an operating-system keyring
 unlock prompt if one appears.
 
@@ -15,6 +15,7 @@ System Settings permission list, and turn access on. **Continue** becomes availa
 is detected. macOS may require you to quit and reopen ViewCode before the grant applies; reopen
 the import wizard afterward. You can revoke Full Disk Access once the import is done.
 
-On Windows, import supports Firefox and Helium profiles that use standard profile encryption.
+On Windows, import supports Firefox, Zen, and Helium profiles that use standard profile encryption.
 Other Chromium-based browsers use app-bound encryption and cannot be imported. Partitioned cookies
-are skipped on all platforms.
+are skipped on all platforms. Administrators can disable cookie import through
+[managed policy](./managed-policy.md#other-capabilities).

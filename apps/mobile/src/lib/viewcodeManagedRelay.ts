@@ -14,14 +14,13 @@ const disabledRelaySignerLayer = Layer.succeed(
         cause: "relay disabled",
       }),
     ),
-    createProof: (input) =>
-      Effect.fail(
-        new ManagedRelay.ManagedRelayDpopProofCreationError({
-          method: input.method,
-          url: input.url,
-          cause: "relay disabled",
-        }),
-      ),
+    createProof: Effect.fn("ManagedRelay.ManagedRelayDpopSigner.createProof")(function* (input) {
+      return yield* new ManagedRelay.ManagedRelayDpopProofCreationError({
+        method: input.method,
+        url: input.url,
+        cause: "relay disabled",
+      });
+    }),
   }),
 );
 export const disabledRelayClientLayer = ManagedRelay.layer({

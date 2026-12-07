@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EventId,
@@ -220,7 +221,7 @@ const makeHarness = (options: {
     ).pipe(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-pr-agent-review-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
         ),
       ),
     );
@@ -300,7 +301,7 @@ describe("PullRequestAgentReview", () => {
       const playbook = yield* fs.readFileString(playbookPath);
       expect(playbook).toContain("# ViewCode Security audit");
       expect(playbook).toContain("Never modify the user's working tree");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("runs a review asked for from a chat as that chat's child agent", () =>
@@ -349,7 +350,7 @@ describe("PullRequestAgentReview", () => {
         .pipe(Effect.flip);
       expect(elsewhere).toMatchObject({ stage: "source-thread" });
       expect(yield* Ref.get(harness.commands)).toHaveLength(commands.length);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("defaults to a quick review on the fallback model when no default is set", () =>
@@ -367,7 +368,7 @@ describe("PullRequestAgentReview", () => {
       expect(turn?.type === "message.dispatch" ? turn.text : "").toContain(
         `${harness.stateDir}/review-playbooks/quick-review.md`,
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("asks the reviewer to pass the findings mode the user chose", () =>
@@ -382,7 +383,7 @@ describe("PullRequestAgentReview", () => {
       expect(turn?.type === "message.dispatch" ? turn.text : "").toContain(
         'When you call submit_review_findings, pass mode "comment".',
       );
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("asks for review comments in the user's style on somebody else's pull request", () =>
@@ -449,7 +450,7 @@ describe("PullRequestAgentReview", () => {
         linkSource: "manual",
       });
       expect(lastMessage(yield* Ref.get(fixing.commands))).not.toContain("review comments");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("reads who opened the pull request, and nobody when the host cannot say", () =>
@@ -469,7 +470,7 @@ describe("PullRequestAgentReview", () => {
         author: null,
         viewer: null,
       });
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses before creating anything when no model can be chosen", () =>
@@ -480,7 +481,7 @@ describe("PullRequestAgentReview", () => {
         .pipe(Effect.flip);
       expect(error).toMatchObject({ _tag: "PullRequestAgentReviewError", stage: "model" });
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("passes a host failure through untouched and creates nothing", () =>
@@ -499,7 +500,7 @@ describe("PullRequestAgentReview", () => {
         .pipe(Effect.flip);
       expect(error._tag).toBe("PullRequestUnavailableError");
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("names the step that failed once the thread exists", () =>
@@ -513,7 +514,7 @@ describe("PullRequestAgentReview", () => {
       expect((yield* Ref.get(harness.commands)).map((command) => command.type)).toEqual([
         "thread.create",
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 
@@ -544,7 +545,7 @@ describe("project review skill", () => {
       yield* unlearned.reviews.start({ reference: REFERENCE, linkSource: "manual" });
       const turn = (yield* Ref.get(unlearned.commands)).at(-1);
       expect(turn?.type === "message.dispatch" ? turn.text : "").not.toContain("review skill");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 
@@ -575,7 +576,7 @@ describe("rated findings", () => {
       yield* unrated.reviews.start({ reference: REFERENCE, linkSource: "manual" });
       const turn = (yield* Ref.get(unrated.commands)).at(-1);
       expect(turn?.type === "message.dispatch" ? turn.text : "").not.toContain("rated");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 
@@ -642,7 +643,7 @@ describe("re-reviews", () => {
       expect(diff).toContain("+export const guarded = false;");
       expect(diff).toContain("+export const added = true;");
       expect(diff).not.toContain("unchanged.ts");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("reviews only what changed since the earlier review and hands over its findings", () =>
@@ -684,7 +685,7 @@ describe("re-reviews", () => {
         `${harness.stateDir}/review-playbooks/quick-review.md`,
       );
       expect(playbook).toContain("## Re-review");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("re-reads the whole change when the earlier review named no commit", () =>
@@ -703,7 +704,7 @@ describe("re-reviews", () => {
       const text = turnText(yield* Ref.get(harness.commands));
       expect(text).toContain("Review the whole change again.");
       expect(text).not.toContain("git diff aaaaaaa");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses findings about something else and creates nothing", () =>
@@ -743,7 +744,7 @@ describe("re-reviews", () => {
         basedOn: { threadId: EARLIER_REVIEW_THREAD, activityId: EventId.make("local") },
       });
       expect(turnText(yield* Ref.get(harness.commands))).toContain("This is a re-review.");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 
@@ -798,7 +799,7 @@ describe("PullRequestAgentReview.startLocal", () => {
       expect(text).toContain("Focus on: error handling");
       expect(text).toContain('pass target "local"');
       expect(text).toContain("Do not change my working tree");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("reviews what the reader chose, and records it for the review to be repeated", () =>
@@ -830,7 +831,7 @@ describe("PullRequestAgentReview.startLocal", () => {
         "Deep review: branch vs release/2.0",
         "Deep review: commit abc1234",
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("reviews the project's workspace without a source thread", () =>
@@ -843,7 +844,7 @@ describe("PullRequestAgentReview.startLocal", () => {
       expect(commands[0]).not.toHaveProperty("parentThreadId");
       expect(commands).toHaveLength(3);
       expect(turnText(commands)).toContain("local changes in /workspace/project.");
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses a thread of another project and creates nothing", () =>
@@ -856,7 +857,7 @@ describe("PullRequestAgentReview.startLocal", () => {
         expect(error).toMatchObject({ stage: "source-thread" });
       }
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });
 

@@ -1,15 +1,64 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  SourceControlProviderKind,
+  type ClientSettings,
+} from "@t3tools/contracts";
 import { EnvironmentId, ProjectId, type PullRequestDetailView } from "@t3tools/contracts";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
+
+const state = vi.hoisted(() => ({
+  update: vi.fn(),
+  canUpdate: true,
+  timestampFormat: "locale" as "locale" | "12-hour" | "24-hour",
+  openLink: vi.fn(async () => {}),
+}));
+
+vi.mock(import("~/browser/useOpenLink"), () => ({ useOpenLink: () => state.openLink }));
 
 vi.mock(import("~/state/use-atom-command"), async (original) => ({
   ...(await original()),
-  useAtomCommand: (() => vi.fn()) as never,
+  useAtomCommand: (() => state.update) as never,
 }));
+vi.mock(import("~/state/session"), async (original) => ({
+  ...(await original()),
+  readEnvironmentScope: () => true,
+  useEnvironmentScope: () => true,
+}));
+vi.mock(import("~/hooks/useSettings"), async (original) => ({
+  ...(await original()),
+  useClientSettings: ((select?: (settings: ClientSettings) => unknown) => {
+    const settings = { ...DEFAULT_CLIENT_SETTINGS, timestampFormat: state.timestampFormat };
+    return select ? select(settings) : settings;
+  }) as never,
+}));
+vi.mock(import("~/state/pullRequests"), async (original) => {
+  const actual = await original();
+  const { Atom } = await import("effect/reactivity");
+  const allowed = Atom.make(true);
+  const denied = Atom.make(false);
+  return {
+    ...actual,
+    pullRequestEnvironment: {
+      ...actual.pullRequestEnvironment,
+      update: {
+        ...actual.pullRequestEnvironment.update,
+        permissionAtom: () => (state.canUpdate ? allowed : denied),
+      },
+    },
+  };
+});
 
+function setup() {
+  state.update.mockReset();
+  state.update.mockResolvedValue({ _tag: "Success", value: undefined });
+  state.canUpdate = true;
+  state.timestampFormat = "locale";
+  state.openLink.mockClear();
+}
+
+import "~/index.css";
+import { act, render as renderUi } from "../../../test/render";
 import { PullRequestSummaryTab } from "./PullRequestSummaryTab";
 
 const detail: PullRequestDetailView = {
@@ -64,158 +113,126 @@ const detail: PullRequestDetailView = {
   },
 };
 
-let root: Root;
-let container: HTMLDivElement;
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
-  localStorage.clear();
-  vi.unstubAllGlobals();
-});
+// The comment filter persists to localStorage, so tests that touch it start and end empty.
 
-const render = (value = detail) =>
-  act(async () =>
-    root.render(
-      <PullRequestSummaryTab
-        scrollerRef={() => {}}
-        environmentId={EnvironmentId.make("environment")}
-        threadRef={null}
-        reference={value}
-        detail={value}
-        activityPending={false}
-        activityError={null}
-        onRefresh={() => {}}
-      />,
-    ),
-  );
+const tab = (value = detail, revealUrl?: string) => (
+  <PullRequestSummaryTab
+    scrollerRef={() => {}}
+    revealUrl={revealUrl}
+    environmentId={EnvironmentId.make("environment")}
+    threadRef={null}
+    reference={value}
+    detail={value}
+    observedAt={value.observedAt}
+    activityPending={false}
+    activityError={null}
+    onRefresh={() => {}}
+  />
+);
 
-function heading(title: string) {
-  const section = container.querySelector(`section[aria-label="${title}"]`);
-  expect(section, `section ${title}`).not.toBeNull();
-  return [...section!.querySelectorAll("button")].find(
-    (button) => button.querySelector("span")?.textContent === title,
-  )!;
+async function render(value = detail) {
+  const screen = await renderUi(tab(value));
+  const { container } = screen;
+  const heading = (title: string) => {
+    const section = container.querySelector(`section[aria-label="${title}"]`);
+    expect(section, `section ${title}`).not.toBeNull();
+    return [...section!.querySelectorAll("button")].find(
+      (button) => button.querySelector("span")?.textContent === title,
+    )!;
+  };
+  return Object.assign(screen, {
+    click: (title: string) => act(async () => heading(title).click()),
+    expanded: (title: string) => heading(title).getAttribute("aria-expanded"),
+    visibleText: () => container.innerText,
+  });
 }
 
-const click = (title: string) => act(async () => heading(title).click());
-const expanded = (title: string) => heading(title).getAttribute("aria-expanded");
-const visibleText = () => container.innerText;
-
-it("toggles checks from their heading and resets sections for another pull request", async () => {
-  await render();
-  expect(visibleText()).not.toContain("Unit tests");
-  await click("Checks");
-  expect(visibleText()).toContain("Unit tests");
-  await click("Checks");
-  expect(expanded("Checks")).toBe("false");
-  await click("Checks");
-  await click("Description");
-  await render({ ...detail, url: "https://github.com/owner/repo/pull/2", number: 2 });
-  expect(expanded("Checks")).toBe("false");
-  expect(expanded("Description")).toBe("true");
-});
-
-it("keeps an unsaved description when collapsed and reopened", async () => {
-  await render();
+it("keeps an unsaved description when collapsed and reopened, and after a failed save", async () => {
+  setup();
+  state.update.mockResolvedValue({ _tag: "Failure", cause: new Error("offline") });
+  await using screen = await render();
   await act(async () =>
-    container.querySelector<HTMLButtonElement>('[aria-label="Edit description"]')!.click(),
+    screen.container.querySelector<HTMLButtonElement>('[aria-label="Edit description"]')!.click(),
   );
-  const textarea = container.querySelector("textarea")!;
+  const textarea = screen.container.querySelector("textarea")!;
   await userEvent.clear(textarea);
   await userEvent.type(textarea, "Unsaved description");
-  await click("Description");
-  expect(expanded("Description")).toBe("false");
-  await click("Description");
-  expect(container.querySelector("textarea")!.value).toBe("Unsaved description");
+  await screen.click("Description");
+  expect(screen.expanded("Description")).toBe("false");
+  await screen.click("Description");
+  expect(screen.container.querySelector("textarea")!.value).toBe("Unsaved description");
+
+  await userEvent.click(screen.getByRole("button", { name: "Save" }));
+  expect(state.update).toHaveBeenCalledTimes(1);
+  await expect.element(screen.getByRole("button", { name: "Save" })).toBeEnabled();
+  expect(screen.container.querySelector("textarea")!.value).toBe("Unsaved description");
 });
 
-function commentTexts() {
-  const section = [...container.querySelectorAll("section")].find((element) =>
-    element.getAttribute("aria-label")?.startsWith("Comments"),
-  )!;
-  return [...section.querySelectorAll("p")]
-    .filter((p) => p.checkVisibility())
-    .map((p) => p.textContent ?? "");
-}
+it("ticks a description checkbox placed after an attachment and edits from the ticked body", async () => {
+  setup();
+  let finishSave = (_result: unknown) => {};
+  state.update.mockReturnValueOnce(new Promise((resolve) => (finishSave = resolve)));
+  const body = "Intro\n\nhttps://example.com/shot.png\n\n## Test plan\n- [ ] First\n- [ ] Second";
+  const ticked = body.replace("- [ ] Second", "- [x] Second");
+  await using screen = await render({ ...detail, body, observedAt: 1 });
+  const boxes = () => screen.container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]');
+  expect([...boxes()].map((box) => box.disabled)).toEqual([false, false]);
 
-const filterButton = () =>
-  container.querySelector<HTMLButtonElement>('[aria-label="Filter comments"]')!;
+  await userEvent.click(boxes()[1]!);
+  expect(state.update).toHaveBeenCalledWith({
+    environmentId: "environment",
+    input: expect.objectContaining({ number: 1, body: ticked }),
+  });
+  expect([...boxes()].map((box) => box.checked)).toEqual([false, true]);
+  await act(async () => finishSave({ _tag: "Success", value: undefined }));
 
-function filterItem(label: string) {
-  const item = [...document.querySelectorAll('[role="menuitemcheckbox"]')].find((element) =>
-    element.textContent?.includes(label),
-  ) as HTMLElement | undefined;
-  expect(item, `filter ${label}`).toBeDefined();
-  return item!;
-}
+  // The host has not been read since the save, so the editor starts from the ticked body.
+  await act(async () =>
+    screen.container.querySelector<HTMLButtonElement>('[aria-label="Edit description"]')!.click(),
+  );
+  expect(screen.container.querySelector("textarea")!.value).toBe(ticked);
+});
 
-async function toggleFilter(label: string) {
-  if (!document.querySelector('[role="menuitemcheckbox"]')) await userEvent.click(filterButton());
-  await userEvent.click(filterItem(label));
-}
-
-it("hides bot and resolved comments until the filter shows them, and remembers the choice", async () => {
-  const comment = (index: number, login: string, body: string, isBot = false) => ({
-    id: `comment-${index}`,
-    kind: "issue-comment" as const,
-    author: { login, name: null, avatarUrl: null, isBot },
-    body,
-    createdAt: `2026-09-01T00:00:${String(index).padStart(2, "0")}Z`,
+// ViewCode: a host that drops a reviewer once they have reviewed must not take their verdict off
+// the strip, and a verdict older than the head reads as stale until it is renewed.
+it("keeps the reviewer strip after a host removes a completed reviewer, and updates stale verdicts", async () => {
+  setup();
+  const approval = {
+    id: "approval",
+    kind: "review" as const,
+    author: { login: "Reviewer", name: null, avatarUrl: null },
+    body: "",
+    createdAt: "2026-09-02T00:00:00Z",
     url: null,
     path: null,
-    reviewState: null,
-  });
-  const resolved = {
-    ...comment(13, "reviewer", "Resolved remark"),
-    kind: "review-comment" as const,
+    reviewState: "APPROVED",
   };
   const value: PullRequestDetailView = {
     ...detail,
-    commentCount: 14,
-    comments: [
-      ...Array.from({ length: 12 }, (_, index) =>
-        comment(index, "review-app", `Bot report ${index}`, true),
-      ),
-      comment(12, "human", "Human comment"),
-      resolved,
-    ],
-    reviewThreads: [
-      {
-        id: "thread",
-        path: "src/index.ts",
-        line: 1,
-        side: "right",
-        isResolved: true,
-        isOutdated: false,
-        comments: [resolved],
-      },
-    ],
+    reviewers: [{ login: "reviewer", name: null, avatarUrl: null }],
+    comments: [approval],
   };
-  await render(value);
-  expect(commentTexts()).toEqual(["Human comment"]);
-  expect(filterButton().textContent).toContain("13 hidden");
-
-  await toggleFilter("Bot comments");
-  expect(commentTexts().filter((text) => text.startsWith("Bot report"))).toHaveLength(9);
-  expect(commentTexts()).toContain("Human comment");
-  expect(commentTexts()).not.toContain("Bot report 0");
-
-  await toggleFilter("Resolved or dismissed");
-  await userEvent.keyboard("{Escape}");
-  expect(
-    [...container.querySelectorAll("button")].some((button) => button.textContent === "Resolved"),
-  ).toBe(true);
-
-  await act(async () => root.unmount());
-  root = createRoot(container);
-  await render({ ...value, url: `${value.url}0`, number: 10 });
-  expect(commentTexts()).toContain("Bot report 11");
-  await userEvent.click(filterButton());
-  expect(filterItem("Bot comments").getAttribute("aria-checked")).toBe("true");
+  await using screen = await render(value);
+  const outcomes = () =>
+    [...screen.container.querySelectorAll("span.sr-only")]
+      .map((span) => span.textContent ?? "")
+      .filter((text) => text.startsWith("Approved"));
+  // Case differences across API fields must not produce two reviewer avatars/verdicts.
+  expect(outcomes()).toEqual(["Approved"]);
+  const newHead = {
+    oid: "new-head",
+    messageHeadline: "New work after the review",
+    committedDate: "2026-09-03T00:00:00Z",
+  };
+  await screen.rerender(tab({ ...value, reviewers: [], commits: [newHead] }));
+  expect(outcomes()).toEqual(["Approved earlier changes"]);
+  await screen.rerender(
+    tab({
+      ...value,
+      reviewers: [],
+      comments: [{ ...approval, id: "renewed-approval", createdAt: "2026-09-04T00:00:00Z" }],
+      commits: [newHead],
+    }),
+  );
+  expect(outcomes()).toEqual(["Approved"]);
 });

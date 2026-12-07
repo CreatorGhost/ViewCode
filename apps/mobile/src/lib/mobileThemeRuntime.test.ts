@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, vi } from "vite-plus/test";
+
+// The runtime carries font IDs, and font families read the platform.
+vi.mock("react-native", () => ({ Platform: { OS: "ios" } }));
 
 import { MOBILE_PALETTE_UNIWIND_THEME_NAMES } from "./mobileTheme";
 import {
@@ -9,6 +12,8 @@ import {
 
 const initialState: MobileThemeRuntimeState = {
   baseFontSize: 16,
+  fontId: "system",
+  monoFontId: "system",
   themeAppearance: "light",
   themeMode: "system",
 };

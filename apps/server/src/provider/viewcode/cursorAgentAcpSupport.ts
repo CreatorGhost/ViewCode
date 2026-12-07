@@ -26,7 +26,7 @@ import type { CursorSettings } from "@t3tools/provider-cursor/settings";
 import type { ModelCapabilities, RuntimeMode, ServerProviderModel } from "@t3tools/contracts";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Clock from "effect/Clock";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -259,7 +259,7 @@ export const makeCursorAgentAcpRuntime = (
 ): Effect.Effect<
   AcpSessionRuntime.AcpSessionRuntime["Service"],
   EffectAcpErrors.AcpError,
-  Crypto.Crypto | Scope.Scope
+  SecureRandom.SecureRandom | Scope.Scope
 > =>
   Effect.gen(function* () {
     const {
@@ -360,10 +360,12 @@ const CursorCreatePlanRequest = Schema.Struct({
 });
 
 /** `cursor/ask_question` asks the user; `cursor/create_plan` becomes the proposed-plan card. */
-export const registerCursorAgentExtensions: NonNullable<
-  AcpAdapterV2Flavor["registerExtensions"]
-> = ({ runtime, requestUserInput, captureProposedPlan }) =>
-  Effect.gen(function* () {
+export const registerCursorAgentExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> =
+  Effect.fn("registerCursorAgentExtensions")(function* ({
+    runtime,
+    requestUserInput,
+    captureProposedPlan,
+  }) {
     yield* runtime.handleExtRequest(
       "cursor/ask_question",
       CursorAskQuestionRequest,

@@ -36,7 +36,8 @@ const presentations = (
 describe("limitDriverLabel", () => {
   it("names every provider the server reports", () => {
     expect(limitDriverLabel("commandCode" as never)).toBe("Command Code");
-    expect(limitDriverLabel("cursor" as never)).toBe("Cursor");
+    // Upstream labels the cursor driver by the product it now runs.
+    expect(limitDriverLabel("cursor" as never)).toBe("Grok Build");
     expect(limitDriverLabel("claudeAgent" as never)).toBe("Claude");
     expect(limitDriverLabel("someNewDriver" as never)).toBe("someNewDriver");
   });

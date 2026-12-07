@@ -13,6 +13,9 @@ import { Platform as HostProcessPlatform } from "@t3tools/shared/HostProcess";
 import { REVIEW_CLI_MANUAL } from "./ReviewCli.ts";
 import { ensureReviewCliShim } from "./ReviewCliShim.ts";
 
+// Read once outside any Effect: the shim runs in a real child process with the real PATH.
+const hostEnv = process.env;
+
 const tempStateDir = Effect.acquireRelease(
   Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-review-shim-"))),
   (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
@@ -41,7 +44,7 @@ it.layer(NodeServices.layer)("ReviewCliShim", (it) => {
         const shimDir = yield* ensureReviewCliShim({ stateDir });
         assert.strictEqual(shimDir, NodePath.join(stateDir, "review", "bin"));
         const result = NodeChildProcess.spawnSync("viewcode-review", ["help"], {
-          env: { ...process.env, PATH: `${shimDir}${NodePath.delimiter}${process.env.PATH ?? ""}` },
+          env: { ...hostEnv, PATH: `${shimDir}${NodePath.delimiter}${hostEnv.PATH ?? ""}` },
           encoding: "utf8",
         });
         assert.strictEqual(result.status, 0);

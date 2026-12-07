@@ -1,3 +1,4 @@
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import { VcsProcessExitError } from "@t3tools/contracts";
 import type { OrchestrationProjectShell, ProjectId } from "@t3tools/contracts";
 import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
@@ -14,10 +15,11 @@ import * as KeyValueStore from "effect/persistence/KeyValueStore";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
-import { detectSourceControlProviderFromGitRemoteUrl } from "@t3tools/shared/git";
+import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
 import { refineUnknownRemoteProvider } from "@t3tools/source-control-core/server/discovery";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+import * as GitHubAppAccess from "@t3tools/source-control-github/server/GitHubAppAccess";
 import * as GitHubPullRequestApi from "@t3tools/source-control-github/server/GitHubPullRequestApi";
 import * as GitHubRest from "@t3tools/source-control-github/server/GitHubRest";
 import { driver as gitHubDriver } from "@t3tools/source-control-github/server/driver";
@@ -126,7 +128,9 @@ function githubEnterprise() {
     },
   });
   const layer = GitHubPullRequestApi.layer.pipe(
+    Layer.provideMerge(GitHubAppAccess.layer),
     Layer.provideMerge(GitHubRest.layerWithDependencies),
+    Layer.provideMerge(Layer.merge(SourceControlRateLimit.layer, FeatureFlags.layerTest())),
     Layer.provideMerge(sourceHost),
     Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(http),
@@ -186,7 +190,9 @@ it.effect("reads an Enterprise checkout's pull requests from its remote's own ho
         ),
         // The registry's own refinement of an unknown remote, over the GitHub discovery alone.
         Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-          resolveLink: () => undefined,
+          resolveLink: () => Effect.undefined,
+          // The checkout's provider, for the web host its remote resolves to.
+          get: () => Effect.succeed(sourceControl!),
           resolveHandle: ({ cwd, context }) =>
             refineUnknownRemoteProvider({
               specs: [discovery],
@@ -202,8 +208,9 @@ it.effect("reads an Enterprise checkout's pull requests from its remote's own ho
             ),
         }),
         Layer.mock(ProjectService.ProjectService)({
+          topologyRevision: Effect.succeed(0),
           listShells: () => Effect.succeed([shell(root)]),
-          getShell: () => Effect.succeed(Option.some(shell(root))),
+          getShell: () => Effect.succeedSome(shell(root)),
         }),
         Layer.succeed(RepositoryIdentityResolver.RepositoryIdentityResolver, identities),
         SourceControlRateLimit.layer,
@@ -227,7 +234,7 @@ it.effect("reads an Enterprise checkout's pull requests from its remote's own ho
         registry.resolveHandle({
           cwd: root,
           context: {
-            provider: detectSourceControlProviderFromGitRemoteUrl(remoteUrl)!,
+            provider: sourceControlDefinitions.recognizeRemote(remoteUrl)!,
             remoteName: "origin",
             remoteUrl,
           },
@@ -255,7 +262,11 @@ it.effect("reads an Enterprise checkout's pull requests from its remote's own ho
   }).pipe(
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(github.layer, ProcessRunner.layer.pipe(Layer.provide(NodeServices.layer))),
+      Layer.mergeAll(
+        github.layer,
+        ProcessRunner.layer.pipe(Layer.provide(NodeServices.layer)),
+        NodeCrypto.layer,
+      ),
     ),
     Effect.provideService(HostProcess.Environment, {}),
   );

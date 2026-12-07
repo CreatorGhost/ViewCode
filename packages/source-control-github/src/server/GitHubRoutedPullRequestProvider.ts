@@ -316,6 +316,42 @@ export const make = Effect.gen(function* () {
           error._tag === "PullRequestProviderError" ? error : routeError(error),
         ),
       ),
+    getFileStats: (input) =>
+      route(input, provider.getFileStats!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    getCheckLogs: (input) =>
+      route(input, provider.getCheckLogs!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    rerunChecks: (input) =>
+      route(input, provider.rerunChecks!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    listRepositoryLabels: (input) =>
+      route(input, provider.listRepositoryLabels!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    searchRepositoryAuthors: (input) =>
+      route(input, provider.searchRepositoryAuthors!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    searchRepositoryReferences: (input) =>
+      route(input, provider.searchRepositoryReferences!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
   };
   return routed;
 });

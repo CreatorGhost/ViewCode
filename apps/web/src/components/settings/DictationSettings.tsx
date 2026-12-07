@@ -21,7 +21,7 @@ import {
 import { Button } from "../ui/button";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 // The q8 encoder and decoder plus the tokenizer; the exact size shows once the manifest is read.
@@ -33,6 +33,7 @@ function megabytes(bytes: number): string {
 
 /** Settings -> Appearance -> Dictation: the composer's microphone and its speech model. */
 export function DictationSettings() {
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const environmentId = useReadAloudEnvironmentId();
@@ -45,7 +46,7 @@ export function DictationSettings() {
         resetAction={
           settings.dictationEnabled !== DEFAULT_CLIENT_SETTINGS.dictationEnabled ? (
             <SettingResetButton
-              label="dictation"
+              ariaLabel="Reset dictation to default"
               onClick={() =>
                 updateSettings({ dictationEnabled: DEFAULT_CLIENT_SETTINGS.dictationEnabled })
               }

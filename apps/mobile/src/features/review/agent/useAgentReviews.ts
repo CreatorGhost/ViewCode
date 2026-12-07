@@ -38,7 +38,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { postedReviewFindings } from "@t3tools/shared/reviewFindings";
-import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
+import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert } from "react-native";
 

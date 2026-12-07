@@ -103,8 +103,8 @@ export function SubscriptionUsage(props: SubscriptionUsageProps, environment: Wi
 
   // Fit the list to the widget: two limits per provider, then one, then a
   // single bar each, then as many providers as fit. Heights are in dp.
-  const widgetWidth = environment.widgetSize?.width ?? 300;
-  const widgetHeight = environment.widgetSize?.height ?? 250;
+  const widgetWidth = environment.width ?? 300;
+  const widgetHeight = environment.height ?? 250;
   const narrow = widgetWidth < 200;
   const space = widgetHeight - 28 - 32;
   const gap = 8;

@@ -49,7 +49,7 @@ import {
   haveProviderSnapshotSettingsChanged,
   makeProviderSnapshotSettingsSource,
 } from "@t3tools/provider-core/server/snapshotSettings";
-import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import { ViewCodeAcpCapabilities, type ViewCodeAcpDriverEnv } from "./acpDrivers.ts";
 import { makeAcpTextGeneration } from "./acpTextGeneration.ts";
 import {
@@ -72,7 +72,7 @@ import {
   checkCursorAgentProviderStatus,
   type CursorAgentAbout,
 } from "./cursorAgentStatus.ts";
-import { cursorCliLoginIdentity } from "./cursorCredentialStore.ts";
+import { hasCursorCliLogin } from "./cursorCredentialStore.ts";
 import { effectiveCursorRuntime } from "./cursorRuntime.ts";
 import { hostWakes } from "./cursorStatusRecheck.ts";
 
@@ -84,7 +84,7 @@ export type CursorAgentDriverEnv =
   | ViewCodeAcpDriverEnv
   | HttpClient.HttpClient
   | CursorKeychain.CursorKeychain
-  | BackgroundPolicy.BackgroundPolicy;
+  | HostPowerMonitor.HostPowerMonitor;
 
 /**
  * Full access launches with `--force` only when no explicit approval or sandbox
@@ -106,7 +106,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
     const httpClient = yield* HttpClient.HttpClient;
     const keychain = yield* CursorKeychain.CursorKeychain;
     const host = yield* ProviderHost.ProviderHost;
-    const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
+    const hostPowerMonitor = yield* HostPowerMonitor.HostPowerMonitor;
     const environment = yield* mergeProviderInstanceEnvironment(input.environment);
     const settings = { ...input.config, enabled: input.enabled } satisfies CursorSettings;
     const continuationIdentity = defaultProviderContinuationIdentity({
@@ -174,7 +174,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
           childProcessSpawner: spawner,
           runtimeMode: cursorAgentLaunchRuntimeMode(runtimePolicy),
           promptStallTimeout: CURSOR_AGENT_PROMPT_STALL_TIMEOUT,
-          hostWakes: hostWakes(backgroundPolicy),
+          hostWakes: hostWakes(hostPowerMonitor),
         }),
     };
     const orchestrationAdapter = yield* makeAcpAdapterV2({
@@ -258,7 +258,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
       const config = yield* fileSystem.readFileString(
         path.join(home, ".cursor", "cli-config.json"),
       );
-      return yield* Effect.try(() => cursorCliLoginIdentity(config).length > 0);
+      return hasCursorCliLogin(config);
     }).pipe(Effect.orElseSucceed(() => false));
 
     const checkProvider = checkCursorAgentProviderStatus(
@@ -268,20 +268,21 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
       hasSavedCliLogin,
       Ref.get(lastKnownModels),
     ).pipe(
-      Effect.flatMap((draft) =>
-        settings.enabled && draft.installed && draft.auth.status === "authenticated"
-          ? host.settings.get.pipe(
-              Effect.flatMap((serverSettings) =>
-                readCursorUsageLimits(
-                  settings,
-                  environment,
-                  serverSettings.cursorKeychainUsageEnabled,
-                ),
+      // Usage limits are read only for a signed-in, installed Cursor.
+      Effect.filterOrElse(
+        (draft) => !(settings.enabled && draft.installed && draft.auth.status === "authenticated"),
+        (draft) =>
+          host.settings.get.pipe(
+            Effect.flatMap((serverSettings) =>
+              readCursorUsageLimits(
+                settings,
+                environment,
+                serverSettings.cursorKeychainUsageEnabled,
               ),
-              Effect.map((usageLimits) => ({ ...draft, usageLimits })),
-              Effect.orElseSucceed(() => draft),
-            )
-          : Effect.succeed(draft),
+            ),
+            Effect.map((usageLimits) => ({ ...draft, usageLimits })),
+            Effect.orElseSucceed(() => draft),
+          ),
       ),
       Effect.map((draft) =>
         stampIdentity({
@@ -363,14 +364,11 @@ export function makeViewCodeCursorDriver<SdkEnv>(
 > {
   return {
     ...sdk,
-    create: (input) =>
-      Effect.gen(function* () {
-        const environment = yield* mergeProviderInstanceEnvironment(input.environment);
-        const runtime = yield* effectiveCursorRuntime(input.config, environment);
-        return runtime === "sdk"
-          ? yield* sdk.create(input)
-          : yield* createCursorAgentInstance(input);
-      }),
+    create: Effect.fn("create")(function* (input) {
+      const environment = yield* mergeProviderInstanceEnvironment(input.environment);
+      const runtime = yield* effectiveCursorRuntime(input.config, environment);
+      return runtime === "sdk" ? yield* sdk.create(input) : yield* createCursorAgentInstance(input);
+    }),
   };
 }
 

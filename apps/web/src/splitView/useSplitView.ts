@@ -4,7 +4,7 @@ import { useParams, useRouter } from "@tanstack/react-router";
 
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useClientSettings } from "../hooks/useSettings";
-import { sortThreads } from "../lib/threadSort";
+import { sortThreads } from "@t3tools/client-runtime/state/thread-sort";
 import { readThreadShells } from "../state/entities";
 import { buildThreadRouteParams, resolveThreadRouteRef } from "../threadRoutes";
 import {

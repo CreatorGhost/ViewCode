@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -24,6 +25,7 @@ const layer = ReviewActivityStore.layer.pipe(
   ),
   Layer.provide(ThreadCommandExecutor.layer),
   Layer.provideMerge(Sqlite.layerMemory),
+  Layer.provideMerge(NodeCrypto.layerDigest),
 );
 
 it.effect("persists review findings in v2 events and projections with an idempotent receipt", () =>

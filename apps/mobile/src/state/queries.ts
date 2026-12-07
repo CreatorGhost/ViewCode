@@ -4,11 +4,16 @@ import { useEnvironmentPresentation } from "./presentation";
 import type { OrchestrationThread } from "@t3tools/client-runtime/viewcodeThread";
 
 import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
+import {
+  legacyThreadPullRequestKey,
+  threadPullRequestKeyOf,
+} from "@t3tools/client-runtime/thread-pull-requests";
 import type { VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
 import type {
   EnvironmentId,
   ProjectId,
   ThreadId,
+  VcsListRefsInput,
   VcsListRefsResult,
   VcsRef,
 } from "@t3tools/contracts";
@@ -49,10 +54,10 @@ const EMPTY_THREAD_SEARCH_ATOM = Atom.make({
 }).pipe(Atom.withLabel("mobile:thread-search:empty"));
 
 const threadSearchResultsAtom = createThreadSearchResultsAtomFamily({
-  getSearchAtom: (environmentId, query) =>
+  getSearchAtom: (environmentId, input) =>
     orchestrationEnvironment.threadSearch({
       environmentId,
-      input: { query },
+      input,
     }),
   labelPrefix: "mobile:thread-search",
 });
@@ -129,7 +134,19 @@ export function useComposerPullRequestSearch(input: {
     if (!ready) return [];
     if (numeric) {
       return filterComposerPullRequestMatches({
-        entries: [...(exact.data ? [exact.data] : []), ...(list.data?.entries ?? [])],
+        keyOf: (entry) => threadPullRequestKeyOf(entry),
+        entries: [
+          ...(exact.data
+            ? [
+                {
+                  ...exact.data,
+                  // Only the host: the URL's full repository path would not match the selector.
+                  host: legacyThreadPullRequestKey(exact.data).host,
+                },
+              ]
+            : []),
+          ...(list.data?.entries ?? []),
+        ],
         projectId: input.projectId!,
         repository: input.repository!,
         query: query ?? "",
@@ -174,7 +191,7 @@ export function useThreadSearch(
     [environmentIds, settledQuery],
   );
   const result = useAtomValue(
-    searchKey === null ? EMPTY_THREAD_SEARCH_ATOM : threadSearchResultsAtom(searchKey),
+    searchKey === null ? EMPTY_THREAD_SEARCH_ATOM : threadSearchResultsAtom.results(searchKey),
   );
   const isDebouncing = canSearch && normalizedQuery !== debouncedQuery;
   return {
@@ -216,11 +233,14 @@ export function useBranches(input: {
   );
 }
 
-export function usePaginatedBranches(target: VcsRefTarget) {
+export function usePaginatedBranches(
+  target: VcsRefTarget & { readonly refKind?: VcsListRefsInput["refKind"] },
+) {
   const query = target.query?.trim() ?? "";
+  const { refKind } = target;
   const targetKey =
     target.environmentId !== null && target.cwd !== null
-      ? JSON.stringify([target.environmentId, target.cwd, query])
+      ? JSON.stringify([target.environmentId, target.cwd, query, refKind])
       : null;
   const [pagination, setPagination] = useState<{
     readonly targetKey: string | null;
@@ -240,12 +260,13 @@ export function usePaginatedBranches(target: VcsRefTarget) {
                 cwd: target.cwd!,
                 ...(query.length > 0 ? { query } : {}),
                 ...(cursor === undefined ? {} : { cursor }),
+                ...(refKind === undefined ? {} : { refKind }),
                 limit: VCS_REF_LIST_LIMIT,
               },
             }),
           )
         : [],
-    [cursors, query, target.cwd, target.environmentId],
+    [cursors, query, refKind, target.cwd, target.environmentId],
   );
   const pagesAtom = useMemo(
     () =>

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EventId,
@@ -223,7 +224,7 @@ describe("ReviewFindingsPoster", () => {
         expect(yield* Ref.get(harness.reviews)).toHaveLength(2);
         expect(yield* Ref.get(harness.diffs)).toHaveLength(4);
         expect(yield* Ref.get(harness.commands)).toHaveLength(2);
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect(
@@ -247,7 +248,7 @@ describe("ReviewFindingsPoster", () => {
         expect((yield* Fiber.join(second)).findings).toEqual([]);
         expect(yield* Ref.get(harness.reviews)).toHaveLength(1);
         expect(yield* Ref.get(harness.commands)).toHaveLength(1);
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("posts one review with the findings on their lines and the rest in its text", () =>
@@ -302,7 +303,7 @@ describe("ReviewFindingsPoster", () => {
           },
         },
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("pins the review to the reviewed commit and says when the head moved since", () =>
@@ -326,7 +327,7 @@ describe("ReviewFindingsPoster", () => {
       const unpinned = yield* makeHarness({ currentHeadSha: "def5678" });
       expect((yield* unpinned.service.post(input())).headMoved).toBe(false);
       expect((yield* Ref.get(unpinned.reviews))[0]?.commitId).toBeUndefined();
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("moves every finding into the text when the moved head refuses a line", () =>
@@ -351,7 +352,7 @@ describe("ReviewFindingsPoster", () => {
       const error = yield* unmoved.service.post(input()).pipe(Effect.flip);
       expect(error).toMatchObject({ stage: "submit" });
       expect(yield* Ref.get(unmoved.reviews)).toHaveLength(1);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("puts every finding in the text when the diff cannot be read", () =>
@@ -360,7 +361,7 @@ describe("ReviewFindingsPoster", () => {
       const result = yield* harness.service.post(input());
       expect(result.findings.every((entry) => entry.placement === "body")).toBe(true);
       expect((yield* Ref.get(harness.reviews))[0]?.comments).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("says what the host refused and records nothing as posted", () =>
@@ -377,7 +378,7 @@ describe("ReviewFindingsPoster", () => {
         "Could not post the review: You need write access on this repository to request changes.",
       );
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses a review too long for the host before sending it", () =>
@@ -396,7 +397,7 @@ describe("ReviewFindingsPoster", () => {
         .pipe(Effect.flip);
       expect(error).toMatchObject({ _tag: "ReviewPostFindingsError", stage: "too-long" });
       expect(yield* Ref.get(harness.reviews)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("fails without posting when the review thread is gone", () =>
@@ -407,6 +408,6 @@ describe("ReviewFindingsPoster", () => {
         .pipe(Effect.flip);
       expect(error).toMatchObject({ stage: "review-thread" });
       expect(yield* Ref.get(harness.reviews)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });

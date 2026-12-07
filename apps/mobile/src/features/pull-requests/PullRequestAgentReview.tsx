@@ -20,7 +20,7 @@ import {
   ThreadId,
   type ThreadPullRequestKey,
 } from "@t3tools/contracts";
-import { parseChangeRequestUrl } from "@t3tools/shared/changeRequestUrl";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { postedReviewFindings, REVIEW_VERDICT_LABELS } from "@t3tools/shared/reviewFindings";
 import { useMemo, useState } from "react";
@@ -137,7 +137,8 @@ export function PullRequestAgentReview(props: {
   // Agent reviews of this pull request: the newest findings any linked thread submitted, and a
   // review still under way.
   const pullRequestKey = useMemo<ThreadPullRequestKey | null>(() => {
-    const host = params.host ?? parseChangeRequestUrl(pr.url)?.host ?? null;
+    const host =
+      params.host ?? sourceControlClients.parseChangeRequestUrl(pr.url)?.link.host ?? null;
     return host === null ? null : { host, repository: params.repository, number: params.number };
   }, [params.host, params.number, params.repository, pr.url]);
   const linkedReviews = useAtomValue(

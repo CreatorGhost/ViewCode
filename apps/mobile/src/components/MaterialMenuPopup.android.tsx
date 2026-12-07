@@ -14,7 +14,6 @@ import { resolveScaledTextRole } from "../lib/appearancePreferences";
 import { useAndroidControlSizing } from "./useAndroidControlSizing";
 import { useAppearancePreferences } from "../lib/appearancePreferencesContext";
 import type { MaterialMenuPopupProps } from "./MaterialMenuPopup";
-import { FONT_FAMILIES } from "../lib/fontFamilies";
 import { MENU_CORNER_RADIUS } from "./menuCornerRadius";
 import { isAppSymbolName, SymbolView, type AppSymbolName } from "./AppSymbol";
 
@@ -49,15 +48,20 @@ function MenuIcon(props: {
 
 /** Native popup positioned at the original trigger, outside virtualized rows. */
 export function MaterialMenuPopup(props: MaterialMenuPopupProps) {
-  const { appearance, themeAppearance, themeVariables: colors } = useAppearancePreferences();
+  const {
+    appearance,
+    themeAppearance,
+    themeVariables: colors,
+    fontFamilies,
+  } = useAppearancePreferences();
   const { scale, menuItemHeight } = useAndroidControlSizing();
   const body = resolveScaledTextRole("body", appearance.baseFontSize);
   const caption = resolveScaledTextRole("caption", appearance.baseFontSize);
   const foreground = colors["--color-foreground"];
   const muted = colors["--color-foreground-muted"];
   // Compose falls back to Roboto; name the app's face so menus match the screen behind them.
-  const regular = FONT_FAMILIES.regular;
-  const medium = FONT_FAMILIES.medium;
+  const regular = fontFamilies.regular;
+  const medium = fontFamilies.medium;
   // A fixed native item height clips wrapped labels; a minimum lets each row grow.
   const itemModifiers = [width(props.menuWidth), defaultMinSize({ minHeight: menuItemHeight })];
   const items = (

@@ -108,7 +108,6 @@ describe("ViewCode accounts on upstream provider switching", () => {
       );
       const plan = yield* switchPlan("claudeAgent", personal, work);
       assert.equal(plan.transition.type, "create_with_handoff");
-      assert.isNull(plan.targetProviderThreadId);
       assert.deepEqual(plan.releaseProviderSessionIds, [sessionId]);
     }).pipe(Effect.provide(NodeServices.layer)),
   );

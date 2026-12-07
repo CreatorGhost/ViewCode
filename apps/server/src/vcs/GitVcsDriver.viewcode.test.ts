@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import { CheckpointRef } from "@t3tools/contracts";
@@ -21,7 +22,7 @@ const layer = Layer.mergeAll(GitVcsDriver.layerVcs, GitVcsDriver.layer).pipe(
     ServerConfig.layerTest(process.cwd(), { prefix: "viewcode-checkpoint-unreadable-" }),
   ),
   Layer.provideMerge(VcsProcess.layer),
-  Layer.provideMerge(NodeServices.layer),
+  Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
 );
 
 const checkpointRef = CheckpointRef.make("refs/t3/checkpoints/test");

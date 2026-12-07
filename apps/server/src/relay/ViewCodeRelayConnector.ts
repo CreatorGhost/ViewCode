@@ -303,73 +303,72 @@ const relayHostUrl = (origin: string): string => {
   return `${url.protocol === "http:" ? "ws" : "wss"}://${url.host}${RELAY_HOST_PATH}`;
 };
 
-const openRelaySocket = (config: RelayConnectionConfig) =>
-  Effect.gen(function* () {
-    const closed = yield* Deferred.make<void>();
-    return yield* Effect.callback<RelayLink, string>((resume) => {
-      let socket: InstanceType<typeof Undici.WebSocket>;
-      try {
-        socket = new Undici.WebSocket(relayHostUrl(config.origin), {
-          headers: { authorization: `Bearer ${config.hostSecret}` },
-        });
-      } catch (cause) {
-        resume(Effect.fail(describeErrorChain(cause)));
-        return;
-      }
-      socket.binaryType = "arraybuffer";
-      let handler: ((data: string | Uint8Array) => void) | undefined;
-      const end = () => {
-        Deferred.doneUnsafe(closed, Effect.void);
-      };
-      socket.addEventListener("open", () =>
-        resume(
-          Effect.succeed({
-            send: (data) => {
-              try {
-                socket.send(data);
-              } catch {
-                // The socket is closing; `closed` follows.
-              }
-            },
-            onMessage: (next) => {
-              handler = next;
-            },
-            closed: Deferred.await(closed),
-            close: Effect.sync(() => {
-              try {
-                socket.close(1000);
-              } catch {
-                // Already closed.
-              }
-            }),
+const openRelaySocket = Effect.fn("openRelaySocket")(function* (config: RelayConnectionConfig) {
+  const closed = yield* Deferred.make<void>();
+  return yield* Effect.callback<RelayLink, string>((resume) => {
+    let socket: InstanceType<typeof Undici.WebSocket>;
+    try {
+      socket = new Undici.WebSocket(relayHostUrl(config.origin), {
+        headers: { authorization: `Bearer ${config.hostSecret}` },
+      });
+    } catch (cause) {
+      resume(Effect.fail(describeErrorChain(cause)));
+      return;
+    }
+    socket.binaryType = "arraybuffer";
+    let handler: ((data: string | Uint8Array) => void) | undefined;
+    const end = () => {
+      Deferred.doneUnsafe(closed, Effect.void);
+    };
+    socket.addEventListener("open", () =>
+      resume(
+        Effect.succeed({
+          send: (data) => {
+            try {
+              socket.send(data);
+            } catch {
+              // The socket is closing; `closed` follows.
+            }
+          },
+          onMessage: (next) => {
+            handler = next;
+          },
+          closed: Deferred.await(closed),
+          close: Effect.sync(() => {
+            try {
+              socket.close(1000);
+            } catch {
+              // Already closed.
+            }
           }),
-        ),
+        }),
+      ),
+    );
+    socket.addEventListener("message", (event) => {
+      handler?.(
+        typeof event.data === "string" ? event.data : new Uint8Array(event.data as ArrayBuffer),
       );
-      socket.addEventListener("message", (event) => {
-        handler?.(
-          typeof event.data === "string" ? event.data : new Uint8Array(event.data as ArrayBuffer),
-        );
-      });
-      socket.addEventListener("error", (event) => {
-        // Before open this is the dial failing; after, `close` follows.
-        resume(
-          Effect.fail(describeErrorChain((event as { readonly error?: unknown }).error ?? event)),
-        );
-        end();
-      });
-      socket.addEventListener("close", () => {
-        resume(Effect.fail("closed before it opened"));
-        end();
-      });
-      return Effect.sync(() => {
-        try {
-          socket.close();
-        } catch {
-          // Already closed.
-        }
-      });
+    });
+    socket.addEventListener("error", (event) => {
+      // Before open this is the dial failing; after, `close` follows.
+      resume(
+        Effect.fail(describeErrorChain((event as { readonly error?: unknown }).error ?? event)),
+      );
+      end();
+    });
+    socket.addEventListener("close", () => {
+      resume(Effect.fail("closed before it opened"));
+      end();
+    });
+    return Effect.sync(() => {
+      try {
+        socket.close();
+      } catch {
+        // Already closed.
+      }
     });
   });
+});
 
 /**
  * After a failed WebSocket dial, one plain HTTPS request tells the causes
@@ -456,48 +455,47 @@ export const layer = Layer.effect(
       stateChanges: SubscriptionRef.changes(holder.state),
       currentState: SubscriptionRef.get(holder.state),
       networkChanged: PubSub.publish(signals, undefined).pipe(Effect.asVoid),
-      run: (target) =>
-        Effect.gen(function* () {
-          const changes = yield* settings.subscribeChanges;
-          const initial = yield* settings.getSettings.pipe(Effect.orDie);
-          const desires = Stream.concat(Stream.make(initial), changes).pipe(
-            Stream.mapEffect(readDesire),
-            Stream.changesWith((left, right) => JSON.stringify(left) === JSON.stringify(right)),
-          );
-          const runFork = Effect.runForkWith(yield* Effect.context<never>());
-          const largeMessages = makeLargeMessageSupport();
-          yield* followRelayDesire({
-            desires,
-            holder,
-            connect: (config) =>
-              runRelayConnection({
-                config,
-                holder,
-                dial: dialRelay,
-                makeForwarder: (send) =>
-                  createRelayForwarder({
-                    target,
-                    send,
-                    largeMessages,
-                    onOversizedMessage: (details) => {
-                      // Its own short span puts the warning in server.trace.ndjson. Without
-                      // one it reached only the console (server-child.log on desktop): the
-                      // trace logger files messages under the current span, and the
-                      // connector's long-running fiber has none that ever ends.
-                      runFork(
-                        Effect.logWarning("Quick connect WebSocket message too big", details).pipe(
-                          Effect.withSpan("ViewCodeRelay.messageTooBig", {
-                            attributes: { ...details },
-                          }),
-                        ),
-                      );
-                    },
-                  }),
-                networkSignals: Stream.fromPubSub(signals),
-                largeMessages,
-              }),
-          });
-        }).pipe(Effect.scoped),
+      run: Effect.fn("ViewCodeRelayConnector.run")(function* (target) {
+        const changes = yield* settings.subscribeChanges;
+        const initial = yield* settings.getSettings.pipe(Effect.orDie);
+        const desires = Stream.concat(Stream.make(initial), changes).pipe(
+          Stream.mapEffect(readDesire),
+          Stream.changesWith((left, right) => JSON.stringify(left) === JSON.stringify(right)),
+        );
+        const runFork = Effect.runForkWith(yield* Effect.context<never>());
+        const largeMessages = makeLargeMessageSupport();
+        yield* followRelayDesire({
+          desires,
+          holder,
+          connect: (config) =>
+            runRelayConnection({
+              config,
+              holder,
+              dial: dialRelay,
+              makeForwarder: (send) =>
+                createRelayForwarder({
+                  target,
+                  send,
+                  largeMessages,
+                  onOversizedMessage: (details) => {
+                    // Its own short span puts the warning in server.trace.ndjson. Without
+                    // one it reached only the console (server-child.log on desktop): the
+                    // trace logger files messages under the current span, and the
+                    // connector's long-running fiber has none that ever ends.
+                    runFork(
+                      Effect.logWarning("Quick connect WebSocket message too big", details).pipe(
+                        Effect.withSpan("ViewCodeRelay.messageTooBig", {
+                          attributes: { ...details },
+                        }),
+                      ),
+                    );
+                  },
+                }),
+              networkSignals: Stream.fromPubSub(signals),
+              largeMessages,
+            }),
+        });
+      }, Effect.scoped),
     });
   }),
 );

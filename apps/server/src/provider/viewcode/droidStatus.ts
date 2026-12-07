@@ -81,38 +81,38 @@ function droidModels(
   );
 }
 
-const runDroid = (
+const runDroid = Effect.fn("runDroid")(function* (
   settings: DroidSettings,
   args: ReadonlyArray<string>,
   environment: NodeJS.ProcessEnv,
-) =>
-  Effect.gen(function* () {
-    const command = droidCommand(settings);
-    const spawnCommand = yield* resolveSpawnCommand(command, args, { env: environment });
-    return yield* spawnAndCollect(
-      command,
-      ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env: environment,
-        shell: spawnCommand.shell,
-      }),
-    );
-  });
+) {
+  const command = droidCommand(settings);
+  const spawnCommand = yield* resolveSpawnCommand(command, args, { env: environment });
+  return yield* spawnAndCollect(
+    command,
+    ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+      env: environment,
+      shell: spawnCommand.shell,
+    }),
+  );
+});
 
 /** True when Droid has a stored login; Droid reads `~/.factory` under `FACTORY_HOME_OVERRIDE`. */
-const hasStoredDroidLogin = (environment: NodeJS.ProcessEnv) =>
-  Effect.gen(function* () {
-    const fileSystem = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const home =
-      environment.FACTORY_HOME_OVERRIDE?.trim() ||
-      environment.HOME?.trim() ||
-      environment.USERPROFILE?.trim();
-    if (!home) return false;
-    const checks = yield* Effect.forEach(DROID_LOGIN_FILES, (name) =>
-      fileSystem.exists(path.join(home, ".factory", name)).pipe(Effect.orElseSucceed(() => false)),
-    );
-    return checks.some(Boolean);
-  });
+const hasStoredDroidLogin = Effect.fn("hasStoredDroidLogin")(function* (
+  environment: NodeJS.ProcessEnv,
+) {
+  const fileSystem = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const home =
+    environment.FACTORY_HOME_OVERRIDE?.trim() ||
+    environment.HOME?.trim() ||
+    environment.USERPROFILE?.trim();
+  if (!home) return false;
+  const checks = yield* Effect.forEach(DROID_LOGIN_FILES, (name) =>
+    fileSystem.exists(path.join(home, ".factory", name)).pipe(Effect.orElseSucceed(() => false)),
+  );
+  return checks.some(Boolean);
+});
 
 export function buildInitialDroidProviderSnapshot(
   settings: DroidSettings,

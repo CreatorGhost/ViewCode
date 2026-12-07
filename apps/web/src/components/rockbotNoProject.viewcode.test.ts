@@ -16,17 +16,21 @@ describe("RockBot chats never show as No project (ViewCode)", () => {
     expect(chatView).toContain(
       "projectCwd={isRockBotChat ? null : (activeProject?.workspaceRoot ?? null)}",
     );
-    expect(chatView).toContain(
-      "terminalAvailable={activeProject !== null && !isRockBotChat && canOperateTerminal}",
+    // The header actions nest deeper since upstream's split, so the formatter may wrap this prop.
+    expect(chatView).toMatch(
+      /terminalAvailable=\{\s*activeProject !== null && !isRockBotChat && canOperateTerminal\s*\}/,
     );
     expect(read("chat/ChatHeader.tsx")).toMatch(/isRockBot\s*\?\s*\{ glyph: <BotIcon/);
   });
 
   it("names RockBot in sidebar rows, the palette and Archived settings", () => {
     expect(read("Sidebar.tsx")).toMatch(/thread\.kind === "orchestrator"\s*\?\s*"RockBot"/);
-    expect(read("CommandPalette.tsx")).toMatch(/thread\.kind === "orchestrator"\s*\?\s*null/);
-    expect(read("settings/SettingsPanels.tsx")).toMatch(
-      /thread\.source\.kind === "orchestrator"[\s\S]{0,400}title: "RockBot"/,
+    // Upstream moved the palette's thread rows and the Archived page into their own files.
+    expect(read("CommandPaletteThreadItems.tsx")).toMatch(
+      /isRockBot\(thread\.source\)\s*\?\s*null/,
+    );
+    expect(read("settings/ArchivedThreadsPanel.tsx")).toMatch(
+      /isRockBot\(thread\.source\)[\s\S]{0,400}title: "RockBot"/,
     );
   });
 

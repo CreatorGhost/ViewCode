@@ -97,89 +97,88 @@ export const make = Effect.gen(function* () {
   /** Hosts Node has reached, whose slow answers are only slow. */
   const reachedDirectly = new Set<string>();
 
-  const viaGh = (
+  const viaGh = Effect.fn("GitHubGhTransport.viaGh")(function* (
     request: Parameters<HttpClient.HttpClient["execute"]>[0],
     target: { readonly host: string; readonly endpoint: string },
     direct: HttpClientError.HttpClientError | null,
-  ) =>
-    Effect.gen(function* () {
-      const body = request.body;
-      const stdin =
-        body._tag === "Uint8Array"
-          ? new TextDecoder().decode(body.body)
-          : body._tag === "Raw" && typeof body.body === "string"
-            ? body.body
-            : body._tag === "Empty"
-              ? undefined
-              : null;
-      const failed = (description: string) =>
-        new HttpClientError.HttpClientError({
-          reason: new HttpClientError.TransportError({
-            request,
-            ...(direct === null ? {} : { cause: direct.reason.cause }),
-            description,
-          }),
-        });
-      if (stdin === null) return yield* failed("the request body cannot be sent through gh");
-      const token = /^Bearer\s+(.+)$/i.exec(request.headers["authorization"] ?? "")?.[1];
-      const headerArgs = [
-        ...Object.entries(request.headers).flatMap(([name, value]) =>
-          name === "authorization" || name === "user-agent" ? [] : ["-H", `${name}: ${value}`],
-        ),
-        ...(body._tag === "Uint8Array" || body._tag === "Raw"
-          ? ["-H", `content-type: ${body.contentType}`]
-          : []),
-      ];
-      const output = yield* process
-        .run({
-          operation: "GitHubGhTransport.api",
-          command: "gh",
-          args: [
-            "api",
-            "--hostname",
-            target.host,
-            "-X",
-            request.method,
-            "-i",
-            ...headerArgs,
-            ...(stdin === undefined ? [] : ["--input", "-"]),
-            target.endpoint,
-          ],
-          cwd,
-          ...(stdin === undefined ? {} : { stdin }),
-          // The request's own token, so a routed account stays the account; never in argv.
-          env: {
-            GH_DEBUG: "",
-            GH_PROMPT_DISABLED: "1",
-            ...(token === undefined ? {} : { GH_ENTERPRISE_TOKEN: token, GH_TOKEN: token }),
-          },
-          // gh exits 1 on an HTTP refusal and still prints it, which the caller reads as one.
-          allowNonZeroExit: true,
-          timeoutMs: 60_000,
-          maxOutputBytes: MAX_OUTPUT_BYTES,
-        })
-        .pipe(
-          Effect.mapError((error) =>
-            failed(`gh could not be run either (${error._tag.replace(/Error$/, "")})`),
-          ),
-        );
-      const parsed = parseGhApiOutput(output.stdout);
-      if (parsed === null) {
-        const reason = output.stderr.trim().split(/\r?\n/)[0]?.slice(0, 200) ?? "";
-        return yield* failed(
-          reason.length === 0 ? "gh did not reach the host either" : `gh: ${reason}`,
-        );
-      }
-      throughGh.add(target.host);
-      const empty = [101, 204, 205, 304].includes(parsed.status);
-      return HttpClientResponse.fromWeb(
-        request,
-        new Response(empty || parsed.body === "" ? null : parsed.body, {
-          status: parsed.status,
-          headers: parsed.headers,
+  ) {
+    const body = request.body;
+    const stdin =
+      body._tag === "Uint8Array"
+        ? new TextDecoder().decode(body.body)
+        : body._tag === "Raw" && typeof body.body === "string"
+          ? body.body
+          : body._tag === "Empty"
+            ? undefined
+            : null;
+    const failed = (description: string) =>
+      new HttpClientError.HttpClientError({
+        reason: new HttpClientError.TransportError({
+          request,
+          ...(direct === null ? {} : { cause: direct.reason.cause }),
+          description,
         }),
+      });
+    if (stdin === null) return yield* failed("the request body cannot be sent through gh");
+    const token = /^Bearer\s+(.+)$/i.exec(request.headers["authorization"] ?? "")?.[1];
+    const headerArgs = [
+      ...Object.entries(request.headers).flatMap(([name, value]) =>
+        name === "authorization" || name === "user-agent" ? [] : ["-H", `${name}: ${value}`],
+      ),
+      ...(body._tag === "Uint8Array" || body._tag === "Raw"
+        ? ["-H", `content-type: ${body.contentType}`]
+        : []),
+    ];
+    const output = yield* process
+      .run({
+        operation: "GitHubGhTransport.api",
+        command: "gh",
+        args: [
+          "api",
+          "--hostname",
+          target.host,
+          "-X",
+          request.method,
+          "-i",
+          ...headerArgs,
+          ...(stdin === undefined ? [] : ["--input", "-"]),
+          target.endpoint,
+        ],
+        cwd,
+        ...(stdin === undefined ? {} : { stdin }),
+        // The request's own token, so a routed account stays the account; never in argv.
+        env: {
+          GH_DEBUG: "",
+          GH_PROMPT_DISABLED: "1",
+          ...(token === undefined ? {} : { GH_ENTERPRISE_TOKEN: token, GH_TOKEN: token }),
+        },
+        // gh exits 1 on an HTTP refusal and still prints it, which the caller reads as one.
+        allowNonZeroExit: true,
+        timeoutMs: 60_000,
+        maxOutputBytes: MAX_OUTPUT_BYTES,
+      })
+      .pipe(
+        Effect.mapError((error) =>
+          failed(`gh could not be run either (${error._tag.replace(/Error$/, "")})`),
+        ),
       );
-    });
+    const parsed = parseGhApiOutput(output.stdout);
+    if (parsed === null) {
+      const reason = output.stderr.trim().split(/\r?\n/)[0]?.slice(0, 200) ?? "";
+      return yield* failed(
+        reason.length === 0 ? "gh did not reach the host either" : `gh: ${reason}`,
+      );
+    }
+    throughGh.add(target.host);
+    const empty = [101, 204, 205, 304].includes(parsed.status);
+    return HttpClientResponse.fromWeb(
+      request,
+      new Response(empty || parsed.body === "" ? null : parsed.body, {
+        status: parsed.status,
+        headers: parsed.headers,
+      }),
+    );
+  });
 
   const wrap = (client: HttpClient.HttpClient): HttpClient.HttpClient =>
     HttpClient.transform(client, (effect, request) => {

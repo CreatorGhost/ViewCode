@@ -322,6 +322,9 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
 
   const stillHydrating = threadRouteIsHydrating({
     isLoadingConnections: workspaceState.isLoadingConnections,
+    // ViewCode's route waits on the connection and shell alone, as before upstream's cache gate.
+    environmentRegistered: true,
+    localCacheRead: true,
     connectionState: routeConnectionState,
     shellStatus: routeEnvironmentShellState.status,
     shellHasError: Option.isSome(routeEnvironmentShellState.error),
@@ -565,7 +568,14 @@ function ThreadRouteContent(
     }),
     [selectedThread?.environmentId, selectedThreadCwd],
   );
-  const gitActionProgress = useGitActionProgress(gitActionProgressTarget);
+  const gitActionThreadRef = useMemo(
+    () =>
+      selectedThread
+        ? { environmentId: selectedThread.environmentId, threadId: selectedThread.id }
+        : null,
+    [selectedThread?.environmentId, selectedThread?.id],
+  );
+  const gitActionProgress = useGitActionProgress(gitActionProgressTarget, gitActionThreadRef);
 
   const handleOpenGitInspector = useCallback(() => {
     if (!fileInspector.supported) {
@@ -914,20 +924,26 @@ function ThreadRouteContent(
       }),
     );
   }, [navigation, routeThreadIdentity, selectedThreadCreation, selectedThreadProject]);
-  const worktreeSetup = useWorktreeSetup({
+  const { visible: worktreeSetup } = useWorktreeSetup({
     environmentId: selectedThread?.environmentId ?? null,
     threadId: selectedThread?.id ?? null,
-    activities: selectedThreadDetail?.activities ?? [],
     preparing:
       selectedThreadCreation?.message.creation?.workspaceMode === "worktree" &&
       selectedThreadCreation.outcome == null,
-    turnStarted: selectedThreadDetail?.latestTurn?.startedAt != null,
-    followUpSent:
-      composer.selectedThreadFeed.filter(
-        (entry) => entry.type === "message" && entry.message.role === "user",
-      ).length +
-        composer.selectedThreadQueuedMessages.length >
-      1,
+    hasWorktree: selectedThread?.worktreePath != null,
+    retryablePreparation: false,
+    // ViewCode's thread model carries no run list; the setup card then settles on the
+    // snapshot alone, and a follow-up message still hides a finished setup.
+    runs: [],
+    userMessages: [
+      ...composer.selectedThreadFeed.flatMap((entry) =>
+        entry.type === "message" && entry.message.role === "user" ? [entry.message] : [],
+      ),
+      ...composer.selectedThreadQueuedMessages.map((message) => ({
+        id: message.messageId,
+        createdAt: message.createdAt,
+      })),
+    ],
   });
   const awaitingBootstrapTurn =
     worktreeSetup?.phase === "running" && !worktreeSetupAgentStarted(worktreeSetup);
@@ -1055,7 +1071,7 @@ function ThreadRouteContent(
     <>
       <GitActionProgressOverlay
         progress={gitActionProgress}
-        onDismiss={dismissGitActionResult}
+        onDismiss={() => dismissGitActionResult(gitActionThreadRef)}
         onOpenPullRequest={openPullRequest}
       />
 

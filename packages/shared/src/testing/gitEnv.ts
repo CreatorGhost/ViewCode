@@ -1,0 +1,10 @@
+import { unsetInheritedGitRepositoryEnv } from "./gitRepositoryEnv.ts";
+
+// A test run started from `git bisect run`, `git rebase --exec` or a hook inherits GIT_DIR. Every git
+// command a test or the code under test starts would then write into that repository.
+for (const name of Object.keys(
+  // ViewCode: not HostProcess, whose `node:sea` import cannot load in jsdom/react test environments.
+  unsetInheritedGitRepositoryEnv(process.env, process.platform),
+)) {
+  delete process.env[name];
+}

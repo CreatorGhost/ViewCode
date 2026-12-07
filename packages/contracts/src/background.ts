@@ -73,7 +73,7 @@ export const ClientActivityReportInput = Schema.Struct({
   recentlyInteracted: Schema.Boolean,
   appState: Schema.optionalKey(Schema.Literals(["active", "inactive", "background", "unknown"])),
   lowPowerMode: Schema.optionalKey(BackgroundBooleanState),
-  batteryState: Schema.optionalKey(Schema.Literals(["unknown", "unplugged", "charging", "full"])),
+  /** ViewCode: the server re-checks Cursor status when a client changes network. */
   networkType: Schema.optionalKey(Schema.String),
   scopes: Schema.Array(BackgroundScope),
   ttlMs: Schema.optionalKey(Schema.Number),
@@ -91,7 +91,7 @@ export const ClientActivityLease = Schema.Struct({
   recentlyInteracted: Schema.Boolean,
   appState: Schema.optionalKey(Schema.Literals(["active", "inactive", "background", "unknown"])),
   lowPowerMode: Schema.optionalKey(BackgroundBooleanState),
-  batteryState: Schema.optionalKey(Schema.Literals(["unknown", "unplugged", "charging", "full"])),
+  /** ViewCode: the server re-checks Cursor status when a client changes network. */
   networkType: Schema.optionalKey(Schema.String),
   scopes: Schema.Array(BackgroundScope),
   updatedAt: Schema.DateTimeUtc,

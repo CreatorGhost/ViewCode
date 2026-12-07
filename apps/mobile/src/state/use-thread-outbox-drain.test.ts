@@ -8,6 +8,7 @@ import {
   ProviderInstanceId,
   ThreadId,
 } from "@t3tools/contracts";
+import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import type { PreparedTurnAttachments } from "../lib/attachmentUpload";
@@ -76,6 +77,8 @@ vi.mock("../lib/uuid", () => ({
 vi.mock("../lib/attachmentUpload", () => ({
   prepareTurnAttachments: harness.prepareTurnAttachments,
 }));
+
+vi.mock("./composer-attachment-uploads", () => ({ uploadComposerAttachmentShared: vi.fn() }));
 
 vi.mock("./session", () => ({ readEnvironmentScope: () => true }));
 
@@ -235,10 +238,12 @@ describe("thread outbox attachment preparation", () => {
     );
     const preparationStarted = Promise.withResolvers<void>();
     const preparationBarrier = Promise.withResolvers<PreparedTurnAttachments>();
-    harness.prepareTurnAttachments.mockImplementationOnce(async () => {
-      preparationStarted.resolve();
-      return preparationBarrier.promise;
-    });
+    harness.prepareTurnAttachments.mockImplementationOnce(() =>
+      Effect.promise(async () => {
+        preparationStarted.resolve();
+        return preparationBarrier.promise;
+      }),
+    );
     await harness.manager.enqueue(message);
     appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: true });
 
@@ -267,12 +272,14 @@ describe("thread outbox attachment preparation", () => {
       }),
       "pending-reused-upload",
     );
-    harness.prepareTurnAttachments.mockResolvedValueOnce({
-      status: "ready",
-      attachments: [],
-      draftAttachments: message.attachments,
-      pendingAttachmentIds: ["pending-reused-upload"],
-    });
+    harness.prepareTurnAttachments.mockReturnValueOnce(
+      Effect.succeed({
+        status: "ready",
+        attachments: [],
+        draftAttachments: message.attachments,
+        pendingAttachmentIds: ["pending-reused-upload"],
+      }),
+    );
     await harness.manager.enqueue(message);
     const revision = harness.manager.revisionOf(message.messageId);
     appAtomRegistry.set(editingQueuedMessageIdsAtom, { [message.messageId]: true });
@@ -299,15 +306,20 @@ describe("thread outbox attachment preparation", () => {
           }
         : attachment,
     );
-    harness.prepareTurnAttachments.mockImplementationOnce(async (input) => {
-      expect(await input.persistUploadedReferences?.(uploadedAttachments)).toBe("persisted");
-      return {
-        status: "ready",
-        attachments: [],
-        draftAttachments: uploadedAttachments,
-        pendingAttachmentIds: ["pending-new-upload"],
-      };
-    });
+    harness.prepareTurnAttachments.mockImplementationOnce((input) =>
+      Effect.gen(function* () {
+        const persisted = input.persistUploadedReferences
+          ? yield* input.persistUploadedReferences(uploadedAttachments)
+          : undefined;
+        expect(persisted).toBe("persisted");
+        return {
+          status: "ready" as const,
+          attachments: [],
+          draftAttachments: uploadedAttachments,
+          pendingAttachmentIds: ["pending-new-upload"],
+        };
+      }),
+    );
     await harness.manager.enqueue(message);
     const revision = harness.manager.revisionOf(message.messageId);
 

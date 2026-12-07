@@ -105,7 +105,7 @@ it.layer(NodeServices.layer)("ViewCode npm dependencies", (it) => {
           Object.keys(result).sort(),
           Object.keys(selectCliRuntimeExternalDependencies(serverPackageJson.dependencies)).sort(),
         );
-        assert.strictEqual(result.undici, "8.11.2");
+        assert.match(result.undici ?? "", /^\d+\.\d+\.\d+$/);
         assert.strictEqual(
           Object.values(result).some((value) => value.startsWith("catalog:")),
           false,

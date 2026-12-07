@@ -1,5 +1,6 @@
 import type { SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ClaudeSettings,
@@ -20,7 +21,7 @@ import {
   VIEWCODE_DIAGRAMS_GUIDANCE,
   VIEWCODE_DRAFTS_GUIDANCE,
 } from "@t3tools/provider-core/server/runtimeInstructions";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -62,7 +63,7 @@ const startClaudeTurn = Effect.gen(function* () {
     attachmentsDir: yield* fs.makeTempDirectoryScoped(),
     fileSystem: fs,
     path: yield* Path.Path,
-    crypto: yield* Crypto.Crypto,
+    random: yield* SecureRandom.SecureRandom,
     idAllocator: yield* IdAllocator.IdAllocatorV2,
     queryRunner: {
       allocateSessionId: Effect.succeed(NATIVE_SESSION),
@@ -75,6 +76,14 @@ const startClaudeTurn = Effect.gen(function* () {
             setModel: () => Effect.void,
             applyFlagSettings: () => Effect.void,
             setPermissionMode: () => Effect.void,
+            renameSession: () => Effect.void,
+            mcpServerStatus: Effect.succeed([]),
+            readMcpResource: () => Effect.die("unexpected MCP resource read"),
+            callMcpTool: () => Effect.die("unexpected MCP tool call"),
+            mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
+            mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
+            reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+            listPermissionRules: Effect.die("unexpected permission rules read"),
             backgroundTasks: () => Effect.succeed(false),
             stopTask: () => Effect.void,
             interrupt: Effect.void,
@@ -83,6 +92,7 @@ const startClaudeTurn = Effect.gen(function* () {
         }),
       forkSession: () => Effect.die("unused"),
       subagentLaunchToolUseId: () => Effect.succeed(null),
+      subagentModel: () => Effect.succeed(null),
       assertComplete: Effect.void,
     },
   });
@@ -158,7 +168,11 @@ const startClaudeTurn = Effect.gen(function* () {
   };
 });
 
-const layer = Layer.mergeAll(NodeServices.layer, IdAllocator.layer, McpProviderSessions.layer);
+const layer = Layer.mergeAll(
+  Layer.merge(NodeServices.layer, NodeCrypto.layer),
+  IdAllocator.layer,
+  McpProviderSessions.layer,
+);
 
 describe("ClaudeAdapterV2 (ViewCode)", () => {
   // 60c02e083: every Claude session learns that a mermaid block renders inline and that a

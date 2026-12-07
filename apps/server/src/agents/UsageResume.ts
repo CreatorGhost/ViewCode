@@ -11,7 +11,7 @@ import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -145,7 +145,7 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
   const dir = path.join(config.stateDir, "usage-resume");
   const fileOf = (threadId: string) => path.join(dir, `${encodeURIComponent(threadId)}.json`);
@@ -166,7 +166,7 @@ const make = Effect.gen(function* () {
   const changed = yield* Queue.sliding<void>(1);
   let awakeHeld = false;
 
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const uuid = random.uuidV4().pipe(Effect.orDie);
   const now = Clock.currentTimeMillis;
   const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
   const wake = Queue.offer(changed, undefined).pipe(Effect.asVoid);

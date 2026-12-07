@@ -70,6 +70,7 @@ const layerTest = Layer.mergeAll(
       shouldRunBackgroundWork: () => Effect.succeed(true),
       resolveAttachmentPath: () => null,
       credentials: () => Effect.die("unused"),
+      compatibility: () => Effect.undefined,
     }),
   ),
   TestClock.layer(),

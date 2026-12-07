@@ -160,7 +160,7 @@ const expoPushSenderLayer = Layer.effect(
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient;
     return ExpoPushSender.of({
-      send: (messages) =>
+      send: Effect.fn("ExpoPushSender.send")((messages) =>
         client
           .execute(
             HttpClientRequest.post(EXPO_PUSH_URL).pipe(
@@ -185,6 +185,7 @@ const expoPushSenderLayer = Layer.effect(
                 }),
             ),
           ),
+      ),
     });
   }),
 ).pipe(Layer.provide(FetchHttpClient.layer));

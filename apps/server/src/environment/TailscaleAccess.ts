@@ -102,7 +102,7 @@ const make = Effect.gen(function* () {
     ),
     status: whenAllowed(readStatusCached),
     sshEnabled: whenAllowed(readSshEnabledCached),
-    run: (command) => whenAllowed(command.pipe(withSpawner)),
+    run: Effect.fn("TailscaleAccess.run")((command) => whenAllowed(command.pipe(withSpawner))),
   });
 });
 

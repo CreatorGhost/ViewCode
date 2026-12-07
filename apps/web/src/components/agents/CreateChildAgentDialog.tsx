@@ -7,7 +7,7 @@ import { create } from "zustand";
 
 import { randomUUID } from "~/lib/utils";
 import { useThreadShell } from "../../state/entities";
-import { orchestrationEnvironment } from "../../state/orchestration";
+import { orchestrationEnvironment, viewcodeThreadProjection } from "../../state/orchestration";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
@@ -43,7 +43,7 @@ function CreateChildAgentDialog({ parent }: { parent: ScopedThreadRef }) {
   const shell = useThreadShell(parent);
   const canOperate = useEnvironmentScope(parent.environmentId, AuthOrchestrationOperateScope);
   const navigate = useNavigate();
-  const readProjection = useAtomQueryRunner(orchestrationEnvironment.v2.threadProjection, {
+  const readProjection = useAtomQueryRunner(viewcodeThreadProjection, {
     refresh: true,
     reportFailure: false,
   });

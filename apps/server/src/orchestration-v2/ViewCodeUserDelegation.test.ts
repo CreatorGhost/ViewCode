@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   AuthOrchestrationReadScope,
@@ -45,7 +46,7 @@ const adapter = {
 const database = SqlitePersistence.layerMemory;
 const layerTest = Layer.mergeAll(
   database,
-  ProjectionStore.layer.pipe(Layer.provide(database)),
+  ProjectionStore.layer.pipe(Layer.provide(database), Layer.provide(NodeCrypto.layerDigest)),
   ProviderReplayHarness.layerWithRegistry(
     { name: "viewcode-user-delegation" },
     ProviderAdapterRegistry.layerFromAdapters([adapter]),
@@ -302,7 +303,7 @@ it.effect(
           },
         ],
       });
-      yield* orchestrator.recoverDelegatedTask(child.thread.id, childRun.id);
+      yield* orchestrator.recoverDelegatedTask(child.thread.id, { sourceRunId: childRun.id });
       const wake = yield* sink.stream({ afterSequence, eventType: "message.updated" }).pipe(
         Stream.filter(
           (stored) =>

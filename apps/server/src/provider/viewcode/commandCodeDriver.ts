@@ -89,15 +89,15 @@ export const CommandCodeDriver: ProviderDriver<CommandCodeSettings, CommandCodeD
       );
       const source = yield* makeProviderSnapshotSettingsSource(settings);
       const checkProvider = checkCommandCodeProviderStatus(settings, environment).pipe(
-        Effect.flatMap((snapshot) =>
-          settings.enabled && snapshot.installed
-            ? (settings.readAccountCredits
-                ? readCommandCodeUsageLimits(environment)
-                : DateTime.now.pipe(
-                    Effect.map((now) => commandCodeUsagePointer(DateTime.formatIso(now))),
-                  )
-              ).pipe(Effect.map((usageLimits) => ({ ...snapshot, usageLimits })))
-            : Effect.succeed(snapshot),
+        Effect.filterOrElse(
+          (snapshot) => !(settings.enabled && snapshot.installed),
+          (snapshot) =>
+            (settings.readAccountCredits
+              ? readCommandCodeUsageLimits(environment)
+              : DateTime.now.pipe(
+                  Effect.map((now) => commandCodeUsagePointer(DateTime.formatIso(now))),
+                )
+            ).pipe(Effect.map((usageLimits) => ({ ...snapshot, usageLimits }))),
         ),
         Effect.map(stampIdentity),
         Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

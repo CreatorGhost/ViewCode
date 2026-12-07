@@ -39,14 +39,23 @@ describe("parseBrowserArgs", () => {
     [["snapshot", "--no-image"], { tool: "preview_snapshot", input: { includeImage: false } }],
     [
       ["click", "--locator", "role=button[name='Send']", "--tab", "tab-2"],
-      { tool: "preview_click", input: { tabId: "tab-2", locator: "role=button[name='Send']" } },
+      {
+        tool: "preview_act",
+        input: { action: "click", tabId: "tab-2", locator: "role=button[name='Send']" },
+      },
     ],
-    [["click", "--x", "10", "--y", "20"], { tool: "preview_click", input: { x: 10, y: 20 } }],
+    [
+      ["click", "--x", "10", "--y", "20"],
+      { tool: "preview_act", input: { action: "click", x: 10, y: 20 } },
+    ],
     [
       ["press", "--key", "a", "--modifiers", "Meta, Shift"],
-      { tool: "preview_press", input: { key: "a", modifiers: ["Meta", "Shift"] } },
+      {
+        tool: "preview_act",
+        input: { action: "press", key: "a", modifiers: ["Meta", "Shift"] },
+      },
     ],
-    [["scroll", "--dy", "400"], { tool: "preview_scroll", input: { deltaY: 400 } }],
+    [["scroll", "--dy", "400"], { tool: "preview_act", input: { action: "scroll", deltaY: 400 } }],
     [
       ["wait-for", "--text", "Done", "--url-includes", "/ok", "--timeout", "5000"],
       { tool: "preview_wait_for", input: { text: "Done", urlIncludes: "/ok", timeoutMs: 5000 } },
@@ -69,7 +78,10 @@ describe("parseBrowserArgs", () => {
       await parse(["type", "--selector", "input", "--text", "-", "--clear"], async () => "hi\n"),
     ).toEqual({
       type: "request",
-      request: { tool: "preview_type", input: { selector: "input", text: "hi", clear: true } },
+      request: {
+        tool: "preview_act",
+        input: { action: "type", selector: "input", text: "hi", clear: true },
+      },
     });
     expect(await parse(["eval", "--expression", "-"], async () => "document.title\n")).toEqual({
       type: "request",

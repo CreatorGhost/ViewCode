@@ -31,12 +31,9 @@ app. For a source build, update the ViewCode checkout and rebuild using the same
 build procedure. Update remote hosts separately; restarting only the client does
 not update the server running your agents.
 
-## Before you update
+## Continue threads after restarts
 
-Server updates restart the connection and can interrupt active agents and
-terminal commands. Saved threads, settings, and project files remain.
-
-**Settings → General → Continue threads after restarts** is on by default.
+**Settings → Maintenance → Continue threads after restarts** is on by default.
 It resumes supported active threads after an update, crash, or machine
 restart. Changes are saved to connected environments that support this setting;
 update older servers first. If a supported environment was offline or has a
@@ -69,9 +66,11 @@ the matching ViewCode build manually.
 ## Update providers
 
 **Settings → Providers** shows provider updates for the selected environment.
-Supported providers offer an update action; others show a manual command. Install
-and update providers on the machine running the selected environment. An IT
-administrator's policy continues to apply.
+Click **Update now** on a provider or **Update all** across connected environments;
+providers without an update action show a manual command. Running chats keep using
+their current CLI until they end; new sessions and model catalogs refresh
+automatically. Install and update providers on the machine running the selected
+environment. An IT administrator's policy continues to apply.
 
 ## Mobile updates
 

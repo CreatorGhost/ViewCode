@@ -9,8 +9,8 @@ change your permission mode, branch, or worktree. Your own defaults apply.
 ## Make a link
 
 Open the command palette and choose **Copy prompt link**. It copies the draft in the composer.
-When the project is on GitHub, **Copy prompt link with repo and model** also adds the repository
-and the model you picked. Sent messages have a **Copy prompt link** button too.
+In a project with a recognized source control host, **Copy prompt link with repo and model** also
+adds the repository and the model you picked. Sent messages have a **Copy prompt link** button too.
 
 You can also write a link by hand, using the same hosted-app address as a copied
 link:
@@ -24,10 +24,13 @@ https://<hosted-app-address>/new?pr=owner/name/123&prompt=Fix%20the%20failing%20
 | Parameter  | Meaning                                                                       |
 | ---------- | ----------------------------------------------------------------------------- |
 | `prompt`   | The prompt. Required, except on pull request links. At most 8,000 characters. |
-| `repo`     | A GitHub repository, as `owner/name` or its URL.                              |
+| `repo`     | A repository: `owner/name` on GitHub, or a repository URL.                    |
 | `provider` | A provider such as `codex` or `claude`.                                       |
 | `model`    | A model of that provider, by its id or name.                                  |
-| `pr`       | A GitHub pull request, as `owner/name/123` or its URL.                        |
+| `pr`       | A pull request: `owner/name/123` on GitHub, or a pull request URL.            |
+
+`repo` and `pr` URLs work on any source control host ViewCode supports, such as GitLab or Bitbucket
+Cloud. Links to other hosts are refused, and a repository off GitHub is always shown with its host.
 
 Encode the prompt for a URL. In JavaScript, use `encodeURIComponent`.
 
@@ -55,3 +58,11 @@ before it replaces it.
 ViewCode removes characters you cannot see, such as zero-width and hidden tag characters, because
 they can hide instructions for the agent. When a prompt had them, ViewCode warns you that it may be
 malicious.
+
+## Share a thread
+
+**Copy thread** copies a link such as `https://<hosted-app-address>/threads/<environment>/<thread>`.
+Paste it anywhere, such as Slack, a GitHub comment, or your notes. On a phone with ViewCode
+installed, it opens the thread in the app. Elsewhere, opening it asks where to open it, like a prompt
+link, then opens the thread. Only someone connected to the machine that runs the thread can see it.
+In ViewCode, a thread link in a message opens the thread in the app.

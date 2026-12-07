@@ -111,9 +111,10 @@ const COMMANDS: Record<string, Command> = {
     }),
   },
   click: {
-    tool: "preview_click",
+    tool: "preview_act",
     flags: ["tab", "locator", "selector", "x", "y", "timeout"],
     input: (flags) => ({
+      action: "click",
       ...tab(flags),
       ...target(flags),
       x: flags.x,
@@ -122,9 +123,10 @@ const COMMANDS: Record<string, Command> = {
     }),
   },
   type: {
-    tool: "preview_type",
+    tool: "preview_act",
     flags: ["tab", "locator", "selector", "text", "clear", "timeout"],
     input: (flags) => ({
+      action: "type",
       ...tab(flags),
       ...target(flags),
       text: flags.text,
@@ -133,9 +135,10 @@ const COMMANDS: Record<string, Command> = {
     }),
   },
   press: {
-    tool: "preview_press",
+    tool: "preview_act",
     flags: ["tab", "key", "modifiers"],
     input: (flags) => ({
+      action: "press",
       ...tab(flags),
       key: flags.key,
       modifiers:
@@ -145,9 +148,15 @@ const COMMANDS: Record<string, Command> = {
     }),
   },
   scroll: {
-    tool: "preview_scroll",
+    tool: "preview_act",
     flags: ["tab", "locator", "selector", "dx", "dy"],
-    input: (flags) => ({ ...tab(flags), ...target(flags), deltaX: flags.dx, deltaY: flags.dy }),
+    input: (flags) => ({
+      action: "scroll",
+      ...tab(flags),
+      ...target(flags),
+      deltaX: flags.dx,
+      deltaY: flags.dy,
+    }),
   },
   eval: {
     tool: "preview_evaluate",

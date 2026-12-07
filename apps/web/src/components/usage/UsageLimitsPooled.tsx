@@ -1,19 +1,23 @@
 import {
   CHATGPT_USAGE_URL,
   collectLimitAccounts,
-  collectExternalUsageLinks,
-  collectLimitNotices,
   collectLimitPools,
-  cursorUsageWindowDetails,
   displayLimitWindows,
-  formatResetsIn,
   type LimitAccount,
   type LimitPace,
   type LimitPool,
   type LimitPoolMember,
   type LimitPoolWindow,
   remainingPercent,
+  type ResetCreditChoice,
 } from "@t3tools/shared/usageLimits";
+import {
+  collectExternalUsageLinks,
+  collectLimitNotices,
+  cursorUsageWindowDetails,
+  formatResetsIn,
+  resetCreditChoices,
+} from "@t3tools/shared/usageLimitsCopy";
 import {
   buildRailUsageCardRows,
   railPlanLabel,
@@ -24,6 +28,7 @@ import type { ServerProviderUsageWindow } from "@t3tools/contracts";
 import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
 import { Fragment, type ReactNode, useState } from "react";
 
+import { m } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
@@ -36,12 +41,12 @@ import { OpenAI } from "../Icons";
 import { Alert, AlertTitle } from "../ui/alert";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import type { RailRingTone } from "../rail/appRail.logic";
-import { ResetCreditDialog, resetCreditsSummary, useResetCredit } from "./UsageLimits";
+import { ResetCreditDialog, useResetCredit } from "./UsageLimits";
 import { TONE_FILL, TokenRowList, type TokenUsageWindows } from "./UsageWindowRow";
 
 /** `formatResetsIn` reads "resets in 4h" mid-sentence; a row's trailing label starts a phrase. */
 function resetsInLabel(window: ServerProviderUsageWindow | null | undefined, now: number) {
-  const text = window ? formatResetsIn(window, now) : null;
+  const text = window ? formatResetsIn(window, now, m) : null;
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : null;
 }
 
@@ -150,17 +155,21 @@ function SegmentPopover({
   readonly reset: LimitPoolWindow["resets"][number] | undefined;
   readonly now: number;
   readonly redeem: ReturnType<typeof useResetCredit> | null;
-  readonly onRedeem: () => void;
+  readonly onRedeem: (choice: ResetCreditChoice) => void;
 }) {
   const timestampFormat = usePrimarySettings((settings) => settings.timestampFormat);
   const remaining = remainingPercent(window);
-  const resetsIn = formatResetsIn(window, now);
+  const resetsIn = formatResetsIn(window, now, m);
   const where =
     account.environments.length > 0
       ? account.environments.map((environment) => environment.label).join(", ")
       : account.sourceLabel;
-  const credits =
-    redeem && account.limits.resetCredits?.availableCount ? account.limits.resetCredits : null;
+  const creditChoices =
+    redeem && account.redeem && account.limits.resetCredits
+      ? resetCreditChoices(account.limits.resetCredits, account.redeem.input, now, true, m).filter(
+          (choice) => choice.availableCount > 0,
+        )
+      : [];
   return (
     <div className="flex w-72 max-w-[calc(100vw-3rem)] flex-col gap-2.5 text-xs">
       <div className="flex min-w-0 flex-col gap-0.5">
@@ -198,20 +207,22 @@ function SegmentPopover({
           <Row label="Restores">+{reset.restoresPercent}% of pool</Row>
         ) : null}
       </div>
-      {credits && redeem ? (
-        <div className="border-t border-border/60 pt-2.5 text-muted-foreground">
-          <span className="flex items-center gap-3">
-            <span className="tabular-nums">{resetCreditsSummary(credits, now, true)}</span>
-            <Button
-              size="xs"
-              variant="outline"
-              disabled={redeem.busy || !redeem.canManageProviders}
-              className="ms-auto"
-              onClick={onRedeem}
-            >
-              {redeem.busy ? "Using…" : "Use reset"}
-            </Button>
-          </span>
+      {creditChoices.length > 0 && redeem ? (
+        <div className="flex flex-col gap-1.5 border-t border-border/60 pt-2.5 text-muted-foreground">
+          {creditChoices.map((choice) => (
+            <span key={choice.key} className="flex items-center gap-3">
+              <span className="tabular-nums">{choice.summary}</span>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={redeem.busy || !redeem.canManageProviders}
+                className="ms-auto"
+                onClick={() => onRedeem(choice)}
+              >
+                {redeem.busy ? "Using…" : choice.actionLabel}
+              </Button>
+            </span>
+          ))}
         </div>
       ) : null}
     </div>
@@ -240,7 +251,7 @@ function PoolSegment({
   const [open, setOpen] = useState(false);
   const row = buildRailUsageCardRows([window], now)[0];
   const remaining = remainingPercent(window);
-  const resetsIn = formatResetsIn(window, now);
+  const resetsIn = formatResetsIn(window, now, m);
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   const showMarker = row?.markerPercent !== null && remaining > 0 && remaining < 100;
   return (
@@ -314,7 +325,7 @@ function LegendRow({
   readonly index: number;
 }) {
   const remaining = remainingPercent(window);
-  const resetsIn = formatResetsIn(window, now);
+  const resetsIn = formatResetsIn(window, now, m);
   const credits = account.limits.resetCredits?.availableCount ?? 0;
   return (
     <span
@@ -351,7 +362,7 @@ function RedeemableSegmentPopup({
   readonly redeemAt: NonNullable<LimitAccount["redeem"]>;
   readonly closePopover: () => void;
 }) {
-  const redeem = useResetCredit(redeemAt.environmentId, redeemAt.input);
+  const redeem = useResetCredit(redeemAt.environmentId);
   return (
     <>
       <PopoverPopup side="top" sideOffset={6}>
@@ -361,15 +372,16 @@ function RedeemableSegmentPopup({
           reset={reset}
           now={now}
           redeem={redeem}
-          onRedeem={() => {
+          onRedeem={(choice) => {
             closePopover();
-            redeem.setConfirming(true);
+            redeem.confirm(choice);
           }}
         />
       </PopoverPopup>
       <ResetCreditDialog
         open={redeem.confirming}
         onOpenChange={redeem.setConfirming}
+        choice={redeem.choice}
         onConfirm={() => void redeem.redeem()}
         disabled={!redeem.canManageProviders}
       />
@@ -527,13 +539,13 @@ function PoolSection({
       <div className="flex flex-col gap-4">
         {windows.map((window) => {
           const details =
-            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id) : undefined;
+            pool.driver === "cursor" ? cursorUsageWindowDetails(window.id, pool, m) : undefined;
           return (
             <PoolWindowRow
               key={`${window.kind}:${window.id}`}
               pool={window}
               now={now}
-              label={details?.label}
+              label={details?.label ?? undefined}
               description={details?.description}
             />
           );
@@ -561,8 +573,8 @@ export function UsageLimitsPooled({
   readonly tokenUsage?: TokenUsageWindows;
 }) {
   const pools = collectLimitPools(collectLimitAccounts(presentations), now);
-  const notices = collectLimitNotices(presentations);
-  const externalLinks = collectExternalUsageLinks(presentations);
+  const notices = collectLimitNotices(presentations, m);
+  const externalLinks = collectExternalUsageLinks(presentations, m);
   const cursorPromptAt =
     Math.max(
       pools.findIndex((pool) => pool.driver === "codex"),

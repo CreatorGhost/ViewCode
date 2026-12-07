@@ -122,7 +122,7 @@ export function WorkspaceConnectionTitle(props: {
     <StatusFadeIn grow={props.grow} maxWidth={props.maxWidth}>
       <Pressable
         accessibilityHint={props.onPress ? "Opens environment settings" : undefined}
-        accessibilityLabel={status.detail}
+        accessibilityLabel={status.label}
         accessibilityRole={props.onPress ? "button" : "text"}
         disabled={props.onPress === undefined}
         hitSlop={8}

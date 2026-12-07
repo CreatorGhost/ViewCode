@@ -124,8 +124,8 @@ export function WelcomeWizard({
   const [step, setStep] = useState<WizardStep>(resumeEnvironmentId ? "agents" : "connection");
   const { environments } = useEnvironments();
   const [selection, setSelection] = useState<ReadonlySet<EnvironmentId> | null>(null);
-  // One registry for the wizard's lifetime, shared with the connect list, so a computer is
-  // auto-selected once even after the user unchecks it.
+  // One registry for the wizard's lifetime, so a computer is auto-selected once even after the
+  // user unchecks it.
   const [autoSelectedComputers] = useState(() => new Set<EnvironmentId>());
   const [setupIds, setSetupIds] = useState<readonly EnvironmentId[]>(
     resumeEnvironmentId ? [resumeEnvironmentId] : [],
@@ -238,7 +238,6 @@ export function WelcomeWizard({
             <ConnectionStep
               expandPairingInitially={!localAvailable && !hasCloudPublicConfig()}
               selectedIds={selectedIds}
-              autoSelectedComputers={autoSelectedComputers}
               onSelectionChange={setSelection}
               onToggleEnvironment={(environmentId, checked) =>
                 setSelection((current) => {
@@ -273,7 +272,6 @@ export function WelcomeWizard({
 }
 
 function ConnectionStep({
-  autoSelectedComputers,
   expandPairingInitially,
   selectedIds,
   onSelectionChange,
@@ -281,7 +279,6 @@ function ConnectionStep({
   onContinue,
   onPaired,
 }: {
-  readonly autoSelectedComputers: Set<EnvironmentId>;
   readonly expandPairingInitially: boolean;
   readonly selectedIds: ReadonlySet<EnvironmentId>;
   readonly onSelectionChange: (ids: ReadonlySet<EnvironmentId>) => void;
@@ -360,7 +357,6 @@ function ConnectionStep({
       <div className="mt-4 space-y-2">
         {cloudEnabled ? (
           <ConnectAccountOption
-            autoSelectedComputers={autoSelectedComputers}
             disabled={isPairing}
             selectedIds={selectedIds}
             onToggleEnvironment={onToggleEnvironment}
@@ -438,12 +434,10 @@ function ConnectionStep({
 }
 
 function ConnectAccountOption({
-  autoSelectedComputers,
   disabled,
   selectedIds,
   onToggleEnvironment,
 }: {
-  readonly autoSelectedComputers: Set<EnvironmentId>;
   readonly disabled: boolean;
   readonly selectedIds: ReadonlySet<EnvironmentId>;
   readonly onToggleEnvironment: (environmentId: EnvironmentId, checked: boolean) => void;
@@ -495,7 +489,7 @@ function ConnectAccountOption({
                   savedEnvironments={environments}
                   showSavedEnvironments
                   onDiscoveryReady={onDiscoveryReady}
-                  selection={{ selectedIds, onChange: onToggleEnvironment, autoSelectedComputers }}
+                  selection={{ selectedIds, onChange: onToggleEnvironment }}
                   refreshWhileEmpty
                   empty={
                     <p className="py-3 text-sm text-muted-foreground">No computers linked yet.</p>
@@ -630,6 +624,19 @@ function PairingForm({
 
 const PRIMARY_AGENT_DRIVERS = ["codex", "claudeAgent"] as const;
 type OnboardingAgentDriver = (typeof PRIMARY_AGENT_DRIVERS)[number];
+
+function agentTerminalCommand(
+  driver: OnboardingAgentDriver,
+  provider: ServerProvider,
+  serverConfig: ServerConfig,
+): string {
+  const platform = serverConfig.environment.platform.os;
+  // Both primary drivers have a sign-in command; the install fallback only satisfies the type.
+  const login = provider.installed
+    ? resolveOnboardingProviderLoginCommand(provider, serverConfig.settings, platform)
+    : null;
+  return login ?? resolveOnboardingProviderInstallCommand(driver, platform);
+}
 
 interface AgentTerminalSession {
   readonly environmentId: EnvironmentId;
@@ -791,16 +798,7 @@ function ConnectedAgentsStep({
                   driver,
                   providerInstanceId: provider.instanceId,
                   cwd: serverConfig.cwd,
-                  command: provider.installed
-                    ? resolveOnboardingProviderLoginCommand(
-                        provider,
-                        serverConfig.settings,
-                        serverConfig.environment.platform.os,
-                      )
-                    : resolveOnboardingProviderInstallCommand(
-                        driver,
-                        serverConfig.environment.platform.os,
-                      ),
+                  command: agentTerminalCommand(driver, provider, serverConfig),
                   keybindings: serverConfig.keybindings,
                 });
               }}
@@ -824,16 +822,7 @@ function ConnectedAgentsStep({
                   driver,
                   providerInstanceId: provider.instanceId,
                   cwd: serverConfig.cwd,
-                  command: provider.installed
-                    ? resolveOnboardingProviderLoginCommand(
-                        provider,
-                        serverConfig.settings,
-                        serverConfig.environment.platform.os,
-                      )
-                    : resolveOnboardingProviderInstallCommand(
-                        driver,
-                        serverConfig.environment.platform.os,
-                      ),
+                  command: agentTerminalCommand(driver, provider, serverConfig),
                   keybindings: serverConfig.keybindings,
                 });
               }}
@@ -945,9 +934,7 @@ function OnboardingCodexSetup({
     />
   ) : (
     <CodexSetupSection
-      presentation="onboarding"
       autoStart={createdAccount?.autoStart === true}
-      displayName={createdAccount?.displayName}
       onAutoStartConsumed={onAutoStartConsumed}
       environmentId={environmentId}
       instanceId={instanceId}
@@ -1172,11 +1159,8 @@ export function AgentInstallTerminal({
             providerInstanceId={providerInstanceId}
             advancedTypography={advancedTypography}
             onSessionExited={onClose}
-            focusRequestId={1}
             autoFocus
             visible
-            resizeEpoch={0}
-            drawerHeight={256}
             keybindings={keybindings}
           />
         ) : null}

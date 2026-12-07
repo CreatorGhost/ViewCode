@@ -7,7 +7,8 @@ import {
   pastedTextDisposition,
   replaceTextSelection,
 } from "@t3tools/client-runtime/text-paste";
-import { NativeHeaderToolbar, NativeStackScreenOptions } from "../../native/StackHeader";
+import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
+import { NativeStackScreenOptions } from "../../native/StackHeader";
 import {
   CommonActions,
   StackActions,
@@ -25,8 +26,8 @@ import {
 } from "react-native-keyboard-controller";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useAppearancePreferences } from "../../lib/appearancePreferencesContext";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { FONT_FAMILIES } from "../../lib/fontFamilies";
 import { modelChipLabel } from "../../lib/providerOptions";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
@@ -60,8 +61,8 @@ import {
   composerAttachmentsStillUploading,
   composerAttachmentUploadsAtom,
 } from "../../state/composer-attachment-uploads";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/FilePreviewModal";
-import { VideoPreviewModal, type VideoPreviewSource } from "../../components/VideoPreviewModal";
+import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { SymbolView } from "../../components/AppSymbol";
 import { AppText as Text } from "../../components/AppText";
@@ -72,6 +73,7 @@ import { useComposerCommandMenu } from "./use-composer-command-menu";
 import {
   ComposerDictationCancelAction,
   ComposerDictationPrimaryAction,
+  ComposerDictationError,
   ComposerDictationStatus,
   ComposerDictationToolbar,
 } from "../voice-input/ComposerDictationControl";
@@ -120,7 +122,7 @@ import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
-import { resolveDraftProjectSelection } from "./new-task-project-selection";
+import { resolveViewCodeDraftProjectSelection } from "./new-task-project-selection";
 import {
   resolveNewTaskBranchLabel,
   resolveNewTaskWorkspaceLabel,
@@ -492,7 +494,6 @@ export function NewTaskDraftScreen(props: {
     ownerKey: flow.draftKey,
     label: selectedProjectLabel ? `New task in ${selectedProjectLabel}` : "New task",
     readDraftMessage: () => (flow.draftKey ? getComposerDraftSnapshot(flow.draftKey).text : null),
-    subscribeToDraftChanges: (onChange) => appAtomRegistry.subscribe(composerDraftsAtom, onChange),
     selection: composerMenu.selection,
     disabled: isIncomingShareTransferPending || isImportingShare || flow.submitting,
     onChangeDraftMessage: flow.setPrompt,
@@ -653,7 +654,7 @@ export function NewTaskDraftScreen(props: {
 
   const theme = useUniwindTheme();
   const foregroundColor = theme["--color-foreground"];
-  const regularFontFamily = FONT_FAMILIES.regular;
+  const regularFontFamily = useAppearancePreferences().fontFamilies.regular;
   const bodyText = useScaledTextRole("body");
 
   // A new navigation to this mounted screen delivers a fresh initialProjectRef
@@ -727,7 +728,11 @@ export function NewTaskDraftScreen(props: {
       return;
     }
 
-    const selection = resolveDraftProjectSelection(selectedProjectKey, projects, projectScopes);
+    const selection = resolveViewCodeDraftProjectSelection(
+      selectedProjectKey,
+      projects,
+      projectScopes,
+    );
     if (selection.kind === "preserve") {
       return;
     }
@@ -1095,7 +1100,7 @@ export function NewTaskDraftScreen(props: {
     async (uris: ReadonlyArray<string>) => {
       try {
         const insertion = flow.draftKey ? captureComposerDraftInsertion(flow.draftKey) : undefined;
-        const images = await convertPastedImagesToAttachments({
+        const { attachments: images } = await convertPastedImagesToAttachments({
           uris,
           existingCount:
             flow.draftKey && insertion
@@ -1721,13 +1726,21 @@ export function NewTaskDraftScreen(props: {
                 onCancel={voiceInput.cancel}
               />
               {isVoiceInputPresented ? (
-                <ComposerDictationStatus
-                  audioLevels={voiceInput.audioLevels}
-                  elapsedSeconds={voiceInput.elapsedSeconds}
-                  phase={voiceInput.state.phase}
-                  presentation={voicePresentation}
-                  onDismissError={voiceInput.cancel}
-                />
+                <>
+                  {voicePresentation.statusKind === "error" ? (
+                    <ComposerDictationError
+                      error={voicePresentation.statusLabel}
+                      onDismiss={voiceInput.cancel}
+                    />
+                  ) : (
+                    <ComposerDictationStatus
+                      audioLevels={voiceInput.audioLevels}
+                      elapsedSeconds={voiceInput.elapsedSeconds}
+                      phase={voiceInput.state.phase}
+                      presentation={voicePresentation}
+                    />
+                  )}
+                </>
               ) : (
                 <>
                   <ComposerAttachmentButton

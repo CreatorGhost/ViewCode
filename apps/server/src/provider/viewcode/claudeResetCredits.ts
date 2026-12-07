@@ -155,17 +155,16 @@ export function claudeResetCreditsToContract(
   };
 }
 
-const readJson = <S extends Schema.Top>(schema: S, file: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    return yield* fs.readFileString(file).pipe(
-      Effect.catchTags({
-        PlatformError: (error) =>
-          error.reason._tag === "NotFound" ? Effect.succeed("{}") : Effect.fail(error),
-      }),
-      Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
-    );
-  });
+const readJson = Effect.fn("readJson")(function* <S extends Schema.Top>(schema: S, file: string) {
+  const fs = yield* FileSystem.FileSystem;
+  return yield* fs.readFileString(file).pipe(
+    Effect.catchTags({
+      PlatformError: (error) =>
+        error.reason._tag === "NotFound" ? Effect.succeed("{}") : Effect.fail(error),
+    }),
+    Effect.flatMap(Schema.decodeEffect(Schema.fromJsonString(schema))),
+  );
+});
 
 /** Shown where banked resets would be, so an unreadable login never looks like zero. */
 const RESET_CREDITS_UNAVAILABLE = {
@@ -208,7 +207,10 @@ interface ClaudeLogin {
 }
 
 const readKeychainLogin = (read: KeychainSecretReader) =>
-  Effect.tryPromise(() => read()).pipe(
+  Effect.tryPromise({
+    try: () => read(),
+    catch: (cause) => new ClaudeResetCreditError({ reason: "loginUnreadable", cause }),
+  }).pipe(
     Effect.timeout(KEYCHAIN_READ_TIMEOUT),
     Effect.option,
     Effect.map((secret): ClaudeLogin => {
@@ -232,46 +234,44 @@ const readKeychainLogin = (read: KeychainSecretReader) =>
     }),
   );
 
-const readMacLogin = (read: KeychainSecretReader) =>
-  Effect.gen(function* () {
-    const login = yield* readKeychainLogin(read);
-    const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
-    if (login.expiresAt === undefined || login.expiresAt > nowMs) return login;
-    const lastRetry = expiredLoginRetries.get(read) ?? Number.NEGATIVE_INFINITY;
-    const retried =
-      nowMs - lastRetry >= EXPIRED_LOGIN_RETRY_MS
-        ? yield* Effect.suspend(() => {
-            expiredLoginRetries.set(read, nowMs);
-            read.invalidate();
-            return readKeychainLogin(read);
-          })
-        : login;
-    return retried.expiresAt !== undefined && retried.expiresAt <= nowMs
-      ? { unavailableReason: RESET_CREDITS_UNAVAILABLE.loginExpired }
-      : retried;
-  });
+const readMacLogin = Effect.fn("readMacLogin")(function* (read: KeychainSecretReader) {
+  const login = yield* readKeychainLogin(read);
+  const nowMs = DateTime.toEpochMillis(yield* DateTime.now);
+  if (login.expiresAt === undefined || login.expiresAt > nowMs) return login;
+  const lastRetry = expiredLoginRetries.get(read) ?? Number.NEGATIVE_INFINITY;
+  const retried =
+    nowMs - lastRetry >= EXPIRED_LOGIN_RETRY_MS
+      ? yield* Effect.suspend(() => {
+          expiredLoginRetries.set(read, nowMs);
+          read.invalidate();
+          return readKeychainLogin(read);
+        })
+      : login;
+  return retried.expiresAt !== undefined && retried.expiresAt <= nowMs
+    ? { unavailableReason: RESET_CREDITS_UNAVAILABLE.loginExpired }
+    : retried;
+});
 
 /** The CLI's login: the Keychain on macOS (opt-in), `.credentials.json` elsewhere. */
-const readLogin = (
+const readLogin = Effect.fn("readLogin")(function* (
   configDir: string,
   environment: NodeJS.ProcessEnv,
   keychain: ClaudeKeychainAccess,
-) =>
-  Effect.gen(function* () {
-    const path = yield* Path.Path;
-    if ((yield* HostProcess.Platform) === "darwin") {
-      // Another HOME may belong to another macOS user's login.
-      const instanceHome = environment.HOME || environment.USERPROFILE || NodeOS.homedir();
-      if (!keychain.defaultItem || path.resolve(instanceHome) !== path.resolve(NodeOS.homedir())) {
-        return { unavailableReason: RESET_CREDITS_UNAVAILABLE.customConfigDir };
-      }
-      if (!keychain.enabled) return { unavailableReason: RESET_CREDITS_UNAVAILABLE.keychainOff };
-      return yield* readMacLogin(keychain.read ?? readMacClaudeCredentials);
+) {
+  const path = yield* Path.Path;
+  if ((yield* HostProcess.Platform) === "darwin") {
+    // Another HOME may belong to another macOS user's login.
+    const instanceHome = environment.HOME || environment.USERPROFILE || NodeOS.homedir();
+    if (!keychain.defaultItem || path.resolve(instanceHome) !== path.resolve(NodeOS.homedir())) {
+      return { unavailableReason: RESET_CREDITS_UNAVAILABLE.customConfigDir };
     }
-    const credentials = yield* readJson(Credentials, path.join(configDir, ".credentials.json"));
-    const token = credentials.claudeAiOauth?.accessToken?.trim();
-    return token ? { token } : {};
-  });
+    if (!keychain.enabled) return { unavailableReason: RESET_CREDITS_UNAVAILABLE.keychainOff };
+    return yield* readMacLogin(keychain.read ?? readMacClaudeCredentials);
+  }
+  const credentials = yield* readJson(Credentials, path.join(configDir, ".credentials.json"));
+  const token = credentials.claudeAiOauth?.accessToken?.trim();
+  return token ? { token } : {};
+});
 
 const withClaudeHeaders = (token: string, version: string) =>
   HttpClientRequest.setHeaders({
@@ -287,11 +287,8 @@ export interface ClaudeResetCreditsReading {
 }
 
 /** A read-only count from Claude Desktop's recent usage response, for this OS user only. */
-const readDesktopResetCredits = (
-  accountConfigPath: string | undefined,
-  environment: NodeJS.ProcessEnv,
-) =>
-  Effect.gen(function* () {
+const readDesktopResetCredits = Effect.fn("readDesktopResetCredits")(
+  function* (accountConfigPath: string | undefined, environment: NodeJS.ProcessEnv) {
     if (!accountConfigPath) return undefined;
     const path = yield* Path.Path;
     // Desktop belongs to this OS user; a provider running under another HOME
@@ -314,10 +311,10 @@ const readDesktopResetCredits = (
       : undefined;
     // A cached observation can display a count, never authorize spending a reset.
     return credits ? { availableCount: credits.availableCount, canRedeem: false } : undefined;
-  }).pipe(
-    Effect.timeout("10 seconds"),
-    Effect.orElseSucceed(() => undefined),
-  );
+  },
+  Effect.timeout("10 seconds"),
+  Effect.orElseSucceed(() => undefined),
+);
 
 /**
  * Reads banked resets for the selected account. Failure or missing evidence

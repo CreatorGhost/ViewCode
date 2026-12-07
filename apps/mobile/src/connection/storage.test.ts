@@ -243,7 +243,10 @@ describe("mobile connection catalog storage", () => {
         ),
       ).toEqual(["bearer:desk:http://192.168.1.10:3773", "bearer:desk"]);
       expect(
-        reloaded.credentials.map((entry) => [entry.connectionId, entry.credential.token]),
+        reloaded.credentials.map((entry) => [
+          entry.connectionId,
+          "token" in entry.credential ? entry.credential.token : null,
+        ]),
       ).toEqual([
         ["bearer:desk", "saved-token"],
         ["bearer:desk:http://192.168.1.10:3773", "lan-token"],

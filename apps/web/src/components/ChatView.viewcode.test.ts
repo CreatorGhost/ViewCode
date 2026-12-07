@@ -7,8 +7,8 @@ const read = (file: string) =>
   NodeFS.readFileSync(NodePath.join(import.meta.dirname, file), "utf8");
 
 // Goal runs, side chats and the provider picker are ViewCode modules with their own tests.
-// Users reach them only through call sites in upstream's ChatView, CommandPalette, ChatHeader
-// and MessagesTimeline, which need the whole app to render. A merge that takes upstream's copy
+// Users reach them only through call sites in upstream's ChatView (and the chat/ modules it was
+// split into), CommandPalette, ChatHeader and MessagesTimeline, which need the whole app to render. A merge that takes upstream's copy
 // of one of those files drops the entry point with no conflict and no type error.
 describe("ViewCode chat entry points", () => {
   // d80c168cb
@@ -27,7 +27,7 @@ describe("ViewCode chat entry points", () => {
 
   // 1afad9c67
   it("names a thread started by Run goal after its goal", () => {
-    expect(read("ChatView.tsx")).toContain("threadGoalRunTitle({");
+    expect(read("chat/useComposerSend.ts")).toContain("threadGoalRunTitle({");
   });
 
   // 73417ff6e, 38ab96c3a
@@ -38,20 +38,21 @@ describe("ViewCode chat entry points", () => {
     expect(palette).toContain('title: "Ask in side chat"');
     const timeline = read("chat/MessagesTimeline.tsx");
     expect(timeline).toContain("useAskInSideChat(");
-    expect(timeline).toContain("<ForkFromMessageButton");
+    // Upstream moved the user message row out of MessagesTimeline.
+    expect(read("chat/TimelineUserMessageRow.tsx")).toContain("<ForkFromMessageButton");
   });
 
   // 439e17288
   it("brings the provider picker back when no AI tool is on", () => {
-    expect(read("ChatView.tsx")).toContain("<NoProviderPrompt");
+    expect(read("ChatView.tsx")).toContain("providerPickerPrompt={providerPickerPrompt}");
+    expect(read("chat/ChatBannerLane.tsx")).toContain("<NoProviderPrompt");
   });
 });
 
-// Upstream keeps its panel toggles in a fixed cluster over the header's right
-// edge and reserves 96px of header padding for it. ViewCode draws the toggles
-// inside the header's actions while the panel is closed, so that reservation is
-// an empty band at the right while the tabs truncate. A fixed control sits over
-// the header only once the docked panel owns the title bar.
+// Upstream reserves 96px of header padding for its fixed panel toggles. ViewCode draws
+// the toggles in the header's actions while the panel is closed, so that reservation
+// would be an empty band while the tabs truncate; only the docked panel puts a fixed
+// control over the header.
 describe("chat header right reserve", () => {
   it("is written away while the right panel is closed", () => {
     const chatView = read("ChatView.tsx");
@@ -75,7 +76,7 @@ describe("compaction before a send is opt-in", () => {
     expect(chatView).toContain(
       "const keepFullHistory = !compactBeforeSendThreadKeys.has(routeThreadKey);",
     );
-    expect(chatView).toContain("setKeepFullHistory(routeThreadKey, true);");
+    expect(read("chat/useComposerSend.ts")).toContain("setKeepFullHistory(routeThreadKey, true);");
   });
 
   it("offers compaction on the chip in both states", () => {
@@ -91,7 +92,8 @@ describe("compaction before a send is opt-in", () => {
 describe("speak mode entry points", () => {
   it("speaks finished turns of the open thread and offers the header toggle", () => {
     const chatView = read("ChatView.tsx");
-    expect(chatView).toContain("useSpeakModeAutoplay({");
+    expect(chatView).toContain("<ViewCodeSpeakModeAutoplay");
+    expect(read("chat/viewcodeChatView.tsx")).toContain("useSpeakModeAutoplay({");
     expect(chatView).toContain("<SpeakModeMenu environmentId={environmentId} />");
   });
 

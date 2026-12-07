@@ -77,6 +77,7 @@ const linkedPullRequest = {
   url: "https://github.com/pingdotgg/t3code/pull/42",
 };
 
+// Preset ids are the shared snooze settings' ids, such as `at:today:18:00` and `after:60`.
 describe("resolveThreadListV2SnoozeMenuSelection", () => {
   it("accepts a displayed evening preset while its wake time is still future", () => {
     const menuOpenedAt = new Date(2026, 4, 8, 16, 59, 30);
@@ -84,14 +85,14 @@ describe("resolveThreadListV2SnoozeMenuSelection", () => {
     const displayedPresets = resolveSnoozePresets(menuOpenedAt);
 
     const selection = resolveThreadListV2SnoozeMenuSelection({
-      event: "snooze:evening",
+      event: "snooze:at:today:18:00",
       displayedPresets,
       now: selectedAt,
     });
 
     expect(selection).toEqual({
       _tag: "selected",
-      preset: displayedPresets.find((preset) => preset.id === "evening"),
+      preset: displayedPresets.find((preset) => preset.id === "at:today:18:00"),
     });
   });
 
@@ -100,7 +101,7 @@ describe("resolveThreadListV2SnoozeMenuSelection", () => {
 
     expect(
       resolveThreadListV2SnoozeMenuSelection({
-        event: "snooze:evening",
+        event: "snooze:at:today:18:00",
         displayedPresets,
         now: new Date(2026, 4, 8, 18, 0, 1),
       }),
@@ -111,7 +112,7 @@ describe("resolveThreadListV2SnoozeMenuSelection", () => {
     const displayedPresets = resolveSnoozePresets(new Date(2026, 4, 8, 10));
     const selectedAt = new Date(2026, 4, 8, 10, 30);
     const selection = resolveThreadListV2SnoozeMenuSelection({
-      event: "snooze:hour",
+      event: "snooze:after:60",
       displayedPresets,
       now: selectedAt,
     });

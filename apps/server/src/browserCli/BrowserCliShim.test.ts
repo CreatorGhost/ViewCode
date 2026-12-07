@@ -13,6 +13,9 @@ import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
 import { BROWSER_CLI_MANUAL } from "./BrowserCli.ts";
 import { ensureBrowserCliShim } from "./BrowserCliShim.ts";
 
+// Read once outside any Effect: the shim runs in a real child process with the real PATH.
+const hostEnv = process.env;
+
 const tempStateDir = Effect.acquireRelease(
   Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-browser-shim-"))),
   (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
@@ -41,7 +44,7 @@ it.layer(NodeServices.layer)("BrowserCliShim", (it) => {
         const shimDir = yield* ensureBrowserCliShim({ stateDir });
         assert.strictEqual(shimDir, NodePath.join(stateDir, "browser", "bin"));
         const result = NodeChildProcess.spawnSync("viewcode-browser", ["help"], {
-          env: { ...process.env, PATH: `${shimDir}${NodePath.delimiter}${process.env.PATH ?? ""}` },
+          env: { ...hostEnv, PATH: `${shimDir}${NodePath.delimiter}${hostEnv.PATH ?? ""}` },
           encoding: "utf8",
         });
         assert.strictEqual(result.status, 0);

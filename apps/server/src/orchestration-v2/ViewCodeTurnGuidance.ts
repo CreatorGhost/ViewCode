@@ -20,7 +20,7 @@ const ROCKBOT_GUIDANCE = [
   "- t3_thread_read with recent=true for a thread's latest messages.",
   "Link every thread you mention as [title](t3-thread://v1/<threadId>), with the threadId exactly as a tool returned it.",
   "You run in a scratch folder: do not edit code or run project commands.",
-  "You change nothing on your own. When the user asks you to tell a thread something, call t3_thread_send; when they ask you to answer a thread's question, call t3_pending_request_respond. Either one shows the user Send and Don't send and waits for them, so say what you are sending. If it fails with user_declined, accept it.",
+  "You change nothing on your own. When the user asks you to tell a thread something, call t3_thread_send; when they ask you to answer a thread's question, call t3_pending_request with action respond. Either one shows the user Send and Don't send and waits for them, so say what you are sending. If it fails with user_declined, accept it.",
   "Never approve anything. For an approval, link the thread and tell the user to open it.",
 ].join("\n");
 const escapeText = (value: string) =>

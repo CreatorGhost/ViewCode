@@ -31,7 +31,7 @@ import {
   reviewSkillRatingCounts,
 } from "@t3tools/shared/reviewSkill";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -93,12 +93,12 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
   const threads = yield* ThreadManagement.ThreadManagementService;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const activities = yield* ReviewActivityStore.ReviewActivityStoreV2;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const uuid = random.uuidV4().pipe(Effect.orDie);
   // One writer at a time: two clients opening a project must not both start learning it, and an
   // edit must not be lost under a rating.
   const lock = yield* Semaphore.make(1);
@@ -110,21 +110,22 @@ const make = Effect.gen(function* () {
   const dir = path.join(config.stateDir, SKILL_DIR);
   const fileOf = (projectId: ProjectId) => path.join(dir, `${encodeURIComponent(projectId)}.json`);
 
-  const read = (projectId: ProjectId) =>
-    Effect.gen(function* () {
+  const read = Effect.fn("read")(
+    function* (projectId: ProjectId) {
       const target = fileOf(projectId);
       if (!(yield* fileSystem.exists(target))) return null;
       return Option.getOrNull(decodeSkill(yield* fileSystem.readFileString(target)));
-    }).pipe(Effect.mapError(failure("read")));
+    },
+    Effect.mapError(failure("read")),
+  );
 
-  const writeFile = (target: string, content: string) =>
-    Effect.gen(function* () {
-      // Reviews and clients read while this writes; a rename keeps every reader's file whole.
-      const temporary = `${target}.${yield* uuid}.tmp`;
-      yield* fileSystem.makeDirectory(dir, { recursive: true });
-      yield* fileSystem.writeFileString(temporary, content);
-      yield* fileSystem.rename(temporary, target);
-    });
+  const writeFile = Effect.fn("writeFile")(function* (target: string, content: string) {
+    // Reviews and clients read while this writes; a rename keeps every reader's file whole.
+    const temporary = `${target}.${yield* uuid}.tmp`;
+    yield* fileSystem.makeDirectory(dir, { recursive: true });
+    yield* fileSystem.writeFileString(temporary, content);
+    yield* fileSystem.rename(temporary, target);
+  });
   const write = (skill: ReviewSkill) =>
     writeFile(fileOf(skill.projectId), encodeSkill(skill)).pipe(Effect.mapError(failure("write")));
 
@@ -189,8 +190,8 @@ const make = Effect.gen(function* () {
     return threadId;
   });
 
-  const learn: ProjectReviewSkill["Service"]["learn"] = (input) =>
-    Effect.gen(function* () {
+  const learn: ProjectReviewSkill["Service"]["learn"] = Effect.fn("ProjectReviewSkill.learn")(
+    function* (input) {
       const existing = yield* read(input.projectId);
       const auto = input.auto === true;
       if (auto && existing !== null) return yield* counted(existing);
@@ -225,10 +226,13 @@ const make = Effect.gen(function* () {
       };
       yield* write(learning);
       return yield* counted(learning);
-    }).pipe(lock.withPermits(1), Effect.withSpan("ProjectReviewSkill.learn"));
+    },
+    lock.withPermits(1),
+    Effect.withSpan("ProjectReviewSkill.learn"),
+  );
 
-  const edit: ProjectReviewSkill["Service"]["edit"] = (input) =>
-    Effect.gen(function* () {
+  const edit: ProjectReviewSkill["Service"]["edit"] = Effect.fn("ProjectReviewSkill.edit")(
+    function* (input) {
       // A lesson of the user's own can be added before anything was learned.
       const skill: ReviewSkill = (yield* read(input.projectId)) ?? {
         projectId: input.projectId,
@@ -242,20 +246,23 @@ const make = Effect.gen(function* () {
       if (typeof next === "string") return yield* new ReviewSkillError({ stage: next });
       yield* write(next);
       return yield* counted(next);
-    }).pipe(lock.withPermits(1), Effect.withSpan("ProjectReviewSkill.edit"));
+    },
+    lock.withPermits(1),
+    Effect.withSpan("ProjectReviewSkill.edit"),
+  );
 
-  const forget: ProjectReviewSkill["Service"]["forget"] = (projectId) =>
-    Effect.gen(function* () {
+  const forget: ProjectReviewSkill["Service"]["forget"] = Effect.fn("ProjectReviewSkill.forget")(
+    function* (projectId) {
       yield* fileSystem.remove(fileOf(projectId), { force: true });
       yield* fileSystem.remove(`${fileOf(projectId)}${REVIEWER_FILE_SUFFIX}`, { force: true });
-    }).pipe(
-      Effect.mapError(failure("write")),
-      lock.withPermits(1),
-      Effect.withSpan("ProjectReviewSkill.forget"),
-    );
+    },
+    Effect.mapError(failure("write")),
+    lock.withPermits(1),
+    Effect.withSpan("ProjectReviewSkill.forget"),
+  );
 
-  const submit: ProjectReviewSkill["Service"]["submit"] = (input) =>
-    Effect.gen(function* () {
+  const submit: ProjectReviewSkill["Service"]["submit"] = Effect.fn("ProjectReviewSkill.submit")(
+    function* (input) {
       const previous = yield* read(input.projectId);
       // Every later review trusts the skill, so only the thread asked to learn it may write it.
       if (previous?.learningThreadId !== input.threadId) {
@@ -269,10 +276,15 @@ const make = Effect.gen(function* () {
       });
       yield* write(next);
       return yield* counted(next);
-    }).pipe(lock.withPermits(1), Effect.withSpan("ProjectReviewSkill.submit"));
+    },
+    lock.withPermits(1),
+    Effect.withSpan("ProjectReviewSkill.submit"),
+  );
 
-  const ratingsChanged: ProjectReviewSkill["Service"]["ratingsChanged"] = (projectId) =>
-    Effect.gen(function* () {
+  const ratingsChanged: ProjectReviewSkill["Service"]["ratingsChanged"] = Effect.fn(
+    "ratingsChanged",
+  )(
+    function* (projectId) {
       const skill = yield* read(projectId);
       if (skill === null) return;
       const next = yield* counted(skill);
@@ -280,17 +292,19 @@ const make = Effect.gen(function* () {
       if (next.lessons.some((lesson, index) => lesson.enabled !== skill.lessons[index]?.enabled)) {
         yield* write(next);
       }
-    }).pipe(
-      lock.withPermits(1),
-      Effect.catch((error) =>
-        Effect.logWarning("Could not count a rating into the project's review skill", {
-          detail: error.message,
-        }),
-      ),
-    );
+    },
+    lock.withPermits(1),
+    Effect.catch((error) =>
+      Effect.logWarning("Could not count a rating into the project's review skill", {
+        detail: error.message,
+      }),
+    ),
+  );
 
-  const writeReviewerFile: ProjectReviewSkill["Service"]["writeReviewerFile"] = (projectId) =>
-    Effect.gen(function* () {
+  const writeReviewerFile: ProjectReviewSkill["Service"]["writeReviewerFile"] = Effect.fn(
+    "writeReviewerFile",
+  )(
+    function* (projectId) {
       const skill = yield* read(projectId);
       if (skill === null) return null;
       const forReviewer = reviewSkillForReviewer(skill);
@@ -298,13 +312,13 @@ const make = Effect.gen(function* () {
       const target = `${fileOf(projectId)}${REVIEWER_FILE_SUFFIX}`;
       yield* writeFile(target, encodeJson(forReviewer));
       return target;
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("Could not hand the project's review skill to the review", {
-          detail: error.message,
-        }).pipe(Effect.as(null)),
-      ),
-    );
+    },
+    Effect.catch((error) =>
+      Effect.logWarning("Could not hand the project's review skill to the review", {
+        detail: error.message,
+      }).pipe(Effect.as(null)),
+    ),
+  );
 
   return ProjectReviewSkill.of({
     get,

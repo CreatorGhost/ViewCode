@@ -55,27 +55,26 @@ const bundledWorkerFiles = (path: Path.Path, dir: string): ReadonlyArray<RelayWo
  * Finds the Worker source: the bundled copy beside the built server first,
  * then a source checkout above this module. Null when neither is complete.
  */
-export const findRelayWorkerFiles = (here: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const complete = (files: ReadonlyArray<RelayWorkerFile>) =>
-      Effect.forEach(files, (file) =>
-        fs.exists(file.from).pipe(Effect.orElseSucceed(() => false)),
-      ).pipe(Effect.map((found) => found.every(Boolean)));
+export const findRelayWorkerFiles = Effect.fn("findRelayWorkerFiles")(function* (here: string) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const complete = (files: ReadonlyArray<RelayWorkerFile>) =>
+    Effect.forEach(files, (file) =>
+      fs.exists(file.from).pipe(Effect.orElseSucceed(() => false)),
+    ).pipe(Effect.map((found) => found.every(Boolean)));
 
-    const bundled = bundledWorkerFiles(path, path.join(here, RELAY_WORKER_BUNDLE_DIR));
-    if (yield* complete(bundled)) return bundled;
-    let dir = here;
-    for (let depth = 0; depth < 6; depth += 1) {
-      const checkout = sourceCheckoutWorkerFiles(path, dir);
-      if (yield* complete(checkout)) return checkout;
-      const parent = path.dirname(dir);
-      if (parent === dir) break;
-      dir = parent;
-    }
-    return null;
-  });
+  const bundled = bundledWorkerFiles(path, path.join(here, RELAY_WORKER_BUNDLE_DIR));
+  if (yield* complete(bundled)) return bundled;
+  let dir = here;
+  for (let depth = 0; depth < 6; depth += 1) {
+    const checkout = sourceCheckoutWorkerFiles(path, dir);
+    if (yield* complete(checkout)) return checkout;
+    const parent = path.dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  return null;
+});
 
 /**
  * The wrangler config for the staged folder: the committed template with the
@@ -101,23 +100,25 @@ function stagedWranglerConfig(templateText: string): string {
  * Copies the Worker into `dir` and writes `wrangler.json` there. Returns the
  * config path to pass to wrangler.
  */
-export const stageRelayWorker = (files: ReadonlyArray<RelayWorkerFile>, dir: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    let template = "";
-    for (const file of files) {
-      if (file.name === WRANGLER_TEMPLATE) {
-        template = yield* fs.readFileString(file.from);
-        continue;
-      }
-      yield* fs.copyFile(file.from, path.join(dir, file.name));
+export const stageRelayWorker = Effect.fn("stageRelayWorker")(function* (
+  files: ReadonlyArray<RelayWorkerFile>,
+  dir: string,
+) {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  let template = "";
+  for (const file of files) {
+    if (file.name === WRANGLER_TEMPLATE) {
+      template = yield* fs.readFileString(file.from);
+      continue;
     }
-    const configPath = path.join(dir, "wrangler.json");
-    const config = yield* Effect.try({
-      try: () => stagedWranglerConfig(template),
-      catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
-    });
-    yield* fs.writeFileString(configPath, config);
-    return configPath;
+    yield* fs.copyFile(file.from, path.join(dir, file.name));
+  }
+  const configPath = path.join(dir, "wrangler.json");
+  const config = yield* Effect.try({
+    try: () => stagedWranglerConfig(template),
+    catch: (cause) => (cause instanceof Error ? cause.message : String(cause)),
   });
+  yield* fs.writeFileString(configPath, config);
+  return configPath;
+});

@@ -106,7 +106,7 @@ describe("ViewCode provider launch gate", () => {
         yield* instance.orchestrationAdapter.openSession({} as never).pipe(Effect.result);
         yield* instance.auth!.start({} as never).pipe(Effect.result);
         yield* instance.auth!.complete({} as never, {} as never).pipe(Effect.result);
-        yield* instance.consumeResetCredit!().pipe(Effect.result);
+        yield* instance.consumeResetCredit!(undefined).pipe(Effect.result);
         yield* instance.snapshot.resolveMaintenance({ fresh: true });
         assert.deepEqual(calls, []);
       }).pipe(

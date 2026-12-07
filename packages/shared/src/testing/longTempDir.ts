@@ -1,13 +1,10 @@
 // @effect-diagnostics nodeBuiltinImport:off - runs once at test setup, outside any Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
-import * as HostProcess from "../HostProcess.ts";
 
-// GitHub's Windows runners hand out the temp directory by its 8.3 short name
-// (C:\Users\RUNNER~1\...). Anything that canonicalises a path, such as git or
-// realpath, reports the long form, so equality checks between a temp path and
-// its canonical form fail.
-if (HostProcess.Platform.defaultValue() === "win32") {
+// Windows runner temp paths use 8.3 names; canonicalize to long names before equality checks.
+// ViewCode: not HostProcess, whose `node:sea` import cannot load in jsdom test environments.
+if (NodeOS.platform() === "win32") {
   try {
     const longForm = NodeFS.realpathSync.native(NodeOS.tmpdir());
     process.env.TEMP = longForm;

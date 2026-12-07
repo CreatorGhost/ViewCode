@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, it } from "@effect/vitest";
 import {
   CheckpointId,
@@ -34,6 +35,7 @@ import * as EffectWorker from "./EffectWorker.ts";
 import * as EventSink from "./EventSink.ts";
 import * as EventStore from "./EventStore.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ViewCodeSpokenSummary from "./ViewCodeSpokenSummary.ts";
 
@@ -244,7 +246,7 @@ const runScenario = (scenario: Scenario) =>
       layerDatabase,
       EventStore.layer.pipe(Layer.provideMerge(layerDatabase)),
       ProjectionStore.layer.pipe(Layer.provideMerge(layerDatabase)),
-    );
+    ).pipe(Layer.provideMerge(NodeCrypto.layerDigest));
     const layerEventSink = EventSink.layer.pipe(Layer.provide(layerStores));
     const layerSettings = ServerSettings.layerTest({ speakMode: scenario.speakMode });
     const layerSpokenSummary = ViewCodeSpokenSummary.layer.pipe(
@@ -289,7 +291,10 @@ const runScenario = (scenario: Scenario) =>
           layerEventSink,
           layerSettings,
           IdAllocator.layer,
+          ThreadCommandExecutor.layer,
           Layer.mock(CheckpointService.CheckpointServiceV2)({
+            repositoryScopes: () => Effect.succeed([]),
+            capturesSoFar: () => Effect.succeed(0),
             capture: (input) =>
               Effect.succeed({
                 id: CheckpointId.make("checkpoint:spoken-summary-1"),

@@ -91,7 +91,8 @@ export const resolveInstanceExecutable = Effect.fn("ViewCode.resolveInstanceExec
       : configured || defaultCommand,
     home,
   );
-  return command ? (resolve(command, platform, env) ?? null) : null;
+  if (!command) return null;
+  return (yield* Effect.promise(async () => resolve(command, platform, env))) ?? null;
 });
 
 /** First-run discovery only reads executable files. It must never probe a disabled provider. */

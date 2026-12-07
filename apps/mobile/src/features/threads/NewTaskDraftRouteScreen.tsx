@@ -39,6 +39,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
   const projects = useProjects();
   const { state: catalogState } = useWorkspaceState();
   const navigation = useNavigation();
+  const readRefs = useAtomCommand(vcsEnvironment.readRefs, { reportFailure: false });
   const switchRef = useAtomCommand(vcsEnvironment.switchRef, { reportFailure: false });
 
   // Keyed on the params object so a fresh navigation to this (already
@@ -102,6 +103,7 @@ export function NewTaskDraftRouteScreen({ route }: StaticScreenProps<NewTaskDraf
         },
         project: environmentId && workspaceRoot ? { environmentId, workspaceRoot } : null,
         workspaceMode: "local",
+        readRefs,
         switchRef,
       });
       setPendingCheckouts((count) => count - 1);

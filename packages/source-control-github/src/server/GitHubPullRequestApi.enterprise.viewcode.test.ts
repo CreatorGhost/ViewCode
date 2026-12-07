@@ -18,6 +18,8 @@ import { HttpClient, HttpClientResponse } from "effect/http";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
+import * as GitHubAppAccess from "./GitHubAppAccess.ts";
+import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
@@ -110,6 +112,7 @@ const http = Layer.succeed(
 
 const layer = it.layer(
   GitHubPullRequestApi.layer.pipe(
+    Layer.provideMerge(GitHubAppAccess.layer),
     Layer.provideMerge(
       Layer.succeed(
         GitHubRest.GitHubRest,
@@ -117,10 +120,18 @@ const layer = it.layer(
           rest: () => Effect.die("no REST read is expected here"),
           credential: (host) =>
             Effect.succeed({ token: Redacted.make("token"), fingerprint: `${host}:token` }),
+          appCredential: () => Effect.succeedNone,
         }),
       ),
     ),
     Layer.provideMerge(GitHubRequestPolicy.layer),
+    Layer.provideMerge(
+      Layer.mock(GitHubAppSignIn.GitHubAppSignIn)({
+        enabled: false,
+        token: () => Effect.succeedNone,
+        invalidate: () => Effect.void,
+      }),
+    ),
     Layer.provideMerge(GitHubQuota.layer),
     Layer.provideMerge(SourceControlRateLimit.layer),
     Layer.provideMerge(http),
@@ -133,6 +144,8 @@ const layer = it.layer(
             host,
             source: "gh" as const,
           }),
+        saved: () => Effect.succeedNone,
+        fingerprint: (host, token) => Effect.succeed(`${host}:${token}`),
         invalidate: () => Effect.void,
       }),
     ),

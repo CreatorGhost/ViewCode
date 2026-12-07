@@ -4,11 +4,11 @@ import { EnvironmentId } from "@t3tools/contracts";
 import {
   collectLimitAccounts,
   collectExternalUsageLinks,
-  collectLimitNotices,
   collectLimitPools,
   remainingPercent,
   type LimitPoolWindow,
 } from "@t3tools/shared/usageLimits";
+import { collectLimitNotices } from "@t3tools/shared/usageLimitsCopy";
 import { Fragment, type ReactNode, useState } from "react";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import { afterEach, describe, expect, it } from "@effect/vitest";
 import {
   CommandId,
@@ -604,7 +605,7 @@ describe("mobile composer drafts", () => {
         const restored = history.restore(text, getComposerDraftSnapshot(key));
         setComposerDraftText(key, text);
         setComposerDraftContext(key, restored.context);
-        appendComposerDraftAttachments(key, restored.attachments, { allowOverflow: true });
+        appendComposerDraftAttachments(key, restored.attachments, { restore: true });
       };
       try {
         changeText("");
@@ -743,9 +744,15 @@ describe("mobile composer drafts", () => {
           },
         ],
       });
-      expect(findLocalComposerClipboardAttachment(environmentId, file.id)).toEqual(file);
+      expect(findLocalComposerClipboardAttachment([environmentId], environmentId, file.id)).toEqual(
+        file,
+      );
       expect(
-        findLocalComposerClipboardAttachment(EnvironmentId.make("different-environment"), file.id),
+        findLocalComposerClipboardAttachment(
+          [environmentId],
+          EnvironmentId.make("different-environment"),
+          file.id,
+        ),
       ).toBeUndefined();
     },
   );
@@ -1178,7 +1185,7 @@ describe("mobile composer drafts", () => {
     const overflowRejected = appendComposerDraftAttachments(
       draftKey,
       [makeAttachment("restored-1")],
-      { allowOverflow: true },
+      { restore: true },
     );
     expect(overflowRejected).toBe(0);
     expect(appAtomRegistry.get(composerDraftsAtom)[draftKey]?.attachments).toHaveLength(101);
@@ -1284,10 +1291,13 @@ describe("mobile composer drafts", () => {
     });
     appendComposerDraftAttachments("environment-1:thread-1", [image]);
     await flushComposerDrafts();
-    const preparing = prepareTurnAttachments({
-      environmentId: EnvironmentId.make("environment-1"),
-      attachments: [image],
-    });
+    const preparing = Effect.runPromise(
+      prepareTurnAttachments({
+        environmentId: EnvironmentId.make("environment-1"),
+        attachments: [image],
+        uploadAttachment: () => Effect.die("inline images upload nothing"),
+      }),
+    );
     onTestFinished(async () => {
       read.resolve();
       await preparing.catch(() => undefined);

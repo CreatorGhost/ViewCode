@@ -18,7 +18,7 @@ import type { PostedReviewFinding } from "@t3tools/shared/reviewFindings";
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { ListChecksIcon } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 

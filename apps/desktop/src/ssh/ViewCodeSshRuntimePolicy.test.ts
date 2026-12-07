@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import { assert, it } from "@effect/vitest";
@@ -56,7 +57,7 @@ it.effect(
       Effect.provide(
         SshTunnel.SshEnvironmentManager.layer({
           resolveCliRunner: resolveViewCodeSshCliRunner(configuration),
-        }),
+        }).pipe(Layer.provideMerge(NodeCrypto.layer)),
       ),
     ),
 );

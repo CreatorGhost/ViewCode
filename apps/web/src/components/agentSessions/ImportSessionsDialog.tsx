@@ -20,6 +20,7 @@ import { agentSessionImport, agentSessionList } from "../../state/agentSessions"
 import { useAtomCommand } from "../../state/use-atom-command";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { ClaudeAI, CursorIcon, OpenAI, type Icon } from "../Icons";
+import { PiIcon } from "../chat/viewcodeProviderSvg";
 import { T3Wordmark } from "../T3Wordmark";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -288,6 +289,7 @@ const SOURCE_ICONS = {
   claudeAgent: { Icon: ClaudeAI, label: "Claude Code" },
   codex: { Icon: OpenAI, label: "Codex" },
   cursor: { Icon: CursorIcon, label: "Cursor" },
+  pi: { Icon: PiIcon, label: "Pi" },
   t3code: { Icon: T3Wordmark, label: "T3 Code" },
 } satisfies Record<AgentSessionSummary["provider"], { Icon: Icon; label: string }>;
 

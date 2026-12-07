@@ -1,5 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   type OrchestrationV2ThreadShell,
   ProjectId,
   ProviderInstanceId,
@@ -71,10 +72,16 @@ const request = (kind: "user_input" | "command" | "dynamic_tool_call", createdAt
   createdAt: at(createdAt),
 });
 
+const SCOPE = {
+  environmentId: EnvironmentId.make("environment:test"),
+  client: undefined,
+};
+
 describe("attentionItemFromShell", () => {
   it("reports approvals and questions, even on a settled or snoozed thread", () => {
     expect(
       attentionItemFromShell(
+        SCOPE,
         shell("asks", {
           status: "waiting",
           pendingRuntimeRequest: request("user_input", "2026-10-20T11:00:00.000Z"),
@@ -86,10 +93,11 @@ describe("attentionItemFromShell", () => {
     ).toMatchObject({
       attention: "question",
       since: "2026-10-20T11:00:00.000Z",
-      link: "[Thread asks](t3-thread://v1/asks)",
+      link: "[Thread asks](t3-thread://v2/environment:test/asks)",
     });
     expect(
       attentionItemFromShell(
+        SCOPE,
         shell("approve", {
           status: "waiting",
           pendingRuntimeRequest: request("command", NOW),
@@ -102,6 +110,7 @@ describe("attentionItemFromShell", () => {
   it("treats a server-handled tool callback as work, not a need", () => {
     expect(
       attentionItemFromShell(
+        SCOPE,
         shell("tool", {
           status: "running",
           latestRunStartedAt: at(NOW),
@@ -118,15 +127,20 @@ describe("attentionItemFromShell", () => {
       lastError: "Provider crashed",
       latestRunCompletedAt: at(NOW),
     } as const;
-    expect(attentionItemFromShell(shell("failed", failed), nowMs)).toMatchObject({
+    expect(attentionItemFromShell(SCOPE, shell("failed", failed), nowMs)).toMatchObject({
       attention: "failed",
       lastError: "Provider crashed",
     });
     expect(
-      attentionItemFromShell(shell("settled", { ...failed, settledOverride: "settled" }), nowMs),
+      attentionItemFromShell(
+        SCOPE,
+        shell("settled", { ...failed, settledOverride: "settled" }),
+        nowMs,
+      ),
     ).toBeNull();
     expect(
       attentionItemFromShell(
+        SCOPE,
         shell("snoozed", {
           ...failed,
           snoozedAt: at("2026-10-20T12:30:00.000Z"),
@@ -138,8 +152,8 @@ describe("attentionItemFromShell", () => {
   });
 
   it("leaves finished and idle threads out", () => {
-    expect(attentionItemFromShell(shell("done"), nowMs)).toBeNull();
-    expect(attentionItemFromShell(shell("idle", { status: "idle" }), nowMs)).toBeNull();
+    expect(attentionItemFromShell(SCOPE, shell("done"), nowMs)).toBeNull();
+    expect(attentionItemFromShell(SCOPE, shell("idle", { status: "idle" }), nowMs)).toBeNull();
   });
 });
 
@@ -157,7 +171,7 @@ describe("sortAttentionItems", () => {
         status: "waiting",
         pendingRuntimeRequest: request("command", "2026-10-20T08:00:00.000Z"),
       }),
-    ].flatMap((thread) => attentionItemFromShell(thread, nowMs) ?? []);
+    ].flatMap((thread) => attentionItemFromShell(SCOPE, thread, nowMs) ?? []);
     expect(sortAttentionItems(items).map((item) => item.threadId)).toEqual([
       "approve-old",
       "asks-new",

@@ -13,6 +13,7 @@ import {
   TrimmedNonEmptyString,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
@@ -45,7 +46,9 @@ const ScanTool = Tool.make("viewcode_scan_importable_projects", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ListTool = Tool.make("viewcode_list_importable_sessions", {
   description:
@@ -64,7 +67,9 @@ const ListTool = Tool.make("viewcode_list_importable_sessions", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const ImportTool = Tool.make("viewcode_import_sessions", {
   description:
@@ -89,6 +94,8 @@ const ImportTool = Tool.make("viewcode_import_sessions", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 export const HistoryToolkit = Toolkit.make(ScanTool, ListTool, ImportTool);

@@ -17,7 +17,6 @@ export const WS_SETUP_RPC_TAGS = [
   WS_METHODS.chatGptReconnectProfile,
   WS_METHODS.chatGptImportProfile,
   WS_METHODS.chatGptHandoffSubscribe,
-  WS_METHODS.codexAuthCallbackSubscribe,
   WS_METHODS.providerAuthRespond,
   WS_METHODS.providerAuthCancel,
   WS_METHODS.providerAuthLogout,
@@ -67,8 +66,6 @@ export const WS_SETUP_RPC_TAGS = [
   WS_METHODS.serverCheckOtlpEndpoint,
   WS_METHODS.serverSignalProcess,
   WS_METHODS.serverReportClientActivity,
-  WS_METHODS.serverReportHostPowerState,
-  WS_METHODS.serverGetBackgroundPolicy,
   WS_METHODS.serverGetUsageSummary,
   WS_METHODS.serverRefreshUsageRates,
 ] as const;

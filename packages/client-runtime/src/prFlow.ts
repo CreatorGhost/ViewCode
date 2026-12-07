@@ -10,7 +10,7 @@ import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "./threadPullRequests.ts";
 
 /**
  * One pull request on its way from "Create PR" to merged, as the chat shows it. The card, its

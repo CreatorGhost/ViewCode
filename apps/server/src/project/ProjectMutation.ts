@@ -1,6 +1,7 @@
 import { type ProjectMutation } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
+import { type ProjectCloneTracker } from "./ProjectCloneTracker.ts";
 import { type ProjectService } from "./ProjectService.ts";
 
 type ProjectMutations = Pick<ProjectService["Service"], "create" | "delete" | "update">;
@@ -24,6 +25,9 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
           : { defaultModelSelection: mutation.defaultModelSelection }),
         ...(mutation.scripts === undefined ? {} : { scripts: mutation.scripts }),
         ...(mutation.projectColor === undefined ? {} : { projectColor: mutation.projectColor }),
+        ...(mutation.trackedFolders === undefined
+          ? {}
+          : { trackedFolders: mutation.trackedFolders }),
       });
 
     case "project.update":
@@ -45,6 +49,15 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
         // The colour the Project color dialog and the rail menu set; dropped here, the shell
         // tint and the rail tile never changed although the server answered success.
         ...(mutation.projectColor === undefined ? {} : { projectColor: mutation.projectColor }),
+        ...(mutation.trackedFolders === undefined
+          ? {}
+          : { trackedFolders: mutation.trackedFolders }),
+        ...(mutation.trackFolders === undefined ? {} : { trackFolders: mutation.trackFolders }),
+        ...(mutation.untrackFolders === undefined
+          ? {}
+          : { untrackFolders: mutation.untrackFolders }),
+        ...(mutation.pinned === undefined ? {} : { pinned: mutation.pinned }),
+        ...(mutation.archived === undefined ? {} : { archived: mutation.archived }),
       });
 
     case "project.delete":
@@ -54,4 +67,18 @@ export const projectMutationOperation = Effect.fn("projectMutationOperation")(fu
         ...(mutation.force === undefined ? {} : { force: mutation.force }),
       });
   }
+});
+
+// A disconnect after deletion commits must not leave the in-memory clone record behind.
+export const mutateProjectWithClone = Effect.fn("mutateProjectWithClone")(function* (
+  projects: ProjectMutations,
+  clones: Pick<ProjectCloneTracker["Service"], "discard">,
+  mutation: ProjectMutation,
+) {
+  if (mutation.type !== "project.delete")
+    return yield* projectMutationOperation(projects, mutation);
+  return yield* projectMutationOperation(projects, mutation).pipe(
+    Effect.tap(() => clones.discard(mutation.projectId)),
+    Effect.uninterruptible,
+  );
 });

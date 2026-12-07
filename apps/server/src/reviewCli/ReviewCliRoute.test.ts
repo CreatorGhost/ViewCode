@@ -11,7 +11,7 @@ import {
   type OrchestrationThreadActivity,
   type OrchestrationV2ThreadShell,
 } from "@t3tools/contracts";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import { liveThreadShell } from "../mcp/McpToolAccess.testkit.ts";
@@ -151,11 +151,8 @@ const serve = Effect.gen(function* () {
     ),
     Layer.provide(
       Layer.succeed(
-        Crypto.Crypto,
-        Crypto.make({
-          randomBytes: (size) => new Uint8Array(size).fill(7),
-          digest: (_algorithm, data) => Effect.succeed(data),
-        }),
+        SecureRandom.SecureRandom,
+        SecureRandom.make((size) => new Uint8Array(size).fill(7)),
       ),
     ),
   );

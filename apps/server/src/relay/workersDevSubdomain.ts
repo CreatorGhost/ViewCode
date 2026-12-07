@@ -9,7 +9,6 @@
  * only into the Authorization header, which the HttpClient redacts from
  * traces, and never into an error message.
  */
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Random from "effect/Random";
@@ -29,9 +28,10 @@ const NAME_AVAILABLE = 10032;
 const NAME_TAKEN = 10031;
 
 /** `message` is safe to show: it names the request and Cloudflare's answer, never the token. */
-export class WorkersDevSubdomainError extends Data.TaggedError("WorkersDevSubdomainError")<{
-  readonly message: string;
-}> {}
+export class WorkersDevSubdomainError extends Schema.TaggedError<WorkersDevSubdomainError>()(
+  "WorkersDevSubdomainError",
+  { message: Schema.String },
+) {}
 
 /** The JSON object in wrangler output, which may carry warnings around it. */
 function jsonObjectIn(output: string): string {

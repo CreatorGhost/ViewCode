@@ -4,10 +4,16 @@ import { ProviderInstanceId } from "./providerInstance.ts";
 
 /**
  * Where importable history comes from: a coding agent's home directory
- * (Claude Code, Codex), a T3 Code install's database (`t3code`), or Cursor's
+ * (Claude Code, Codex, Pi), a T3 Code install's database (`t3code`), or Cursor's
  * CLI and editor chat stores (`cursor`).
  */
-export const AgentSessionSource = Schema.Literals(["claudeAgent", "codex", "t3code", "cursor"]);
+export const AgentSessionSource = Schema.Literals([
+  "claudeAgent",
+  "codex",
+  "pi",
+  "t3code",
+  "cursor",
+]);
 export type AgentSessionSource = typeof AgentSessionSource.Type;
 
 export const AgentSessionImportSource = Schema.Struct({
@@ -18,7 +24,9 @@ export const AgentSessionImportSource = Schema.Struct({
   size: NonNegativeInt,
   mtimeMs: Schema.NullOr(Schema.Number),
   device: Schema.Number,
-  inode: Schema.NullOr(Schema.Number),
+  // A decimal string keeps file IDs above 2^53 (common on NTFS) exact. Older
+  // records stored a number.
+  inode: Schema.NullOr(Schema.Union([Schema.String, Schema.Number])),
   birthtimeMs: Schema.NullOr(Schema.Number),
 });
 export type AgentSessionImportSource = typeof AgentSessionImportSource.Type;

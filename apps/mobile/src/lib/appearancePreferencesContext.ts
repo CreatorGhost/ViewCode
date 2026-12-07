@@ -1,6 +1,8 @@
 import { createContext, use } from "react";
 
+import type { AndroidNavigationStyle } from "./androidNavigationStyle";
 import type { ResolvedAppearance } from "./appearancePreferences";
+import type { MobileFontFamilies, MobileFontId, MobileMonoFontId } from "./fontFamilies";
 import type { readSystemColorPalettes } from "./materialYouPalette";
 import type {
   MobileThemeAppearance,
@@ -16,6 +18,8 @@ export interface AppearancePreferencesContextValue {
   readonly themeId: MobileThemeId;
   readonly themeIds: MobileThemeIds;
   readonly themeMode: MobileThemeMode;
+  readonly androidNavigationStyle: AndroidNavigationStyle;
+  readonly setAndroidNavigationStyle: (value: AndroidNavigationStyle) => void;
   readonly themeAppearance: MobileThemeAppearance;
   readonly systemColorsAvailable: boolean;
   readonly systemColorsActive: boolean;
@@ -29,15 +33,24 @@ export interface AppearancePreferencesContextValue {
     appearance: MobileThemeAppearance,
     value: MobileThemeId,
   ) => void;
+  readonly setThemeIdForBothAppearances: (value: MobileThemeId) => void;
   /** Both appearances, or only its own for a one-appearance theme. */
   readonly selectTheme: (value: MobileThemeId) => void;
   readonly setThemeMode: (value: MobileThemeMode) => void;
   readonly setBaseFontSize: (value: number) => void;
+  readonly fontId: MobileFontId;
+  readonly fontFamilies: MobileFontFamilies;
+  readonly setFontId: (value: MobileFontId) => void;
+  readonly monoFontId: MobileMonoFontId;
+  readonly monoFontFamily: string;
+  readonly setMonoFontId: (value: MobileMonoFontId) => void;
   /** Pass null to clear the override and follow the base font size. */
   readonly setTerminalFontSize: (value: number | null) => void;
   /** Pass null to clear the override and follow the base font size. */
   readonly setCodeFontSize: (value: number | null) => void;
   readonly setCodeWordBreak: (value: boolean) => void;
+  readonly mathRenderingEnabled: boolean;
+  readonly setMathRenderingEnabled: (value: boolean) => void;
 }
 
 export const AppearancePreferencesContext = createContext<AppearancePreferencesContextValue | null>(

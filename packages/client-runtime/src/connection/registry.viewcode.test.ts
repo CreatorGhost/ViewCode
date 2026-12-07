@@ -84,6 +84,8 @@ const makeHarness = Effect.gen(function* () {
         Layer.succeed(Persistence.ConnectionTargetStore, {
           list: Ref.get(targets),
           listDisabled: Effect.succeed([]),
+          listRemoved: Effect.succeed([]),
+          listPinned: Effect.succeed([]),
         }),
         Layer.succeed(Persistence.ConnectionRegistrationStore, {
           register: (registration, routes) =>
@@ -107,6 +109,8 @@ const makeHarness = Effect.gen(function* () {
           setRoutes: (_environmentId, routes) => Ref.set(targets, routes),
           remove: () => Ref.set(targets, []),
           setEnabled: () => Effect.void,
+          forgetRemoved: Effect.void,
+          setPinned: () => Effect.void,
         }),
         Layer.succeed(Persistence.EnvironmentCacheStore, {
           loadShell: () => Effect.succeedNone,
@@ -152,8 +156,8 @@ const makeHarness = Effect.gen(function* () {
         // Connecting is not under test: an attempt waits forever and sends nothing.
         Layer.succeed(ConnectionDriver.ConnectionDriver, {
           connect: () => Effect.never,
-          checkRoute: () => Effect.succeed("unchecked"),
-          preflight: () => Effect.succeed(false),
+          preflight: () => Effect.succeed<ConnectionDriver.RoutePreflight>("unchecked"),
+          checkHost: () => Effect.succeed<ConnectionDriver.RouteCheck>("unchecked"),
         }),
       ),
     ),

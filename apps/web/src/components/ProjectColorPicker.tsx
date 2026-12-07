@@ -1,4 +1,5 @@
 import type { ProjectIconColor } from "@t3tools/contracts";
+import { useMessages } from "gt-react";
 import { CheckIcon } from "lucide-react";
 import { create } from "zustand";
 
@@ -59,6 +60,7 @@ function ProjectColorSwatches(props: {
   readonly className?: string;
   readonly onSelect: (color: ProjectIconColor | null) => void;
 }) {
+  const m = useMessages();
   return (
     <div
       className={cn("flex flex-wrap gap-1", props.className)}
@@ -77,10 +79,11 @@ function ProjectColorSwatches(props: {
       </SwatchButton>
       {PROJECT_ICON_COLORS.map((option) => {
         const used = props.usedElsewhere.has(option.value);
+        const label = m(option.label);
         return (
           <SwatchButton
             key={option.value}
-            label={used ? `${option.label} (used by another project)` : option.label}
+            label={used ? `${label} (used by another project)` : label}
             selected={props.value === option.value}
             disabled={props.disabled}
             onClick={() => props.onSelect(option.value)}

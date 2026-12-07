@@ -1,10 +1,10 @@
 import { useAppearancePreferences } from "../../lib/appearancePreferencesContext";
 
-/** Palette and type size for native controls hosted outside the RN style tree. */
 export function useControlTheme() {
-  const { themeAppearance, themeVariables, systemColorsActive, appearance } =
+  const { themeId, themeAppearance, themeVariables, systemColorsActive, appearance } =
     useAppearancePreferences();
   return {
+    themeId,
     colorScheme: themeAppearance,
     colors: themeVariables,
     systemColorsActive,

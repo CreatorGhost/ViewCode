@@ -1,8 +1,10 @@
 import { RegistryContext, useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
-import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
+import { msg, useMessages } from "gt-react-native";
 import { use, useCallback, useEffect } from "react";
+
+import { m, type MessageResolver } from "../i18n/messages";
 
 const EMPTY_ASYNC_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false)).pipe(
   Atom.withLabel("mobile-environment-query:empty"),
@@ -16,17 +18,26 @@ const interruptedQueryRetries = new WeakMap<
 
 export interface EnvironmentQueryView<A> {
   readonly data: A | null;
+  readonly successResult: AsyncResult.Success<A, unknown> | null;
   readonly error: string | null;
+  readonly failure: unknown;
   readonly isPending: boolean;
   readonly isSuccess: boolean;
   readonly refresh: () => void;
 }
 
-function formatError(cause: Cause.Cause<unknown>): string {
+/** What a request cut off by a dropped connection says; it carries no error of its own. */
+export const ENVIRONMENT_REQUEST_INTERRUPTED = msg("The connection dropped before this finished.");
+
+export function formatEnvironmentQueryError(
+  cause: Cause.Cause<unknown>,
+  resolve: MessageResolver = m,
+): string {
+  if (Cause.hasInterruptsOnly(cause)) return resolve(ENVIRONMENT_REQUEST_INTERRUPTED);
   const error = Cause.squash(cause);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : "The environment request failed.";
+    : resolve(msg("The environment request failed."));
 }
 
 export function useEnvironmentQuery<A, E>(
@@ -36,6 +47,7 @@ export function useEnvironmentQuery<A, E>(
   const selectedAtom = atom ?? EMPTY_ASYNC_RESULT_ATOM;
   const result = useAtomValue(selectedAtom);
   const refreshAtom = useAtomRefresh(selectedAtom);
+  const resolve = useMessages();
   let retried = interruptedQueryRetries.get(registry);
   if (retried === undefined) {
     retried = new WeakSet();
@@ -47,7 +59,8 @@ export function useEnvironmentQuery<A, E>(
   }, [retried, selectedAtom, refreshAtom]);
   const interrupted = result._tag === "Failure" && Cause.hasInterruptsOnly(result.cause);
   const recovering = interrupted && (result.waiting || !retried.has(selectedAtom));
-  // Retry once per interrupted run. Success or an explicit retry restores the budget.
+  // Retry once per interrupted run, so a cancelled load is not shown as an error. Success or an
+  // explicit retry restores the budget.
   useEffect(() => {
     if (atom === null || registry.get(selectedAtom) !== result) return;
     if (result._tag === "Success" && !result.waiting) {
@@ -58,12 +71,13 @@ export function useEnvironmentQuery<A, E>(
     }
   }, [atom, recovering, result, refreshAtom, registry, selectedAtom, retried]);
   return {
-    data: Option.getOrNull(AsyncResult.value(result)),
+    data: AsyncResult.getOrElse(result, () => null),
+    // Data may be structurally shared; only a settled success proves a new response.
+    successResult: result._tag === "Success" && !result.waiting ? result : null,
+    failure: result._tag === "Failure" && !recovering ? Cause.squash(result.cause) : null,
     error:
       result._tag === "Failure" && !recovering
-        ? interrupted
-          ? "The environment request was interrupted. Try again."
-          : formatError(result.cause)
+        ? formatEnvironmentQueryError(result.cause, resolve)
         : null,
     isPending: atom !== null && (result.waiting || recovering),
     isSuccess: result._tag === "Success",

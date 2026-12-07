@@ -2,7 +2,7 @@
 
 ViewCode is a fork of T3 Code with its own visual identity, provider choices,
 agent collaboration and remote-access features. This page records constraints
-that span components. Upstream's [orchestration v2 docs](../orchestration-v2/README.md)
+that span components. Upstream's [architecture docs](01_architecture.md)
 remain the authority for the native runtime.
 
 ## Staying mergeable with upstream T3 Code
@@ -248,7 +248,11 @@ provider supports native forks: native provider turns cannot express this
 mid-turn boundary. Do not replace this with an inclusive run fork or read the
 source's current history during later handoffs.
 
-Side chats use native fork history with `kind: sidechat`. While a parent has no
+Side chats use native fork history with `kind: sidechat`. Upstream later added its
+own side chats (a `sideChat` flag on `thread.fork` and in lineage); `thread.fork`
+carries both, and the two models overlap until they are merged into one. ViewCode's
+dock, bootstrap, label and expiry key on `kind`, so a side chat started through
+upstream's flag gets none of them. While a parent has no
 stable provider run, a bounded transcript bootstrap supplies context without
 changing ordinary fork stability rules. A native side chat's projection lists
 the parent's history as inherited rows, so the dock and mobile sheet render only
@@ -618,7 +622,7 @@ than github.com get the stack-free `Enterprise*` documents in
 `capabilitiesForHost` (`GitHubPullRequestApi.enterprise.viewcode.test.ts`). A new
 read that names a github.com-only field needs an Enterprise variant the same way.
 
-A fork's repository identity is its upstream (upstream's rule, `docs/internals/remote.md`), so the
+A fork's repository identity is its upstream (upstream's rule, `docs/internals/05_remote.md`), so the
 Pull requests list reads the fork's `origin` beside it and flags the upstream rows (`upstream` on
 the entry); clients give them their own group. One project can therefore hold two listed
 repositories: resolve a ref by its repository, never by project id alone. An identity built while
@@ -835,7 +839,12 @@ send as usual. There is no loop or queue behind it.
   connection carry their start time, every wrangler run is bounded, and past a couple
   of minutes the dialog explains instead of spinning.
 - ViewCode's desktop identity must never match T3 Code's: production v2 profile folder
-  `viewcode-v2` (the v1 profile was `viewcode`), app id `dev.viewcode.app`, WM class `viewcode`. Sharing T3's
+  `viewcode-v2` (the v1 profile was `viewcode`), app id `dev.viewcode.app`, Linux
+  desktop entry `dev.viewcode.app.desktop` (`dev.viewcode.app.dev.desktop` in dev).
+  Electron takes the X11 WM class and Wayland app_id from that entry name
+  (`resolveLinuxDesktopEntryName`), and the packaged `StartupWMClass`, the D-Bus
+  capture name the GNOME extension allows and the KDE capture helper all follow it;
+  T3 Code's `com.t3tools.T3Code` would make docks group the two apps. Sharing T3's
   profile shared its IndexedDB lock and cached projects, which stalls first run
   on "Still connecting". A non-default `T3CODE_HOME` also owns its Electron
   profile under `userdata/electron`, resolved before Clerk initializes storage;
@@ -955,7 +964,7 @@ send as usual. There is no loop or queue behind it.
 - The project tint follows only the project picked in the rail: with All, or a
   project without a colour, the sidebar stays neutral and the composer glow keeps
   the theme accent (user decision). It is `--project-accent` on a `display:
-contents` wrapper around the shell, since `components/ui` takes no dynamic
+  contents` wrapper around the shell, since `components/ui` takes no dynamic
   classes; nothing re-renders when it changes. Layer strengths come from
   `shellTint.ts` per theme, written beside the palette by `themePalette.ts`; its
   test holds every built-in theme to readable contrast under the tint, so a new
@@ -1190,6 +1199,12 @@ contents` wrapper around the shell, since `components/ui` takes no dynamic
 
 ## Read aloud
 
+- Upstream's Settings → Voice brings its own read aloud (the `readAloud`
+  preference, with cloud speech providers) and dictation (`composer.dictation`).
+  ViewCode's stay beside them, with separate settings and commands: read aloud in
+  Settings → Appearance (`readAloudVoice`, `readAloudRate`, the reply speaker
+  button) and local dictation (`dictationEnabled`, `composer.dictate`). Neither
+  replaces the other; check both when changing speech.
 - The speaker button reads one assistant message, the same one Copy copies:
   the final message of a settled response. Progress messages written mid-turn
   are never read, and the palette command picks the same message
@@ -1335,7 +1350,10 @@ rail, markers and chips.
 ## Multi-surface and product policy
 
 All clients share protocol 2. Web and desktop use the same native client state;
-mobile keeps ViewCode's screens while adapting contracts and commands. The
+mobile keeps ViewCode's shell: its screens, navigation and thread model
+(`viewcodeThread`/`viewcodeThreadAtoms`), adapting contracts and commands.
+Upstream mobile modules that do not depend on that model (voice input session,
+i18n, theme helpers, `components/ui` previews) are taken as they are. The
 upstream mobile navigation redesign, iPad columns, tab bar, Enriched Markdown,
 native segmented controls and offline PR redesign are intentionally excluded.
 The mobile React Compiler remains off through `upstreamMobileCompiler`; the
@@ -1419,7 +1437,7 @@ uses the optional installation package identity and preserves `viewcode-app`.
   sparkle/gradient classes out of `cn()`.
 - **A native Claude fork reads the whole parent transcript at once.** Node
   refuses files over 2 GiB, and the SDK reports that as `Session … not found in
-project directory`. Screenshot-heavy threads get there (one measured 5.6 GB,
+  project directory`. Screenshot-heavy threads get there (one measured 5.6 GB,
   mostly images). `ProviderTurnStartService` therefore falls back to a fresh
   session with the source as portable, text-only context whenever a native fork
   fails, instead of failing every turn of the fork.

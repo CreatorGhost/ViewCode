@@ -1,10 +1,22 @@
 // @effect-diagnostics nodeBuiltinImport:off - a constant path computed at load, no Effect runtime.
-const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
-When the t3-code MCP server exposes link_pull_request, you must use it to register every pull request you create or work on for this thread. Call link_pull_request with the full PR URL immediately after creating a PR or starting work on an existing PR. For a stack, call it for every layer, not just the current branch or the top PR. This applies when creating or updating PRs through gh, gh stack, another CLI, or the host API: those operations do not register the PRs with this thread. Linking an already-linked PR is safe. Before finishing PR work, call list_thread_pull_requests and link any PR from your work that is missing. Do not link unrelated PRs mentioned only as background. If a linking call fails, report that failure instead of claiming the PR is linked. When asked to monitor, watch, or babysit a PR and watch_pull_request is available, call it and end your turn: ViewCode wakes you when checks finish, someone else comments, or the branch conflicts, so do not poll or run your own watcher. When you hand the work back to the user, call unwatch_pull_request first so the thread returns to their inbox.
-</pull_request_linking>`;
-
+import type { AgentFeedbackMode } from "@t3tools/contracts";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
+
+import type { ProviderAdapterV2RuntimePolicy } from "./ProviderAdapter.ts";
+
+/** None while agent feedback is off, so users who never opt in pay no context for it. */
+const AGENT_FEEDBACK_INSTRUCTIONS = {
+  off: "",
+  "on-request": "Use `t3_feedback` only when the user asks you to send T3 feedback.",
+  auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use T3 Code, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about T3 Code, never the user's code or other tools.",
+} satisfies Record<AgentFeedbackMode, string>;
+
+/** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
+export const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
+Link each PR you create, take over, or push to: link_pull_request, or link_pull_requests for several, full URL, every stack layer, as your next call. Host tools don't link for you. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch. For PRs and their checks, prefer pull_request_* tools, ci_logs and ci_rerun over forge CLIs; if the user asks for a CLI, use it. pull_request_create links for you.
+If available, call link_issue for each issue you take on or file, even via CLI; skip issues you only read.
+</pull_request_linking>`;
 
 /**
  * ViewCode: the stack-diagram skill (caru-ini/stack-diagram, MIT), written here by the server
@@ -38,16 +50,20 @@ export const VIEWCODE_DRAFTS_GUIDANCE = `When you draft a message for the user t
 export const BROWSER_CLI_GUIDANCE = `ViewCode's collaborative browser, which the user sees in their ViewCode window, is also available from your shell as the viewcode-browser command. Run \`viewcode-browser help\` before first use; its output is the manual. When the t3-code MCP server's preview_* tools are in your tool list, prefer them: they drive the same browser and tab. Either way, open, inspect and test web pages and local dev servers in this browser, which the user can watch. Do not launch Playwright (with any engine, including its Firefox), Puppeteer, agent-browser, a headless Chrome or another browser window unless viewcode-browser reports that no browser is available, the user asks for a different browser, or you are running the project's own end-to-end tests.`;
 
 /**
- * Shared runtime context; omit model and effort when the harness manages them dynamically.
- * `separateEntries` leaves out the diagrams, drafts and browser blocks, for a caller that sends
- * each as its own entry (Codex).
+ * Omit model and effort when the harness manages them dynamically. `separateEntries` leaves out
+ * the diagrams, drafts and browser blocks, for a caller that sends each as its own entry (Codex).
  */
 export function buildRuntimeInstructions(
   runtime: {
     readonly harness: string;
+    readonly agentFeedback?: AgentFeedbackMode;
     readonly model?: string | undefined;
     readonly modelName?: string | undefined;
     readonly reasoningEffort?: string | undefined;
+    /** False when the session's system prompt already carries the linking instructions. */
+    readonly pullRequestLinking?: boolean;
+    /** Adds the folder list of a multi-folder thread. */
+    readonly runtimePolicy?: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace"> | undefined;
     /** The session's environment has the `viewcode-browser` CLI. */
     readonly browserCli?: boolean | undefined;
   },
@@ -61,18 +77,82 @@ export function buildRuntimeInstructions(
     modelName && modelName !== model ? `${modelName} (model slug: ${model})` : model;
   const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
   const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
-  const base = `<runtime_info>In case you're asked: you are running in ViewCode through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images and videos in your response using Markdown with absolute file paths.</runtime_info>\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
-  if (options.separateEntries === true) return base;
-  return [
-    base,
-    `<viewcode_diagrams>\n${VIEWCODE_DIAGRAMS_GUIDANCE}\n</viewcode_diagrams>`,
-    `<viewcode_drafts>\n${VIEWCODE_DRAFTS_GUIDANCE}\n</viewcode_drafts>`,
-    ...(runtime.browserCli === true
-      ? [`<viewcode_browser>\n${BROWSER_CLI_GUIDANCE}\n</viewcode_browser>`]
-      : []),
-  ].join("\n\n");
+  const runtimeInfo = `<runtime_info>In case you're asked: you are running in ViewCode through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio using Markdown image syntax with absolute file paths. Link every other file you cite or produce by its absolute path, as in [http.ts:42](/abs/path/http.ts:42), so the user can open it in ViewCode's files viewer.</runtime_info>`;
+  const guidance =
+    options.separateEntries === true
+      ? []
+      : [
+          `<viewcode_diagrams>\n${VIEWCODE_DIAGRAMS_GUIDANCE}\n</viewcode_diagrams>`,
+          `<viewcode_drafts>\n${VIEWCODE_DRAFTS_GUIDANCE}\n</viewcode_drafts>`,
+          ...(runtime.browserCli === true
+            ? [`<viewcode_browser>\n${BROWSER_CLI_GUIDANCE}\n</viewcode_browser>`]
+            : []),
+        ];
+  const info = [runtimeInfo, ...guidance].join("\n\n");
+  const feedbackLine = AGENT_FEEDBACK_INSTRUCTIONS[runtime.agentFeedback ?? "off"];
+  const feedback = feedbackLine ? `\n${feedbackLine}` : "";
+  const workspace =
+    runtime.runtimePolicy === undefined ? "" : buildWorkspaceInstructions(runtime.runtimePolicy);
+  const linked =
+    runtime.pullRequestLinking === false ? info : `${info}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
+  return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
 
 function toSingleLine(value: string): string {
   return value.replaceAll(/\s+/g, " ").trim();
+}
+
+// Codex truncates context entries over 4,000 bytes, and this block is sent as its own entry.
+const WORKSPACE_INSTRUCTIONS_MAX_BYTES = 3_600;
+const FOLDER_NAME_MAX_LENGTH = 64;
+// Control characters and Unicode line separators would let a name or path add lines.
+const LINE_BREAKING = /[\p{Cc}\p{Zl}\p{Zp}]/gu;
+const textEncoder = new TextEncoder();
+
+const byteLength = (value: string) => textEncoder.encode(value).length;
+
+/** Names come from users and disk; keep each one a short label that cannot close the block. */
+function folderLabel(name: string): string {
+  const label = Array.from(
+    name.replaceAll(LINE_BREAKING, " ").replaceAll(/[<>`]/g, " ").replaceAll(/\s+/g, " ").trim(),
+  );
+  if (label.length === 0) return "folder";
+  return label.length > FOLDER_NAME_MAX_LENGTH
+    ? `${label.slice(0, FOLDER_NAME_MAX_LENGTH - 1).join("")}…`
+    : label.join("");
+}
+
+const folderPath = (value: string) =>
+  value.replaceAll(LINE_BREAKING, "?").replaceAll("<", "‹").replaceAll(">", "›");
+
+/** Lists a multi-folder thread's folders. Empty for single-folder threads, so their text is unchanged. */
+export function buildWorkspaceInstructions(
+  runtimePolicy: Pick<ProviderAdapterV2RuntimePolicy, "cwd" | "workspace">,
+): string {
+  const workspace = runtimePolicy.workspace;
+  if (workspace === undefined || workspace.folders.length === 0) return "";
+  const head = [
+    "<workspace_folders>",
+    "This project spans several folders. Each Git repository has its own history and branches: run Git commands inside the repository you change, and commit each one separately.",
+    ...(runtimePolicy.cwd === null
+      ? []
+      : [`- Your working directory: ${folderPath(runtimePolicy.cwd)}`]),
+  ];
+  const tail = ["</workspace_folders>"];
+  const entries = workspace.folders.map(
+    (folder) =>
+      `- ${folderLabel(folder.name)} (${folder.isGitRepository ? "Git repository" : "folder"}): ${folderPath(folder.path)}`,
+  );
+  // Reserve room for the line that counts folders left out.
+  let budget = WORKSPACE_INSTRUCTIONS_MAX_BYTES - byteLength([...head, ...tail].join("\n")) - 32;
+  const shown: Array<string> = [];
+  for (const entry of entries) {
+    budget -= byteLength(entry) + 1;
+    if (budget < 0) break;
+    shown.push(entry);
+  }
+  const hidden = entries.length - shown.length;
+  return [...head, ...shown, ...(hidden > 0 ? [`- Not listed: ${hidden} more`] : []), ...tail].join(
+    "\n",
+  );
 }

@@ -17,7 +17,9 @@ export interface HostedBrowserWebviewWrapperStyle {
   readonly opacity?: number;
 }
 
-export const HIDDEN_BROWSER_WEBVIEW_OFFSET = -100_000;
+const HIDDEN_BROWSER_WEBVIEW_OFFSET = -100_000;
+// Translucent themes show the parked guest through the app; 0 would let the compositor skip it and stall captures.
+const PARKED_BROWSER_WEBVIEW_OPACITY = 0.01;
 
 export function resolveHostedBrowserWebviewWrapperStyle(input: {
   readonly active: boolean;
@@ -50,14 +52,7 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
   }
 
   if (renderingActive) {
-    // Electron stops compositing a guest that is fully outside the window, even
-    // when background throttling is disabled. Keep capture-active guests inside
-    // the viewport but behind the app so recordings receive complete frames.
-    // Behind the app is not enough on its own: the desktop window is
-    // see-through (glass scrim, translucent sheets, floating blur), so a
-    // visible guest here shows crisp through the sidebar, chat and composer
-    // whenever an agent drives the browser. Opacity 0 keeps the guest
-    // compositing (unlike visibility:hidden) while painting nothing.
+    // Electron stops compositing offscreen guests; keep capture-active guests inside the viewport behind the app.
     return {
       left: 0,
       top: 0,
@@ -66,7 +61,7 @@ export function resolveHostedBrowserWebviewWrapperStyle(input: {
       zIndex: -1,
       pointerEvents: "none",
       visibility: "visible",
-      opacity: 0,
+      opacity: PARKED_BROWSER_WEBVIEW_OPACITY,
     };
   }
 

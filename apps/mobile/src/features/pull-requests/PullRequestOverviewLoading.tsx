@@ -1,6 +1,8 @@
-import type { PullRequestListEntry } from "@t3tools/contracts";
+import { Chip } from "../../components/ui/Chip";
+import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
+import type { PullRequestListEntry, PullRequestSummary } from "@t3tools/contracts";
+import { T, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";
-import { AppText as Text } from "../../components/AppText";
 import { PullRequestCardGroup, PullRequestCardRow } from "./PullRequestControls";
 import { PullRequestStackCard } from "./PullRequestStackCard";
 import type { PullRequestParams } from "./usePullRequestDiff";
@@ -13,17 +15,25 @@ export function PullRequestOverviewLoading({
   params,
   stack,
 }: {
-  readonly summary: PullRequestListEntry;
+  readonly summary: PullRequestListEntry | PullRequestSummary;
   readonly params: PullRequestParams;
   readonly stack: PullRequestStackState;
 }) {
-  const review = pullRequestListReviewStatus(summary);
+  const gt = useGT();
+  const m = useMessages();
+  const review = pullRequestListReviewStatus(
+    {
+      reviewDecision: summary.reviewDecision ?? undefined,
+      viewerReviewRequested: "viewerReviewRequested" in summary && summary.viewerReviewRequested,
+    },
+    m,
+  );
   const conflicting = summary.mergeability === "conflicting";
   const clean = summary.mergeability === "mergeable";
   return (
     <View
       className="gap-5"
-      accessibilityLabel="Loading pull request details"
+      accessibilityLabel={gt`Loading pull request details`}
       accessibilityState={{ busy: true }}
     >
       <PullRequestStackCard params={params} state={stack} />
@@ -32,12 +42,12 @@ export function PullRequestOverviewLoading({
           compact
           title={
             summary.checksState === "passing"
-              ? "Checks completed"
+              ? gt`Checks completed`
               : summary.checksState === "failing"
-                ? "Checks failing"
+                ? gt`Checks failing`
                 : summary.checksState === "pending"
-                  ? "Checks running"
-                  : "Checks"
+                  ? gt`Checks running`
+                  : gt({ context: "CI checks row" })`Checks`
           }
           icon={
             summary.checksState === "passing"
@@ -58,7 +68,7 @@ export function PullRequestOverviewLoading({
         </PullRequestCardRow>
         <PullRequestCardRow
           compact
-          title={review?.accessibleLabel ?? "Reviews"}
+          title={review?.accessibleLabel ?? gt`Reviews`}
           icon={review?.icon ?? "bubble.left"}
           tint={review?.tint}
         >
@@ -68,10 +78,10 @@ export function PullRequestOverviewLoading({
           compact
           title={
             conflicting
-              ? `Conflicts with ${summary.baseBranch}`
+              ? gt`Conflicts with ${{ branch: summary.baseBranch }}`
               : clean
-                ? `No conflicts with ${summary.baseBranch}`
-                : "Branch"
+                ? gt`No conflicts with ${{ branch: summary.baseBranch }}`
+                : gt({ context: "git branch" })`Branch`
           }
           icon={
             conflicting ? PullRequestGlyph.conflicting : clean ? "checkmark.circle" : "arrow.branch"
@@ -88,17 +98,17 @@ export function PullRequestOverviewLoading({
           <View className="h-11 rounded-xl bg-subtle-strong" />
         </View>
       </PullRequestCardGroup>
-      {summary.labels.length ? (
+      {"labels" in summary && summary.labels.length ? (
         <View className="flex-row flex-wrap gap-2">
           {summary.labels.map((label) => (
-            <View key={label.name} className="rounded-full bg-grouped-card px-3 py-1">
-              <Text className="text-2xs text-foreground-muted">{label.name}</Text>
-            </View>
+            <Chip key={label.name} label={label.name} size="small" />
           ))}
         </View>
       ) : null}
       <View className="gap-3">
-        <Text className="text-base font-t3-semibold">Description</Text>
+        <PullRequestSectionHeading>
+          <T>Description</T>
+        </PullRequestSectionHeading>
         <View className="gap-3 py-1">
           <View className="h-4 w-full rounded bg-subtle-strong" />
           <View className="h-4 w-full rounded bg-subtle-strong" />

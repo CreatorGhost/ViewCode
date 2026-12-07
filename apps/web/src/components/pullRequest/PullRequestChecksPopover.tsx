@@ -6,9 +6,11 @@ import type {
   PullRequestRef,
   ScopedThreadRef,
 } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
 import { useOpenLink } from "~/browser/useOpenLink";
+import { m } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import { pullRequestEnvironment } from "~/state/pullRequests";
 import { useEnvironmentQuery } from "~/state/query";
@@ -17,21 +19,18 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { BlurSwap } from "../ui/blur-swap";
 import { Button } from "../ui/button";
 import { ScrollArea } from "../ui/scroll-area";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { toastManager } from "../ui/toast";
 import { groupPullRequestChecks } from "./pullRequestDetail.logic";
 import {
   PullRequestCheckStatusIcon,
+  pullRequestChecksCountLabel,
   pullRequestCheckStatusLabel,
   pullRequestChecksStatePresentation,
   summarizePullRequestChecks,
 } from "./pullRequestPresentation";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
-/**
- * Mounted by the popup, so the read starts when somebody opens it rather than once per row of a
- * listing — the detail read is a request per pull request, and a page of them at rest would be a
- * hundred.
- */
+// Fetch only on open to avoid per-row requests.
 function LazyChecksBody({
   environmentId,
   reference,
@@ -41,8 +40,10 @@ function LazyChecksBody({
   reference: PullRequestRef;
   threadRef: ScopedThreadRef | null;
 }) {
+  const gt = useGT();
   const detailQuery = useEnvironmentQuery(
     pullRequestEnvironment.detail({ environmentId, input: reference }),
+    useMessages(),
   );
   if (detailQuery.error !== null) {
     return <p className="text-muted-foreground text-xs">{detailQuery.error}</p>;
@@ -50,7 +51,7 @@ function LazyChecksBody({
   if (detailQuery.data === null) {
     return (
       <p className="text-muted-foreground text-xs">
-        {detailQuery.isPending ? "Loading checks…" : "No checks reported"}
+        {detailQuery.isPending ? gt`Loading checks…` : gt`No checks reported`}
       </p>
     );
   }
@@ -64,48 +65,67 @@ function ChecksBody({
   checks: ReadonlyArray<PullRequestCheck>;
   threadRef: ScopedThreadRef | null;
 }) {
+  const gt = useGT();
+  const resolve = useMessages();
   const openLink = useOpenLink(threadRef);
   const [showAll, setShowAll] = useState(false);
   const { attention, running, completed } = groupPullRequestChecks(checks);
   const canCollapse = attention.length + running.length > 0 && completed.length > 0;
   const visibleChecks = [...attention, ...running, ...(showAll || !canCollapse ? completed : [])];
+  const hasDetails = visibleChecks.some((check) => check.url !== null);
   if (checks.length === 0) {
-    return <p className="text-muted-foreground text-xs">No checks reported</p>;
+    return (
+      <p className="text-muted-foreground text-xs">
+        <T>No checks reported</T>
+      </p>
+    );
   }
   return (
     <>
-      <ScrollArea className="max-h-64">
-        <ul className="flex flex-col gap-1">
-          {}
-          {visibleChecks.map((check, index) => (
-            <li key={`${index}:${check.name}`} className="flex items-center gap-2 text-xs">
-              <PullRequestCheckStatusIcon status={check.status} />
-              <Tooltip>
-                <TooltipTrigger
-                  render={<span className="min-w-0 flex-1 truncate">{check.name}</span>}
+      <ScrollArea className="-me-3 w-auto max-h-64">
+        <ul
+          className={cn(
+            "grid gap-x-2 gap-y-1 pe-3",
+            hasDetails
+              ? "grid-cols-[auto_minmax(0,1fr)_auto_auto]"
+              : "grid-cols-[auto_minmax(0,1fr)_auto]",
+          )}
+        >
+          {visibleChecks.map(
+            (check, index) => (
+              /* oxlint-disable react/no-array-index-key -- Check names can repeat; these status rows have no local state. */ <li
+                key={`${index}:${check.name}`}
+                className="col-span-full grid grid-cols-subgrid items-center text-xs"
+              >
+                <PullRequestCheckStatusIcon status={check.status} />
+                <SharedTooltipTrigger
+                  render={<span className="min-w-0 truncate">{check.name}</span>}
+                  label={check.description ?? check.name}
                 />
-                <TooltipPopup side="top">{check.description ?? check.name}</TooltipPopup>
-              </Tooltip>
-              <span className="shrink-0 text-muted-foreground">
-                {pullRequestCheckStatusLabel(check)}
-              </span>
-              {check.url === null ? null : (
-                <button
-                  type="button"
-                  className="shrink-0 text-primary hover:underline"
-                  onClick={() => {
-                    if (!check.url) return;
-                    void openLink(check.url).catch((error: unknown) => {
-                      console.error(error);
-                      toastManager.add({ type: "error", title: "Unable to open check details" });
-                    });
-                  }}
-                >
-                  Details
-                </button>
-              )}
-            </li>
-          ))}
+                <span className="justify-self-end whitespace-nowrap text-muted-foreground">
+                  {pullRequestCheckStatusLabel(check, resolve)}
+                </span>
+                {check.url === null ? null : (
+                  <button
+                    type="button"
+                    className="text-primary hover:underline"
+                    onClick={() => {
+                      if (!check.url) return;
+                      void openLink(check.url).catch((error: unknown) => {
+                        console.error(error);
+                        toastManager.add({
+                          type: "error",
+                          title: m(msg("Unable to open check details")),
+                        });
+                      });
+                    }}
+                  >
+                    <T>Details</T>
+                  </button>
+                )}
+              </li>
+            ) /* oxlint-enable react/no-array-index-key */,
+          )}
         </ul>
       </ScrollArea>
       {canCollapse ? (
@@ -115,7 +135,7 @@ function ChecksBody({
           aria-expanded={showAll}
           onClick={() => setShowAll(!showAll)}
         >
-          {showAll ? "Show less" : "Show all"}
+          {showAll ? gt`Show less` : gt`Show all`}
         </Button>
       ) : null}
     </>
@@ -143,29 +163,20 @@ export function PullRequestChecksPopover({
   className?: string;
   render?: React.ReactElement;
 }) {
-  const presentation = pullRequestChecksStatePresentation(checksState);
-  const runningCount = checks?.filter((check) => check.status === "pending").length ?? 0;
-  const failedCount =
-    checks?.filter((check) => check.status === "failure" || check.status === "cancelled").length ??
-    0;
-  const summary = checks === undefined || stale ? null : summarizePullRequestChecks(checks);
-  const countLabel =
-    checks !== undefined && runningCount > 0
-      ? `${runningCount}/${checks.length}`
-      : failedCount > 0
-        ? `${failedCount} failed`
-        : null;
+  const gt = useGT();
+  const resolve = useMessages();
+  const presentation = pullRequestChecksStatePresentation(checksState, resolve);
+  const countLabel = checks === undefined ? null : pullRequestChecksCountLabel(checks, resolve);
+  const summary =
+    checks === undefined || stale ? null : summarizePullRequestChecks(checks, resolve);
   return (
     <Popover>
-      {/* A listing row is itself a button, so the trigger renders as a span: a nested button is
-          not valid inside one. The click is stopped here so opening the checks does not also
-          select the row it sits on. */}
       <PopoverTrigger
         nativeButton={variant === "count"}
         aria-label={
           variant === "count"
-            ? `Open checks: ${summary ?? presentation.label}`
-            : `Checks: ${presentation.label}`
+            ? gt`Open checks: ${{ summary: summary ?? presentation.label }}`
+            : gt`Checks: ${{ summary: presentation.label }}`
         }
         render={
           variant === "count" ? (
@@ -194,7 +205,7 @@ export function PullRequestChecksPopover({
             {countLabel === null ? null : (
               <BlurSwap
                 swapKey={`${checksState}:${countLabel}`}
-                render={<span className="tabular-nums" />}
+                render={<span className="min-w-0 truncate tabular-nums" />}
               >
                 {countLabel}
               </BlurSwap>
@@ -204,12 +215,17 @@ export function PullRequestChecksPopover({
           <presentation.Icon aria-hidden className={cn("size-3.5", presentation.toneClassName)} />
         )}
       </PopoverTrigger>
-      <PopoverPopup align="start" width="md" side="bottom">
+      <PopoverPopup
+        align="start"
+        width="md"
+        side="bottom"
+        onClick={(event) => event.stopPropagation()}
+      >
         <p className="mb-2 font-medium text-sm">{presentation.label}</p>
         {summary === null ? null : <p className="mb-2 text-muted-foreground text-xs">{summary}</p>}
         {stale ? (
           <p className="text-muted-foreground text-xs">
-            Check details are out of date. Refresh the pull request to update them.
+            <T>Check details are out of date. Refresh the pull request to update them.</T>
           </p>
         ) : checks !== undefined ? (
           <ChecksBody checks={checks} threadRef={threadRef} />

@@ -1,4 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   ClaudeSettings,
@@ -13,7 +14,7 @@ import {
   ThreadId,
   type OrchestrationV2AppThread,
 } from "@t3tools/contracts";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -43,7 +44,11 @@ const runtimePolicy = {
   runtimeMode: "full-access",
   interactionMode: "default",
 } as const;
-const layer = Layer.mergeAll(NodeServices.layer, IdAllocator.layer, McpProviderSessions.layer);
+const layer = Layer.mergeAll(
+  Layer.merge(NodeServices.layer, NodeCrypto.layer),
+  IdAllocator.layer,
+  McpProviderSessions.layer,
+);
 
 const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeTools = false) =>
   Effect.gen(function* () {
@@ -82,7 +87,7 @@ const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeToo
       attachmentsDir: yield* fs.makeTempDirectoryScoped(),
       fileSystem: fs,
       path: yield* Path.Path,
-      crypto: yield* Crypto.Crypto,
+      random: yield* SecureRandom.SecureRandom,
       idAllocator: yield* IdAllocator.IdAllocatorV2,
       queryRunner: {
         allocateSessionId: Effect.succeed("11111111-1111-4111-8111-111111111111"),
@@ -105,6 +110,14 @@ const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeToo
               setModel: () => Effect.void,
               applyFlagSettings: () => Effect.void,
               setPermissionMode: () => Effect.void,
+              renameSession: () => Effect.void,
+              mcpServerStatus: Effect.succeed([]),
+              readMcpResource: () => Effect.die("unexpected MCP resource read"),
+              callMcpTool: () => Effect.die("unexpected MCP tool call"),
+              mcpAuthenticate: () => Effect.die("unexpected MCP sign-in"),
+              mcpSubmitOAuthCallbackUrl: () => Effect.die("unexpected MCP sign-in"),
+              reconnectMcpServer: () => Effect.die("unexpected MCP reconnect"),
+              listPermissionRules: Effect.die("unexpected permission rules read"),
               backgroundTasks: () => Effect.succeed(false),
               stopTask: () => Effect.void,
               interrupt: Effect.void,
@@ -113,6 +126,7 @@ const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeToo
           }),
         forkSession: () => Effect.die("unused"),
         subagentLaunchToolUseId: () => Effect.succeed(null),
+        subagentModel: () => Effect.succeed(null),
         assertComplete: Effect.void,
       },
     });

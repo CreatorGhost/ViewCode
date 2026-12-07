@@ -1,11 +1,7 @@
 import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts";
 import { useEffect } from "react";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
-import {
-  getTriggerDisplayModelName,
-  getTriggerDisplayModelLabel,
-  type ModelEsque,
-} from "./providerIconUtils";
+import { getTriggerDisplayModelName, type ModelEsque } from "./providerIconUtils";
 import type { ProviderInstanceEntry } from "../../providerInstances";
 export function resolveModelPickerTrigger(input: {
   activeEntry: ProviderInstanceEntry | null;
@@ -24,12 +20,12 @@ export function resolveModelPickerTrigger(input: {
       ? undefined
       : options[0]);
   const triggerTitle = selectedModel
-    ? getTriggerDisplayModelName(selectedModel)
+    ? getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)
     : model === ANTIGRAVITY_DEFAULT_MODEL
       ? "Choose model"
       : model || "Choose model";
   const triggerLabel = selectedModel
-    ? `${getTriggerDisplayModelLabel(selectedModel)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
+    ? `${getTriggerDisplayModelName(selectedModel, activeEntry?.driverKind)}${selectedModel.isUnavailable ? " (Unavailable)" : ""}`
     : triggerTitle;
   return { selectedModel, triggerTitle, triggerLabel };
 }

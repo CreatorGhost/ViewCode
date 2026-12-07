@@ -35,7 +35,7 @@ import {
 import {
   threadPullRequestKeysEqual,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "./threadPullRequests.ts";
 
 /**
  * What every client does with an agent review's findings before drawing them: which set a thread

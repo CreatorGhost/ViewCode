@@ -23,7 +23,8 @@ describe("Android switches toggle on the first tap (ViewCode)", () => {
   it("passes the private repository switch as a control beside the row", () => {
     const addProject = read("../projects/AddProjectScreen.tsx");
     expect(addProject).toMatch(
-      /control=\{\s*<ThemedSwitch\s+accessibilityLabel="Create private repository on GitHub"/,
+      // Upstream names the forge now (GitHub, GitLab, ...), so the label is a template.
+      /control=\{\s*<ThemedSwitch\s+accessibilityLabel=\{gt`Create private repository on /,
     );
     expect(addProject).toContain('<View className="pr-4">{props.control}</View>');
   });

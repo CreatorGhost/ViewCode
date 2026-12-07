@@ -6,6 +6,21 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import { HttpClient } from "effect/http";
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
+import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
+import * as DeviceService from "../device/DeviceService.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
+import * as PreviewManager from "../preview/Manager.ts";
+import * as ProjectSetupScriptRunner from "../project/ProjectSetupScriptRunner.ts";
+import * as DocumentText from "../provider/DocumentText.ts";
+import * as ModelManifest from "../provider/ModelManifest.ts";
+import * as AnalyticsService from "../telemetry/AnalyticsService.ts";
+import * as VcsStatusBroadcaster from "../vcs/VcsStatusBroadcaster.ts";
+import * as WorkflowForge from "../workflows/WorkflowForge.ts";
+import * as TaskFolders from "../workspace/TaskFolders.ts";
 import { afterAll, expect, it } from "@effect/vitest";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { EventId, ProjectId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
@@ -123,7 +138,7 @@ const layerTest = RuntimeLayer.layerProduction.pipe(
           }),
       }),
       Layer.succeed(ProviderInstanceRegistry.ProviderInstanceRegistry, {
-        getInstance: () => Effect.succeed(undefined),
+        getInstance: () => Effect.undefined,
         listInstances: Effect.succeed([]),
         listUnavailable: Effect.succeed([]),
         streamChanges: Stream.empty,
@@ -139,6 +154,27 @@ const layerTest = RuntimeLayer.layerProduction.pipe(
         normalizeWorkspaceRoot: (workspaceRoot) => Effect.succeed(workspaceRoot),
       }),
       Layer.mock(WorktreeSetupTracker.WorktreeSetupTracker)({}),
+      // Upstream runtime services the session import never reaches.
+      Layer.mock(AnalyticsService.AnalyticsService)({}),
+      Layer.mock(ManagedEndpointRuntime.CloudManagedEndpointRuntime)({}),
+      Layer.mock(DeviceService.DeviceService)({}),
+      Layer.mock(DocumentText.DocumentText)({}),
+      Layer.mock(PreviewManager.PreviewManager)({}),
+      Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({}),
+      Layer.mock(SecretResolver.SecretResolver)({}),
+      Layer.mock(ServerEnvironment.ServerEnvironment)({}),
+      Layer.mock(TaskFolders.TaskFolders)({}),
+      Layer.mock(VcsStatusBroadcaster.VcsStatusBroadcaster)({}),
+      Layer.succeed(
+        WorkflowForge.WorkflowForge,
+        WorkflowForge.WorkflowForge.of({} as WorkflowForge.WorkflowForge["Service"]),
+      ),
+      Layer.succeed(
+        HttpClient.HttpClient,
+        HttpClient.make(() => Effect.die("Unexpected HTTP request")),
+      ),
+      ManagedPolicy.layerTest(),
+      ModelManifest.layerTest,
     ),
   ),
   Layer.provide(ServerSecretStore.layer),
@@ -159,7 +195,7 @@ const layerTest = RuntimeLayer.layerProduction.pipe(
     }),
   ),
   Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "viewcode-runtime-import-" })),
-  Layer.provide(NodeServices.layer),
+  Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
 );
 
 it.layer(layerTest)("v2 runtime session import", (it) => {

@@ -1,84 +1,83 @@
-import { ScreenScrollView as ScrollView } from "../../components/ScreenScrollView";
+import { T, useGT } from "gt-react-native";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentId } from "@t3tools/contracts";
-import { useCallback } from "react";
+import { View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { AppText as Text } from "../../components/ui/AppText";
 
 import { SettingsScreen } from "./components/SettingsScreen";
 import { LocalEnvironmentList } from "../connection/LocalEnvironmentList";
-import { GitHubRoutingSettings } from "../connection/GitHubRoutingSettings";
+import { PullRequestRoutingSettings } from "../connection/PullRequestRoutingSettings";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import {
   applyShowcaseLocalEnvironmentDisplayUrls,
   resolveShowcaseEnvironmentUpdateDisplayUrl,
 } from "../showcase/showcaseEnvironmentRows";
+import { openSettingsPage } from "./viewcodeSettingsNavigation";
 
 const SHOWCASE_ENABLED = process.env.EXPO_PUBLIC_SHOWCASE === "1";
 
 export function SettingsEnvironmentsRouteScreen() {
+  const gt = useGT();
   const {
     connectedEnvironments,
     onReconnectEnvironment,
     onRemoveEnvironmentPress,
     onSetEnvironmentEnabled,
+    onSetEnvironmentPinned,
     onUpdateEnvironment,
   } = useRemoteConnections();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
+  // ViewCode mobile has no T3 Connect, so every environment is one this phone reaches directly.
   const localEnvironments = SHOWCASE_ENABLED
     ? applyShowcaseLocalEnvironmentDisplayUrls(connectedEnvironments)
     : connectedEnvironments;
+  const pinnedEnvironments = localEnvironments.filter((environment) => environment.isPinned);
+  const unpinnedLocalEnvironments = localEnvironments.filter(
+    (environment) => !environment.isPinned,
+  );
   const headerIconColor = useUniwindTheme()["--color-icon"];
-  const openEnvironment = useCallback(
-    (environmentId: EnvironmentId) => {
-      navigation.navigate("SettingsSheet", {
-        screen: "SettingsContent",
-        params: { screen: "SettingsEnvironmentDetail", params: { environmentId } },
-      });
-    },
-    [navigation],
-  );
-  const handleUpdateEnvironment = useCallback(
-    (
-      environmentId: EnvironmentId,
-      updates: { readonly label: string; readonly displayUrl: string },
-    ) => {
-      if (!SHOWCASE_ENABLED) return onUpdateEnvironment(environmentId, updates);
-      const actualEnvironment = connectedEnvironments.find(
-        (environment) => environment.environmentId === environmentId,
-      );
-      const presentedEnvironment = localEnvironments.find(
-        (environment) => environment.environmentId === environmentId,
-      );
-      return onUpdateEnvironment(environmentId, {
-        ...updates,
-        displayUrl:
-          actualEnvironment && presentedEnvironment
-            ? resolveShowcaseEnvironmentUpdateDisplayUrl({
-                actualDisplayUrl: actualEnvironment.displayUrl,
-                presentedDisplayUrl: presentedEnvironment.displayUrl,
-                submittedDisplayUrl: updates.displayUrl,
-              })
-            : updates.displayUrl,
-      });
-    },
-    [connectedEnvironments, localEnvironments, onUpdateEnvironment],
-  );
+
+  const openEnvironment = (environmentId: EnvironmentId) => {
+    openSettingsPage(navigation, "SettingsEnvironmentDetail", { environmentId });
+  };
+  const handleUpdateEnvironment = (
+    environmentId: EnvironmentId,
+    updates: { readonly displayUrl: string },
+  ) => {
+    if (!SHOWCASE_ENABLED) return onUpdateEnvironment(environmentId, updates);
+    const actualEnvironment = connectedEnvironments.find(
+      (environment) => environment.environmentId === environmentId,
+    );
+    const presentedEnvironment = localEnvironments.find(
+      (environment) => environment.environmentId === environmentId,
+    );
+    return onUpdateEnvironment(environmentId, {
+      ...updates,
+      displayUrl:
+        actualEnvironment && presentedEnvironment
+          ? resolveShowcaseEnvironmentUpdateDisplayUrl({
+              actualDisplayUrl: actualEnvironment.displayUrl,
+              presentedDisplayUrl: presentedEnvironment.displayUrl,
+              submittedDisplayUrl: updates.displayUrl,
+            })
+          : updates.displayUrl,
+    });
+  };
 
   return (
     <SettingsScreen
-      title="Environments"
+      title={gt`Environments`}
       actions={[
         {
-          accessibilityLabel: "Add environment",
+          accessibilityLabel: gt`Add environment`,
           icon: "plus",
           tintColor: headerIconColor,
-          onPress: () =>
-            navigation.navigate("SettingsSheet", {
-              screen: "SettingsContent",
-              params: { screen: "SettingsEnvironmentNew" },
-            }),
+          onPress: () => openSettingsPage(navigation, "SettingsEnvironmentNew"),
         },
       ]}
     >
@@ -92,18 +91,51 @@ export function SettingsEnvironmentsRouteScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <LocalEnvironmentList
-          environments={localEnvironments}
-          expandedId={null}
-          onToggle={openEnvironment}
-          opensDetails
-          onReconnect={onReconnectEnvironment}
-          onRemove={onRemoveEnvironmentPress}
-          onSetEnabled={onSetEnvironmentEnabled}
-          onUpdate={handleUpdateEnvironment}
-        />
+        {pinnedEnvironments.length > 0 ? (
+          <View collapsable={false} className="mb-5 gap-3">
+            <View className="px-1">
+              <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
+                <T context="section heading for pinned environments">Pinned</T>
+              </Text>
+            </View>
+            <LocalEnvironmentList
+              environments={pinnedEnvironments}
+              expandedId={null}
+              onToggle={openEnvironment}
+              opensDetails
+              onReconnect={onReconnectEnvironment}
+              onRemove={onRemoveEnvironmentPress}
+              onSetEnabled={onSetEnvironmentEnabled}
+              onSetPinned={onSetEnvironmentPinned}
+              onUpdate={handleUpdateEnvironment}
+            />
+          </View>
+        ) : null}
 
-        <GitHubRoutingSettings />
+        {unpinnedLocalEnvironments.length > 0 || pinnedEnvironments.length === 0 ? (
+          <View collapsable={false} className={pinnedEnvironments.length > 0 ? "gap-3" : undefined}>
+            {pinnedEnvironments.length > 0 ? (
+              <View className="px-1">
+                <Text className="text-sm font-t3-bold uppercase text-foreground-muted">
+                  <T context="section heading for unpinned environments">Other environments</T>
+                </Text>
+              </View>
+            ) : null}
+            <LocalEnvironmentList
+              environments={unpinnedLocalEnvironments}
+              expandedId={null}
+              onToggle={openEnvironment}
+              opensDetails
+              onReconnect={onReconnectEnvironment}
+              onRemove={onRemoveEnvironmentPress}
+              onSetEnabled={onSetEnvironmentEnabled}
+              onSetPinned={onSetEnvironmentPinned}
+              onUpdate={handleUpdateEnvironment}
+            />
+          </View>
+        ) : null}
+
+        <PullRequestRoutingSettings />
       </ScrollView>
     </SettingsScreen>
   );

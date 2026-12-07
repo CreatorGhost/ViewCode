@@ -11,6 +11,8 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
+import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
+import * as ProcessRunner from "../processRunner.ts";
 import * as AgentSessionScanner from "./AgentSessionScanner.ts";
 import * as CursorHistory from "./CursorHistory.ts";
 import * as T3CodeHistory from "./T3CodeHistory.ts";
@@ -24,7 +26,7 @@ export const layerFromReaders = Layer.effect(
     yield* T3CodeHistory.T3CodeHistory;
     return yield* AgentSessionScanner.make;
   }),
-);
+).pipe(Layer.provide(Layer.merge(ProcessRunner.layer, ProviderSessionRuntime.layer)));
 
 export const layer = layerFromReaders.pipe(
   Layer.provide(Layer.merge(CursorHistory.layer, T3CodeHistory.layer)),

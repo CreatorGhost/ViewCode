@@ -1,46 +1,51 @@
+import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-import * as Socket from "effect/socket/Socket";
 
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
 
-import { tracingLayer } from "../features/observability/tracing";
+import * as Tracing from "../features/observability/tracing";
+import * as NativeWebSocket from "../native/nativeWebSocket";
 import * as Persistence from "../persistence/layer";
 import { cryptoLayer } from "./cryptoLayer";
-import { disabledRelayClientLayer } from "./viewcodeManagedRelay";
 import { disposeOnFoundationReplace, type FoundationHotModule } from "./foundation-fast-refresh";
+import { whenProtectedDataAvailable } from "./protectedData";
+import { disabledRelayClientLayer } from "./viewcodeManagedRelay";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
-const httpClientLayer = layerRemoteHttpClient(fetch);
+const layerHttpClient = layerRemoteHttpClient(fetch);
 
 type RuntimeLayerSource =
   | typeof disabledRelayClientLayer
+  | typeof NativeWebSocket.layer
   | typeof cryptoLayer
-  | typeof Socket.layerWebSocketConstructorGlobal
-  | typeof httpClientLayer
+  | typeof layerHttpClient
   | typeof Persistence.layer
-  | typeof tracingLayer;
+  | typeof Tracing.layer;
 
-const runtimeLayer = Layer.merge(
-  disabledRelayClientLayer,
-  Socket.layerWebSocketConstructorGlobal,
-).pipe(
+const layerRuntime = Layer.merge(disabledRelayClientLayer, NativeWebSocket.layer).pipe(
   Layer.provideMerge(cryptoLayer),
-  Layer.provideMerge(httpClientLayer),
-  Layer.provideMerge(tracingLayer.pipe(Layer.provide(httpClientLayer))),
+  Layer.provideMerge(layerHttpClient),
+  Layer.provideMerge(Tracing.layer.pipe(Layer.provide(layerHttpClient))),
   Layer.provideMerge(Persistence.layer),
+  // These layers read the keychain and the database while they build, and a
+  // failed build is kept for the life of the process.
+  Layer.provide(Layer.effectDiscard(Effect.promise(whenProtectedDataAvailable))),
 );
 
 export const runtime: ManagedRuntime.ManagedRuntime<
   Layer.Success<RuntimeLayerSource>,
   Layer.Error<RuntimeLayerSource>
-> = ManagedRuntime.make(runtimeLayer);
+> = ManagedRuntime.make(layerRuntime);
 
-export const runtimeContextLayer: Layer.Layer<
+export const layer: Layer.Layer<
   Layer.Success<RuntimeLayerSource>,
   Layer.Error<RuntimeLayerSource>
 > = Layer.effectContext(runtime.contextEffect);
+
+/** The name ViewCode's connection platform used before upstream renamed it to `layer`. */
+export const runtimeContextLayer = layer;
 
 disposeOnFoundationReplace(typeof module === "undefined" ? undefined : module.hot, () =>
   runtime.dispose(),

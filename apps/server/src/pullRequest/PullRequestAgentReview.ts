@@ -27,15 +27,10 @@ import {
   AGENT_MESSAGE_SENT_ACTIVITY_KIND,
   type AgentMessageSentPayload,
 } from "@t3tools/shared/agentMessages";
-import { parseChangeRequestUrl } from "@t3tools/shared/changeRequestUrl";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { readReviewFindings, reviewStyleKey } from "@t3tools/shared/reviewFindings";
-import {
-  normalizeThreadPullRequestKey,
-  threadPullRequestKeyOf,
-} from "@t3tools/shared/threadPullRequests";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -44,6 +39,11 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Schema from "effect/Schema";
 
+import { sourceControlDefinitions } from "../sourceControl/sourceControlDefinitions.ts";
+import {
+  normalizeThreadPullRequestKey,
+  threadPullRequestKeyOf,
+} from "../sourceControl/threadPullRequests.ts";
 import * as ServerConfig from "../config.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ReviewActivityStore from "../review/ReviewActivityStoreV2.ts";
@@ -448,8 +448,8 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random.uuidV4().pipe(Effect.orDie);
 
   // The detail names who opened it, who reads it and its head, and is usually cached from the
   // page the review started on. A host that cannot say leaves each unknown.
@@ -480,26 +480,25 @@ const make = Effect.gen(function* () {
     readDetail(reference).pipe(Effect.map((detail) => detail.authorship));
 
   // Outside any turn, so reverting the review's turns keeps what the review was started on.
-  const recordReviewStarted = (
+  const recordReviewStarted = Effect.fn("recordReviewStarted")(function* (
     threadId: ThreadId,
     payload: ReviewStartedActivityPayload,
     createdAt: string,
-  ) =>
-    Effect.gen(function* () {
-      yield* activities.append({
-        commandId: CommandId.make(`server:review-started:${threadId}`),
-        threadId,
-        activity: {
-          id: EventId.make(yield* uuid),
-          tone: "info",
-          kind: REVIEW_STARTED_ACTIVITY_KIND,
-          summary: "Review started",
-          payload: { ...payload, timelineBypass: true },
-          turnId: null,
-          createdAt,
-        },
-      });
+  ) {
+    yield* activities.append({
+      commandId: CommandId.make(`server:review-started:${threadId}`),
+      threadId,
+      activity: {
+        id: EventId.make(yield* uuid),
+        tone: "info",
+        kind: REVIEW_STARTED_ACTIVITY_KIND,
+        summary: "Review started",
+        payload: { ...payload, timelineBypass: true },
+        turnId: null,
+        createdAt,
+      },
     });
+  });
 
   /**
    * Creates the review thread, records what the review started on and sends the first message.
@@ -782,7 +781,7 @@ const make = Effect.gen(function* () {
     const source = yield* readSourceThread(reference.projectId, input.sourceThreadId);
     const summary = yield* pullRequests.summary(reference);
     // The key the detail view looks linked threads up by, so the review shows up there.
-    const parsedUrl = parseChangeRequestUrl(summary.url);
+    const parsedUrl = sourceControlDefinitions.parseChangeRequestUrl(summary.url)?.link ?? null;
     const key =
       pullRequestSyncKey(reference, project.repositoryIdentity) ??
       (parsedUrl === null ? null : normalizeThreadPullRequestKey(parsedUrl));

@@ -1,13 +1,21 @@
-import { useMemo, useState } from "react";
-import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference";
+import { splitPullRequestBody } from "@t3tools/client-runtime/pull-request-markdown";
+import {
+  PullRequestImageAttachment,
+  PullRequestMedia,
+  PullRequestMediaContext,
+} from "./PullRequestMedia";
+import { PullRequestSectionHeading } from "./PullRequestSectionHeading";
+import { T, useGT, useMessages } from "gt-react-native";
+import { useContext, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { Platform, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { Image } from "expo-image";
-import { parseMarkdownWithOptions } from "react-native-nitro-markdown/headless";
-import { nativeMarkdownWithHtml } from "@t3tools/mobile-markdown-text/markdown";
-import { SymbolView } from "../../components/AppSymbol";
-import { AppText as Text } from "../../components/AppText";
+import { pullRequestImageSource } from "./pullRequestMediaSource";
+import { markdownReferenceDefinitions, parseMarkdownDocument } from "../../lib/markdownDocument";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { AppText as Text } from "../../components/ui/AppText";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/FilePreviewModal";
+import type { FilePreviewItem } from "../../components/ui/FilePreviewModal";
 import { isBotBadgeImage } from "./botBadgeImages";
 import { PullRequestMarkdown } from "./PullRequestMarkdown";
 import { pullRequestDescriptionContent } from "./pullRequestDescriptionContent";
@@ -16,42 +24,51 @@ const COLLAPSED_HEIGHT = 240;
 
 export function PullRequestDescription(props: {
   readonly markdown: string;
-  readonly onCollapse: () => void;
-  readonly expanded: boolean;
-  readonly onExpandedChange: (expanded: boolean) => void;
+  /** Clips a long description behind "Show more"; absent, it is always shown in full. */
+  readonly collapse?: {
+    readonly expanded: boolean;
+    readonly onExpandedChange: (expanded: boolean) => void;
+    readonly onCollapse: () => void;
+  };
+  readonly footer?: ReactNode;
+  readonly onTaskListChange?: ComponentProps<typeof PullRequestMarkdown>["onTaskListChange"];
 }) {
-  const { expanded, onExpandedChange } = props;
+  const { collapse } = props;
+  const expanded = collapse?.expanded ?? true;
+  const gt = useGT();
+  const messages = useMessages();
   const [bodyHeight, setBodyHeight] = useState(0);
-  const [preview, setPreview] = useState<FilePreviewSource | null>(null);
-  const openingUri = preview && "uri" in preview ? preview.uri : null;
+  const mediaContext = useContext(PullRequestMediaContext);
   const { themeVariables: colors } = useAppearancePreferences();
   const fadeColor = colors[Platform.OS === "android" ? "--color-sheet-solid" : "--color-screen"];
   const content = useMemo(() => {
-    const document = nativeMarkdownWithHtml(
-      parseMarkdownWithOptions(props.markdown, { gfm: true, html: true, math: false }),
-      (markdown) => parseMarkdownWithOptions(markdown, { gfm: true, html: false, math: false }),
+    const document = parseMarkdownDocument(props.markdown);
+    const content = pullRequestDescriptionContent(
+      document,
+      splitPullRequestBody(props.markdown, markdownReferenceDefinitions),
+      messages,
     );
-    const content = pullRequestDescriptionContent(document);
     return {
       ...content,
       attachments: content.attachments.filter((attachment) => !isBotBadgeImage(attachment.uri)),
     };
-  }, [props.markdown]);
-  const gallery = useMemo(
-    () =>
-      content.attachments.map((attachment) => ({
-        kind: "image" as const,
-        uri: attachment.uri,
-        name: new URL(attachment.uri).pathname.split("/").pop() || "Image",
-      })),
-    [content],
-  );
-  const canCollapse = bodyHeight > COLLAPSED_HEIGHT;
+  }, [props.markdown, messages]);
+  const gallery: FilePreviewItem[] = content.attachments
+    .filter((attachment) => attachment.kind === "image")
+    .map((attachment) => {
+      return {
+        ...pullRequestImageSource(attachment.uri, mediaContext),
+        name: mediaReferenceFileName({ kind: "url", url: attachment.uri }) || gt`Image`,
+      };
+    });
+  const canCollapse = collapse !== undefined && bodyHeight > COLLAPSED_HEIGHT;
   const collapsed = canCollapse && !expanded;
   return (
     <View className="gap-5">
       <View className="gap-3">
-        <Text className="text-base font-t3-semibold">Description</Text>
+        <PullRequestSectionHeading>
+          <T>Description</T>
+        </PullRequestSectionHeading>
         {props.markdown.trim() ? (
           <View className="overflow-hidden">
             <View
@@ -60,12 +77,14 @@ export function PullRequestDescription(props: {
                 overflow: "hidden",
               }}
             >
-              {/* Measure the full body independently of the clipped viewport. */}
               <View
                 style={{ position: "absolute", top: 0, left: 0, right: 0 }}
                 onLayout={(event) => setBodyHeight(event.nativeEvent.layout.height)}
               >
-                <PullRequestMarkdown markdown={props.markdown} />
+                <PullRequestMarkdown
+                  markdown={props.markdown}
+                  onTaskListChange={props.onTaskListChange}
+                />
               </View>
             </View>
             {collapsed ? (
@@ -103,14 +122,14 @@ export function PullRequestDescription(props: {
                 />
               </View>
             ) : null}
-            {canCollapse ? (
+            {collapse !== undefined && canCollapse ? (
               <Pressable
                 accessibilityRole="button"
                 accessibilityState={{ expanded }}
-                accessibilityLabel={expanded ? "Collapse description" : "Expand description"}
+                accessibilityLabel={expanded ? gt`Collapse description` : gt`Expand description`}
                 onPress={() => {
-                  if (expanded) props.onCollapse();
-                  onExpandedChange(!expanded);
+                  if (expanded) collapse.onCollapse();
+                  collapse.onExpandedChange(!expanded);
                 }}
                 style={
                   collapsed
@@ -120,7 +139,7 @@ export function PullRequestDescription(props: {
                 className="min-h-11 flex-row items-center justify-center gap-1 py-2 active:opacity-70"
               >
                 <Text className="text-xs font-t3-medium text-foreground">
-                  {expanded ? "Show less" : "Show more"}
+                  {expanded ? gt`Show less` : gt`Show more`}
                 </Text>
                 <SymbolView
                   name={expanded ? "chevron.up" : "chevron.down"}
@@ -131,12 +150,17 @@ export function PullRequestDescription(props: {
             ) : null}
           </View>
         ) : (
-          <Text className="text-sm text-foreground-muted">No description provided.</Text>
+          <Text className="text-sm text-foreground-muted">
+            <T>No description provided.</T>
+          </Text>
         )}
+        {props.footer}
       </View>
       {content.attachments.length ? (
         <View className="gap-3">
-          <Text className="text-base font-t3-semibold">Attachments</Text>
+          <PullRequestSectionHeading>
+            <T>Attachments</T>
+          </PullRequestSectionHeading>
           <ScrollView
             horizontal
             keyboardShouldPersistTaps="always"
@@ -144,50 +168,34 @@ export function PullRequestDescription(props: {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={{ gap: 12 }}
           >
-            {content.attachments.map((attachment) => (
-              <Pressable
-                key={attachment.uri}
-                accessibilityRole="imagebutton"
-                accessibilityLabel={`View attachment: ${attachment.caption}`}
-                accessibilityState={{ busy: openingUri === attachment.uri }}
-                disabled={preview !== null}
-                onPress={() =>
-                  setPreview({
-                    kind: "image",
-                    uri: attachment.uri,
-                    name: gallery.find((item) => item.uri === attachment.uri)?.name ?? "Image",
-                    gallery,
-                  })
-                }
-                className="gap-2 active:opacity-70"
-                style={{ width: 176 }}
-              >
-                <View className="overflow-hidden rounded-2xl border border-border-subtle bg-grouped-card">
-                  <Image
-                    source={{ uri: attachment.uri }}
-                    style={{ width: 174, height: 112 }}
-                    contentFit="contain"
-                    cachePolicy="memory-disk"
-                  />
-                  {openingUri === attachment.uri ? (
-                    <View
-                      pointerEvents="none"
-                      style={StyleSheet.absoluteFill}
-                      className="items-center justify-center bg-black/30"
-                    >
-                      <ActivityIndicator color="white" />
-                    </View>
-                  ) : null}
-                </View>
-                <Text numberOfLines={1} className="text-xs text-foreground-muted">
-                  {attachment.caption}
-                </Text>
-              </Pressable>
-            ))}
+            {content.attachments.map((attachment) =>
+              attachment.kind !== "image" ? (
+                <PullRequestMedia
+                  key={attachment.uri}
+                  url={attachment.uri}
+                  kind={attachment.kind}
+                  caption={attachment.caption}
+                  compact
+                />
+              ) : (
+                <PullRequestImageAttachment
+                  key={attachment.uri}
+                  url={attachment.uri}
+                  caption={attachment.caption}
+                  source={
+                    gallery[
+                      content.attachments
+                        .filter((item) => item.kind === "image")
+                        .indexOf(attachment)
+                    ]!
+                  }
+                  gallery={gallery}
+                />
+              ),
+            )}
           </ScrollView>
         </View>
       ) : null}
-      <FilePreviewModal source={preview} onRequestClose={() => setPreview(null)} />
     </View>
   );
 }

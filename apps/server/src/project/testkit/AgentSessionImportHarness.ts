@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -17,7 +18,9 @@ import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as ProviderSessionRuntime from "../../persistence/ProviderSessionRuntime.ts";
 import * as ThreadCommandExecutor from "../../orchestration-v2/ThreadCommandExecutor.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
+import * as ProjectionMaintenance from "../../orchestration-v2/ProjectionMaintenance.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as EventSink from "../../orchestration-v2/EventSink.ts";
 import * as EventStore from "../../orchestration-v2/EventStore.ts";
@@ -98,7 +101,15 @@ export function layer<R>(source: Layer.Layer<R>) {
     Layer.effect(AgentSessionImportHarness, make),
     AgentSessionImporter.layer.pipe(
       Layer.provide(
-        Layer.mergeAll(projects, orchestrator, IdAllocator.layer, ThreadCommandExecutor.layer),
+        Layer.mergeAll(
+          projects,
+          orchestrator,
+          IdAllocator.layer,
+          ThreadCommandExecutor.layer,
+          ProjectionMaintenance.layer,
+          // No provider runs here, so no adapter is ever asked for.
+          ProviderAdapterRegistry.layerFromAdapters([]),
+        ),
       ),
     ),
   ).pipe(
@@ -119,6 +130,6 @@ export function layer<R>(source: Layer.Layer<R>) {
       }),
     ),
     Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "viewcode-import-native-" })),
-    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
   );
 }

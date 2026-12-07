@@ -55,7 +55,8 @@ function render(
     SubscriptionUsage(props, {
       colorScheme: "dark",
       configuration: undefined,
-      widgetSize: { width: options.width ?? 300, height: options.height ?? 360 },
+      width: options.width ?? 300,
+      height: options.height ?? 360,
     }),
   );
 }

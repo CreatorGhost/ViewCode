@@ -93,136 +93,131 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const publish = (event: ProviderRuntimeEvent) =>
-    Effect.gen(function* () {
-      if (!event.requestId || !event.requestId.startsWith("computer-use:")) return;
-      if (event.type === "request.resolved") {
-        yield* close(
-          event.threadId,
-          event.requestId,
-          false,
-          isApprovalDecision(event.payload.decision) ? event.payload.decision : "cancel",
-        );
-        return;
-      }
-      if (event.type !== "request.opened" || event.payload.requestType !== "permission_approval")
-        return;
-      const requestId = event.requestId;
-      yield* executor.withLock(
+  const publish = Effect.fn("publish")(function* (event: ProviderRuntimeEvent) {
+    if (!event.requestId || !event.requestId.startsWith("computer-use:")) return;
+    if (event.type === "request.resolved") {
+      yield* close(
         event.threadId,
-        Effect.gen(function* () {
-          const { run, providerThread, providerTurn } = yield* projections.getRunningTurnContext(
-            event.threadId,
-          );
-          const providerSessionId = providerThread?.providerSessionId;
-          if (
-            run === undefined ||
-            providerThread === undefined ||
-            TurnId.make(run.id) !== event.turnId ||
-            run.rootNodeId === null ||
-            run.activeAttemptId === null ||
-            providerSessionId == null ||
-            providerThread?.providerInstanceId !== event.providerInstanceId
-          )
-            return yield* Effect.die("Computer approval has no active owning run");
-          const now = yield* DateTime.now;
-          const nodeId = NodeId.make(`computer-use:node:${event.requestId}`);
-          const common = {
-            threadId: event.threadId,
-            runId: run.id,
-            nodeId,
-            driver: providerThread.driver,
-            providerInstanceId: event.providerInstanceId,
-            occurredAt: now,
-          };
-          const ordinal = yield* projections.getNextTurnItemOrdinal(event.threadId);
-          const result = yield* sink.writeIfRunCurrent({
-            threadId: event.threadId,
-            runId: run.id,
-            activeAttemptId: run.activeAttemptId,
-            expectedStatus: "running",
-            events: [
-              {
-                ...common,
-                id: EventId.make(`${event.requestId}:node:opened`),
-                type: "node.updated",
-                payload: {
-                  id: nodeId,
-                  threadId: event.threadId,
-                  runId: run.id,
-                  parentNodeId: run.rootNodeId,
-                  rootNodeId: run.rootNodeId,
-                  kind: "approval_request",
-                  status: "waiting",
-                  countsForRun: true,
-                  providerThreadId: providerThread.id,
-                  providerTurnId: providerTurn?.id ?? null,
-                  nativeItemRef: null,
-                  runtimeRequestId: requestId,
-                  checkpointScopeId: null,
-                  startedAt: now,
-                  completedAt: null,
-                },
-              },
-              {
-                ...common,
-                id: EventId.make(`${event.requestId}:opened`),
-                type: "runtime-request.updated",
-                payload: {
-                  id: requestId,
-                  nodeId,
-                  providerTurnId: providerTurn?.id ?? null,
-                  nativeRequestRef: null,
-                  kind: "permission",
-                  status: "pending",
-                  responseCapability: { type: "live", providerSessionId },
-                  viewcodeComputerUse: true,
-                  createdAt: now,
-                  resolvedAt: null,
-                },
-              },
-              {
-                ...common,
-                id: EventId.make(`${event.requestId}:item:opened`),
-                type: "turn-item.updated",
-                payload: {
-                  id: TurnItemId.make(`computer-use:item:${event.requestId}`),
-                  threadId: event.threadId,
-                  runId: run.id,
-                  nodeId,
-                  providerThreadId: providerThread.id,
-                  providerTurnId: providerTurn?.id ?? null,
-                  nativeItemRef: null,
-                  parentItemId: null,
-                  ordinal,
-                  type: "approval_request",
-                  status: "waiting",
-                  title: "Computer use",
-                  startedAt: now,
-                  completedAt: null,
-                  updatedAt: now,
-                  requestId,
-                  requestKind: "permission",
-                  ...(event.payload.detail === undefined ? {} : { prompt: event.payload.detail }),
-                  ...(event.payload.appName === undefined
-                    ? {}
-                    : { appName: event.payload.appName }),
-                  ...(event.payload.options === undefined
-                    ? {}
-                    : { options: event.payload.options }),
-                },
-              },
-            ],
-          });
-          if (!result.committed)
-            return yield* Effect.die("Computer approval's run stopped before publication");
-        }),
+        event.requestId,
+        false,
+        isApprovalDecision(event.payload.decision) ? event.payload.decision : "cancel",
       );
-    }).pipe(Effect.orDie);
+      return;
+    }
+    if (event.type !== "request.opened" || event.payload.requestType !== "permission_approval")
+      return;
+    const requestId = event.requestId;
+    yield* executor.withLock(
+      event.threadId,
+      Effect.gen(function* () {
+        const { run, providerThread, providerTurn } = yield* projections.getRunningTurnContext(
+          event.threadId,
+        );
+        const providerSessionId = providerThread?.providerSessionId;
+        if (
+          run === undefined ||
+          providerThread === undefined ||
+          TurnId.make(run.id) !== event.turnId ||
+          run.rootNodeId === null ||
+          run.activeAttemptId === null ||
+          providerSessionId == null ||
+          providerThread?.providerInstanceId !== event.providerInstanceId
+        )
+          return yield* Effect.die("Computer approval has no active owning run");
+        const now = yield* DateTime.now;
+        const nodeId = NodeId.make(`computer-use:node:${event.requestId}`);
+        const common = {
+          threadId: event.threadId,
+          runId: run.id,
+          nodeId,
+          driver: providerThread.driver,
+          providerInstanceId: event.providerInstanceId,
+          occurredAt: now,
+        };
+        const ordinal = yield* projections.getNextTurnItemOrdinal(event.threadId);
+        const result = yield* sink.writeIfRunCurrent({
+          threadId: event.threadId,
+          runId: run.id,
+          activeAttemptId: run.activeAttemptId,
+          expectedStatus: "running",
+          events: [
+            {
+              ...common,
+              id: EventId.make(`${event.requestId}:node:opened`),
+              type: "node.updated",
+              payload: {
+                id: nodeId,
+                threadId: event.threadId,
+                runId: run.id,
+                parentNodeId: run.rootNodeId,
+                rootNodeId: run.rootNodeId,
+                kind: "approval_request",
+                status: "waiting",
+                countsForRun: true,
+                providerThreadId: providerThread.id,
+                providerTurnId: providerTurn?.id ?? null,
+                nativeItemRef: null,
+                runtimeRequestId: requestId,
+                checkpointScopeId: null,
+                startedAt: now,
+                completedAt: null,
+              },
+            },
+            {
+              ...common,
+              id: EventId.make(`${event.requestId}:opened`),
+              type: "runtime-request.updated",
+              payload: {
+                id: requestId,
+                nodeId,
+                providerTurnId: providerTurn?.id ?? null,
+                nativeRequestRef: null,
+                kind: "permission",
+                status: "pending",
+                responseCapability: { type: "live", providerSessionId },
+                viewcodeComputerUse: true,
+                createdAt: now,
+                resolvedAt: null,
+              },
+            },
+            {
+              ...common,
+              id: EventId.make(`${event.requestId}:item:opened`),
+              type: "turn-item.updated",
+              payload: {
+                id: TurnItemId.make(`computer-use:item:${event.requestId}`),
+                threadId: event.threadId,
+                runId: run.id,
+                nodeId,
+                providerThreadId: providerThread.id,
+                providerTurnId: providerTurn?.id ?? null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal,
+                type: "approval_request",
+                status: "waiting",
+                title: "Computer use",
+                startedAt: now,
+                completedAt: null,
+                updatedAt: now,
+                requestId,
+                requestKind: "permission",
+                ...(event.payload.detail === undefined ? {} : { prompt: event.payload.detail }),
+                ...(event.payload.appName === undefined ? {} : { appName: event.payload.appName }),
+                ...(event.payload.options === undefined ? {} : { options: event.payload.options }),
+              },
+            },
+          ],
+        });
+        if (!result.committed)
+          return yield* Effect.die("Computer approval's run stopped before publication");
+      }),
+    );
+  }, Effect.orDie);
 
   return ComputerUseV2Bridge.of({
-    start: () =>
-      Effect.gen(function* () {
+    start: Effect.fn("ComputerUseV2Bridge.start")(
+      function* () {
         // In-memory grants and waiters cannot survive a process restart.
         const pending = yield* sql<{
           readonly thread_id: ThreadId;
@@ -260,7 +255,9 @@ const make = Effect.gen(function* () {
           }).pipe(Effect.catchCause(() => computer.releaseAll)),
         );
         yield* Effect.addFinalizer(() => computer.releaseAll);
-      }).pipe(Effect.mapError((cause) => new ComputerUseBridgeError({ cause }))),
+      },
+      Effect.mapError((cause) => new ComputerUseBridgeError({ cause })),
+    ),
   });
 });
 export const layer = Layer.effect(ComputerUseV2Bridge, make);

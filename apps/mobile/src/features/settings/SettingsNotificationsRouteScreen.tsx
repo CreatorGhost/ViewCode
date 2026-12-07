@@ -1,7 +1,7 @@
-import { ScreenScrollView as ScrollView } from "../../components/ScreenScrollView";
+import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/AppText";
+import { AppText as Text } from "../../components/ui/AppText";
 import { DirectPushSettingsSection } from "./DirectPushSettingsSection";
 import { SettingsScreen } from "./components/SettingsScreen";
 

@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import type { PushNotificationCategory } from "@t3tools/contracts";
 import { settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
 import { AsyncResult } from "effect/reactivity";
@@ -13,7 +13,8 @@ import {
 import { readExpoPushToken } from "../agent-awareness/directPushToken";
 import { requestAgentNotificationPermission } from "../agent-awareness/notificationPermissions";
 import { runtime } from "../../lib/runtime";
-import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import type { SymbolView } from "../../components/AppSymbol";
@@ -36,7 +37,9 @@ const CATEGORY_ROWS: Record<
  */
 export function DirectPushSettingsSection() {
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
-  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const saveMobilePreferencesCommand = useAtomCommand(saveMobilePreferences);
+  const savePreferences = (patch: Parameters<typeof saveMobilePreferencesCommand>[0]) =>
+    void saveMobilePreferencesCommand(patch);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const loaded = AsyncResult.isSuccess(preferencesResult);

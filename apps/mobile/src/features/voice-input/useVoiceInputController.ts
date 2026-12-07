@@ -19,17 +19,19 @@ export function useVoiceInputController(input: {
   /** Where the global dictation pill returns to; omitted for new-task drafts. */
   readonly thread?: VoiceInputThread;
   readonly readDraftMessage: () => string | null;
-  readonly subscribeToDraftChanges: (onChange: () => void) => () => void;
   readonly selection: ComposerEditorSelection;
   readonly disabled?: boolean;
+  readonly hidden?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
 }) {
   const global = useGlobalVoiceInput();
-  const { setOwnerFocused, session } = global;
+  const { session } = global;
   const latestInput = useRef(input);
+  // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
   const mounted = useRef(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks mount so async transcription results skip a composer that has unmounted
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -40,10 +42,10 @@ export function useVoiceInputController(input: {
   useFocusEffect(
     useCallback(() => {
       const ownerKey = input.ownerKey;
-      if (!ownerKey) return;
-      setOwnerFocused(ownerKey, true);
-      return () => setOwnerFocused(ownerKey, false);
-    }, [input.ownerKey, setOwnerFocused]),
+      if (!ownerKey || input.hidden) return;
+      session.setOwnerFocused(ownerKey, true);
+      return () => session.setOwnerFocused(ownerKey, false);
+    }, [input.hidden, input.ownerKey, session]),
   );
 
   const start = useCallback(() => {
@@ -60,7 +62,6 @@ export function useVoiceInputController(input: {
           }
         },
         captured.selection,
-        captured.subscribeToDraftChanges,
       ),
       label: captured.label,
       ...(captured.thread ? { thread: captured.thread } : {}),

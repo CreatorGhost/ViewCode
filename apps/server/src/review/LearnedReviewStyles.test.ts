@@ -1,3 +1,6 @@
+import * as HostProcess from "@t3tools/shared/HostProcess";
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -81,6 +84,9 @@ const makeHarness = (options: { readonly ambientToken?: boolean } = {}) =>
       Layer.provideMerge(sourceHost),
       Layer.provideMerge(http),
       Layer.provide(NodeCrypto.layer),
+      Layer.provide(Layer.merge(SourceControlRateLimit.layer, FeatureFlags.layerTest())),
+      // No ambient GH_TOKEN: the accounts come from the fake `gh` alone.
+      Layer.provide(Layer.succeed(HostProcess.Environment, {})),
     );
     const { styles, config } = yield* Effect.all({
       styles: LearnedReviewStyles.LearnedReviewStyles,

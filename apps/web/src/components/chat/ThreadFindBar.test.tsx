@@ -1,6 +1,18 @@
-import { act, type ComponentProps } from "react";
+import { act, type ComponentProps, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+
+// The bar's copy goes through GT, which needs the app's provider; English copy is enough here.
+vi.mock("gt-react", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("gt-react")>()),
+  T: ({ children }: { children: ReactNode }) => children,
+  useGT:
+    () =>
+    (strings: TemplateStringsArray | string, ...values: unknown[]) =>
+      typeof strings === "string"
+        ? strings
+        : strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), ""),
+}));
 
 // Native input refs let this suite exercise toolbar state without a browser layout engine.
 vi.mock("../ui/input-group", async () => {
@@ -29,6 +41,8 @@ const props = (): ComponentProps<typeof ThreadFindBar> => ({
   status: null,
   onRetry: () => {},
   activeIndex: 0,
+  navigationId: 1,
+  settled: true,
   focusRequestId: 1,
   onQueryChange: () => {},
   onNext: next,

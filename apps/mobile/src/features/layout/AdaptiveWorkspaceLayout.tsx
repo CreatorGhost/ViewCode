@@ -40,7 +40,7 @@ import {
   type Layout,
   type WorkspaceAuxiliaryPaneRole,
   type WorkspacePaneLayout,
-} from "../../lib/layout";
+} from "../../lib/viewcodeLayout";
 import {
   resolveThreadSelectionNavigationAction,
   resolveThreadSelectionOverlayState,

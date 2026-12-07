@@ -1,3 +1,4 @@
+import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import { assert, describe, it } from "@effect/vitest";
 import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
@@ -74,6 +75,10 @@ const openSessionOf = (input: { readonly enabled: boolean; readonly binaryPath: 
       tailscaleBlocked: false,
       problem: null,
     }),
+    Effect.provideService(
+      SecretResolver.SecretResolver,
+      SecretResolver.SecretResolver.of({} as never),
+    ),
     Effect.provideService(HostProcess.Platform, "linux"),
     Effect.provideService(HostProcess.HomeDirectory, "/home/guard"),
     Effect.provideService(HostProcess.Environment, {}),

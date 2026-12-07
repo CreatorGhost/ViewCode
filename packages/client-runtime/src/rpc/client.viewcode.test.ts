@@ -25,9 +25,11 @@ function session(client: WsRpcProtocolClient): RpcSession.RpcSession {
   return {
     client,
     initialConfig: Effect.never,
-    subscribeServerConfig: (input) => client.subscribeServerConfig(input),
+    subscribeServerConfig: (input) => client.subscribeServerConfig(input ?? {}),
     ready: Effect.void,
     probe: Effect.void,
+    inboundFrames: Effect.succeed(0),
+    awaitingReply: Effect.succeed(false),
     closed: Effect.never,
   };
 }
@@ -62,14 +64,14 @@ it.effect("holds back a subscription whose opening data was too big for the rela
     const messageTooBig = new RpcClientError.RpcClientError({
       reason: new Socket.SocketCloseError({
         code: 1009,
-        closeReason: `Message too big: ${WS_METHODS.subscribeTerminalEvents}`,
+        closeReason: `Message too big: ${WS_METHODS.subscribeTerminalMetadata}`,
       }),
     });
     const subscriptions: string[] = [];
     const heldBack = yield* Ref.make(0);
     const makeClient = (name: string) =>
       ({
-        [WS_METHODS.subscribeTerminalEvents]: () => {
+        [WS_METHODS.subscribeTerminalMetadata]: () => {
           subscriptions.push(name);
           return name === "second" ? Stream.never : Stream.fail(messageTooBig);
         },
@@ -85,7 +87,7 @@ it.effect("holds back a subscription whose opening data was too big for the rela
 
     const fibers = yield* Effect.all([
       subscribe(
-        WS_METHODS.subscribeTerminalEvents,
+        WS_METHODS.subscribeTerminalMetadata,
         {},
         { onMessageTooBig: Ref.update(heldBack, (count) => count + 1) },
       ).pipe(Stream.runDrain, Effect.forkChild),

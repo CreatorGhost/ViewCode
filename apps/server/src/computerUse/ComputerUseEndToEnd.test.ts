@@ -14,6 +14,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -174,7 +175,7 @@ const makeStack = (listen: "unix" | "tcp") =>
         }),
       ),
       Layer.provide(Layer.succeed(ServerProcessAncestry, new Set<number>())),
-      Layer.provide(NodeServices.layer),
+      Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
     );
     const serviceContext = yield* Layer.build(serviceLayer);
     const service = Context.get(serviceContext, ComputerUseService.ComputerUseService);
@@ -208,7 +209,7 @@ const makeStack = (listen: "unix" | "tcp") =>
       Effect.provideService(ServerSettings.ServerSettingsService, settings),
       Effect.provide(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-computer-registry-e2e-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
         ),
       ),
     );

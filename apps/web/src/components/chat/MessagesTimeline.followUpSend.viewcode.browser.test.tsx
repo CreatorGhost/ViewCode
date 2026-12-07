@@ -6,12 +6,12 @@
  */
 import { EnvironmentId, MessageId, RunId } from "@t3tools/contracts";
 import type { LegendListRef } from "@legendapp/list/react";
-import { act, createRef, useEffect, useState, type ComponentProps, type ReactElement } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { createRef, useEffect, useState, type ComponentProps, type ReactElement } from "react";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
 import "~/index.css";
+import { act, render } from "../../../test/render";
 
 import { MessagesTimeline } from "./MessagesTimeline";
 
@@ -27,16 +27,13 @@ function baseProps(): Omit<TimelineProps, "timelineEntries"> {
   threadCount += 1;
   return {
     isWorking: false,
-    activeTurnInProgress: false,
     listRef: createRef<LegendListRef | null>(),
     latestRun: null,
     turnDiffSummaries: [],
     runs: [],
     routeThreadKey: `environment-local:follow-up-send-${threadCount}`,
-    onOpenTurnDiff: () => {},
     onOpenThread: () => {},
     onForkFromRun: async () => {},
-    onRollbackCheckpoint: () => {},
     supportsConversationRollback: false,
     onRevertToTurnCount: () => {},
     isRevertingCheckpoint: false,
@@ -50,9 +47,9 @@ function baseProps(): Omit<TimelineProps, "timelineEntries"> {
     onAnchorReady: () => {},
     onAnchorSizeChanged: () => {},
     contentInsetEndAdjustment: 0,
+    emptyPlaceholderInset: 0,
     liveFollowEnabled: true,
     onIsAtEndChange: () => {},
-    onManualNavigation: () => {},
   };
 }
 
@@ -78,32 +75,13 @@ function message(
   };
 }
 
-const roots: Root[] = [];
-
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-});
-
-afterEach(async () => {
-  for (const root of roots.splice(0)) await act(async () => root.unmount());
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
-});
-
 async function renderElement(element: ReactElement) {
-  const container = document.body.appendChild(document.createElement("div"));
+  const container = document.createElement("div");
   container.style.cssText = "height: 1200px; width: 900px; display: flex; flex-direction: column;";
-  const root = createRoot(container);
-  roots.push(root);
-  await act(async () => root.render(element));
+  return render(element, { container, router: false });
 }
 
 describe("MessagesTimeline follow-up send", () => {
-  const frames = async (count: number) => {
-    for (let index = 0; index < count; index += 1) {
-      await new Promise((resolve) => requestAnimationFrame(resolve));
-    }
-  };
   const firstRun = RunId.make("run-first");
   const secondRun = RunId.make("run-second");
   const paragraph = "A step the agent explained while it worked. ".repeat(30);
@@ -149,7 +127,6 @@ describe("MessagesTimeline follow-up send", () => {
             liveFollowEnabled={following}
             anchorMessageId={started ? MessageId.make("prompt-2") : null}
             isWorking={stage !== "idle"}
-            activeTurnInProgress={stage !== "idle"}
             latestRun={
               started
                 ? { runId: secondRun, status: "running", startedAt: CREATED_AT, completedAt: null }
@@ -181,7 +158,7 @@ describe("MessagesTimeline follow-up send", () => {
         </div>
       );
     }
-    await renderElement(<Chat />);
+    const screen = await renderElement(<Chat />);
     await vi.waitFor(() => {
       const node = props.listRef.current?.getScrollableNode();
       expect(node?.scrollHeight ?? 0).toBeGreaterThan(node?.clientHeight ?? 0);
@@ -196,7 +173,7 @@ describe("MessagesTimeline follow-up send", () => {
     const follow = async (next: boolean) => {
       await act(async () => controls.follow?.(next));
     };
-    return { list, viewport, distanceFromEnd, go, follow };
+    return { screen, list, viewport, distanceFromEnd, go, follow };
   }
 
   const shortFinal = "All done.";
@@ -209,37 +186,36 @@ describe("MessagesTimeline follow-up send", () => {
     { answer: "a short answer", finalText: shortFinal },
     { answer: "a long answer", finalText: longFinal },
   ])("stays at the end when the previous turn folds after $answer", async ({ finalText }) => {
-    const { list, viewport, distanceFromEnd, go, follow } = await renderChat(finalText);
+    const { screen, list, viewport, distanceFromEnd, go, follow } = await renderChat(finalText);
+    await using _screen = screen;
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
     const openHeight = viewport.scrollHeight;
 
     await follow(true);
     await go("sent");
-    requestAnimationFrame(() => void list.scrollToEnd({ animated: false }));
-    await frames(6);
-    expect(distanceFromEnd()).toBeLessThanOrEqual(1);
+    await act(() => list.scrollToEnd({ animated: false }));
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
 
+    // The fold lands first; the list must still be at the end once it has.
     await go("started");
-    await frames(40);
-    expect(viewport.scrollHeight).toBeLessThan(openHeight - 1000);
-    expect(distanceFromEnd()).toBeLessThanOrEqual(1);
+    await vi.waitFor(() => expect(viewport.scrollHeight).toBeLessThan(openHeight - 1000));
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
 
     await go("replying");
-    await frames(60);
-    expect(distanceFromEnd()).toBeLessThanOrEqual(1);
+    await vi.waitFor(() => expect(screen.container.textContent).toContain("Reply."));
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
   });
 
   it("does not pull a reader in history to the end when a turn starts on its own", async () => {
-    const { viewport, distanceFromEnd, go } = await renderChat(longFinal);
+    const { screen, viewport, distanceFromEnd, go } = await renderChat(longFinal);
+    await using _screen = screen;
     await vi.waitFor(() => expect(distanceFromEnd()).toBeLessThanOrEqual(1));
     await userEvent.wheel(viewport, { delta: { y: -900 } });
-    await frames(6);
-    expect(distanceFromEnd()).toBeGreaterThan(800);
+    await vi.waitFor(() => expect(distanceFromEnd()).toBeGreaterThan(800));
 
     await go("started");
-    await frames(40);
     await go("replying");
-    await frames(40);
+    await vi.waitFor(() => expect(screen.container.textContent).toContain("Reply."));
     expect(distanceFromEnd()).toBeGreaterThan(800);
   });
 });

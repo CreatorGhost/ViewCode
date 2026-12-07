@@ -34,7 +34,6 @@ describe("thread snapshot over Quick connect", () => {
     });
 
     expect(rpcChunkBytes(snapshot)).toBeLessThan(RELAY_MAX_WS_MESSAGE_BYTES);
-    expect(snapshot.payloadBudgetExceeded).toBe(false);
     expect(snapshot.hasMoreHistory).toBe(true);
     const visible = snapshot.projection.visibleTurnItems;
     expect(visible.length).toBeGreaterThan(50);

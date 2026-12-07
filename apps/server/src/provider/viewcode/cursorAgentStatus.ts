@@ -193,32 +193,33 @@ export function parseCursorAgentAbout(result: CommandResult): CursorAgentAbout {
   return fromEmail(field("CLI Version") ?? null, field("User Email"), undefined, result.code);
 }
 
-export const runCursorAgentCommand = (
+export const runCursorAgentCommand = Effect.fn("runCursorAgentCommand")(function* (
   settings: Pick<CursorSettings, "binaryPath">,
   args: ReadonlyArray<string>,
   environment: NodeJS.ProcessEnv,
-) =>
-  Effect.gen(function* () {
-    const command = cursorAgentCommand(settings);
-    const spawnCommand = yield* resolveSpawnCommand(command, args, { env: environment });
-    return yield* spawnAndCollect(
-      command,
-      ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env: environment,
-        shell: spawnCommand.shell,
-      }),
-    );
-  });
+) {
+  const command = cursorAgentCommand(settings);
+  const spawnCommand = yield* resolveSpawnCommand(command, args, { env: environment });
+  return yield* spawnAndCollect(
+    command,
+    ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+      env: environment,
+      shell: spawnCommand.shell,
+    }),
+  );
+});
 
-const readAbout = (settings: CursorSettings, environment: NodeJS.ProcessEnv) =>
-  Effect.gen(function* () {
-    const json = yield* runCursorAgentCommand(settings, ["about", "--format", "json"], environment);
-    const output = `${json.stdout}\n${json.stderr}`.toLowerCase();
-    // CLIs from before `--format` reject the flag.
-    return output.includes("'--format'") || output.includes("unexpected argument '--format'")
-      ? yield* runCursorAgentCommand(settings, ["about"], environment)
-      : json;
-  });
+const readAbout = Effect.fn("readAbout")(function* (
+  settings: CursorSettings,
+  environment: NodeJS.ProcessEnv,
+) {
+  const json = yield* runCursorAgentCommand(settings, ["about", "--format", "json"], environment);
+  const output = `${json.stdout}\n${json.stderr}`.toLowerCase();
+  // CLIs from before `--format` reject the flag.
+  return output.includes("'--format'") || output.includes("unexpected argument '--format'")
+    ? yield* runCursorAgentCommand(settings, ["about"], environment)
+    : json;
+});
 
 function snapshot(
   settings: CursorSettings,

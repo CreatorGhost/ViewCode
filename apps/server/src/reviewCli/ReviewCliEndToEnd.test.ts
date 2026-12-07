@@ -13,6 +13,7 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import { NodeHttpServer } from "@effect/platform-node";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -84,7 +85,7 @@ const makeStack = (listen: "unix" | "tcp") =>
         getEnvironmentId: Effect.succeed(EnvironmentId.make("environment")),
         getDescriptor: Effect.die("unused"),
       }),
-      Effect.provide(NodeServices.layer),
+      Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
     );
     yield* HttpRouter.serve(
       reviewCliRouteLayer.pipe(
@@ -104,7 +105,7 @@ const makeStack = (listen: "unix" | "tcp") =>
           }),
         ),
         Layer.provide(Layer.mock(PullRequestAgentReview.PullRequestAgentReview)({})),
-        Layer.provide(NodeServices.layer),
+        Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
       ),
       { disableListenLog: true, disableLogger: true },
     ).pipe(Layer.provide(Layer.succeed(HttpServer.HttpServer, httpServer)), Layer.build);

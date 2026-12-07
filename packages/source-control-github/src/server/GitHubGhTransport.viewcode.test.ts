@@ -10,6 +10,10 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as TestClock from "effect/testing/TestClock";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
+
+import * as GitHubAppAccess from "./GitHubAppAccess.ts";
 import * as GitHubPullRequestApi from "./GitHubPullRequestApi.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubRoutedPullRequestProvider from "./GitHubRoutedPullRequestProvider.ts";
@@ -172,11 +176,14 @@ function harness(
     },
   });
   const layer = GitHubPullRequestApi.layer.pipe(
+    Layer.provideMerge(GitHubAppAccess.layer),
     Layer.provideMerge(GitHubRest.layerWithDependencies),
     Layer.provideMerge(sourceHost),
     Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(http),
-    Layer.provideMerge(NodeServices.layer),
+    Layer.provideMerge(
+      Layer.mergeAll(NodeServices.layer, SourceControlRateLimit.layer, FeatureFlags.layerTest()),
+    ),
   );
   return { layer, direct, ghCalls };
 }

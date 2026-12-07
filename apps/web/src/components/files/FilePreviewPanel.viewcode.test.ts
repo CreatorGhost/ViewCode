@@ -22,8 +22,9 @@ function component(name: string): string {
 // does. Rendering the panel needs the whole app, so this checks the wiring itself.
 describe("file preview of an image outside the project (ViewCode)", () => {
   it("asks for an image outside the workspace through the media route", () => {
-    expect(component("WorkspaceImagePreview")).toContain(
-      'kind: insideWorkspace ? "workspace-file" : "media-file"',
+    // Upstream now picks the route the same way, from whether the path is under the root.
+    expect(component("WorkspaceImagePreview")).toMatch(
+      /kind:\s*mediaFileReference\(props\.absolutePath, props\.workspaceRoot\)\.relativePath !== undefined\s*\?\s*"workspace-file"\s*:\s*"media-file"/,
     );
   });
 });

@@ -39,21 +39,23 @@ export class DesktopLocalBackendTransport extends Context.Service<
 const badGateway = (message: string) =>
   new Response(message, { status: 502, headers: { "content-type": "text/plain" } });
 
-/** @public Service construction is part of the canonical Effect module API. */
+/** @public */
 export const make = Effect.gen(function* () {
   const pool = yield* DesktopBackendPool.DesktopBackendPool;
   const runPromise = Effect.runPromiseWith(yield* Effect.context<never>());
 
   // The socket path of the instance a `t3code-backend://<id>/` URL names.
-  const socketPathFor = (rawUrl: string) =>
-    Effect.gen(function* () {
+  const socketPathFor = Effect.fn("desktop.localBackendTransport.socketPathFor")(
+    function* (rawUrl: string) {
       const host = new URL(rawUrl).host;
       const instances = yield* pool.list;
       const instance = instances.find((candidate) => candidate.id === host);
       if (instance === undefined) return Option.none<string>();
       const config = yield* instance.currentConfig;
       return Option.flatMap(config, (value) => Option.fromNullishOr(value.listenPath));
-    }).pipe(Effect.orElseSucceed(() => Option.none<string>()));
+    },
+    Effect.orElseSucceed(() => Option.none<string>()),
+  );
 
   const handleRequest = async (request: Request): Promise<Response> => {
     const socketPath = await runPromise(socketPathFor(request.url));

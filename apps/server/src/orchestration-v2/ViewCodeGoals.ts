@@ -1,6 +1,6 @@
 import { CommandId, ThreadGoalObjective, type ThreadGoal, ThreadId } from "@t3tools/contracts";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -69,7 +69,7 @@ export class ViewCodeGoals extends Context.Service<
 
 const make = Effect.gen(function* () {
   const threads = yield* ThreadManagement.ThreadManagementService;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
   const read = Effect.fn("ViewCodeGoals.read")(function* (threadId: ThreadId) {
     const shell = yield* threads
       .getThreadShell(threadId)
@@ -85,7 +85,7 @@ const make = Effect.gen(function* () {
     threadId: ThreadId,
     update: { readonly viewcodeGoal?: ThreadGoal | null; readonly debugMode?: boolean },
   ) {
-    const uuid = yield* crypto.randomUUIDv4().pipe(Effect.orDie);
+    const uuid = yield* random.uuidV4().pipe(Effect.orDie);
     yield* threads
       .dispatch({
         type: "thread.metadata.update",

@@ -1,7 +1,7 @@
 # Working on ViewCode
 
 Read `AGENTS.md`, [ViewCode decisions](internals/viewcode.md), and the relevant
-[orchestration v2 docs](orchestration-v2/README.md) before changing the server.
+[architecture docs](internals/01_architecture.md) before changing the server.
 ViewCode is a T3 Code fork. Preserve its name, theme, app identities, provider
 choices, agent tools, and existing mobile screens.
 

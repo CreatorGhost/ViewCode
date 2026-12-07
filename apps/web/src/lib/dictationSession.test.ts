@@ -182,7 +182,9 @@ describe("dictation session", () => {
 
   it("reports a blocked microphone", async () => {
     const { DictationCaptureError } = await import("./dictationCapture");
-    host.openCapture.mockRejectedValue(new DictationCaptureError("permission-denied", "Blocked."));
+    host.openCapture.mockRejectedValue(
+      new DictationCaptureError({ reason: "permission-denied", message: "Blocked." }),
+    );
     startDictation(OWNER, vi.fn());
     expect(await until((state) => state.phase === "error")).toEqual({
       phase: "error",

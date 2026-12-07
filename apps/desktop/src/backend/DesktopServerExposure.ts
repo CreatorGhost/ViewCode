@@ -4,6 +4,7 @@ import {
 } from "@t3tools/shared/advertisedEndpoint";
 import {
   DesktopServerExposureModeSchema,
+  ExecutionEnvironmentDescriptor,
   type AdvertisedEndpoint,
   type AdvertisedEndpointProvider,
   type DesktopLanReachability,
@@ -15,6 +16,7 @@ import {
   probeTailscaleHttpsEndpoint,
   readTailscaleStatus,
 } from "@t3tools/tailscale";
+import * as Cache from "effect/Cache";
 import * as Context from "effect/Context";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -24,8 +26,10 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
+import * as DesktopManagedPolicy from "../app/DesktopManagedPolicy.ts";
 import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopTailscaleGate from "./DesktopTailscaleGate.ts";
@@ -85,15 +89,7 @@ const isUsableLanIpv4Address = (address: string): boolean =>
   !address.startsWith("169.254.") &&
   !isTailscaleIpv4Address(address);
 
-/**
- * Bridges, tunnels and VM adapters whose private address other devices on the
- * LAN usually cannot reach: macOS's Thunderbolt Bridge (`bridge0`, which can
- * keep a manual address while nothing is plugged in) and Internet Sharing
- * bridges, VPN tunnels, and container or VM networks. Their addresses are only
- * advertised when no other interface has one. Host bridges such as `br0`,
- * Proxmox's `vmbr0` and Hyper-V's `vEthernet` external switches often carry
- * the LAN address, so they are not listed.
- */
+// Private bridges and VM adapters are fallbacks; host bridges can carry the real LAN address.
 const HOST_ONLY_INTERFACE =
   /^(bridge\d|utun|ipsec|ppp|tun|tap|wg|docker|br-|veth|virbr|vmnet|vboxnet|VirtualBox|VMware)/;
 
@@ -128,21 +124,19 @@ const resolveLanAdvertisedHost = (
 };
 
 /**
- * Runs the LAN self-test, loopback first. A server that does not answer on
- * loopback is simply down, so the LAN address is never dialled for nothing;
- * only a healthy server earns the one connection to this machine's own LAN
- * address. Loopback answering while the LAN address does not means something
- * between the network stack and the app (macOS Application Firewall, security
- * software) drops inbound connections.
+ * The LAN self-test, loopback first: a server down on loopback never dials its LAN address.
+ * Loopback answering while the LAN address does not means something between the network stack
+ * and the app (macOS Application Firewall, security software) drops inbound connections.
  */
-export const runLanReachabilityCheck = <R>(probes: {
-  readonly loopback: Effect.Effect<boolean, never, R>;
-  readonly lan: Effect.Effect<boolean, never, R>;
-}): Effect.Effect<Exclude<DesktopLanReachability["status"], "not-applicable">, never, R> =>
-  Effect.gen(function* () {
+export const runLanReachabilityCheck = Effect.fn("DesktopServerExposure.runLanReachabilityCheck")(
+  function* <R>(probes: {
+    readonly loopback: Effect.Effect<boolean, never, R>;
+    readonly lan: Effect.Effect<boolean, never, R>;
+  }): Effect.fn.Return<Exclude<DesktopLanReachability["status"], "not-applicable">, never, R> {
     if (!(yield* probes.loopback)) return "unreachable";
     return (yield* probes.lan) ? "ok" : "lan-blocked";
-  });
+  },
+);
 
 type SocketBackendSettings = Pick<
   DesktopAppSettings.DesktopSettings,
@@ -493,13 +487,56 @@ function resolveRuntimeState(input: {
   };
 }
 
+// A network-accessible backend binds every interface, so a new Wi-Fi network
+// or DHCP lease changes only the address worth advertising, not the binding.
+const withCurrentAdvertisedHost = (
+  state: RuntimeState,
+  networkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces,
+  advertisedHostOverride: Option.Option<string>,
+): RuntimeState => {
+  if (state.mode !== "network-accessible") {
+    return state;
+  }
+  const override = Option.getOrUndefined(advertisedHostOverride);
+  const exposure = resolveDesktopServerExposure({
+    mode: state.mode,
+    port: state.port,
+    networkInterfaces,
+    ...(override ? { advertisedHostOverride: override } : {}),
+  });
+  return {
+    ...state,
+    endpointUrl: Option.fromNullishOr(exposure.endpointUrl),
+    advertisedHost: Option.fromNullishOr(exposure.advertisedHost),
+  };
+};
+
+const tailscaleIpv4AddressKey = (
+  networkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces,
+): string =>
+  [
+    ...new Set(
+      Object.values(networkInterfaces)
+        .flatMap((addresses) => addresses ?? [])
+        .filter(
+          (address) =>
+            !address.internal &&
+            address.family === "IPv4" &&
+            isTailscaleIpv4Address(address.address),
+        )
+        .map((address) => address.address),
+    ),
+  ]
+    .toSorted()
+    .join(",");
+
 const requiresBackendRelaunch = (previous: RuntimeState, next: RuntimeState): boolean =>
   previous.listenOnSocket !== next.listenOnSocket ||
   previous.port !== next.port ||
   previous.bindHost !== next.bindHost ||
   previous.localHttpUrl !== next.localHttpUrl;
 
-/** @public Service construction is part of the canonical Effect module API. */
+/** @public */
 export const make = Effect.gen(function* () {
   const config = yield* DesktopConfig.DesktopConfig;
   const networkInterfaces = yield* DesktopNetworkInterfaces.DesktopNetworkInterfaces;
@@ -508,21 +545,20 @@ export const make = Effect.gen(function* () {
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const tailscaleGate = yield* DesktopTailscaleGate.DesktopTailscaleGate;
   const stateRef = yield* Ref.make(initialRuntimeState());
-  // Each change reads the runtime state, persists settings, then writes the
-  // state back. Run them one at a time so a change never writes over another
-  // with values it read before that change persisted.
+  // Serialize read-persist-write changes so stale runtime state cannot overwrite another update.
   const changePermit = yield* Semaphore.make(1);
 
-  // Cache the `tailscale status` spawn for the TTL. On macOS, the Mac App
-  // Store Tailscale CLI lives inside Tailscale's sandbox container, so each
-  // spawn re-triggers the "Other apps" TCC prompt.
-  const cachedReadTailscaleStatus = yield* Effect.cachedWithTTL(
-    readTailscaleStatus.pipe(
-      Effect.orElseSucceed(() => null),
-      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
-    ),
-    TAILSCALE_STATUS_CACHE_TTL,
-  );
+  // Key status by interface addresses so network changes bypass stale DNS and
+  // identity. Cache unchanged addresses to avoid repeated macOS TCC prompts.
+  const tailscaleStatusCache = yield* Cache.make({
+    capacity: 1,
+    timeToLive: TAILSCALE_STATUS_CACHE_TTL,
+    lookup: (_addresses: string) =>
+      readTailscaleStatus.pipe(
+        Effect.orElseSucceed(() => null),
+        Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
+      ),
+  });
 
   const readNetworkInterfaces = networkInterfaces.read;
   /**
@@ -535,34 +571,33 @@ export const make = Effect.gen(function* () {
       ? readNetworkInterfaces
       : Effect.succeed<DesktopNetworkInterfaces.NetworkInterfaces>({});
 
-  /**
-   * Re-resolves the advertised LAN address from the current interfaces. The
-   * address at launch goes stale when Wi-Fi or a VPN changes, so every read
-   * of the exposure snapshot calls this instead of trusting the cached value.
-   * Only a backend already bound to all interfaces can serve a new address.
-   */
-  const refreshLanEndpoint = Effect.gen(function* () {
-    const current = yield* Ref.get(stateRef);
-    if (current.mode !== "network-accessible") return current;
-    const currentNetworkInterfaces = yield* readNetworkInterfaces;
-    const advertisedHost = resolveLanAdvertisedHost(
-      currentNetworkInterfaces,
-      Option.getOrUndefined(config.desktopLanHostOverride),
-    );
-    return yield* Ref.updateAndGet(stateRef, (latest) =>
-      latest.mode !== "network-accessible"
-        ? latest
-        : {
-            ...latest,
-            endpointUrl: Option.fromNullishOr(
-              advertisedHost ? `http://${advertisedHost}:${latest.port}` : null,
-            ),
-            advertisedHost: Option.fromNullishOr(advertisedHost),
-          },
-    );
-  });
+  // The server refuses to bind wider than the policy's clients allow, so network access or Serve
+  // saved before the policy would keep the backend from starting. The backend runs without them;
+  // the saved choice stays for when the policy allows it.
+  const remoteAllowed = yield* (yield* DesktopManagedPolicy.DesktopManagedPolicy).read.pipe(
+    Effect.map((found) => found?.document.limits?.clients?.includes("remote") ?? true),
+    Effect.orElseSucceed(() => false),
+  );
+  const withinPolicy = (settings: DesktopAppSettings.DesktopSettings) =>
+    remoteAllowed
+      ? settings
+      : { ...settings, serverExposureMode: "local-only" as const, tailscaleServeEnabled: false };
 
-  const getState = refreshLanEndpoint.pipe(Effect.map(toContractState));
+  const readCurrentState = (currentNetworkInterfaces: DesktopNetworkInterfaces.NetworkInterfaces) =>
+    Ref.get(stateRef).pipe(
+      Effect.map((state) =>
+        withCurrentAdvertisedHost(state, currentNetworkInterfaces, config.desktopLanHostOverride),
+      ),
+    );
+
+  // The address at launch goes stale when Wi-Fi or a VPN changes, so every read re-resolves it.
+  // Local-only exposure skips the interfaces (see readNetworkInterfacesFor).
+  const readState = Ref.get(stateRef).pipe(
+    Effect.flatMap((current) => readNetworkInterfacesFor(current.mode)),
+    Effect.flatMap(readCurrentState),
+  );
+
+  const getState = readState.pipe(Effect.map(toContractState));
   const backendConfig = Ref.get(stateRef).pipe(Effect.map(toBackendConfig));
 
   const configureFromSettings = Effect.fn("desktop.serverExposure.configureFromSettings")(
@@ -571,8 +606,8 @@ export const make = Effect.gen(function* () {
       const settings = yield* desktopSettings.get;
       const currentNetworkInterfaces = yield* readNetworkInterfacesFor(settings.serverExposureMode);
       const resolved = resolveRuntimeState({
-        requestedMode: settings.serverExposureMode,
-        settings,
+        requestedMode: withinPolicy(settings).serverExposureMode,
+        settings: withinPolicy(settings),
         port,
         networkInterfaces: currentNetworkInterfaces,
         advertisedHostOverride: config.desktopLanHostOverride,
@@ -595,8 +630,8 @@ export const make = Effect.gen(function* () {
     };
     const currentNetworkInterfaces = yield* readNetworkInterfacesFor(mode);
     const resolved = resolveRuntimeState({
-      requestedMode: mode,
-      settings: nextSettings,
+      requestedMode: withinPolicy(nextSettings).serverExposureMode,
+      settings: withinPolicy(nextSettings),
       port: previous.port,
       networkInterfaces: currentNetworkInterfaces,
       advertisedHostOverride: config.desktopLanHostOverride,
@@ -654,33 +689,33 @@ export const make = Effect.gen(function* () {
       const previous = yield* Ref.get(stateRef);
       const nextState = yield* Ref.updateAndGet(stateRef, (current) => ({
         ...current,
-        tailscaleServeEnabled: result.settings.tailscaleServeEnabled,
+        tailscaleServeEnabled: withinPolicy(result.settings).tailscaleServeEnabled,
         tailscaleServePort: result.settings.tailscaleServePort,
       }));
 
       return {
         state: toContractState(nextState),
-        // The launch-time opt-in alone needs no restart.
+        // Serve runs at startup, so re-enabling an already-saved setting must still relaunch to
+        // retry; the launch-time opt-in alone needs no restart.
         requiresRelaunch:
-          result.changed &&
-          (previous.tailscaleServeEnabled !== nextState.tailscaleServeEnabled ||
-            previous.tailscaleServePort !== nextState.tailscaleServePort),
+          nextState.tailscaleServeEnabled ||
+          (result.changed &&
+            (previous.tailscaleServeEnabled !== nextState.tailscaleServeEnabled ||
+              previous.tailscaleServePort !== nextState.tailscaleServePort)),
       };
     },
     changePermit.withPermit,
   );
 
   const getAdvertisedEndpoints = Effect.gen(function* () {
-    const state = yield* refreshLanEndpoint;
+    const state = yield* readState;
     const coreEndpoints = resolveDesktopCoreAdvertisedEndpoints({
       port: state.port,
       exposure: toResolvedExposure(state),
       customHttpsEndpointUrls: config.desktopHttpsEndpointUrls,
     });
 
-    // Don't spawn the Tailscale CLI when the user hasn't opted into any
-    // network exposure. The spawn itself triggers a macOS "Other apps"
-    // TCC prompt on Mac App Store Tailscale builds.
+    // Spawning Mac App Store Tailscale can prompt for TCC access even when exposure is disabled.
     if (state.mode !== "network-accessible" && !state.tailscaleServeEnabled) {
       return coreEndpoints;
     }
@@ -695,7 +730,10 @@ export const make = Effect.gen(function* () {
       serveEnabled: state.tailscaleServeEnabled,
       servePort: state.tailscaleServePort,
       networkInterfaces: currentNetworkInterfaces,
-      readStatus: state.tailscaleServeEnabled ? cachedReadTailscaleStatus : Effect.succeed(null),
+      // Only Serve, which the user turned on, may run `tailscale status`.
+      readStatus: state.tailscaleServeEnabled
+        ? Cache.get(tailscaleStatusCache, tailscaleIpv4AddressKey(currentNetworkInterfaces))
+        : Effect.succeed(null),
     }).pipe(
       Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
       Effect.provideService(HttpClient.HttpClient, httpClient),
@@ -704,19 +742,34 @@ export const make = Effect.gen(function* () {
   }).pipe(Effect.withSpan("desktop.serverExposure.getAdvertisedEndpoints"));
 
   const checkLanReachability = Effect.gen(function* () {
-    const state = yield* refreshLanEndpoint;
+    const state = yield* readState;
     const lanUrl = Option.getOrNull(state.endpointUrl);
     if (state.mode !== "network-accessible" || state.listenOnSocket || lanUrl === null) {
       return { status: "not-applicable", url: null } satisfies DesktopLanReachability;
     }
-    const probe = (baseUrl: string) =>
-      probeTailscaleHttpsEndpoint({ baseUrl, timeout: LAN_REACHABILITY_TIMEOUT }).pipe(
-        Effect.provideService(HttpClient.HttpClient, httpClient),
-      );
+    // The LAN probe only counts this backend's own descriptor, so read its id over loopback first.
+    const environmentId = yield* HttpClient.get(
+      new URL("/.well-known/t3/environment", state.localHttpUrl),
+    ).pipe(
+      Effect.flatMap(HttpClientResponse.filterStatusOk),
+      Effect.flatMap(HttpClientResponse.schemaBodyJson(ExecutionEnvironmentDescriptor)),
+      Effect.map((descriptor) => descriptor.environmentId),
+      Effect.timeoutOption(LAN_REACHABILITY_TIMEOUT),
+      Effect.orElseSucceed(() => Option.none<string>()),
+      Effect.provideService(HttpClient.HttpClient, httpClient),
+    );
     return {
       status: yield* runLanReachabilityCheck({
-        loopback: probe(state.localHttpUrl),
-        lan: probe(lanUrl),
+        loopback: Effect.succeed(Option.isSome(environmentId)),
+        lan: Option.match(environmentId, {
+          onNone: () => Effect.succeed(false),
+          onSome: (id) =>
+            probeTailscaleHttpsEndpoint({
+              baseUrl: lanUrl,
+              environmentId: id,
+              timeout: LAN_REACHABILITY_TIMEOUT,
+            }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+        }),
       }),
       url: lanUrl,
     } satisfies DesktopLanReachability;

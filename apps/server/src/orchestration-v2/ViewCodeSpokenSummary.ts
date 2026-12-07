@@ -168,7 +168,7 @@ const make = Effect.gen(function* () {
   });
 
   return ViewCodeSpokenSummaryService.of({
-    execute: (input) =>
+    execute: Effect.fn("ViewCodeSpokenSummaryService.execute")((input) =>
       execute(input).pipe(
         Effect.catchCause((cause) =>
           Cause.hasInterruptsOnly(cause)
@@ -176,6 +176,7 @@ const make = Effect.gen(function* () {
             : Effect.logWarning("Spoken summary generation failed", { ...input, cause }),
         ),
       ),
+    ),
   });
 });
 

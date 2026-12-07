@@ -2,7 +2,7 @@ import { ThreadId, ProviderInstanceId, type UsageResumePayload } from "@t3tools/
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -36,14 +36,11 @@ const THREAD = ThreadId.make("thread-1");
 const LIMIT_TEXT = "You've hit your limit";
 
 let counter = 0;
-const testCrypto = Crypto.make({
-  randomBytes: (size) => {
-    counter += 1;
-    const bytes = new Uint8Array(size);
-    new DataView(bytes.buffer).setUint32(0, counter);
-    return bytes;
-  },
-  digest: (_algorithm, data) => Effect.succeed(data),
+const testCrypto = SecureRandom.make((size) => {
+  counter += 1;
+  const bytes = new Uint8Array(size);
+  new DataView(bytes.buffer).setUint32(0, counter);
+  return bytes;
 });
 
 const iso = (ms: number) => DateTime.formatIso(DateTime.makeUnsafe(ms));
@@ -137,7 +134,7 @@ const makeHarness = (
       }),
       Layer.succeed(ServerConfig, { stateDir } as never),
       Layer.succeed(ServerActivation, undefined),
-      Layer.succeed(Crypto.Crypto, testCrypto),
+      Layer.succeed(SecureRandom.SecureRandom, testCrypto),
       NodeServices.layer,
     );
 

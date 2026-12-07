@@ -38,7 +38,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 const SYSTEM_ENGINE = "system";
@@ -68,6 +68,7 @@ export function ReadAloudSettings() {
 }
 
 function ReadAloudSettingsSection() {
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
   const systemVoices = useSystemVoices();
@@ -115,7 +116,7 @@ function ReadAloudSettingsSection() {
         resetAction={
           settings.readAloudVoice !== DEFAULT_CLIENT_SETTINGS.readAloudVoice ? (
             <SettingResetButton
-              label="read aloud voice"
+              ariaLabel="Reset read aloud voice to default"
               onClick={() =>
                 updateSettings({ readAloudVoice: DEFAULT_CLIENT_SETTINGS.readAloudVoice })
               }
@@ -228,7 +229,7 @@ function ReadAloudSettingsSection() {
         resetAction={
           settings.readAloudRate !== DEFAULT_CLIENT_SETTINGS.readAloudRate ? (
             <SettingResetButton
-              label="read aloud speed"
+              ariaLabel="Reset read aloud speed to default"
               onClick={() =>
                 updateSettings({ readAloudRate: DEFAULT_CLIENT_SETTINGS.readAloudRate })
               }
@@ -262,7 +263,7 @@ function ReadAloudSettingsSection() {
         resetAction={
           settings.speakMode !== DEFAULT_SERVER_SETTINGS.speakMode ? (
             <SettingResetButton
-              label="speak replies"
+              ariaLabel="Reset speak replies to default"
               onClick={() => updateSettings({ speakMode: DEFAULT_SERVER_SETTINGS.speakMode })}
             />
           ) : null

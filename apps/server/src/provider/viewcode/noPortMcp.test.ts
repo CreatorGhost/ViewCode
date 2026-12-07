@@ -20,8 +20,10 @@ it("configures native providers with the stdio socket bridge and keeps the token
     browserToolsAvailable: true,
     stdio,
   };
-  const codex = codexThreadRuntimeParams({ mcpSession: session }).config;
-  assert.deepEqual(codex.mcp_servers, { "t3-code": { ...stdio, tool_timeout_sec: 65 * 60 } });
+  const codex = codexThreadRuntimeParams({ threadId: null, mcpSession: session }).config;
+  assert.deepEqual(codex["mcp_servers.t3-code"], { ...stdio, tool_timeout_sec: 65 * 60 });
+  // The direct-only second registration needs an HTTP header, so a stdio session has none.
+  assert.isUndefined(codex["mcp_servers.t3-code-direct"]);
   const claude = claudeMcpQueryOverrides({ mcpSession: session, readOnlySandbox: false });
   assert.deepEqual(claude.mcpServers?.["t3-code"], { ...stdio, timeout: 65 * 60 * 1000 });
   assert.deepEqual(cursorMcpServers(session), { "t3-code": { type: "stdio", ...stdio } });

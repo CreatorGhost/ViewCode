@@ -3,6 +3,7 @@
  * with the command palette's shortcut at its end. The + menu and the phone-only project scope
  * sit in the title row above (SidebarChromeHeader), so this row is search alone.
  */
+import { useGT } from "gt-react";
 import { SearchIcon, XIcon } from "lucide-react";
 import {
   type ComponentProps,
@@ -44,6 +45,7 @@ export function SidebarThreadHeader({
   activeSearchResultIndex,
   onClearSearch,
 }: SidebarThreadHeaderProps) {
+  const gt = useGT();
   const resultsVisible = isSearching && searchResultCount > 0;
   // Results shrink as the query narrows, so the active index can outrun the
   // list; pointing aria-activedescendant at a removed option strands the
@@ -63,8 +65,8 @@ export function SidebarThreadHeader({
         value={searchQuery}
         onChange={(event) => onSearchQueryChange(event.currentTarget.value)}
         onKeyDown={onSearchKeyDown}
-        placeholder="Search chats"
-        aria-label="Search chats and agents"
+        placeholder={gt`Search chats`}
+        aria-label={gt`Search chats and agents`}
         role="combobox"
         aria-autocomplete="list"
         aria-expanded={resultsVisible}
@@ -80,7 +82,7 @@ export function SidebarThreadHeader({
           size="icon-micro"
           variant="ghost-muted"
           className="shrink-0"
-          aria-label="Clear thread search"
+          aria-label={gt`Clear thread search`}
           onClick={() => {
             onClearSearch();
             searchInputRef.current?.focus();
@@ -97,14 +99,14 @@ export function SidebarThreadHeader({
                 size="micro"
                 variant="ghost-muted"
                 className="shrink-0"
-                aria-label={`Command palette (${paletteShortcutLabel})`}
+                aria-label={gt`Command palette (${{ shortcut: paletteShortcutLabel }})`}
                 onClick={() => openCommandPalette()}
               />
             }
           >
             {paletteShortcutLabel}
           </TooltipTrigger>
-          <TooltipPopup side="top">Command palette, also searches chats</TooltipPopup>
+          <TooltipPopup side="top">{gt`Command palette, also searches chats`}</TooltipPopup>
         </Tooltip>
       ) : null}
     </div>

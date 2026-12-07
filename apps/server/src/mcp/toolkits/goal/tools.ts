@@ -4,6 +4,7 @@ import {
   ThreadGoalObjective,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
+import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
@@ -53,7 +54,9 @@ const GetGoalTool = Tool.make("viewcode_get_goal", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const SetGoalTool = Tool.make("viewcode_set_goal", {
   description: SET_GOAL_TOOL_DESCRIPTION,
@@ -80,7 +83,9 @@ const SetGoalTool = Tool.make("viewcode_set_goal", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 
 const GetDebugTool = Tool.make("viewcode_get_debug_mode", {
   description: "Read whether this thread's ViewCode debug mode is enabled.",
@@ -95,7 +100,9 @@ const GetDebugTool = Tool.make("viewcode_get_debug_mode", {
   .annotate(Tool.Readonly, true)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 const SetDebugTool = Tool.make("viewcode_set_debug_mode", {
   description:
     "Enable or disable this thread's ViewCode debug mode only when the user explicitly requests it. Debug mode asks every provider to reproduce, gather evidence and test causes before changing code. It grants no extra access.",
@@ -111,5 +118,7 @@ const SetDebugTool = Tool.make("viewcode_set_debug_mode", {
   .annotate(Tool.Readonly, false)
   .annotate(Tool.Destructive, false)
   .annotate(Tool.Idempotent, true)
-  .annotate(Tool.OpenWorld, false);
+  .annotate(Tool.OpenWorld, false)
+  // They act as the calling thread, so a client outside a thread has nothing to call them as.
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
 export const GoalToolkit = Toolkit.make(GetGoalTool, SetGoalTool, GetDebugTool, SetDebugTool);

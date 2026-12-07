@@ -4,6 +4,7 @@ import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 
 import { timelineHasUserMessage } from "./timelineSendFollow";
+import { navigationReleasesFollow } from "./timelineViewport";
 
 const chatView = () =>
   NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", "ChatView.tsx"), "utf8");
@@ -21,13 +22,20 @@ describe("timeline follows a follow-up send (ViewCode)", () => {
     expect(timelineHasUserMessage([user, assistant])).toBe(true);
   });
 
-  it("moves to the end on a follow-up send, on both send paths", () => {
-    expect(
-      chatView().match(/timelineHasUserMessage\(timelineEntries\)\) \{\n\s+scrollToEnd\(\);/g),
-    ).toHaveLength(2);
+  // Every send path reaches the list through the anchor ChatView hands useComposerSend.
+  it("moves to the end on a follow-up send", () => {
+    const source = chatView();
+    expect(source).toMatch(/timelineHasUserMessage\(timelineEntries\)\) \{\n\s+scrollToEnd\(\);/);
+    expect(source).toContain("anchorNewTurn: anchorSentTurn,");
   });
 
   it("counts a wheel down a reply above the end as the reader's scroll", () => {
-    expect(chatView()).toContain("} else if (event.deltaY > 0 && viewportIsAwayFromEnd()) {");
+    const viewport = (awayFromEnd: boolean) => ({
+      contentScrollsUp: () => true,
+      awayFromEnd: () => awayFromEnd,
+    });
+    const down = { source: "wheel", direction: "down" } as const;
+    expect(navigationReleasesFollow(down, viewport(true))).toBe(true);
+    expect(navigationReleasesFollow(down, viewport(false))).toBe(false);
   });
 });

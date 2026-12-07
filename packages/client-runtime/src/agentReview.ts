@@ -19,7 +19,7 @@ import {
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "./threadPullRequests.ts";
 import * as Schema from "effect/Schema";
 
 import { collectChildAgents } from "./state/childAgents.ts";

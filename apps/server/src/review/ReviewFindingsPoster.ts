@@ -17,7 +17,7 @@ import {
   reviewCommentableLines,
 } from "@t3tools/shared/reviewFindings";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -68,8 +68,8 @@ const make = Effect.gen(function* () {
       Effect.provideService(ReviewActivityStore.ReviewActivityStoreV2, activities),
     );
   const pullRequests = yield* PullRequestService.PullRequestService;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random.uuidV4().pipe(Effect.orDie);
   const postingGates = new Map<string, { readonly gate: Semaphore.Semaphore; pending: number }>();
 
   const inPostingOrder = (
@@ -95,8 +95,8 @@ const make = Effect.gen(function* () {
     });
 
   // A diff that cannot be read leaves every finding in the text, which no host refuses.
-  const commentableLines = (reference: PullRequestRef) =>
-    Effect.gen(function* () {
+  const commentableLines = Effect.fn("commentableLines")(
+    function* (reference: PullRequestRef) {
       const patches: Array<string> = [];
       let cursor: string | undefined;
       for (let slice = 0; slice < DIFF_MAX_SLICES; slice++) {
@@ -109,13 +109,13 @@ const make = Effect.gen(function* () {
         cursor = diff.nextCursor;
       }
       return reviewCommentableLines(patches.join("\n"));
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("Could not read the diff to place review comments on", {
-          detail: error.message,
-        }).pipe(Effect.as(null)),
-      ),
-    );
+    },
+    Effect.catch((error) =>
+      Effect.logWarning("Could not read the diff to place review comments on", {
+        detail: error.message,
+      }).pipe(Effect.as(null)),
+    ),
+  );
 
   const currentHeadSha = (reference: PullRequestRef) =>
     pullRequests.detail(reference).pipe(
@@ -158,25 +158,26 @@ const make = Effect.gen(function* () {
     // Read from the server's own record, not from the client, so a post cannot be pinned elsewhere.
     const activity = detail.value.activities.find((entry) => entry.id === input.findingsActivityId);
     const headSha = activity === undefined ? undefined : readReviewFindings(activity)?.headSha;
-    const submitWith = (commentable: ReviewCommentableLines | null) =>
-      Effect.gen(function* () {
-        const review = buildReviewFromFindings({
-          overallComment: input.overallComment,
-          findings: findingsToPost,
-          commentable,
-        });
-        if (review.body.length > REVIEW_BODY_MAX_CHARS) {
-          return yield* new ReviewPostFindingsError({ stage: "too-long" });
-        }
-        yield* pullRequests.submitReview({
-          ...reference,
-          verdict: input.verdict,
-          body: review.body,
-          comments: review.comments,
-          commitId: headSha,
-        });
-        return review.placements;
+    const submitWith = Effect.fn("submitWith")(function* (
+      commentable: ReviewCommentableLines | null,
+    ) {
+      const review = buildReviewFromFindings({
+        overallComment: input.overallComment,
+        findings: findingsToPost,
+        commentable,
       });
+      if (review.body.length > REVIEW_BODY_MAX_CHARS) {
+        return yield* new ReviewPostFindingsError({ stage: "too-long" });
+      }
+      yield* pullRequests.submitReview({
+        ...reference,
+        verdict: input.verdict,
+        body: review.body,
+        comments: review.comments,
+        commitId: headSha,
+      });
+      return review.placements;
+    });
     const submit = Effect.gen(function* () {
       const current = headSha === undefined ? undefined : yield* currentHeadSha(reference);
       const headMoved =
@@ -244,7 +245,9 @@ const make = Effect.gen(function* () {
   });
 
   // Keep the posted-key read, host submission and persisted receipt under the same gate.
-  return ReviewFindingsPoster.of({ post: (input) => inPostingOrder(input, post(input)) });
+  return ReviewFindingsPoster.of({
+    post: Effect.fn("ReviewFindingsPoster.post")((input) => inPostingOrder(input, post(input))),
+  });
 });
 
 export const layer = Layer.effect(ReviewFindingsPoster, make);

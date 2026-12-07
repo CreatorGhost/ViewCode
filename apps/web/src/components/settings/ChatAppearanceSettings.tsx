@@ -4,7 +4,7 @@ import { CHAT_DENSITY_OPTIONS, CHAT_WIDTH_OPTIONS } from "../chat/appearance/cha
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 function labelFor<Value extends string>(
@@ -24,6 +24,7 @@ export function ChatAppearanceSettings({
   showCollapseFinishedTurns?: boolean;
   showHeaderActions?: boolean;
 } = {}) {
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
 
@@ -35,7 +36,7 @@ export function ChatAppearanceSettings({
         resetAction={
           settings.chatDensity !== DEFAULT_CLIENT_SETTINGS.chatDensity ? (
             <SettingResetButton
-              label="chat density"
+              ariaLabel="Reset chat density to default"
               onClick={() => updateSettings({ chatDensity: DEFAULT_CLIENT_SETTINGS.chatDensity })}
             />
           ) : null
@@ -70,7 +71,7 @@ export function ChatAppearanceSettings({
           resetAction={
             settings.chatWidth !== DEFAULT_CLIENT_SETTINGS.chatWidth ? (
               <SettingResetButton
-                label="chat width"
+                ariaLabel="Reset chat width to default"
                 onClick={() => updateSettings({ chatWidth: DEFAULT_CLIENT_SETTINGS.chatWidth })}
               />
             ) : null
@@ -107,7 +108,7 @@ export function ChatAppearanceSettings({
             resetAction={
               settings.collapseFinishedTurns !== DEFAULT_CLIENT_SETTINGS.collapseFinishedTurns ? (
                 <SettingResetButton
-                  label="collapse finished turns"
+                  ariaLabel="Reset collapse finished turns to default"
                   onClick={() =>
                     updateSettings({
                       collapseFinishedTurns: DEFAULT_CLIENT_SETTINGS.collapseFinishedTurns,
@@ -136,7 +137,7 @@ export function ChatAppearanceSettings({
             resetAction={
               settings.headerActionsVisible !== DEFAULT_CLIENT_SETTINGS.headerActionsVisible ? (
                 <SettingResetButton
-                  label="actions and Git in the top bar"
+                  ariaLabel="Reset actions and Git in the top bar to default"
                   onClick={() =>
                     updateSettings({
                       headerActionsVisible: DEFAULT_CLIENT_SETTINGS.headerActionsVisible,

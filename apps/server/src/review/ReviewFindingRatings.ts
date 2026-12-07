@@ -10,7 +10,7 @@ import {
 } from "@t3tools/contracts";
 import { readReviewFindings, recentRatedReviewFindings } from "@t3tools/shared/reviewFindings";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -61,8 +61,8 @@ const make = Effect.gen(function* () {
   const config = yield* ServerConfig.ServerConfig;
   const fileSystem = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random.uuidV4().pipe(Effect.orDie);
 
   const rate = Effect.fn("ReviewFindingRatings.rate")(function* (input: ReviewRateFindingInput) {
     const thread = yield* readThread(input.reviewThreadId, {
@@ -116,8 +116,8 @@ const make = Effect.gen(function* () {
     if (rating.finding.lessonId !== undefined) yield* skills.ratingsChanged(thread.value.projectId);
   });
 
-  const writeRatedFindingsFile = (projectId: ProjectId) =>
-    Effect.gen(function* () {
+  const writeRatedFindingsFile = Effect.fn("writeRatedFindingsFile")(
+    function* (projectId: ProjectId) {
       const records = yield* activities.listByKind(REVIEW_FINDING_RATING_ACTIVITY_KIND);
       const rated = recentRatedReviewFindings(records, projectId, RATED_FINDINGS_LIMIT);
       if (rated.length === 0) return null;
@@ -129,13 +129,13 @@ const make = Effect.gen(function* () {
       yield* fileSystem.writeFileString(temporary, encodeJson({ ratedFindings: rated }));
       yield* fileSystem.rename(temporary, target);
       return target;
-    }).pipe(
-      Effect.catch((error) =>
-        Effect.logWarning("Could not hand the project's rated findings to the review", {
-          detail: error.message,
-        }).pipe(Effect.as(null)),
-      ),
-    );
+    },
+    Effect.catch((error) =>
+      Effect.logWarning("Could not hand the project's rated findings to the review", {
+        detail: error.message,
+      }).pipe(Effect.as(null)),
+    ),
+  );
 
   return ReviewFindingRatings.of({ rate, writeRatedFindingsFile });
 });

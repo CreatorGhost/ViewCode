@@ -16,6 +16,8 @@ import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSour
 import * as GitHubRoutedSourceControlProvider from "./GitHubRoutedSourceControlProvider.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubAccountRouting from "./GitHubAccountRouting.ts";
+import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
+import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 
 function harness(options: { readonly limited?: boolean; readonly writeStatus?: number } = {}) {
   const requests: Array<{ path: string; method: string; account: string }> = [];
@@ -92,6 +94,9 @@ function harness(options: { readonly limited?: boolean; readonly writeStatus?: n
     Layer.provideMerge(sourceHost),
     Layer.provide(NodeCrypto.layer),
     Layer.provideMerge(http),
+    Layer.provideMerge(
+      Layer.mergeAll(SourceControlRateLimit.layer, FeatureFlags.layerTest(), NodeServices.layer),
+    ),
   );
   return {
     layer,
@@ -294,7 +299,6 @@ it.effect(
       return Redacted.value(credential.token) === "credential-work" ? "work" : "personal";
     });
     const row = (repository: string, viewer: string): GitHubPullRequestListItem => ({
-      authorId: null,
       number: 1,
       title: "Account-specific review",
       url: `https://github.com/${repository}/pull/1`,
@@ -316,7 +320,6 @@ it.effect(
     });
     const mockApi = Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
       getViewerLogin: () => currentViewer,
-      listActorAvatars: () => Effect.succeed(new Map()),
       listPullRequests: (input) =>
         Effect.map(currentViewer, (credential) => {
           reads.push({ viewer: input.viewer, credential, repository: input.repository });
@@ -380,7 +383,6 @@ it.effect(
     const { layer, requests } = harness();
     const mockApi = Layer.mock(GitHubPullRequestApi.GitHubPullRequestApi)({
       getViewerLogin: () => Effect.succeed("personal"),
-      listActorAvatars: () => Effect.succeed(new Map()),
       listPullRequests: () => Effect.die("an unreadable repository must not be listed"),
     });
     return Effect.gen(function* () {

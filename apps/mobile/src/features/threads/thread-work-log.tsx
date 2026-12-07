@@ -39,7 +39,10 @@ import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
 import { AppText as Text } from "../../components/AppText";
 import { OffsetMark } from "../../components/OffsetMark";
 import { cn } from "../../lib/cn";
-import { THREAD_WORK_ROW_MIN_HEIGHT, type deriveThreadWorkLogSizing } from "../../lib/layout";
+import {
+  THREAD_WORK_ROW_MIN_HEIGHT,
+  type deriveThreadWorkLogSizing,
+} from "../../lib/viewcodeLayout";
 import {
   type AgentSpawnSummary,
   handoffRowLabel,

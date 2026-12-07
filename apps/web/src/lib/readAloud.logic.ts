@@ -6,6 +6,7 @@ import {
   type VoiceModelsState,
 } from "@t3tools/contracts";
 import type { Nodes } from "mdast";
+import * as Schema from "effect/Schema";
 import remarkGfm from "remark-gfm";
 import remarkParse from "remark-parse";
 import { unified } from "unified";
@@ -289,14 +290,14 @@ export function planReadAloud(input: {
 }
 
 /** A chunk the natural voice could not synthesize; earlier chunks were already heard. */
-export class ReadAloudChunkError extends Error {
-  constructor(
-    readonly chunkIndex: number,
-    cause: unknown,
-  ) {
-    super(cause instanceof Error ? cause.message : "Speech synthesis failed.", { cause });
-  }
-}
+export class ReadAloudChunkError extends Schema.TaggedError<ReadAloudChunkError>()(
+  "ReadAloudChunkError",
+  {
+    chunkIndex: Schema.Number,
+    message: Schema.String,
+    cause: Schema.Defect(),
+  },
+) {}
 
 /**
  * Plays `chunks` in order and synthesizes each next chunk while the current one
@@ -320,7 +321,11 @@ export async function playChunksAhead<Clip>(
       clip = await next;
     } catch (error) {
       if (options.signal.aborted) return;
-      throw new ReadAloudChunkError(index, error);
+      throw new ReadAloudChunkError({
+        chunkIndex: index,
+        message: error instanceof Error ? error.message : "Speech synthesis failed.",
+        cause: error,
+      });
     }
     if (options.signal.aborted) return;
     if (index + 1 < chunks.length) {

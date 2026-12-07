@@ -1,11 +1,16 @@
 import * as HostProcess from "@t3tools/shared/HostProcess";
-import { detectSourceControlProviderFromRemoteUrl } from "@t3tools/shared/sourceControl";
+import {
+  parseGitRemoteHost,
+  unknownRemoteProvider,
+} from "@t3tools/source-control-core/shared/definition";
 import { assert, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
+import * as GitHubAppSignIn from "./GitHubAppSignIn.ts";
 import * as GitHubCredentials from "./GitHubCredentials.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 import * as GitHubSourceControlProvider from "./GitHubSourceControlProvider.ts";
@@ -17,24 +22,27 @@ const SIGNED_IN = new Set(["git.corp.example"]);
 
 const refine = (remoteUrl: string) =>
   Effect.gen(function* () {
-    const provider = detectSourceControlProviderFromRemoteUrl(remoteUrl);
-    assert.isNotNull(provider);
+    const remote = parseGitRemoteHost(remoteUrl);
+    assert.isNotNull(remote);
+    const provider = unknownRemoteProvider(remote!);
     const discovery = yield* GitHubSourceControlProvider.makeDiscovery;
-    return yield* discovery.refineUnknownRemote!({
+    if (discovery.type !== "managed-cli") return assert.fail("expected a managed CLI");
+    return yield* discovery.refineUnknownRemote({
       cwd: "/repo",
-      context: { provider: provider!, remoteName: "origin", remoteUrl },
+      context: { provider, remoteName: "origin", remoteUrl },
     });
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
-        Layer.succeed(GitHubRest.GitHubRest, {
-          rest: () => Effect.die("no REST call expected"),
+        Layer.mock(GitHubRest.GitHubRest)({
           credential: (host) =>
             SIGNED_IN.has(host)
               ? Effect.succeed({ token: Redacted.make("token"), fingerprint: `${host}:token` })
               : Effect.fail(new GitHubCredentials.GitHubNotSignedInError({ host })),
         }),
+        Layer.mock(GitHubAppSignIn.GitHubAppSignIn)({ enabled: false }),
         TestSourceControlHost.layer({}),
+        FileSystem.layerNoop({}),
       ),
     ),
     Effect.provideService(HostProcess.Environment, {}),

@@ -22,6 +22,7 @@ import {
   type ConnectionTarget,
 } from "./model.ts";
 import * as ConnectionResolver from "./resolver.ts";
+import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
 import * as RpcSession from "../rpc/session.ts";
 
 // ViewCode guard (a8703a320): a saved LAN address that another environment answers
@@ -87,16 +88,21 @@ const driverWith = (httpClient: HttpClient.HttpClient, prepared: Array<Connectio
         Layer.succeed(RpcSession.RpcSessionFactory, {
           connect: () => Effect.die(new Error("unused")),
         }),
+        Layer.succeed(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization, {
+          rememberCheckedDescriptor: () => Effect.void,
+        } as unknown as RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]),
       ),
     ),
   );
 
 describe("ConnectionDriver routes another environment answers", () => {
-  it.effect("reads a descriptor naming another environment as elsewhere", () =>
+  it.effect("never prepares that route when checking for a better one", () =>
     Effect.gen(function* () {
-      const driver = yield* driverWith(answeredBy("environment-other"), []);
+      const prepared: Array<ConnectionTarget> = [];
+      const driver = yield* driverWith(answeredBy("environment-other"), prepared);
       const lanRoute = { target: LAN_THEN_RELAY.target, profile: LAN_THEN_RELAY.profile };
-      expect(yield* driver.checkRoute(LAN_THEN_RELAY, lanRoute)).toBe("elsewhere");
+      expect(yield* driver.preflight(LAN_THEN_RELAY, lanRoute)).toBe("silent");
+      expect(prepared).toEqual([]);
     }),
   );
 
@@ -112,7 +118,7 @@ describe("ConnectionDriver routes another environment answers", () => {
 
 // ViewCode guard: away from home the saved LAN address never answers. Waiting out
 // its whole check before trying the route that did answer added 2.5 seconds to
-// every reconnect.
+// every reconnect. Upstream's shared head start now bounds that wait.
 describe("ConnectionDriver routes that stay silent", () => {
   const connectWith = (lanCheck: Effect.Effect<ConnectionDriver.RouteCheck>) =>
     Effect.gen(function* () {
@@ -135,7 +141,7 @@ describe("ConnectionDriver routes that stay silent", () => {
       const { tried, fiber } = yield* connectWith(
         Effect.sleep("2500 millis").pipe(Effect.as("silent" as const)),
       );
-      yield* TestClock.adjust("299 millis");
+      yield* TestClock.adjust("499 millis");
       expect(tried).toEqual([]);
       yield* TestClock.adjust("1 millis");
       yield* Fiber.join(fiber);
@@ -143,7 +149,7 @@ describe("ConnectionDriver routes that stay silent", () => {
     }),
   );
 
-  it.effect("still prefers a better route that answers within the grace", () =>
+  it.effect("still prefers a better route that answers within the head start", () =>
     Effect.gen(function* () {
       const { tried, fiber } = yield* connectWith(
         Effect.sleep("100 millis").pipe(Effect.as("answered" as const)),

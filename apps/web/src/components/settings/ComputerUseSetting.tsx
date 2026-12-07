@@ -42,7 +42,7 @@ import {
   showsComputerUseApprovals,
 } from "./ComputerUseSetting.logic";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useSettingsScope } from "./SettingsScopeContext";
 import {
   useScopedSettings,
@@ -302,6 +302,7 @@ function ComputerUseDisclosure({
   readonly searchId: "computer-use-activity" | "computer-use-getting-started";
   readonly children: ReactNode;
 }) {
+  const searchableSetting = useSearchableSetting();
   const [open, setOpen] = useState(false);
   return (
     <SettingsRow
@@ -318,6 +319,7 @@ function ComputerUseDisclosure({
 }
 
 function ComputerUseScreenSetting() {
+  const searchableSetting = useSearchableSetting();
   const screen = useScopedSettings((settings) => settings.computerUseScreen);
   const mixed = useScopedSettingsMixed(SCREEN_SETTING_KEYS);
   const updateSettings = useUpdateScopedSettings();
@@ -333,7 +335,7 @@ function ComputerUseScreenSetting() {
       resetAction={
         screen !== defaultScreen || mixed ? (
           <SettingResetButton
-            label="show on screen"
+            ariaLabel="Reset show on screen to default"
             onClick={() => updateSettings({ computerUseScreen: defaultScreen })}
           />
         ) : null
@@ -369,6 +371,7 @@ function ComputerUseScreenSetting() {
 }
 
 function ComputerUseApprovalsSetting() {
+  const searchableSetting = useSearchableSetting();
   const approvals = useScopedSettings((settings) => settings.computerUseApprovals);
   const mixed = useScopedSettingsMixed(APPROVALS_SETTING_KEYS);
   const updateSettings = useUpdateScopedSettings();
@@ -384,7 +387,7 @@ function ComputerUseApprovalsSetting() {
       resetAction={
         approvals !== defaultApprovals || mixed ? (
           <SettingResetButton
-            label="ask before computer input"
+            ariaLabel="Reset ask before computer input to default"
             onClick={() => updateSettings({ computerUseApprovals: defaultApprovals })}
           />
         ) : null
@@ -424,6 +427,7 @@ function ComputerUseApprovalsSetting() {
 }
 
 export function ComputerUseSetting() {
+  const searchableSetting = useSearchableSetting();
   const { environment } = useSettingsScope();
   const mode = useScopedSettings((settings) => settings.computerUse);
   const mixed = useScopedSettingsMixed(SETTING_KEYS);
@@ -441,7 +445,7 @@ export function ComputerUseSetting() {
         resetAction={
           mode !== defaultMode || mixed ? (
             <SettingResetButton
-              label="computer use"
+              ariaLabel="Reset computer use to default"
               onClick={() => updateSettings({ computerUse: defaultMode })}
             />
           ) : null

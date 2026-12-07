@@ -112,8 +112,8 @@ const make = Effect.gen(function* () {
     );
 
   const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(OrchestrationThreadActivity));
-  const listByKind: ReviewActivityStoreV2["Service"]["listByKind"] = (kind) =>
-    Effect.gen(function* () {
+  const listByKind: ReviewActivityStoreV2["Service"]["listByKind"] = Effect.fn("listByKind")(
+    function* (kind) {
       const rows = yield* sql<{ readonly activity: string }>`
       SELECT json_extract(payload_json, '$.viewcodeActivity') AS activity
       FROM orchestration_v2_projection_turn_items
@@ -121,7 +121,9 @@ const make = Effect.gen(function* () {
       ORDER BY json_extract(payload_json, '$.viewcodeActivity.createdAt'), ordinal
     `;
       return yield* Effect.forEach(rows, (row) => decode(row.activity));
-    }).pipe(Effect.mapError((cause) => new ReviewActivityError({ operation: "list", cause })));
+    },
+    Effect.mapError((cause) => new ReviewActivityError({ operation: "list", cause })),
+  );
   return ReviewActivityStoreV2.of({ append, list, listByKind });
 });
 

@@ -16,7 +16,7 @@ import {
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { buildReviewFixMessage } from "@t3tools/shared/reviewFindings";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -76,8 +76,8 @@ const make = Effect.gen(function* () {
     );
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const git = yield* GitWorkflowService.GitWorkflowService;
-  const crypto = yield* Crypto.Crypto;
-  const uuid = crypto.randomUUIDv4().pipe(Effect.orDie);
+  const random = yield* SecureRandom.SecureRandom;
+  const uuid = random.uuidV4().pipe(Effect.orDie);
 
   const start = Effect.fn("ReviewFixThread.start")(function* (input: ReviewStartFixThreadInput) {
     const failure =

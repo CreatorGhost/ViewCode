@@ -275,7 +275,7 @@ export function useRefreshLimits(
   const [failedEnvironments, setFailedEnvironments] = useState<
     readonly { environmentId: EnvironmentId; label: string }[]
   >([]);
-  const refresh = async (automatic = false, afterPending = false, at = Date.now()) => {
+  const refresh = async (automatic = false, at = Date.now()) => {
     const connected = [...presentations].filter(
       ([environmentId, presentation]) =>
         presentation.connection.phase === "connected" &&
@@ -288,7 +288,6 @@ export function useRefreshLimits(
             environmentId,
             () => refreshProviders({ environmentId, input: {} }),
             automatic,
-            afterPending,
           );
           if (result === undefined) return;
           setFailedEnvironments((previous) => [
@@ -332,7 +331,7 @@ export function useRefreshLimits(
     setRefreshing(true);
     try {
       const at = Date.now();
-      await Promise.all([refresh(false, false, at), refreshTokens(at)]);
+      await Promise.all([refresh(false, at), refreshTokens(at)]);
     } finally {
       refreshingRef.current = false;
       setRefreshing(false);
@@ -363,6 +362,5 @@ export function useRefreshLimits(
     refreshing,
     failedLabels,
     refresh: refreshManually,
-    refreshAfterEnable: () => refresh(false, true),
   };
 }

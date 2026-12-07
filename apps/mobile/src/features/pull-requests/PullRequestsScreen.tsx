@@ -1,59 +1,98 @@
+import { usePaneRole } from "../../components/ui/Pane";
+import { Button } from "../../components/ui/Button";
+import {
+  applyPullRequestFilterChange,
+  parsePullRequestQuery,
+  pullRequestMenuFilters,
+} from "@t3tools/client-runtime/pull-request-query";
+import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
 import { useNavigation } from "@react-navigation/native";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ProjectId } from "@t3tools/contracts";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react-native";
+import { use, useMemo, useRef, useState, type ReactNode } from "react";
+import { useAtomValue } from "@effect/atom-react";
 import { AsyncResult } from "effect/reactivity";
-import {
-  ActivityIndicator,
-  Keyboard,
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  View,
-  type ScrollViewProps,
-} from "react-native";
-import { ScrollViewMarker } from "../../native/ScrollViewMarker";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { Keyboard, Platform, Pressable, View } from "react-native";
+import { RefreshControl } from "../../components/ui/RefreshControl";
+import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { AppText as Text } from "../../components/AppText";
-import { SymbolView } from "../../components/AppSymbol";
-import { EmptyState } from "../../components/EmptyState";
+import { AppText as Text } from "../../components/ui/AppText";
+import { useContentTopInset } from "../../components/ui/useBarInset";
+import { SymbolView } from "../../components/ui/AppSymbol";
+import { EmptyState } from "../../components/ui/EmptyState";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
+import { useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { useWorkspaceState } from "../../state/workspace";
 import { useProjects } from "../../state/entities";
-import { environmentServerConfigsAtom } from "../../state/server";
-import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
+import { environmentPresentations } from "../../state/presentation";
 import { PullRequestListRow } from "./PullRequestListRow";
-import { PullRequestListFilters } from "./PullRequestListFilters";
-import { pullRequestListControlsAtom, usePullRequestList } from "./usePullRequestList";
+import {
+  PullRequestListFilters,
+  usePullRequestListFilters,
+  type PullRequestFilterMenu,
+} from "./PullRequestListFilters";
+import { SavedViewsMenu } from "../layout/workspace/SavedViewsMenu";
+import { pullRequestViewMatches } from "./pullRequestSavedViews";
+import { usePullRequestList } from "./usePullRequestList";
+import { usePullRequestListControls } from "./usePullRequestListControls";
 import { usePullRequestListActions } from "./usePullRequestListActions";
 import {
+  distinctIgnoringCase,
   filterPullRequestList,
   groupPullRequestListByProject,
-  pullRequestListFacets,
   pullRequestListItemKey,
+  type PullRequestListItem,
+  pullRequestListFacets,
+  pullRequestListInput,
   pullRequestListRowsAreEqual,
   scopedPullRequestListKey as pullRequestKey,
   type EnvironmentPullRequestListEntry,
-  type PullRequestListItem,
-  PR_LIST_PAGE_SIZE,
+  withoutScratchProjectScope,
+  pullRequestProjectChoices,
 } from "./pullRequestList";
 import { useDebouncedValue } from "../../state/queries";
-import { usePullRequestListContext } from "./PullRequestListContext";
+import {
+  useWorkspaceTabControls,
+  useWorkspaceTabsSelector,
+} from "../layout/workspace/WorkspaceTabsContext";
+import { useSearchScrollRestoration } from "../layout/workspace/useSearchScrollRestoration";
+import { useSelectWorkspaceDetail } from "../layout/workspace/useSelectWorkspaceDetail";
 
-function PullRequestScrollView(props: ScrollViewProps) {
-  const insets = useSafeAreaInsets();
+function PullRequestListError(props: { readonly message: string }) {
+  const [expanded, setExpanded] = useState(false);
   return (
-    <ScrollViewMarker>
-      <ScrollView
-        {...props}
-        automaticallyAdjustContentInsets={false}
-        contentInsetAdjustmentBehavior="never"
-        contentOffset={props.contentOffset ?? { x: 0, y: -insets.top }}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={props.message}
+      accessibilityState={{ expanded }}
+      onPress={() => setExpanded((value) => !value)}
+      // A long press selects the text; collapsing under that selection crashes Android's
+      // smart-select animation, so it must not also count as a press.
+      onLongPress={() => undefined}
+      className="min-h-11 flex-row items-center gap-3 px-4 py-2.5 active:opacity-70"
+    >
+      <SymbolView
+        name="exclamationmark.triangle"
+        size={18}
+        tintColorClassName="accent-icon-muted"
       />
-    </ScrollViewMarker>
+      <Text
+        selectable={expanded}
+        numberOfLines={expanded ? undefined : 1}
+        ellipsizeMode="tail"
+        className="min-w-0 flex-1 text-sm text-foreground-muted"
+      >
+        {props.message}
+      </Text>
+      <SymbolView
+        name={expanded ? "chevron.up" : "chevron.down"}
+        size={11}
+        tintColorClassName="accent-icon-muted"
+      />
+    </Pressable>
   );
 }
 
@@ -73,7 +112,7 @@ const pullRequestListItemsAreEqual = (previous: PullRequestListItem, next: PullR
       previous.count === next.count &&
       previous.collapsed === next.collapsed;
 
-/** A project's header in the list: tap to fold its pull requests away or bring them back. */
+/** ViewCode: a project's header in the list; tap to fold its pull requests away or bring them back. */
 function PullRequestProjectHeader(props: {
   readonly item: Extract<PullRequestListItem, { kind: "project" }>;
   readonly onToggle: (key: string) => void;
@@ -83,7 +122,7 @@ function PullRequestProjectHeader(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ expanded: !item.collapsed }}
-      accessibilityLabel={`${item.label}${item.repositoryLabel ? `, ${item.repositoryLabel}` : ""}, ${item.count} pull ${item.count === 1 ? "request" : "requests"}`}
+      accessibilityLabel={`${item.label}${item.repositoryLabel ? `, ${item.repositoryLabel}` : ""}, ${item.count}`}
       onPress={() => onToggle(item.key)}
       className="flex-row items-center gap-2 px-4 pb-1 pt-4"
     >
@@ -106,58 +145,76 @@ function PullRequestProjectHeader(props: {
   );
 }
 
-export function PullRequestsScreen() {
+export function PullRequestsScreen(
+  props: {
+    readonly sidebar?: boolean;
+    readonly selectedPullRequestKey?: string | null;
+    /**
+     * Places the list under a header that opens the full filter menu (the Android toolbar). The
+     * filters live here, so the header gets them in the same render as the list.
+     */
+    readonly renderFrame?: (filters: PullRequestFilterMenu | null, list: ReactNode) => ReactNode;
+  } = {},
+) {
   const navigation = useNavigation();
+  const gt = useGT();
   const primaryColumn = use(NativePrimaryColumnContext);
-  const list = usePullRequestListContext();
+  const workspace = useWorkspaceTabControls()!;
+  const tab = useWorkspaceTabsSelector((state) => state.tabs.pullRequests)!;
   const { environments } = useWorkspaceState();
-  const configs = useAtomValue(environmentServerConfigsAtom);
+  // Without providers, so a provider status check does not re-render the list.
+  const configs = useAtomValue(environmentPresentations.serverConfigsAtom);
   const insets = useSafeAreaInsets();
-  const [initialOffset] = useState(() => list.getScrollOffset());
-  const [initialAnchor] = useState(() => list.getScrollAnchor());
+  const contentTopInset = useContentTopInset();
+  // UIKit insets the list by its column's safe area, which this context can report as 0.
+  const columnSafeBottom = useNativeColumnLayoutMetrics()?.safeArea.bottom;
+  const bottomSafeArea =
+    Platform.OS === "ios" ? (columnSafeBottom ?? insets.bottom) : insets.bottom;
   const listRef = useRef<LegendListRef>(null);
-  const search = list.state;
-  const maintainVisiblePosition = useMemo(
-    () => ({
-      data: !search.searching,
-      // At the top, reveal new PRs without pushing the filter strip out of view.
-      shouldRestorePosition: () => list.getScrollOffset() > 0,
-    }),
-    [search.searching, list],
-  );
-  const debouncedQuery = useDebouncedValue(search.query.trim(), 180);
-  // Dismissal must restore the cached unfiltered list before restoring its offset.
-  const query = !search.searching ? "" : debouncedQuery;
-  const selectedEnvironmentId = list.environmentId;
+  const [initialScrollOffset] = useState(() => workspace.getScrollOffset("pullRequests"));
+  useSearchScrollRestoration(tab.searchMode, () => {
+    void listRef.current?.scrollToOffset({
+      offset: tab.scrollOffset - contentTopInset,
+      animated: false,
+    });
+  });
+  const maintainVisiblePosition = {
+    data: tab.searchMode === "resting",
+    shouldRestorePosition: () => workspace.getScrollOffset("pullRequests") > 0,
+  };
+  const debouncedQuery = useDebouncedValue(tab.query.trim(), 180);
+  const query = tab.searchMode === "resting" ? "" : debouncedQuery;
+  const typedQuery = tab.searchMode === "resting" ? "" : tab.query;
+  const listControls = usePullRequestListControls();
+  const selectedEnvironmentId = listControls.environmentId;
   const environmentId = environments.some((item) => item.environmentId === selectedEnvironmentId)
     ? selectedEnvironmentId
     : null;
-  const selectPullRequest = useCallback(
-    (item: EnvironmentPullRequestListEntry) => {
-      Keyboard.dismiss();
-      const params = {
-        environmentId: String(item.environmentId),
-        projectId: String(item.projectId),
-        repository: item.repository,
-        number: item.number,
-        host: item.host,
-        initialSummary: item,
-      };
-      navigation.navigate("PullRequest", params);
-    },
-    [navigation],
+  const selectDetail = useSelectWorkspaceDetail();
+  const selectPullRequest = (item: EnvironmentPullRequestListEntry) => {
+    Keyboard.dismiss();
+    const params = {
+      environmentId: String(item.environmentId),
+      projectId: String(item.projectId),
+      repository: item.repository,
+      number: item.number,
+      host: item.host,
+      initialSummary: item,
+    };
+    selectDetail({ name: "PullRequest", params });
+  };
+  const allProjects = useProjects();
+  const savedControls = listControls.controlsFor(environmentId);
+  const controls = useMemo(
+    () => withoutScratchProjectScope(savedControls, allProjects),
+    [allProjects, savedControls],
   );
-  const controlsAtom = pullRequestListControlsAtom(environmentId ?? "");
-  const controls = useAtomValue(controlsAtom);
-  const setControls = useAtomSet(controlsAtom);
   const targets = useMemo(
     () =>
       environments
         .filter(
           (environment) =>
-            environment.connectionState === "connected" &&
-            configs.get(environment.environmentId)?.environment.capabilities.pullRequests ===
-              true &&
+            configs.get(environment.environmentId) !== undefined &&
             (environmentId === null || environment.environmentId === environmentId) &&
             (!controls.projectEnvironmentId ||
               environment.environmentId === controls.projectEnvironmentId),
@@ -165,24 +222,26 @@ export function PullRequestsScreen() {
         .sort((left, right) => left.environmentId.localeCompare(right.environmentId))
         .map((environment) => ({
           environmentId: environment.environmentId,
-          input: {
-            state: controls.state,
-            involvement: controls.involvement,
-            filters: controls.filters,
-            limit: PR_LIST_PAGE_SIZE,
-            ...(controls.projectId ? { projectId: ProjectId.make(controls.projectId) } : {}),
-            ...(query ? { query } : {}),
-          },
+          input: pullRequestListInput(controls, query),
         })),
     [environments, environmentId, configs, controls, query],
   );
   const result = usePullRequestList(targets);
+  const connectedTargets = targets.filter((target) =>
+    environments.some(
+      (environment) =>
+        environment.environmentId === target.environmentId &&
+        environment.connectionState === "connected",
+    ),
+  );
   const { actions, select, busyKey } = usePullRequestListActions(
-    targets.map((target) => target.environmentId),
+    connectedTargets.map((target) => target.environmentId),
     result.updateEntry,
   );
-  const sidebar = primaryColumn !== null;
-  const selectedKey = primaryColumn?.selectedPullRequestKey;
+  const paneRole = usePaneRole();
+  const sidebar = props.sidebar === true || (primaryColumn !== null && paneRole === "sidebar");
+  const selectedKey = props.selectedPullRequestKey ?? primaryColumn?.selectedPullRequestKey;
+  const connectedKey = connectedTargets.map((target) => target.environmentId).join("\n");
   const entries = useMemo(
     () =>
       filterPullRequestList(
@@ -191,11 +250,76 @@ export function PullRequestsScreen() {
         result.data?.viewers ?? {},
         query,
         result.data.localSearchHosts,
+        new Set(connectedKey.split("\n")),
       ),
-    [result.entries, controls, query, result.data],
+    [result.entries, controls, query, result.data, connectedKey],
   );
+  const facets = pullRequestListFacets(result.entries);
+  const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
+  if (knownFacets.environmentId !== environmentId || knownFacets.source !== facets) {
+    setKnownFacets((previous) => ({
+      source: facets,
+      environmentId,
+      authors: distinctIgnoringCase([
+        ...(previous.environmentId === environmentId ? previous.authors : []),
+        ...facets.authors,
+      ]).sort(),
+      labels: distinctIgnoringCase([
+        ...(previous.environmentId === environmentId ? previous.labels : []),
+        ...facets.labels,
+      ]).sort(),
+      labelColors: {
+        ...facets.labelColors,
+        ...(previous.environmentId === environmentId ? previous.labelColors : {}),
+      },
+    }));
+  }
+  const labelColors =
+    knownFacets.environmentId === environmentId ? knownFacets.labelColors : facets.labelColors;
+  const projects = pullRequestProjectChoices(allProjects, {
+    environmentId,
+    controls,
+    environmentLabels: new Map(
+      environments.map((item) => [item.environmentId, item.environmentLabel]),
+    ),
+    servesPullRequests: (id) => configs.get(id)?.environment.capabilities.pullRequests === true,
+  });
+  const filters = usePullRequestListFilters({
+    environments: environments.map((item) => ({
+      id: String(item.environmentId),
+      label: item.environmentLabel,
+    })),
+    environmentId,
+    onEnvironmentChange: listControls.setEnvironmentId,
+    value: {
+      ...controls,
+      filters: pullRequestMenuFilters(parsePullRequestQuery(typedQuery).filters, controls.filters),
+    },
+    onChange: (next) => {
+      const update = applyPullRequestFilterChange(typedQuery, controls.filters, next.filters);
+      listControls.setControls(environmentId, { ...next, filters: update.filters });
+      if (update.query !== typedQuery)
+        workspace.dispatch({ type: "query", tab: "pullRequests", query: update.query });
+      void listRef.current?.scrollToOffset({
+        offset: -contentTopInset,
+        animated: false,
+      });
+    },
+    authors: knownFacets.environmentId === environmentId ? knownFacets.authors : facets.authors,
+    labels: knownFacets.environmentId === environmentId ? knownFacets.labels : facets.labels,
+    labelColors,
+    projects,
+    onSearch: (kind) =>
+      navigation.navigate("PullRequestFilterSearch", {
+        kind,
+        environmentId,
+        environmentIds: targets.map((target) => String(target.environmentId)),
+        suggestions: knownFacets.environmentId === environmentId ? knownFacets[kind] : facets[kind],
+        labelColors,
+      }),
+  });
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const savePreferences = useAtomCommand(saveMobilePreferences);
   const collapsedProjects =
     (AsyncResult.isSuccess(preferences)
       ? preferences.value.pullRequestCollapsedProjects
@@ -204,95 +328,32 @@ export function PullRequestsScreen() {
     () => groupPullRequestListByProject(entries, projectLabelOf, new Set(collapsedProjects)),
     [entries, collapsedProjects],
   );
-  const toggleProject = useCallback(
-    (key: string) =>
-      savePreferences({
-        transform: (current) => {
-          const held = current.pullRequestCollapsedProjects ?? [];
-          return {
-            pullRequestCollapsedProjects: held.includes(key)
-              ? held.filter((candidate) => candidate !== key)
-              : [...held, key],
-          };
-        },
-      }),
-    [savePreferences],
-  );
-  const facets = useMemo(() => pullRequestListFacets(result.entries), [result.entries]);
-  const [knownFacets, setKnownFacets] = useState({ environmentId, source: facets, ...facets });
-  if (knownFacets.environmentId !== environmentId || knownFacets.source !== facets) {
-    setKnownFacets((previous) => ({
-      source: facets,
-      environmentId,
-      authors: [
-        ...new Set([
-          ...(previous.environmentId === environmentId ? previous.authors : []),
-          ...facets.authors,
-        ]),
-      ].sort(),
-      labels: [
-        ...new Set([
-          ...(previous.environmentId === environmentId ? previous.labels : []),
-          ...facets.labels,
-        ]),
-      ].sort(),
-    }));
-  }
-  const projects = useProjects().filter(
-    (project) => environmentId === null || project.environmentId === environmentId,
-  );
-  const renderPullRequest = useCallback(
-    ({ item }: { readonly item: PullRequestListItem }) =>
-      item.kind === "project" ? (
-        <PullRequestProjectHeader item={item} onToggle={toggleProject} />
-      ) : (
-        <PullRequestListRow
-          item={item.entry}
-          onSelect={selectPullRequest}
-          getActions={actions}
-          onAction={select}
-          busy={busyKey === pullRequestKey(item.entry)}
-          selected={selectedKey === pullRequestKey(item.entry)}
-          sidebar={sidebar}
-        />
-      ),
-    [selectPullRequest, selectedKey, actions, select, busyKey, sidebar, toggleProject],
-  );
-  const previousSearchMode = useRef(search.searching);
-  useEffect(() => {
-    const restoringSearch = previousSearchMode.current && !search.searching;
-    previousSearchMode.current = search.searching;
-    if (restoringSearch)
-      void listRef.current?.scrollToOffset({
-        offset: search.scrollOffset - (Platform.OS === "ios" ? insets.top : 0),
-        animated: false,
-      });
-  }, [search.searching, search.scrollOffset, insets.top]);
-  const resultOnViewableItemsChanged = result.onViewableItemsChanged;
-  // Line counts are asked for the rows on screen; project headers have none.
-  const onViewableItemsChanged = useCallback(
-    ({
-      viewableItems,
-    }: {
-      readonly viewableItems: readonly {
-        readonly item: PullRequestListItem;
-        readonly isViewable: boolean;
-      }[];
-    }) =>
-      resultOnViewableItemsChanged({
-        viewableItems: viewableItems.flatMap((token) =>
-          token.item.kind === "row"
-            ? [{ item: token.item.entry, isViewable: token.isViewable }]
-            : [],
-        ),
-      }),
-    [resultOnViewableItemsChanged],
-  );
-  const initialIndex = initialAnchor
-    ? items.findIndex((item) => pullRequestListItemKey(item) === initialAnchor.key)
-    : -1;
-
-  return (
+  const toggleProject = (key: string) =>
+    void savePreferences({
+      transform: (current) => {
+        const held = current.pullRequestCollapsedProjects ?? [];
+        return {
+          pullRequestCollapsedProjects: held.includes(key)
+            ? held.filter((candidate) => candidate !== key)
+            : [...held, key],
+        };
+      },
+    });
+  const renderPullRequest = ({ item }: { readonly item: PullRequestListItem }) =>
+    item.kind === "project" ? (
+      <PullRequestProjectHeader item={item} onToggle={toggleProject} />
+    ) : (
+      <PullRequestListRow
+        item={item.entry}
+        onSelect={selectPullRequest}
+        getActions={actions}
+        onAction={select}
+        busy={busyKey === pullRequestKey(item.entry)}
+        selected={selectedKey === pullRequestKey(item.entry)}
+        sidebar={sidebar}
+      />
+    );
+  const list = (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       <LegendList
         ref={listRef}
@@ -300,141 +361,161 @@ export function PullRequestsScreen() {
         extraData={`${selectedKey}:${busyKey}`}
         keyExtractor={pullRequestListItemKey}
         itemsAreEqual={pullRequestListItemsAreEqual}
-        getItemType={(item) => item.kind}
-        // Default-size rows measure about 78pt with one title line and 98pt with two.
         estimatedItemSize={88}
-        // Build roughly a screen ahead so a fling reaches already-mounted rows.
         drawDistance={1_000}
         maintainVisibleContentPosition={result.continued ? maintainVisiblePosition : false}
         onEndReached={() => void result.loadMore()}
         onEndReachedThreshold={0.5}
-        onViewableItemsChanged={onViewableItemsChanged}
+        // Folded project headers sit between the rows; only rows feed the visibility refresh.
+        onViewableItemsChanged={({ viewableItems }) =>
+          result.onViewableItemsChanged({
+            viewableItems: viewableItems.flatMap((token) =>
+              token.item.kind === "row"
+                ? [{ item: token.item.entry, isViewable: token.isViewable }]
+                : [],
+            ),
+          })
+        }
         refreshControl={
           <RefreshControl
             refreshing={result.refreshing}
             onRefresh={() => void result.onRefresh()}
-            // Place the 60pt native refresh control in the revealed pull-down space.
             // The list already accounts for the navigation header in its content inset.
             progressViewOffset={Platform.OS === "ios" ? 60 : undefined}
           />
         }
         alwaysBounceVertical
+        // Android flashes a list's scrollbar whenever it becomes visible, which was every return
+        // to this tab. The thread list shows none either.
+        showsVerticalScrollIndicator={Platform.OS !== "android"}
         recycleItems
-        renderScrollComponent={Platform.OS === "ios" ? PullRequestScrollView : undefined}
+        renderScrollComponent={Platform.OS === "ios" ? NativeScrollView : undefined}
         contentInsetAdjustmentBehavior="never"
-        contentInset={Platform.OS === "ios" ? { top: insets.top } : undefined}
+        contentInset={Platform.OS === "ios" ? { top: contentTopInset } : undefined}
+        // A plain offset: LegendList adds the list header to an index-based restore, which
+        // landed every return one header lower.
         initialScrollOffset={
-          !initialAnchor && initialOffset > 0
-            ? initialOffset - (Platform.OS === "ios" ? insets.top : 0)
-            : undefined
+          initialScrollOffset > 0 ? initialScrollOffset - contentTopInset : undefined
         }
-        initialScrollIndex={
-          initialIndex >= 0 && initialAnchor
-            ? { index: initialIndex, viewOffset: initialAnchor.viewOffset, viewPosition: 0 }
-            : undefined
-        }
-        contentInsetStartAdjustment={Platform.OS === "ios" ? insets.top : 0}
         contentContainerStyle={{
-          paddingBottom: insets.bottom + 16,
+          paddingBottom: Math.max(bottomSafeArea, workspace.bottomClearance),
         }}
         onScroll={(event) => {
-          list.recordScrollOffset(
-            Math.max(
-              0,
-              event.nativeEvent.contentOffset.y + (Platform.OS === "ios" ? insets.top : 0),
-            ),
+          workspace.recordScrollOffset(
+            "pullRequests",
+            Math.max(0, event.nativeEvent.contentOffset.y + contentTopInset),
           );
-          const listState = listRef.current?.getState();
-          const item = listState ? items[listState.start] : undefined;
-          if (listState && item)
-            list.recordScrollAnchor({
-              key: pullRequestListItemKey(item),
-              viewOffset:
-                listState.positionAtIndex(listState.start) - event.nativeEvent.contentOffset.y,
-            });
         }}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         renderItem={renderPullRequest}
+        // Lifted above the rows so an iOS filter menu's dismissal morph is not covered.
+        ListHeaderComponentStyle={{ zIndex: 1 }}
         ListHeaderComponent={
           <>
             <PullRequestListFilters
-              environments={environments.map((item) => ({
-                id: String(item.environmentId),
-                label: item.environmentLabel,
-              }))}
-              environmentId={environmentId}
-              onEnvironmentChange={list.setEnvironmentId}
-              value={controls}
-              onChange={(next) => {
-                setControls(next);
-                void listRef.current?.scrollToOffset({
-                  offset: Platform.OS === "ios" ? -insets.top : 0,
-                  animated: false,
-                });
-              }}
-              authors={
-                knownFacets.environmentId === environmentId ? knownFacets.authors : facets.authors
+              sidebar={sidebar}
+              savedViewsMenu={
+                <SavedViewsMenu
+                  read={(preferences) => preferences.pullRequestSavedViews}
+                  write={(pullRequestSavedViews) => ({ pullRequestSavedViews })}
+                  list="pullRequest"
+                  suggestedName={
+                    controls.involvement === "reviewing" ? gt`PRs Requesting My Review` : ""
+                  }
+                  matches={pullRequestViewMatches}
+                  scope={{
+                    environmentId,
+                    controls,
+                    query: tab.searchMode === "resting" ? "" : tab.query,
+                  }}
+                  onApply={async (view) => {
+                    await listControls.applyView(view);
+                    workspace.dispatch(
+                      view.query.trim()
+                        ? { type: "search", tab: "pullRequests" }
+                        : { type: "cancel", tab: "pullRequests", scrollToTop: true },
+                    );
+                    workspace.dispatch({
+                      type: "query",
+                      tab: "pullRequests",
+                      query: view.query.trim(),
+                    });
+                    void listRef.current?.scrollToOffset({
+                      offset: Platform.OS === "ios" ? -insets.top : 0,
+                      animated: false,
+                    });
+                  }}
+                />
               }
-              labels={
-                knownFacets.environmentId === environmentId ? knownFacets.labels : facets.labels
-              }
-              projects={projects}
+              filters={filters}
             />
             {result.data?.errors.length ? (
-              <Text className="px-4 py-3 text-sm text-foreground-muted">
-                {result.data.errors
-                  .map(
-                    (error) =>
-                      `${error.projectTitle || environments.find((environment) => environment.environmentId === error.environmentId)?.environmentLabel || "Environment"}: ${error.message}`,
-                  )
-                  .join("\n")}
-              </Text>
+              <View key={JSON.stringify(targets)}>
+                {result.data.errors.map((error) => (
+                  <PullRequestListError
+                    key={`${error.environmentId} ${error.projectTitle} ${error.message}`}
+                    message={`${error.projectTitle || environments.find((environment) => environment.environmentId === error.environmentId)?.environmentLabel || gt({ context: "fallback name for a server" })`Environment`}: ${error.message}`}
+                  />
+                ))}
+              </View>
             ) : null}
           </>
         }
         ListFooterComponent={
           result.loadingMore ? (
             <View className="items-center py-5">
-              <ActivityIndicator
+              <AppActivityIndicator
                 colorClassName="accent-icon"
-                accessibilityLabel="Loading more pull requests"
+                accessibilityLabel={gt`Loading more pull requests`}
               />
             </View>
           ) : result.loadMoreError ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Retry loading more pull requests"
-              onPress={() => void result.loadMore(true)}
-              className="items-center gap-2 px-8 py-4"
-            >
+            <View className="items-center gap-2 px-8 py-4">
               <Text className="text-xs text-foreground-muted">{result.loadMoreError}</Text>
-              <Text className="text-sm font-t3-medium text-link">Try again</Text>
-            </Pressable>
+              <Button
+                label={gt`Try again`}
+                accessibilityLabel={gt`Retry loading more pull requests`}
+                onPress={() => void result.loadMore(true)}
+              />
+            </View>
+          ) : result.hasMore ? (
+            // A filtered page can be too short to scroll, which leaves nothing to reach the end of.
+            <View className="items-center py-4">
+              <Button
+                label={gt`Load more`}
+                accessibilityLabel={gt`Load more pull requests`}
+                onPress={() => void result.loadMore()}
+              />
+            </View>
           ) : undefined
         }
         ListEmptyComponent={
-          result.isPending ? (
+          result.isPending && connectedTargets.length > 0 ? (
             <View className="items-center py-12">
-              <ActivityIndicator colorClassName="accent-icon" />
+              <AppActivityIndicator colorClassName="accent-icon" />
             </View>
           ) : (
             <View className="px-8 py-12">
               <EmptyState
                 title={
                   result.error
-                    ? "Couldn't load pull requests"
-                    : targets.length
-                      ? query
-                        ? "No results"
-                        : "No matching pull requests"
-                      : "Connect an environment"
+                    ? gt`Couldn't load pull requests`
+                    : targets.length && connectedTargets.length === 0
+                      ? gt`Environment offline`
+                      : targets.length
+                        ? query
+                          ? gt`No results`
+                          : gt`No matching pull requests`
+                        : gt`Connect an environment`
                 }
                 detail={
                   result.error ??
-                  (targets.length
-                    ? "Pull requests from the selected environments' projects appear here."
-                    : "Add an environment in Settings to browse its pull requests.")
+                  (targets.length && connectedTargets.length === 0
+                    ? gt`Reconnect to load pull requests that aren't saved on this device.`
+                    : targets.length
+                      ? gt`Pull requests from the selected environments' projects appear here.`
+                      : gt`Add an environment in Settings to browse its pull requests.`)
                 }
                 variant="plain"
               />
@@ -444,4 +525,5 @@ export function PullRequestsScreen() {
       />
     </View>
   );
+  return props.renderFrame ? props.renderFrame(filters.headerMenu, list) : list;
 }

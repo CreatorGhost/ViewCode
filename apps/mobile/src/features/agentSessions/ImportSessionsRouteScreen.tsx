@@ -443,6 +443,7 @@ const SOURCE_LABELS: Record<AgentSessionSummary["provider"], string> = {
   claudeAgent: "Claude Code",
   codex: "Codex",
   cursor: "Cursor",
+  pi: "Pi",
   t3code: "T3 Code",
 };
 

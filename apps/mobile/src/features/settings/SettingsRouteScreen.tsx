@@ -1,6 +1,7 @@
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { ScreenScrollView as ScrollView } from "../../components/ScreenScrollView";
 import { StackActions, useNavigation } from "@react-navigation/native";
+import { useGT } from "gt-react-native";
 import { Platform, View } from "react-native";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,7 +18,10 @@ import {
 } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 
+// ViewCode keeps Settings as a sheet over the workspace (its own navigation), listing the pages
+// upstream's Settings tab opens that work without the upstream workspace shell.
 export function SettingsRouteScreen() {
+  const gt = useGT();
   const navigation = useNavigation();
   const { layout } = useAdaptiveWorkspaceLayout();
   const content = <SettingsHomeScreen />;
@@ -27,7 +31,7 @@ export function SettingsRouteScreen() {
       {Platform.OS === "ios" && layout.usesSplitView ? (
         <NativeHeaderToolbar placement="left">
           <NativeHeaderToolbar.Button
-            accessibilityLabel="Go back"
+            accessibilityLabel={gt`Go back`}
             icon="chevron.left"
             onPress={() => navigation.goBack()}
           />
@@ -35,7 +39,7 @@ export function SettingsRouteScreen() {
       ) : null}
       <SettingsEnvironmentFilterHeader closeSettings />
       {Platform.OS === "android" ? (
-        <SettingsScreen title="Settings" trailing={<AndroidSettingsEnvironmentFilter />}>
+        <SettingsScreen title={gt`Settings`} trailing={<AndroidSettingsEnvironmentFilter />}>
           {content}
         </SettingsScreen>
       ) : (
@@ -46,6 +50,7 @@ export function SettingsRouteScreen() {
 }
 
 function SettingsHomeScreen() {
+  const gt = useGT();
   const insets = useSafeAreaInsets();
   const { savedConnectionsById } = useSavedRemoteConnections();
   const environmentCount = Object.keys(savedConnectionsById).length;
@@ -61,15 +66,15 @@ function SettingsHomeScreen() {
           paddingBottom: Math.max(insets.bottom, 18) + 18,
         }}
       >
-        <SettingsSection title="Connections">
+        <SettingsSection title={gt`Connections`}>
           <SettingsRow
             icon="desktopcomputer"
-            label="Environments"
+            label={gt`Environments`}
             value={`${environmentCount}`}
             valuePosition="trailing"
             target="SettingsEnvironments"
           />
-          <SettingsRow icon="bell.badge" label="Notifications" target="SettingsNotifications" />
+          <SettingsRow icon="bell.badge" label={gt`Notifications`} target="SettingsNotifications" />
         </SettingsSection>
 
         <SettingsIndexSections />
@@ -79,6 +84,7 @@ function SettingsHomeScreen() {
 }
 
 function SettingsIndexSections() {
+  const gt = useGT();
   const navigation = useNavigation();
   const { selectedTargets, projectGroups, selectedProjectKey } = useSettingsEnvironmentFilter();
   const noServerTargets = selectedTargets.length === 0;
@@ -90,76 +96,78 @@ function SettingsIndexSections() {
         selectedTargets.some((target) => target.environmentId === project.environmentId),
       ) ?? [];
   const projectLabel =
-    scopedProjectMembers.length > 0
+    selectedProject && scopedProjectMembers.length > 0
       ? deriveProjectGroupLabel({
+          groupKey: selectedProject.key,
           representative: scopedProjectMembers[0]!,
           members: scopedProjectMembers,
         })
-      : (selectedProject?.label ?? "Unavailable project");
+      : (selectedProject?.label ?? gt`Unavailable project`);
   return (
     <>
-      <SettingsSection title="Interface">
-        <SettingsRow icon="paintbrush" label="Appearance" target="SettingsAppearance" />
+      <SettingsSection title={gt`Interface`}>
+        <SettingsRow icon="paintbrush" label={gt`Appearance`} target="SettingsAppearance" />
+        <SettingsRow icon="globe" label={gt`Language`} target="SettingsLanguage" />
         {Platform.OS === "ios" ? (
-          <SettingsRow icon="keyboard" label="Keyboard" target="SettingsKeyboard" />
+          <SettingsRow icon="keyboard" label={gt`Keyboard`} target="SettingsKeyboard" />
         ) : null}
       </SettingsSection>
 
-      <SettingsSection title="Projects & threads">
+      <SettingsSection title={gt`Projects & threads`}>
         {selectedProjectKey !== null ? (
           <SettingsRow
             icon="folder"
-            label="Overview"
+            label={gt`Overview`}
             value={projectLabel}
             target="SettingsProjectOverview"
           />
         ) : null}
         <SettingsRow
           icon={PullRequestGlyph.pullRequest}
-          label="Pull requests"
+          label={gt`Pull requests`}
           // popTo returns to an open list instead of stacking a second one.
           onPress={() => navigation.dispatch(StackActions.popTo("PullRequests"))}
         />
-        <SettingsRow icon="folder" label="Organization" target="SettingsOrganization" />
-        <SettingsRow icon="text.bubble" label="Thread behavior" target="SettingsThreads" />
-        <SettingsRow icon="archivebox" label="Archived Threads" target="SettingsArchive" />
+        <SettingsRow icon="folder" label={gt`Organization`} target="SettingsOrganization" />
+        <SettingsRow icon="archivebox" label={gt`Archived Threads`} target="SettingsArchive" />
         <SettingsRow
           icon="tray.and.arrow.down"
-          label="Import past sessions"
+          label={gt`Import past sessions`}
           target="SettingsImportSessions"
         />
       </SettingsSection>
 
-      <SettingsSection title="Server settings">
+      <SettingsSection title={gt`Server settings`}>
         <SettingsRow
           icon="text.bubble"
-          label="New threads"
-          target="SettingsEnvironmentNewThreads"
+          label={gt`Threads`}
+          target="SettingsThreads"
           disabled={noServerTargets}
         />
         <SettingsRow
           icon="arrow.triangle.branch"
-          label="Source control"
+          label={gt`Source control`}
           target="SettingsEnvironmentSourceControl"
           disabled={noServerTargets}
         />
         <SettingsRow
-          icon="text.alignleft"
-          label="Agent behavior"
-          target="SettingsEnvironmentAgentBehavior"
+          icon="square.on.square"
+          label={gt`Worktrees`}
+          target="SettingsWorktrees"
           disabled={noServerTargets}
         />
         <SettingsRow
           icon="arrow.clockwise"
-          label="Maintenance"
+          label={gt`Maintenance`}
           target="SettingsEnvironmentMaintenance"
           disabled={noServerTargets}
         />
       </SettingsSection>
 
-      <SettingsSection title="App">
-        <SettingsRow icon="chart.bar.xaxis" label="Usage" target="SettingsUsage" />
-        <SettingsRow icon="info.circle" label="About ViewCode" target="SettingsAbout" />
+      <SettingsSection title={gt`App`}>
+        <SettingsRow icon="chart.bar.xaxis" label={gt`Usage`} target="SettingsUsage" />
+        <SettingsRow icon="flask" label={gt`Labs`} target="SettingsLabs" />
+        <SettingsRow icon="info.circle" label={gt`About ViewCode`} target="SettingsAbout" />
       </SettingsSection>
     </>
   );

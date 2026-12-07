@@ -43,7 +43,10 @@ vi.mock("../../state/entities", () => ({
       ],
     ]),
 }));
-vi.mock("../../state/session", () => ({ useEnvironmentScope: () => controls.canOperate }));
+vi.mock(import("../../state/session"), async (original) => ({
+  ...(await original()),
+  useEnvironmentScope: () => controls.canOperate,
+}));
 vi.mock("../../splitView/SplitPaneContext", () => ({
   useSplitPaneFocused: () => controls.focused,
 }));

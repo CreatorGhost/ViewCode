@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { EventId, ProjectId, ThreadId, type OrchestrationThreadActivity } from "@t3tools/contracts";
 import { describe, expect, it } from "@effect/vitest";
@@ -77,7 +78,7 @@ const makeHarness = (ratingActivities: ReadonlyArray<OrchestrationThreadActivity
     ).pipe(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-review-ratings-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
         ),
       ),
     );
@@ -117,7 +118,7 @@ describe("ReviewFindingRatings", () => {
       expect(payloads[2]?.["finding"]).not.toHaveProperty("lessonId");
       // Only ratings of findings that cite a lesson touch the skill.
       expect(yield* Ref.get(harness.recounted)).toEqual([PROJECT_ID, PROJECT_ID]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("records a rating with the finding it is about, outside any turn", () =>
@@ -151,7 +152,7 @@ describe("ReviewFindingRatings", () => {
           },
         },
       ]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("refuses a finding the review does not have", () =>
@@ -173,7 +174,7 @@ describe("ReviewFindingRatings", () => {
         expect(error).toMatchObject({ stage: "finding" });
       }
       expect(yield* Ref.get(harness.commands)).toEqual([]);
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("writes the project's rated findings for a review, and nothing when none", () =>
@@ -205,6 +206,6 @@ describe("ReviewFindingRatings", () => {
 
       const empty = yield* makeHarness([rating("project-2", "up")]);
       expect(yield* empty.ratings.writeRatedFindingsFile(PROJECT_ID)).toBeNull();
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });

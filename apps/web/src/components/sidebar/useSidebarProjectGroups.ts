@@ -1,5 +1,8 @@
 import { useClientSettings } from "../../hooks/useSettings";
-import { getProjectOrderKey, selectProjectGroupingSettings } from "../../logicalProject";
+import {
+  getProjectOrderKey,
+  selectProjectGroupingSettings,
+} from "@t3tools/client-runtime/state/project-grouping";
 import {
   buildSidebarProjectSnapshots,
   type SidebarProjectSnapshot,

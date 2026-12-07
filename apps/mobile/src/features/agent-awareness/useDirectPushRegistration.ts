@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import { settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentId } from "@t3tools/contracts";
 import * as Notifications from "expo-notifications";
@@ -6,7 +6,7 @@ import { AsyncResult } from "effect/reactivity";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { runtime } from "../../lib/runtime";
-import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { environmentPresentations } from "../../state/presentation";
 import { pushEnvironment } from "../../state/pushNotifications";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -37,7 +37,9 @@ export function useDirectPushRegistration(): void {
   const unregister = useAtomCommand(pushEnvironment.unregister, { reportFailure: false });
   // What each computer was last told this app session; a reconnect tells it again.
   const synced = useRef(new Map<EnvironmentId, string | null>());
-  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const saveMobilePreferencesCommand = useAtomCommand(saveMobilePreferences);
+  const savePreferences = (patch: Parameters<typeof saveMobilePreferencesCommand>[0]) =>
+    void saveMobilePreferencesCommand(patch);
   const asked = useRef(false);
 
   const loaded = AsyncResult.isSuccess(preferencesResult);

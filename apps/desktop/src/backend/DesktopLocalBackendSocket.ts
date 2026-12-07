@@ -1,22 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off - forwards Chromium requests to a Unix socket or named pipe, which only node:http can dial.
 /**
- * Carries traffic to a desktop-local backend that listens on a Unix
- * socket or named pipe instead of a TCP port.
- *
- * The renderer addresses such a backend as `t3code-backend://<instance id>/`.
- * HTTP on that scheme is served by `protocol.handle`, which forwards each
- * request over the socket and streams the response back. Chromium cannot
- * upgrade a custom-scheme request to a WebSocket, so the preload opens those
- * through an IPC `MessagePort`, and main dials the backend with `ws`.
- *
- * Main-process callers (readiness probe, bearer bootstrap) use
- * `makeSocketHttpClient`, which sends any request URL over the socket.
+ * Carries `t3code-backend://<instance id>/` traffic to a backend on a Unix socket or named pipe.
+ * Chromium cannot upgrade a custom-scheme request to a WebSocket, so the preload opens those
+ * through an IPC `MessagePort` and main dials the backend with `ws`.
  */
 import * as NodeHttp from "node:http";
 import * as NodeNet from "node:net";
 import * as NodeStream from "node:stream";
 
-import { NodeWS } from "@effect/platform-node/NodeSocket";
+import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as Undici from "@effect/platform-node/Undici";
 import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts";

@@ -16,7 +16,7 @@ import { AGENT_REVIEW_MODES, type EnvironmentId, type ThreadId } from "@t3tools/
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRightIcon, ListChecksIcon } from "lucide-react";
 import { memo, type ReactNode, useState } from "react";

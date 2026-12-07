@@ -14,6 +14,9 @@ import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
 import { COMPUTER_CLI_MANUAL } from "./ComputerUseCli.ts";
 import { ensureComputerUseShim } from "./ComputerUseShim.ts";
 
+// Read once outside any Effect: the shim runs in a real child process with the real PATH.
+const hostEnv = process.env;
+
 const tempStateDir = Effect.acquireRelease(
   Effect.sync(() => NodeFS.mkdtempSync(NodePath.join(NodeOS.tmpdir(), "t3-computer-shim-"))),
   (dir) => Effect.sync(() => NodeFS.rmSync(dir, { recursive: true, force: true })),
@@ -74,7 +77,7 @@ it.layer(NodeServices.layer)("ComputerUseShim", (it) => {
         assert.strictEqual(shimDir, NodePath.join(stateDir, "computer-use", "bin"));
 
         const result = NodeChildProcess.spawnSync("viewcode-computer", ["help"], {
-          env: { ...process.env, PATH: `${shimDir}${NodePath.delimiter}${process.env.PATH ?? ""}` },
+          env: { ...hostEnv, PATH: `${shimDir}${NodePath.delimiter}${hostEnv.PATH ?? ""}` },
           encoding: "utf8",
         });
         assert.strictEqual(result.status, 0);

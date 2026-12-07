@@ -11,8 +11,7 @@ export function rpcInitialItems<A>(items: ReadonlyArray<A>): Stream.Stream<A> {
   return Stream.unwrap(
     Effect.sync(() => {
       const initial = pending;
-      // concat keeps its initial stream definition alive during the live tail.
-      // That definition must no longer own delivered snapshots or replay rows.
+      // concat retains the initial stream during live tailing; release delivered snapshots and rows.
       pending = undefined;
       if (initial === undefined) return Stream.empty;
       // A replay batch would otherwise go out as one message (see rpcChunkBudget).

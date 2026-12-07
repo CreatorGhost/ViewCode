@@ -3,11 +3,10 @@ import * as Effect from "effect/Effect";
 import * as Push from "../notifications/PushNotifications.ts";
 
 /** The session comes from the authenticated socket, never from a client-supplied id. */
-export const make = (sessionId: AuthSessionId) =>
-  Effect.gen(function* () {
-    const push = yield* Push.PushNotifications;
-    return {
-      [WS_METHODS.pushRegister]: (input: PushRegisterInput) => push.register(sessionId, input),
-      [WS_METHODS.pushUnregister]: () => push.unregister(sessionId),
-    };
-  });
+export const make = Effect.fn("make")(function* (sessionId: AuthSessionId) {
+  const push = yield* Push.PushNotifications;
+  return {
+    [WS_METHODS.pushRegister]: (input: PushRegisterInput) => push.register(sessionId, input),
+    [WS_METHODS.pushUnregister]: () => push.unregister(sessionId),
+  };
+});

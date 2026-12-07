@@ -22,7 +22,7 @@ describe("ViewCode mobile managed relay", () => {
       const client = yield* ManagedRelay.ManagedRelayClient;
       const clerkToken = "private-cloud-session";
       const environmentId = EnvironmentId.make("environment");
-      const operations = [
+      const operations: ReadonlyArray<Effect.Effect<unknown, Error>> = [
         client.listEnvironments({ clerkToken }),
         client.getEnvironmentStatus({
           clerkToken,
@@ -44,7 +44,7 @@ describe("ViewCode mobile managed relay", () => {
         }),
       ];
       for (const operation of operations) {
-        const error = yield* Effect.flip(operation);
+        const error = yield* Effect.flip(Effect.asVoid(operation));
         expect(error).toMatchObject({ _tag: "ManagedRelayUrlInvalidError", relayUrl: "" });
         expect(JSON.stringify(error)).not.toContain(clerkToken);
         expect(String(error)).not.toContain(clerkToken);

@@ -13,7 +13,9 @@ describe("ViewCode client activity report", () => {
       "utf8",
     );
     expect(source).toContain('networkType: navigator.onLine ? "online" : "offline"');
-    expect(source).toContain('window.addEventListener("online", requestReport);');
+    // Upstream's online handler also drops stale lookups before it reports.
+    expect(source).toContain('window.addEventListener("online", handleOnline);');
+    expect(source).toMatch(/const handleOnline = \(\) => \{[\s\S]{0,400}requestReport\(\);/);
     expect(source).toContain('window.addEventListener("offline", requestReport);');
   });
 });

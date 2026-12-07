@@ -56,18 +56,19 @@ class BodyTooLarge {
   readonly _tag = "BodyTooLarge";
 }
 
-const readBoundedBody = (request: HttpServerRequest.HttpServerRequest) =>
-  Effect.gen(function* () {
-    const chunks: Array<Uint8Array> = [];
-    let size = 0;
-    yield* Stream.runForEach(request.stream, (chunk: Uint8Array) => {
-      size += chunk.byteLength;
-      if (size > MAX_BODY_BYTES) return Effect.fail(new BodyTooLarge());
-      chunks.push(chunk);
-      return Effect.void;
-    });
-    return Buffer.concat(chunks).toString("utf8");
+const readBoundedBody = Effect.fn("readBoundedBody")(function* (
+  request: HttpServerRequest.HttpServerRequest,
+) {
+  const chunks: Array<Uint8Array> = [];
+  let size = 0;
+  yield* Stream.runForEach(request.stream, (chunk: Uint8Array) => {
+    size += chunk.byteLength;
+    if (size > MAX_BODY_BYTES) return Effect.fail(new BodyTooLarge());
+    chunks.push(chunk);
+    return Effect.void;
   });
+  return Buffer.concat(chunks).toString("utf8");
+});
 
 /** The failure the agent sees: the tool's own errors say what to do next. */
 const reviewCliFailure = (cause: Cause.Cause<unknown>): ReviewCliError => {

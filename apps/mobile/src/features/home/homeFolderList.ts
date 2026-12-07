@@ -32,7 +32,7 @@ import {
   type FolderSortOrder,
 } from "@t3tools/client-runtime/state/thread-arrangement";
 import type { AgentControlState, EnvironmentId, ServerConfig } from "@t3tools/contracts";
-import { threadPullRequestSearchTerms } from "@t3tools/shared/threadPullRequests";
+import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";

@@ -21,12 +21,12 @@ function marketingSiteDocumentUrl(path: string): string | null {
   return MARKETING_SITE_URL ? new URL(path, MARKETING_SITE_URL).toString() : null;
 }
 
-export const PRIVACY_POLICY_URL = marketingSiteDocumentUrl("privacy-policy");
-export const SECURITY_POLICY_URL = marketingSiteDocumentUrl("security-policy");
-export const TERMS_OF_SERVICE_URL = marketingSiteDocumentUrl("terms-of-service");
+const PRIVACY_POLICY_URL = marketingSiteDocumentUrl("privacy-policy");
+const SECURITY_POLICY_URL = marketingSiteDocumentUrl("security-policy");
+const TERMS_OF_SERVICE_URL = marketingSiteDocumentUrl("terms-of-service");
 export const LEGAL_URL = marketingSiteDocumentUrl("legal");
 
-export const ALLOWED_LEGAL_DOCUMENT_URLS = [
+const ALLOWED_LEGAL_DOCUMENT_URLS = [
   LEGAL_URL,
   PRIVACY_POLICY_URL,
   TERMS_OF_SERVICE_URL,

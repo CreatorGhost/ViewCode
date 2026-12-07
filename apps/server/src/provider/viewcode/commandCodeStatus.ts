@@ -64,24 +64,23 @@ function modelsWithCustom(
   return providerModelsFromSettings(builtIn, settings.customModels, EMPTY_CAPABILITIES);
 }
 
-const runCommandCode = (
+const runCommandCode = Effect.fn("runCommandCode")(function* (
   settings: CommandCodeSettings,
   args: ReadonlyArray<string>,
   environment: NodeJS.ProcessEnv,
-) =>
-  Effect.gen(function* () {
-    const binary = resolveCommandCodeBinary(settings.binaryPath, yield* HostProcess.Platform);
-    const spawnCommand = yield* resolveSpawnCommand(binary, args, { env: environment });
-    return yield* spawnAndCollect(
-      binary,
-      ChildProcess.make(spawnCommand.command, spawnCommand.args, {
-        env: environment,
-        shell: spawnCommand.shell,
-        // `cmd` without a TTY would otherwise wait on stdin for a prompt.
-        stdin: "ignore",
-      }),
-    );
-  });
+) {
+  const binary = resolveCommandCodeBinary(settings.binaryPath, yield* HostProcess.Platform);
+  const spawnCommand = yield* resolveSpawnCommand(binary, args, { env: environment });
+  return yield* spawnAndCollect(
+    binary,
+    ChildProcess.make(spawnCommand.command, spawnCommand.args, {
+      env: environment,
+      shell: spawnCommand.shell,
+      // `cmd` without a TTY would otherwise wait on stdin for a prompt.
+      stdin: "ignore",
+    }),
+  );
+});
 
 const disabledSnapshot = (settings: CommandCodeSettings, checkedAt: string) =>
   buildServerProvider({

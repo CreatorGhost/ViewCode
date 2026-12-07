@@ -16,9 +16,10 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as RemoteOpenTargets from "./RemoteOpenTargets.ts";
 import * as TailscaleAccess from "./TailscaleAccess.ts";
 
-// ViewCode guards (69a4b5d3a): loading the app runs no `tailscale`. The server config reads
-// only cached SSH routes, and routes are looked up through the Tailscale switch, so a user
-// who turned Tailscale off never has it run. Any spawn here is a defect.
+// ViewCode guards (69a4b5d3a): loading the app runs no `tailscale`. Connect-time SSH route
+// lookups read only the tailnet status a Tailscale feature already read, and fresh lookups go
+// through the Tailscale switch, so a user who turned Tailscale off never has it run. Any spawn
+// here is a defect.
 
 const layer = (input: { readonly tailscaleEnabled: boolean }) =>
   RemoteOpenTargets.layer.pipe(
@@ -31,6 +32,7 @@ const layer = (input: { readonly tailscaleEnabled: boolean }) =>
         ),
         Layer.succeed(NetService.NetService, {
           canListenOnHost: () => Effect.succeed(true),
+          probeListenOnHost: () => Effect.succeed(true),
           isPortAvailableOnLoopback: () => Effect.succeed(true),
           hasListenerOnHost: () => Effect.succeed(true),
           reserveLoopbackPort: () => Effect.succeed(40_000),
@@ -40,6 +42,7 @@ const layer = (input: { readonly tailscaleEnabled: boolean }) =>
           tailscaleEnabled: input.tailscaleEnabled,
         }),
         Layer.succeed(HostProcess.Environment, {}),
+        Layer.succeed(HostProcess.Username, null),
         Layer.succeed(AdminPolicyRef, {
           blockedDrivers: [],
           tailscaleBlocked: false,
@@ -67,12 +70,25 @@ describe("RemoteOpenTargets without running tailscale (ViewCode)", () => {
     ),
   );
 
-  it("builds the server config from cached routes, never by looking them up", () => {
+  it.effect("looks up connect-time routes without running tailscale even when it is on", () =>
+    Effect.gen(function* () {
+      const service = yield* RemoteOpenTargets.RemoteOpenTargets;
+      expect(yield* service.resolveTargets()).toEqual([{ kind: "mdns", host: "bb-1.local" }]);
+      expect(yield* service.resolveSettledTargets()).toEqual([
+        { kind: "mdns", host: "bb-1.local" },
+      ]);
+    }).pipe(
+      Effect.provideService(HostProcess.Hostname, "bb-1"),
+      Effect.provide(layer({ tailscaleEnabled: true })),
+    ),
+  );
+
+  it("runs a fresh lookup only for the explicit open-in-editor request", () => {
     const ws = NodeFS.readFileSync(NodePath.join(import.meta.dirname, "..", "ws.ts"), "utf8");
-    const start = ws.indexOf("const loadServerConfig = ");
-    expect(start).toBeGreaterThan(-1);
-    const loadServerConfig = ws.slice(start, ws.indexOf("\n      const ", start + 1));
-    expect(loadServerConfig).toContain("remoteOpenTargets.cachedTargets");
-    expect(loadServerConfig).not.toContain("remoteOpenTargets.resolveTargets");
+    const fresh = ws.split("remoteOpenTargets.resolveFreshTargets(").length - 1;
+    expect(fresh).toBe(1);
+    const rpc = ws.indexOf("[WS_METHODS.serverResolveRemoteOpenTargets]");
+    expect(rpc).toBeGreaterThan(-1);
+    expect(ws.indexOf("remoteOpenTargets.resolveFreshTargets(", rpc)).toBeGreaterThan(rpc);
   });
 });

@@ -1,6 +1,6 @@
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+import { expect, it, vi } from "vite-plus/test";
+
+import { act, render, type Screen } from "../../../test/render";
 
 vi.mock(import("~/hooks/useSettings"), async (original) => ({
   ...(await original()),
@@ -9,24 +9,6 @@ vi.mock(import("~/hooks/useSettings"), async (original) => ({
 
 import { ComposerPrimaryActions } from "./ComposerPrimaryActions";
 import { composerAvailabilityDisabledReason } from "./composerAvailability";
-
-let root: Root;
-let container: HTMLDivElement;
-const onSubmit = vi.fn();
-
-beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  onSubmit.mockReset();
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
-});
-
-afterEach(async () => {
-  await act(async () => root.unmount());
-  document.body.replaceChildren();
-  vi.unstubAllGlobals();
-});
 
 const available = {
   projectSelectionRequired: false,
@@ -54,68 +36,70 @@ const layoutCases = [true, false].flatMap((compact) =>
   cases.map((input) => ({ ...input, compact })),
 );
 
-async function render(input: {
-  compact: boolean;
-  gates: typeof available;
-  disconnected?: boolean;
-  pending?: boolean;
-}) {
-  await act(async () =>
-    root.render(
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          onSubmit();
-        }}
-      >
-        <ComposerPrimaryActions
-          compact={input.compact}
-          canOperateThread
-          pendingAction={
-            input.pending
-              ? {
-                  questionIndex: 0,
-                  isLastQuestion: true,
-                  canAdvance: true,
-                  isResponding: false,
-                  isComplete: true,
-                }
-              : null
-          }
-          isRunning={false}
-          canInterrupt={false}
-          showPlanFollowUpPrompt={false}
-          promptHasText
-          isSendBusy={false}
-          sendDisabledReason={null}
-          isConnecting={false}
-          isEnvironmentUnavailable={input.disconnected ?? false}
-          availabilityDisabledReason={composerAvailabilityDisabledReason(input.gates)}
-          isPreparingWorktree={false}
-          hasSendableContent
-          onPreviousPendingQuestion={() => {}}
-          onInterrupt={() => {}}
-          onImplementPlanInNewThread={() => {}}
-        />
-      </form>,
-    ),
+function view(
+  input: {
+    compact: boolean;
+    gates: typeof available;
+    disconnected?: boolean;
+    pending?: boolean;
+  },
+  onSubmit: () => void,
+) {
+  return (
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <ComposerPrimaryActions
+        compact={input.compact}
+        canOperateThread
+        pendingAction={
+          input.pending
+            ? {
+                questionIndex: 0,
+                isLastQuestion: true,
+                canAdvance: true,
+                isResponding: false,
+                isComplete: true,
+              }
+            : null
+        }
+        isRunning={false}
+        canInterrupt={false}
+        isSendBusy={false}
+        sendDisabledReason={null}
+        isEnvironmentUnavailable={input.disconnected ?? false}
+        availabilityDisabledReason={composerAvailabilityDisabledReason(input.gates)}
+        isPreparingWorktree={false}
+        hasSendableContent
+        onPreviousPendingQuestion={() => {}}
+        onInterrupt={() => {}}
+      />
+    </form>
   );
-  return container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 }
+
+const submitButton = (screen: Screen) =>
+  screen.container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
 it.each(layoutCases)(
   "keeps sending blocked with a truthful connected status: $name (compact=$compact)",
   async ({ compact, gates, label }) => {
-    const blocked = await render({ compact, gates });
+    const onSubmit = vi.fn();
+    await using screen = await render(view({ compact, gates }, onSubmit));
+    const blocked = submitButton(screen);
     expect(blocked.disabled).toBe(true);
     expect(blocked.getAttribute("aria-label")).toBe(label);
-    await act(async () => blocked.click());
+    await act(() => blocked.click());
     expect(onSubmit).not.toHaveBeenCalled();
 
-    const ready = await render({ compact, gates: available });
+    await screen.rerender(view({ compact, gates: available }, onSubmit));
+    const ready = submitButton(screen);
     expect(ready.disabled).toBe(false);
     expect(ready.getAttribute("aria-label")).toBe("Submit message");
-    await act(async () => ready.click());
+    await act(() => ready.click());
     expect(onSubmit).toHaveBeenCalledOnce();
   },
 );
@@ -123,26 +107,36 @@ it.each(layoutCases)(
 it.each(layoutCases)(
   "preserves pending-answer gates: $name (compact=$compact)",
   async ({ compact, gates }) => {
-    const blocked = await render({ compact, gates, pending: true });
+    const onSubmit = vi.fn();
+    await using screen = await render(view({ compact, gates, pending: true }, onSubmit));
+    const blocked = submitButton(screen);
     expect(blocked.disabled).toBe(true);
-    await act(async () => blocked.click());
+    await act(() => blocked.click());
     expect(onSubmit).not.toHaveBeenCalled();
 
-    const ready = await render({ compact, gates: available, pending: true });
+    await screen.rerender(view({ compact, gates: available, pending: true }, onSubmit));
+    const ready = submitButton(screen);
     expect(ready.disabled).toBe(false);
-    await act(async () => ready.click());
+    await act(() => ready.click());
     expect(onSubmit).toHaveBeenCalledOnce();
   },
 );
 
 it("reports actual disconnection before provider/project requirements and blocks submission", async () => {
-  const blocked = await render({
-    compact: false,
-    gates: { ...available, noProviderAvailable: true, projectSelectionRequired: true },
-    disconnected: true,
-  });
+  const onSubmit = vi.fn();
+  await using screen = await render(
+    view(
+      {
+        compact: false,
+        gates: { ...available, noProviderAvailable: true, projectSelectionRequired: true },
+        disconnected: true,
+      },
+      onSubmit,
+    ),
+  );
+  const blocked = submitButton(screen);
   expect(blocked.disabled).toBe(true);
   expect(blocked.getAttribute("aria-label")).toBe("Environment disconnected");
-  await act(async () => blocked.click());
+  await act(() => blocked.click());
   expect(onSubmit).not.toHaveBeenCalled();
 });

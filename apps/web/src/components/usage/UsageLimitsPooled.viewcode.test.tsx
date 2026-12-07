@@ -8,10 +8,27 @@ import {
 } from "@t3tools/contracts";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import type { ProviderTotals } from "@t3tools/shared/usageMerge";
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
+// Renders without an I18nProvider: GT's hooks fall back to English source text.
+vi.mock("gt-react", async (importOriginal) => {
+  const gt = await importOriginal<typeof import("gt-react")>();
+  return {
+    ...gt,
+    T: ({ children }: { children: ReactNode }) => children,
+    Var: ({ children }: { children: ReactNode }) => children,
+    Num: ({ children }: { children: ReactNode }) => children,
+    useMessages: () => gt.mFallback,
+    useGT:
+      () =>
+      (strings: TemplateStringsArray | string, ...values: unknown[]) =>
+        typeof strings === "string"
+          ? strings
+          : strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), ""),
+  };
+});
 vi.mock("../../state/session", () => ({
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,

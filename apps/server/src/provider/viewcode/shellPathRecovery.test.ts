@@ -56,7 +56,7 @@ describe("makeShellPathRecovery", () => {
   it.effect("leaves PATH alone when the shell cannot be read", () =>
     Effect.gen(function* () {
       const env: NodeJS.ProcessEnv = { SHELL: "/bin/zsh", PATH: "/usr/bin" };
-      const recover = makeShellPathRecovery(() => Effect.succeed(undefined));
+      const recover = makeShellPathRecovery(() => Effect.undefined);
 
       assert.isFalse(yield* recover.pipe(hostWith(env)));
       assert.strictEqual(env.PATH, "/usr/bin");

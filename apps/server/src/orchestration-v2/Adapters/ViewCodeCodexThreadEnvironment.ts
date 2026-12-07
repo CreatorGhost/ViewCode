@@ -96,52 +96,51 @@ export const makeCodexThreadEnvironmentTracker = Effect.sync(() => {
           ? Effect.void
           : Deferred.succeed(receipt, undefined).pipe(Effect.asVoid);
       }),
-    refreshIfChanged: <E>(input: {
+    refreshIfChanged: Effect.fn("refreshIfChanged")(function* <E>(input: {
       readonly nativeThreadId: string;
       readonly credentialId: string | null;
       readonly hasPendingWork: Effect.Effect<boolean>;
       readonly unsubscribe: Effect.Effect<"notLoaded" | "notSubscribed" | "unsubscribed", E>;
-    }) =>
-      Effect.gen(function* () {
-        const previous = credentials.get(input.nativeThreadId);
-        if (previous === undefined || previous === input.credentialId) return;
-        if (yield* input.hasPendingWork)
+    }) {
+      const previous = credentials.get(input.nativeThreadId);
+      if (previous === undefined || previous === input.credentialId) return;
+      if (yield* input.hasPendingWork)
+        return yield* new ProviderAdapterProtocolError({
+          driver: ProviderDriverKind.make("codex"),
+          detail: "Finish or stop this thread's background work before changing its tools.",
+        });
+      const receipt = yield* Deferred.make<void>();
+      closing.set(input.nativeThreadId, receipt);
+      return yield* Effect.gen(function* () {
+        const status = yield* input.unsubscribe;
+        if (status === "notLoaded") return;
+        if (status === "notSubscribed")
           return yield* new ProviderAdapterProtocolError({
             driver: ProviderDriverKind.make("codex"),
-            detail: "Finish or stop this thread's background work before changing its tools.",
+            detail: "Close this thread in its other Codex connection before changing its tools.",
           });
-        const receipt = yield* Deferred.make<void>();
-        closing.set(input.nativeThreadId, receipt);
-        return yield* Effect.gen(function* () {
-          const status = yield* input.unsubscribe;
-          if (status === "notLoaded") return;
-          if (status === "notSubscribed")
-            return yield* new ProviderAdapterProtocolError({
-              driver: ProviderDriverKind.make("codex"),
-              detail: "Close this thread in its other Codex connection before changing its tools.",
-            });
-          // Native config is ignored while loaded. Wait for the thread-local
-          // unload receipt; other threads in the shared app-server keep running.
-          yield* Deferred.await(receipt).pipe(
-            Effect.timeoutOrElse({
-              duration: "90 seconds",
-              orElse: () =>
-                Effect.fail(
-                  new ProviderAdapterProtocolError({
-                    driver: ProviderDriverKind.make("codex"),
-                    detail:
-                      "Codex has not unloaded this thread yet. Retry after its background runtime closes.",
-                  }),
-                ),
-            }),
-          );
-        }).pipe(
-          Effect.ensuring(
-            Effect.sync(() => {
-              closing.delete(input.nativeThreadId);
-            }),
-          ),
+        // Native config is ignored while loaded. Wait for the thread-local
+        // unload receipt; other threads in the shared app-server keep running.
+        yield* Deferred.await(receipt).pipe(
+          Effect.timeoutOrElse({
+            duration: "90 seconds",
+            orElse: () =>
+              Effect.fail(
+                new ProviderAdapterProtocolError({
+                  driver: ProviderDriverKind.make("codex"),
+                  detail:
+                    "Codex has not unloaded this thread yet. Retry after its background runtime closes.",
+                }),
+              ),
+          }),
         );
-      }),
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            closing.delete(input.nativeThreadId);
+          }),
+        ),
+      );
+    }),
   };
 });

@@ -11,6 +11,7 @@ import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as NetService from "@t3tools/shared/Net";
 
 import * as DesktopBackendManager from "../backend/DesktopBackendManager.ts";
 import * as DesktopBrowserHost from "../preview/DesktopBrowserHost.ts";
@@ -115,6 +116,9 @@ describe("DesktopObservability (ViewCode)", () => {
               stderr: Stream.make(encode("a warning on stderr\n")),
               all: Stream.empty,
               exitCode: Deferred.await(killed).pipe(Effect.as(ChildProcessSpawner.ExitCode(0))),
+              exitStatus: Deferred.await(killed).pipe(
+                Effect.as({ _tag: "Exited" as const, code: ChildProcessSpawner.ExitCode(0) }),
+              ),
               isRunning: Effect.succeed(true),
               kill: () => Deferred.succeed(killed, undefined).pipe(Effect.asVoid),
               stdin: Sink.drain,
@@ -196,6 +200,7 @@ describe("DesktopObservability (ViewCode)", () => {
             }),
             DesktopBrowserHost.layer,
             DesktopWslEnvironment.layerTest(),
+            Layer.mock(NetService.NetService, {}),
           ),
         ),
       );

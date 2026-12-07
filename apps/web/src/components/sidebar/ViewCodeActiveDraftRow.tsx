@@ -17,7 +17,7 @@ import {
 import type { Project } from "../../types";
 import { resolveComposerProviderSelection } from "../ChatView.logic";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
-import { getTriggerDisplayModelLabel } from "../chat/providerIconUtils";
+import { getTriggerDisplayModelName } from "../chat/providerIconUtils";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { viewCodeActiveDraftTitle } from "./viewCodeActiveDraft.logic";
 
@@ -67,7 +67,7 @@ export const ViewCodeActiveDraftRow = memo(function ViewCodeActiveDraftRow(props
   const modelId = selectedModel?.model ?? projectDefault?.model;
   const model = provider?.models.find((entry) => entry.slug === modelId);
   const providerLabel = provider
-    ? `${provider.displayName}${model ? ` · ${getTriggerDisplayModelLabel(model)}` : ""}`
+    ? `${provider.displayName}${model ? ` · ${getTriggerDisplayModelName(model, provider.driverKind)}` : ""}`
     : "Choose a provider";
   const clearDraftThread = useComposerDraftStore((store) => store.clearDraftThread);
   return (

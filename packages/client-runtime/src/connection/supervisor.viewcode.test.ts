@@ -23,8 +23,8 @@ import * as EnvironmentSupervisor from "./supervisor.ts";
 import * as ConnectionWakeups from "./wakeups.ts";
 
 // ViewCode guard: returning to the phone after a long background probes the
-// session and keeps it when it answers. Upstream replaces it at once, which
-// showed "Reconnecting…" on every return to the app.
+// session and keeps it when it answers. Replacing it at once showed
+// "Reconnecting…" on every return to the app.
 
 const TARGET = new PrimaryConnectionTarget({
   environmentId: EnvironmentId.make("environment-desk"),
@@ -61,6 +61,7 @@ const makeSupervisor = Effect.fnUntraced(function* (probe: Effect.Effect<void>) 
           connect: () =>
             Ref.update(sessions, (count) => count + 1).pipe(
               Effect.as({
+                refusedRouteIds: [],
                 prepared: PREPARED,
                 session: {
                   client: CLIENT,
@@ -68,12 +69,14 @@ const makeSupervisor = Effect.fnUntraced(function* (probe: Effect.Effect<void>) 
                   subscribeServerConfig: () => Stream.never,
                   ready: Effect.void,
                   probe: Ref.update(probes, (count) => count + 1).pipe(Effect.andThen(probe)),
+                  inboundFrames: Effect.succeed(0),
+                  awaitingReply: Effect.succeed(false),
                   closed: Effect.never,
                 } satisfies RpcSession.RpcSession,
               }),
             ),
-          checkRoute: () => Effect.succeed("unchecked" as const),
-          preflight: () => Effect.succeed(false),
+          preflight: () => Effect.succeed("unchecked" as const),
+          checkHost: () => Effect.succeed("unchecked" as const),
         }),
       ),
     ),
@@ -94,7 +97,7 @@ describe("EnvironmentSupervisor long mobile resume", () => {
       const harness = yield* makeSupervisor(Effect.void);
       yield* harness.awaitState((state) => state.phase === "connected");
 
-      yield* Queue.offer(harness.wakeups, "application-active-reconnect");
+      yield* Queue.offer(harness.wakeups, "application-active-long");
       yield* harness.awaitProbe;
       yield* TestClock.adjust("10 seconds");
 
@@ -111,12 +114,9 @@ describe("EnvironmentSupervisor long mobile resume", () => {
       const harness = yield* makeSupervisor(Effect.never);
       yield* harness.awaitState((state) => state.phase === "connected");
 
-      yield* Queue.offer(harness.wakeups, "application-active-reconnect");
+      yield* Queue.offer(harness.wakeups, "application-active-long");
       yield* harness.awaitProbe;
-      yield* TestClock.adjust("2 seconds");
-      expect(yield* Ref.get(harness.sessions)).toBe(1);
-
-      yield* TestClock.adjust("1 second");
+      yield* TestClock.adjust("5 seconds");
       const replaced = yield* harness.awaitState(
         (state) => state.phase === "connected" && state.generation === 2,
       );

@@ -54,6 +54,7 @@ export function SettingsProjectOverviewRouteScreen() {
             </Text>
           ) : (
             <ProjectOverviewContent
+              groupKey={selectedProjectKey ?? ""}
               key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
               members={members}
               environments={selectedTargets}
@@ -70,6 +71,7 @@ export function SettingsProjectOverviewRouteScreen() {
 }
 
 function ProjectOverviewContent(props: {
+  readonly groupKey: string;
   readonly members: readonly EnvironmentProject[];
   readonly environments: readonly SettingsTarget[];
   readonly colorsUsedElsewhere: ReadonlySet<ProjectIconColor>;
@@ -82,7 +84,11 @@ function ProjectOverviewContent(props: {
         .environment.capabilities.reviewSkill === true,
   );
   const representative = props.members[0]!;
-  const displayName = deriveProjectGroupLabel({ representative, members: props.members });
+  const displayName = deriveProjectGroupLabel({
+    groupKey: props.groupKey,
+    representative,
+    members: props.members,
+  });
   const [draftName, setDraftName] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const updateProject = useAtomCommand(projectEnvironment.update, {

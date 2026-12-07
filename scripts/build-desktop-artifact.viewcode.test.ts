@@ -1,9 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off - reads repo manifests to check ViewCode's packaging pins survive a merge.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
+import * as NodeServices from "@effect/platform-node/NodeServices";
+import { it as effectIt } from "@effect/vitest";
+import * as ConfigProvider from "effect/ConfigProvider";
+import * as Effect from "effect/Effect";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  createBuildConfig,
   MAC_SERVER_RUNTIME_EXTRA_RESOURCE,
   MAC_SERVER_RUNTIME_NODE_MODULES_EXTRA_RESOURCE,
 } from "./build-desktop-artifact.ts";
@@ -33,4 +38,54 @@ describe("desktop build (ViewCode)", () => {
     expect(patched).toBeDefined();
     expect(server.dependencies["node-pty"]).toBe(patched);
   });
+
+  // Without a Developer ID the Mac app is signed ad-hoc, which Apple Silicon needs to launch it.
+  effectIt.effect(
+    "signs unsigned macOS builds ad-hoc without hardened runtime or notarization",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* createBuildConfig(
+          "mac",
+          "dmg",
+          "1.2.3",
+          false,
+          false,
+          undefined,
+          undefined,
+        );
+
+        const mac = config.mac as Record<string, unknown>;
+        expect(mac.identity).toBe("-");
+        expect(mac.hardenedRuntime).toBe(false);
+        expect(mac.notarize).toBe(false);
+        expect(mac).not.toHaveProperty("sign");
+      }).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        Effect.provide(NodeServices.layer),
+      ),
+  );
+
+  effectIt.effect(
+    "keeps Developer ID signing and notarization defaults for signed macOS builds",
+    () =>
+      Effect.gen(function* () {
+        const config = yield* createBuildConfig(
+          "mac",
+          "dmg",
+          "1.2.3",
+          true,
+          false,
+          undefined,
+          undefined,
+        );
+
+        const mac = config.mac as Record<string, unknown>;
+        expect(mac).not.toHaveProperty("identity");
+        expect(mac).not.toHaveProperty("hardenedRuntime");
+        expect(mac).not.toHaveProperty("notarize");
+      }).pipe(
+        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+        Effect.provide(NodeServices.layer),
+      ),
+  );
 });

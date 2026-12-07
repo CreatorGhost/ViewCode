@@ -20,8 +20,9 @@ Icon Composer projects are retained for development and preview artwork:
 Each project uses `text.svg` for the T3 mark and `background.svg` when the background is a vector layer. Additional layers use semantic names that describe their role and placement.
 
 `vp run icons:export` renders production from the SVG and development/preview from Icon Composer.
-The default web and marketing public icons use production; release packaging still selects its
-channel-specific exports. `vp run icons:check` verifies the generated assets without changing files.
+The development web exports are also copied to `apps/web/public` for the browser favicon, web app
+manifest icons, and splash screen; release packaging still selects its channel-specific exports.
+`vp run icons:check` verifies the generated assets and public copies without changing files.
 
 Exporting development and preview requires Icon Composer 2 or newer on macOS. The script selects the newest compatible exporter from Xcode or a standalone Icon Composer installation and pins design generation 26. Set `ICON_COMPOSER_TOOL` to the full path of `Icon Composer.app/Contents/Executables/ictool` to override automatic discovery.
 
@@ -62,7 +63,7 @@ Verify every result is 1024×1024 and has the classic macOS safe area: an 824×8
 
 Do not edit the generated PNG or ICO files directly.
 
-## Android launcher and splash artwork
+## Android launcher artwork
 
 Android masks the central 72dp of a 108dp adaptive canvas, and the Android 12+ splash screen masks
 the central two thirds of a 288dp canvas, so the Icon Composer exports cannot be used directly:
@@ -71,7 +72,9 @@ Production Android artwork comes from `viewcode-icon.svg`; development and previ
 comes from their Icon Composer layers. `vp run icons:export:android` renders both paths:
 
 - `apps/mobile/assets/android-icon-foreground-prod.png`: the production transparent V
-- `apps/mobile/assets/android-icon-foreground.png`: the development/preview transparent wordmark
+- `apps/mobile/assets/android-icon-foreground.png` and `android-icon-mark.png`: the
+  development/preview transparent wordmark, sized to stay inside the safe zone for both the
+  adaptive foreground and Android's monochrome themed icon
 - `apps/mobile/assets/android-icon-background-dev.png` and `-nightly.png`: full-bleed variant
   artwork (blueprint grid and annotations; night sky and clouds). Production uses
   `android-icon-background-prod.png`, the tile from `viewcode-icon.svg`.
@@ -79,4 +82,4 @@ comes from their Icon Composer layers. `vp run icons:export:android` renders bot
   the splash mask reproduces the launcher icon's framing.
 
 Rerun the export after changing a layer SVG. Production uses `android-icon-mark-prod.png` and
-`android-notification-icon-prod.png` as white emblem silhouettes; development and preview keep their existing monochrome and notification assets.
+`android-notification-icon-prod.png` as white emblem silhouettes.

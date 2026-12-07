@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
@@ -20,6 +21,10 @@ import * as NetAddress from "effect/net/NetAddress";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
+import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
+import { layerNoTaskFolders } from "./orchestration-v2/ProviderTurnStartService.testkit.ts";
+import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
+import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
 import * as ServiceLauncherClient from "./cloud/serviceLauncherClient.ts";
 import * as ServerConfig from "./config.ts";
@@ -141,7 +146,10 @@ const runStartup = (scenario: Scenario) =>
           ] as never),
         }),
         Layer.mock(CheckpointStore.CheckpointStore)({}),
-        Layer.mock(GitWorkflow.GitWorkflowService)({ pruneWorktrees: () => Effect.void }),
+        Layer.mock(GitWorkflow.GitWorkflowService)({
+          pruneWorktrees: () => Effect.void,
+          currentBranch: () => Effect.succeed(null),
+        }),
         Layer.mock(ProjectEnrichmentService.ProjectEnrichmentService)({
           peek: () =>
             Effect.succeed({
@@ -174,6 +182,12 @@ const runStartup = (scenario: Scenario) =>
         IdAllocator.layer,
         McpProviderSessions.layer,
         McpSessionRegistryTestkit.layer,
+        // Upstream runtime services the welcome bootstrap never reaches.
+        Layer.mock(BackgroundPolicy.BackgroundPolicy)({}),
+        Layer.mock(ServerSecretStore.ServerSecretStore)({ get: () => Effect.succeedNone }),
+        ManagedPolicy.layerTest(),
+        ModelManifest.layerTest,
+        layerNoTaskFolders,
       );
       const projects = RuntimeLayer.layerProjectService;
       const native = Layer.mergeAll(
@@ -188,9 +202,10 @@ const runStartup = (scenario: Scenario) =>
       const nativeWithLaunch = ThreadLaunch.layer.pipe(Layer.provideMerge(native));
       const dependencies = nativeWithLaunch.pipe(
         Layer.provideMerge(settings),
+        Layer.provideMerge(ManagedPolicy.layerTest()),
         Layer.provideMerge(database),
         Layer.provideMerge(config),
-        Layer.provideMerge(NodeServices.layer),
+        Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
       );
       const context = yield* Layer.build(dependencies);
       const configValue = Context.get(context, ServerConfig.ServerConfig);
@@ -329,13 +344,14 @@ const runStartup = (scenario: Scenario) =>
         }),
         Layer.mock(ServiceLauncherClient.ServiceLauncherClient)({
           managed: false,
-          prepareTrial: Effect.succeed(undefined),
+          protocol: undefined,
+          prepareTrial: () => Effect.undefined,
         }),
         Layer.mock(EnvironmentAuth.EnvironmentAuth)({
           issueStartupPairingUrl: () => Effect.succeed("http://localhost/test-pairing"),
         }),
         Layer.mock(ExternalLauncher.ExternalLauncher)({}),
-        Layer.mock(AnalyticsService.AnalyticsService)({ record: () => Effect.void }),
+        Layer.mock(AnalyticsService.AnalyticsService)({ record: () => Effect.succeed(true) }),
         Layer.mock(GitVcsDriver.GitVcsDriver)({}),
         Layer.mock(HttpServer.HttpServer)({
           address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 3773),

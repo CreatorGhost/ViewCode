@@ -5,7 +5,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { formatRelativeElapsed } from "~/timestampFormat";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
-import { GitHubIcon, GitLabIcon } from "../../Icons";
+import { getSourceControlPresentationForKind } from "../../../sourceControlPresentation";
 import { PullRequestGlyph } from "../../pullRequest/pullRequestIcons";
 import { BlurSwap } from "../../ui/blur-swap";
 import { Button } from "../../ui/button";
@@ -950,8 +950,11 @@ function hostOf(url: string): { label: string; icon: ReactNode } {
       return "";
     }
   })();
-  if (host.includes("github")) return { label: "GitHub", icon: <GitHubIcon /> };
-  if (host.includes("gitlab")) return { label: "GitLab", icon: <GitLabIcon /> };
+  for (const kind of ["github", "gitlab"]) {
+    if (!host.includes(kind)) continue;
+    const { providerName, Icon } = getSourceControlPresentationForKind(kind);
+    return { label: providerName, icon: <Icon /> };
+  }
   return { label: "Open", icon: null };
 }
 

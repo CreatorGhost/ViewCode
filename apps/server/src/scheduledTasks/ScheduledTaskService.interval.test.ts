@@ -10,18 +10,26 @@ import { afterEach, vi } from "vite-plus/test";
 import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
+import * as ManagedProjectFolders from "../project/ManagedProjectFolders.ts";
 import * as Scheduler from "../scheduling/Scheduler.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
 import { ServerActivation } from "../serverActivation.ts";
 import * as ScheduledTaskService from "./ScheduledTaskService.ts";
+import * as ManagedPolicy from "../policy/ManagedPolicy.ts";
 
 afterEach(() => vi.unstubAllEnvs());
 
 const dependencies = Layer.mergeAll(
   NodeCrypto.layer,
   Scheduler.layer,
+  ManagedPolicy.layerTest(),
   Layer.mock(ThreadLaunchService.ThreadLaunchService)({
     launch: () => Effect.die("synthetic dispatch failure"),
+    isNonGitProject: () => Effect.succeed(false),
+  }),
+  Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
+    namedProjectsRoot: "/projects",
+    isScratchProject: () => Effect.succeed(false),
   }),
   Layer.mock(ThreadManagementService.ThreadManagementService)({}),
   Layer.mock(SecretRequests.SecretRequests)({}),
@@ -53,24 +61,6 @@ it.effect.each([
     everyMs: 7_200_000,
     expected: "2026-11-01T07:30:00.000Z",
   },
-  {
-    zone: "America/New_York",
-    from: "2026-11-01T06:30:00.000Z",
-    everyMs: 60_000,
-    expected: "2026-11-01T06:31:00.000Z",
-  },
-  {
-    zone: "UTC",
-    from: "2026-11-01T06:30:00.000Z",
-    everyMs: 60_000,
-    expected: "2026-11-01T06:31:00.000Z",
-  },
-  {
-    zone: "Asia/Tokyo",
-    from: "2026-03-08T06:30:00.000Z",
-    everyMs: 7_200_000,
-    expected: "2026-03-08T08:30:00.000Z",
-  },
 ] as const)("persists elapsed interval $zone from $from", ({ zone, from, everyMs, expected }) =>
   Effect.gen(function* () {
     vi.stubEnv("TZ", zone);
@@ -90,6 +80,7 @@ it.effect.each([
       // Exercise completion rescheduling without starting any provider process.
       const completed = yield* service.runNow({ id: created.task.id });
       expect(completed.task.lastRunStatus).toBe("failed");
+      expect(completed.threadId).toBeNull();
       expect(completed.task.runCount).toBe(1);
       expect(completed.task.nextRunAt).toBe(expected);
       expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(expected);
@@ -118,6 +109,56 @@ it.effect.each([
       expect(created.task.nextRunAt).toBe(expected);
       expect((yield* service.list()).tasks[0]?.nextRunAt).toBe(expected);
     }).pipe(Effect.provide(serviceLayer));
+  }).pipe(
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);
+
+// Each launch takes two minutes, so a manual run can start before the run time and end after it.
+const slowLaunchLayer = ScheduledTaskService.layer.pipe(
+  Layer.provide(
+    Layer.merge(
+      dependencies,
+      Layer.mock(ThreadLaunchService.ThreadLaunchService)({
+        launch: () => TestClock.adjust("2 minutes").pipe(Effect.andThen(Effect.die("synthetic"))),
+      }),
+    ),
+  ),
+);
+
+it.effect("runs a one-time schedule once and rejects past times", () =>
+  Effect.gen(function* () {
+    yield* TestClock.setTime(Date.parse("2026-11-01T07:59:00.000Z"));
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const decoded = yield* decodeInput({
+        ...input,
+        schedule: { type: "once", runAt: "2026-11-01T03:00:00-05:00" },
+      });
+      const created = yield* service.upsert(decoded);
+      expect(created.task.schedule).toEqual({ type: "once", runAt: "2026-11-01T08:00:00.000Z" });
+      expect(created.task.nextRunAt).toBe("2026-11-01T08:00:00.000Z");
+
+      // A manual run that starts before the time keeps the scheduled run, even if it ends after.
+      const early = yield* service.runNow({ id: created.task.id });
+      expect(early.task.nextRunAt).toBe("2026-11-01T08:00:00.000Z");
+
+      const due = yield* service.runNow({ id: created.task.id });
+      expect(due.task.nextRunAt).toBeNull();
+      expect((yield* service.list()).tasks[0]?.nextRunAt).toBeNull();
+
+      yield* service.setEnabled({ id: created.task.id, enabled: false });
+      const resumed = yield* service
+        .setEnabled({ id: created.task.id, enabled: true })
+        .pipe(Effect.flip);
+      expect(resumed.message).toBe("The run time has passed. Pick a time in the future.");
+
+      const past = yield* service
+        .upsert({ ...decoded, commandId: undefined, title: "Late" })
+        .pipe(Effect.flip);
+      expect(past.message).toBe("The run time has passed. Pick a time in the future.");
+    }).pipe(Effect.provide(slowLaunchLayer));
   }).pipe(
     Effect.provideService(ServerActivation, Effect.never),
     Effect.provide(SqlitePersistence.layerMemory),

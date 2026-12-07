@@ -14,7 +14,7 @@ import {
   resolveQuickAction,
 } from "@t3tools/client-runtime/state/vcs";
 import { useNavigation } from "@react-navigation/native";
-import { NativeHeaderToolbar } from "../../native/StackHeader";
+import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
 import { useCallback, useMemo } from "react";
 import { Alert } from "react-native";
 import {
@@ -181,10 +181,6 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
           environmentId: String(environmentId),
           threadId: String(threadId),
           confirmAction: confirmableAction,
-          branchName,
-          includesCommit: String(
-            input.action === "commit_push" || input.action === "commit_push_pr",
-          ),
         });
         return;
       }

@@ -1,5 +1,5 @@
 import type { CodeViewItem, DiffLineAnnotation, SelectedLineRange } from "@pierre/diffs";
-import type { CodeViewDiffItem, CodeViewHandle } from "@pierre/diffs/react";
+import type { CodeViewAnnotationArgs, CodeViewDiffItem, CodeViewHandle } from "@pierre/diffs/react";
 import { reviewedChangeLabel, reviewNoChangesText } from "@t3tools/client-runtime/agent-review";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
@@ -676,7 +676,7 @@ function ReviewFindingsViewContent({
       register={registerCard}
     />
   );
-  const renderAnnotation = (annotation: DiffLineAnnotation<FindingAnnotationGroup>) => (
+  const renderAnnotation = (...[annotation]: CodeViewAnnotationArgs<FindingAnnotationGroup>) => (
     <div className="py-1">
       {annotation.metadata.findings.map((placement) => renderCard(placement.entry, false))}
     </div>

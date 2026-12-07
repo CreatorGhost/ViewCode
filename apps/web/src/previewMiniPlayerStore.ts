@@ -26,7 +26,6 @@ export interface PreviewMiniPlayerState {
   readonly source: PreviewMiniPlayerSource;
   readonly position: PreviewMiniPlayerPosition | null;
   readonly width: number | null;
-  readonly lastInteraction: "drag" | "resize";
 }
 
 interface PreviewMiniPlayerStoreState {
@@ -76,7 +75,6 @@ function withPlayer(
       source,
       position: current?.position ?? null,
       width: current?.width ?? null,
-      lastInteraction: current?.lastInteraction ?? "drag",
     },
   };
 }
@@ -122,16 +120,11 @@ export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((
       const threadKey = scopedThreadKey(ref);
       const current = state.byThreadKey[threadKey];
       if (!current || previewMiniPlayerSourceKey(current.source) !== sourceKey) return state;
-      if (
-        current.position?.x === position.x &&
-        current.position.y === position.y &&
-        current.lastInteraction === "drag"
-      )
-        return state;
+      if (current.position?.x === position.x && current.position.y === position.y) return state;
       return {
         byThreadKey: {
           ...state.byThreadKey,
-          [threadKey]: { ...current, position, lastInteraction: "drag" },
+          [threadKey]: { ...current, position },
         },
       };
     }),
@@ -143,7 +136,6 @@ export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((
         !current ||
         previewMiniPlayerSourceKey(current.source) !== sourceKey ||
         (current.width === width &&
-          current.lastInteraction === "resize" &&
           (!position || (current.position?.x === position.x && current.position.y === position.y)))
       ) {
         return state;
@@ -155,7 +147,6 @@ export const usePreviewMiniPlayerStore = create<PreviewMiniPlayerStoreState>()((
             ...current,
             width,
             position: position ?? current.position,
-            lastInteraction: "resize",
           },
         },
       };
@@ -177,12 +168,4 @@ export function selectThreadPreviewMiniPlayer(
 ): PreviewMiniPlayerState | null {
   if (!ref) return null;
   return byThreadKey[scopedThreadKey(ref)] ?? null;
-}
-
-export function selectThreadPreviewMiniPlayerTabId(
-  byThreadKey: Record<string, PreviewMiniPlayerState>,
-  ref: ScopedThreadRef | null | undefined,
-): string | null {
-  const source = selectThreadPreviewMiniPlayer(byThreadKey, ref)?.source;
-  return source?.kind === "browser" ? source.tabId : null;
 }

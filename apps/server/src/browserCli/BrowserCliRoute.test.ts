@@ -192,8 +192,8 @@ it.effect("drives the broker for the credential's thread, ignoring any thread in
     Effect.gen(function* () {
       const { client, invoked } = yield* serve();
       const response = yield* post(client, "Bearer with-browser", {
-        tool: "preview_click",
-        input: { locator: "role=button[name='Send']", tabId: "tab-9" },
+        tool: "preview_act",
+        input: { action: "click", locator: "role=button[name='Send']", tabId: "tab-9" },
         threadId: "someone-elses-thread",
       });
       expect(yield* response.json).toMatchObject({ ok: true });
@@ -212,12 +212,12 @@ it.effect("refuses invalid input and unknown tools before reaching the browser",
     Effect.gen(function* () {
       const { client, invoked } = yield* serve();
       const noTarget = yield* post(client, "Bearer with-browser", {
-        tool: "preview_click",
+        tool: "preview_act",
         input: {},
       });
       expect(yield* noTarget.json).toMatchObject({
         ok: false,
-        error: { code: "usage", message: expect.stringContaining("click") },
+        error: { code: "usage", message: expect.stringContaining("Invalid act input") },
       });
       const unknown = yield* post(client, "Bearer with-browser", {
         tool: "shell_exec",
@@ -290,8 +290,8 @@ it.effect(
       Effect.gen(function* () {
         const { client, invoked } = yield* serve({ inactive: true });
         const response = yield* post(client, "Bearer with-browser", {
-          tool: "preview_click",
-          input: { locator: "text=Continue" },
+          tool: "preview_act",
+          input: { action: "click", locator: "text=Continue" },
         });
         expect(yield* response.json).toMatchObject({
           ok: false,

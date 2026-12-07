@@ -36,6 +36,7 @@ import * as NodeURL from "node:url";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Layer from "effect/Layer";
 import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
 
@@ -92,7 +93,10 @@ export interface CursorPaths {
   readonly editorUserDir: string | null;
 }
 
-class UnsupportedStore extends Error {}
+class UnsupportedStore extends Schema.TaggedError<UnsupportedStore>()("UnsupportedStore", {
+  detail: Schema.String,
+}) {}
+const isUnsupportedStore = Schema.is(UnsupportedStore);
 
 type Part<A> = Exclude<CursorRead<A>, { readonly _tag: "Read" }> | { _tag: "Read"; value: A };
 
@@ -168,12 +172,13 @@ function requireColumns(db: NodeSqlite.DatabaseSync, table: string, required: st
       .map((row) => String(row.name)),
   );
   const missing = required.filter((column) => !present.has(column));
-  if (missing.length > 0) throw new UnsupportedStore(`${table} is missing ${missing.join(", ")}`);
+  if (missing.length > 0)
+    throw new UnsupportedStore({ detail: `${table} is missing ${missing.join(", ")}` });
   return present;
 }
 
 function failure(cause: unknown): Part<never> {
-  if (cause instanceof UnsupportedStore) return { _tag: "Unsupported", detail: cause.message };
+  if (isUnsupportedStore(cause)) return { _tag: "Unsupported", detail: cause.detail };
   return { _tag: "Unreadable", detail: cause instanceof Error ? cause.message : String(cause) };
 }
 
@@ -617,9 +622,12 @@ export class CursorHistory extends Context.Service<
 /** Reads the Cursor stores at explicit paths (tests, or a relocated home). */
 export const layerFromPaths = (paths: CursorPaths) =>
   Layer.succeed(CursorHistory, {
-    projects: (sinceMs) => Effect.sync(() => readCursorProjects(paths, sinceMs)),
-    threads: (workspaceRoots, sinceMs) =>
+    projects: Effect.fn("CursorHistory.projects")((sinceMs) =>
+      Effect.sync(() => readCursorProjects(paths, sinceMs)),
+    ),
+    threads: Effect.fn("CursorHistory.threads")((workspaceRoots, sinceMs) =>
       Effect.sync(() => readCursorThreads(paths, workspaceRoots, sinceMs)),
+    ),
   });
 
 /** The editor's `User` directory where VS Code-family apps keep it on each platform. */

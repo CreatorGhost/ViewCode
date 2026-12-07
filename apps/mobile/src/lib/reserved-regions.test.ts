@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import { deriveBottomControlInsets, type NativeLayoutMetrics } from "./reserved-regions";
-import { deriveLayout, deriveWorkspacePaneLayout } from "./layout";
+import { deriveLayout, deriveWorkspacePaneLayout } from "./viewcodeLayout";
 
 const innerDisplay: NativeLayoutMetrics = {
   width: 960,

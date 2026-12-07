@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
 import {
@@ -73,7 +74,7 @@ const makeHarness = (
     ).pipe(
       Layer.provideMerge(
         ServerConfig.layerTest(process.cwd(), { prefix: "t3-review-skill-" }).pipe(
-          Layer.provideMerge(NodeServices.layer),
+          Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
         ),
       ),
     );
@@ -113,7 +114,7 @@ describe("ProjectReviewSkill", () => {
           status: "learned",
           lessons: [{ id: "not-null-columns-need-a-backfill", enabled: true, occurrences: 4 }],
         });
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect(
@@ -134,7 +135,7 @@ describe("ProjectReviewSkill", () => {
         expect(yield* asked.skills.learn({ projectId: PROJECT_ID })).toMatchObject({
           status: "learning",
         });
-      }).pipe(Effect.provide(NodeServices.layer)),
+      }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 
   it.effect("hands a reviewer only the lessons that are on, and nothing once forgotten", () =>
@@ -174,6 +175,6 @@ describe("ProjectReviewSkill", () => {
       yield* harness.skills.forget(PROJECT_ID);
       expect(yield* harness.skills.get(PROJECT_ID)).toBeNull();
       expect(yield* harness.skills.writeReviewerFile(PROJECT_ID)).toBeNull();
-    }).pipe(Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });

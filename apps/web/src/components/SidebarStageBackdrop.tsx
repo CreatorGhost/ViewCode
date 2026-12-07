@@ -1,6 +1,6 @@
 import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentIdentificationMode } from "@t3tools/contracts/settings";
+import type { EnvironmentIdentificationMode } from "@t3tools/contracts";
 import { useId } from "react";
 
 import { APP_STAGE_LABEL } from "../branding";
@@ -14,9 +14,11 @@ const STAGE_BACKDROP_VIEW_BOX = "0 0 8192 96";
 
 export function resolveSidebarStageBackdropVariant(
   stageLabel: string,
-  enabled = true,
+  mode: EnvironmentIdentificationMode = "artwork",
 ): SidebarStageBackdropVariant | null {
-  if (!enabled) return null;
+  if (mode === "nightly-artwork") return "nightly";
+  if (mode === "dev-artwork") return "dev";
+  if (mode !== "artwork") return null;
   const normalized = stageLabel.trim().toLowerCase();
   if (normalized === "nightly") return viewcodeProductPolicy.upstreamPromotions ? "nightly" : null;
   if (normalized === "dev") return "dev";
@@ -27,7 +29,9 @@ export function resolveEnvironmentIdentificationPillLabel(
   stageLabel: string,
 ): EnvironmentIdentificationPillLabel | null {
   const normalized = stageLabel.trim().toLowerCase();
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- release channel names
   if (normalized === "dev") return "Dev";
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- release channel names
   if (normalized === "nightly") return viewcodeProductPolicy.upstreamPromotions ? "Nightly" : null;
   return null;
 }
@@ -44,21 +48,23 @@ export function useEnvironmentStageLabel(): string {
 
 /**
  * ViewCode draws no stage artwork in any theme (user decision: the banner fought the calm shell):
- * an "artwork" preference reads as the plain stage pill, so the channel stays identifiable.
+ * an artwork preference reads as the plain stage pill, so the channel stays identifiable.
  */
 export function resolveThemeEnvironmentIdentificationMode(
   mode: EnvironmentIdentificationMode,
 ): EnvironmentIdentificationMode {
-  return mode === "artwork" ? "pill" : mode;
+  return mode === "artwork" || mode === "nightly-artwork" || mode === "dev-artwork"
+    ? "pill"
+    : mode;
 }
 
-function stageArtworkAllowed(): boolean {
-  return false;
-}
-
-export function useSidebarStageBackdropVariant(enabled = true): SidebarStageBackdropVariant | null {
-  const artworkAllowed = stageArtworkAllowed();
-  return resolveSidebarStageBackdropVariant(useEnvironmentStageLabel(), enabled && artworkAllowed);
+export function useSidebarStageBackdropVariant(
+  mode: EnvironmentIdentificationMode,
+): SidebarStageBackdropVariant | null {
+  return resolveSidebarStageBackdropVariant(
+    useEnvironmentStageLabel(),
+    resolveThemeEnvironmentIdentificationMode(mode),
+  );
 }
 
 export function SidebarStageBackdrop({ variant }: { variant: SidebarStageBackdropVariant }) {
@@ -72,7 +78,7 @@ export function SidebarStageBackdrop({ variant }: { variant: SidebarStageBackdro
   );
 }
 
-export function StageBackdropArt({ variant }: { variant: SidebarStageBackdropVariant }) {
+function StageBackdropArt({ variant }: { variant: SidebarStageBackdropVariant }) {
   return variant === "nightly" ? <NightlySkyArt /> : <DevBlueprintArt />;
 }
 

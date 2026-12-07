@@ -55,7 +55,7 @@ export async function loadIncomingShareDrafts(options?: {
     }
     return drafts.sort((left, right) => right.createdAt.localeCompare(left.createdAt));
   } catch (cause) {
-    if (cause instanceof IncomingShareStorageError) {
+    if (Schema.is(IncomingShareStorageError)(cause)) {
       throw cause;
     }
     throw new IncomingShareStorageError({ operation: "load", shareId: null, cause });

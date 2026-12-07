@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off
 import * as NodePath from "node:path";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import {
@@ -28,6 +29,7 @@ import * as Stream from "effect/Stream";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcess from "effect/process/ChildProcess";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
+import type * as CommandLine from "effect/process/CommandLine";
 
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
@@ -36,6 +38,7 @@ import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEve
 import type { ProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "../../background/BackgroundPolicy.ts";
+import * as HostPowerMonitor from "../../background/HostPowerMonitor.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as ModelManifest from "../ModelManifest.ts";
@@ -178,7 +181,7 @@ describe("Cursor CLI sign-in", () => {
       const input = yield* Deferred.await(launched);
       assert.equal(input.shell, "/opt/cursor/cursor-agent");
       assert.deepEqual(input.args, ["login"]);
-    }).pipe(Effect.provide(NodeServices.layer), Effect.scoped),
+    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
   );
 });
 
@@ -199,7 +202,7 @@ const makeFakeSdkDriver = (
 
 interface Spawned {
   readonly command: string;
-  readonly args: ReadonlyArray<string>;
+  readonly args: ReadonlyArray<CommandLine.Word>;
 }
 
 /**
@@ -287,7 +290,7 @@ const layerTest = ProviderHostLive.layer.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
   Layer.provideMerge(
     ServerConfig.layerTest(process.cwd(), { prefix: "t3-cursor-agent-driver-" }).pipe(
-      Layer.provideMerge(NodeServices.layer),
+      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
       Layer.provideMerge(
         Layer.succeed(
           HttpClient.HttpClient,
@@ -298,6 +301,12 @@ const layerTest = ProviderHostLive.layer.pipe(
       Layer.provideMerge(
         Layer.mock(BackgroundPolicy.BackgroundPolicy)({
           shouldRunScopeWork: () => Effect.succeed(false),
+        }),
+      ),
+      Layer.provideMerge(
+        Layer.mock(HostPowerMonitor.HostPowerMonitor)({
+          snapshot: Effect.never,
+          streamChanges: Stream.never,
         }),
       ),
       Layer.provideMerge(

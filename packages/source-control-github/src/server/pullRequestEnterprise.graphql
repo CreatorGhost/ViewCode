@@ -27,6 +27,7 @@ fragment EnterprisePullRequestRow on PullRequest {
   latestReviews(first: 20) {
     nodes {
       state
+      isMinimized
       author {
         login
       }
@@ -56,6 +57,7 @@ fragment EnterprisePullRequestRow on PullRequest {
     nodes {
       name
       color
+      description
     }
   }
   commits(last: 1) {
@@ -135,6 +137,7 @@ query EnterprisePullRequestSummary($owner: String!, $name: String!, $number: Int
       latestReviews(first: 20) {
         nodes {
           state
+          isMinimized
           author {
             login
           }

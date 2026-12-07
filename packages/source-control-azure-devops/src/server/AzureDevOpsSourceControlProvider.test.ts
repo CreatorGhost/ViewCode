@@ -1,5 +1,9 @@
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import { SourceControlProviderKind } from "@t3tools/contracts";
-import { assert, it } from "@effect/vitest";
+import type * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
+import { processOutput } from "@t3tools/source-control-testing/TestSourceControlHost";
+import { assert, it, vi } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
@@ -8,138 +12,148 @@ import { ChildProcessSpawner } from "effect/process";
 import * as AzureDevOpsCli from "./AzureDevOpsCli.ts";
 import * as AzureDevOpsSourceControlProvider from "./AzureDevOpsSourceControlProvider.ts";
 
-function makeProvider(azure: Partial<AzureDevOpsCli.AzureDevOpsCli["Service"]>) {
-  return AzureDevOpsSourceControlProvider.make.pipe(
-    Effect.provide(Layer.mock(AzureDevOpsCli.AzureDevOpsCli)(azure)),
-  );
-}
+const { parseAuth } = AzureDevOpsSourceControlProvider.discovery;
 
-it.effect("maps Azure DevOps PR summaries into provider-neutral change requests", () =>
-  Effect.gen(function* () {
-    const provider = yield* makeProvider({
-      getPullRequest: () =>
-        Effect.succeed({
-          number: 42,
-          title: "Add Azure provider",
-          url: "https://dev.azure.com/acme/project/_git/repo/pullrequest/42",
-          baseRefName: "main",
-          headRefName: "feature/source-control",
-          state: "closed",
-          isCrossRepository: false,
-          closedAt: "2026-08-23T10:00:00Z",
-          updatedAt: Option.none(),
-        }),
-    });
-
-    const changeRequest = yield* provider.getChangeRequest({
-      cwd: "/repo",
-      reference: "42",
-    });
-
-    assert.deepStrictEqual(changeRequest, {
-      provider: SourceControlProviderKind.make("azure-devops"),
-      number: 42,
-      title: "Add Azure provider",
-      url: "https://dev.azure.com/acme/project/_git/repo/pullrequest/42",
-      baseRefName: "main",
-      headRefName: "feature/source-control",
-      state: "closed",
-      closedAt: "2026-08-23T10:00:00Z",
-      mergedAt: null,
-      updatedAt: Option.none(),
-      isCrossRepository: false,
-    });
-  }),
-);
-
-it.effect("adds change-request context while retaining Azure CLI causes", () =>
-  Effect.gen(function* () {
-    const cause = new AzureDevOpsCli.AzureDevOpsCommandFailedError({
-      operation: "execute",
-      command: "az",
-      cwd: "/repo",
-      argumentCount: 2,
-      cause: new Error("raw upstream detail that should remain in the cause"),
-    });
-    const provider = yield* makeProvider({
-      checkoutPullRequest: () => Effect.fail(cause),
-    });
-
-    const error = yield* provider
-      .checkoutChangeRequest({ cwd: "/repo", reference: "#42" })
-      .pipe(Effect.flip);
-
-    assert.deepStrictEqual(
-      {
-        provider: error.provider,
-        operation: error.operation,
-        command: error.command,
-        cwd: error.cwd,
-        reference: error.reference,
-        detail: error.detail,
-      },
-      {
-        provider: "azure-devops",
-        operation: "checkoutChangeRequest",
-        command: "az",
-        cwd: "/repo",
-        reference: "#42",
-        detail: "Azure DevOps CLI command failed.",
-      },
-    );
-    assert.strictEqual(error.cause, cause);
-    assert.equal(error.message.includes("raw upstream detail"), false);
-  }),
-);
-
-it.effect("creates Azure DevOps PRs through provider-neutral input names", () =>
-  Effect.gen(function* () {
-    let createInput:
-      | Parameters<AzureDevOpsCli.AzureDevOpsCli["Service"]["createPullRequest"]>[0]
-      | null = null;
-    const provider = yield* makeProvider({
-      createPullRequest: (input) => {
-        createInput = input;
-        return Effect.void;
-      },
-    });
-
-    yield* provider.createChangeRequest({
-      cwd: "/repo",
-      baseRefName: "main",
-      headSelector: "feature/provider",
-      title: "Provider PR",
-      bodyFile: "/tmp/body.md",
-    });
-
-    assert.deepStrictEqual(createInput, {
-      cwd: "/repo",
-      baseBranch: "main",
-      headSelector: "feature/provider",
-      title: "Provider PR",
-      bodyFile: "/tmp/body.md",
-    });
-  }),
-);
-
-it("leaves a missing `az login` unverified, since a token may sign Azure DevOps in instead", () => {
-  const auth = AzureDevOpsSourceControlProvider.discovery.parseAuth({
-    exitCode: ChildProcessSpawner.ExitCode(1),
-    stdout: "",
-    stderr: "ERROR: Please run 'az login' to setup account.\n",
+it("reads the signed-in Azure account and says when az is signed out", () => {
+  // ViewCode: a missing `az login` is unverified, not signed out (see the .viewcode test).
+  assert.deepStrictEqual(parseAuth(processOutput("azure-user@example.com\n")), {
+    status: "authenticated",
+    account: Option.some("azure-user@example.com"),
+    host: Option.some("dev.azure.com"),
+    detail: Option.none(),
   });
-
-  assert.strictEqual(auth.status, "unknown");
-  assert.match(Option.getOrThrow(auth.detail), /az devops login/);
+  assert.strictEqual(
+    parseAuth(
+      processOutput("", {
+        stderr: "Please run 'az login' to setup account.\n",
+        exitCode: ChildProcessSpawner.ExitCode(1),
+      }),
+    ).status,
+    "unknown",
+  );
+  assert.strictEqual(parseAuth(processOutput("\n")).status, "unknown");
 });
 
-it("reports the `az login` account when there is one", () => {
-  const auth = AzureDevOpsSourceControlProvider.discovery.parseAuth({
-    exitCode: ChildProcessSpawner.ExitCode(0),
-    stdout: "bilal@acme.dev\n",
-    stderr: "",
-  });
+it.effect("names the remote's repository when reading the default branch", () => {
+  const run = vi.fn<SourceControlHost.SourceControlHost["Service"]["process"]["run"]>(() =>
+    Effect.succeed(
+      processOutput(
+        JSON.stringify({
+          name: "My Repo",
+          webUrl: "https://dev.azure.com/acme/project/_git/My%20Repo",
+          remoteUrl: "https://dev.azure.com/acme/project/_git/My%20Repo",
+          sshUrl: "git@ssh.dev.azure.com:v3/acme/project/My%20Repo",
+          defaultBranch: "refs/heads/master",
+        }),
+      ),
+    ),
+  );
+  const support = Layer.mergeAll(
+    TestSourceControlHost.layer({ process: { run } }),
+    NodeServices.layer,
+  );
+  return Effect.gen(function* () {
+    const provider = yield* AzureDevOpsSourceControlProvider.make;
+    for (const [remoteUrl, repository, scoped] of [
+      ["https://acme@dev.azure.com/acme/project/_git/My%20Repo", "My Repo", true],
+      ["https://dev.azure.com/acme/project/_git/My%20Repo?view=x#readme", "My Repo", false],
+      ["https://acme.visualstudio.com/DefaultCollection/project/_git/My%20Repo/", "My Repo", false],
+      ["git@ssh.dev.azure.com:v3/acme/project/My%20Repo", "My Repo", true],
+      ["ssh://git@ssh.dev.azure.com/v3/acme/project/My%20Repo", "My Repo", true],
+      ["https://dev.azure.com/acme/project/_git/service.git", "service.git", true],
+      ["https://dev.azure.com/acme/project/_git/-repo", "-repo", true],
+      ["https://dev.azure.com/acme/project/_git/%40.env", null, false],
+    ] as const) {
+      run.mockClear();
+      const branch = yield* provider.getDefaultBranch({
+        cwd: "/repo",
+        context: {
+          provider: {
+            kind: SourceControlProviderKind.make("azure-devops"),
+            name: "Azure DevOps",
+            baseUrl: "https://dev.azure.com",
+          },
+          remoteName: "origin",
+          remoteUrl,
+        },
+      });
+      if (repository === null) {
+        assert.strictEqual(branch, null, remoteUrl);
+        assert.strictEqual(run.mock.calls.length, 0, remoteUrl);
+        continue;
+      }
+      assert.strictEqual(branch, "master", remoteUrl);
+      const args = [...(run.mock.calls.find(([input]) => input.command !== "git")?.[0].args ?? [])];
+      assert.include(args, `--repository=${repository}`, remoteUrl);
+      // The selected remote names the project, not the checkout's primary remote.
+      if (scoped) assert.include(args, "--project=project", remoteUrl);
+    }
+  }).pipe(Effect.provide(AzureDevOpsCli.layer.pipe(Layer.provideMerge(support))));
+});
 
-  assert.strictEqual(auth.status, "authenticated");
-  assert.deepStrictEqual(auth.account, Option.some("bilal@acme.dev"));
+it.effect.each([
+  [
+    "creates a missing branch from the fetched head",
+    [],
+    ["fetchRemoteBranch:upstream/feature/x->feature/x"],
+  ],
+  ["fetches without resetting an existing branch", ["feature/x"], ["fetchRemoteTrackingBranch"]],
+] as const)("checks a pull request out with git and %s", ([, localBranches, fetches]) => {
+  const calls: Array<string> = [];
+  return Effect.gen(function* () {
+    const provider = yield* AzureDevOpsSourceControlProvider.make;
+    yield* provider.checkoutChangeRequest({
+      cwd: "/repo",
+      reference: "42",
+      context: {
+        provider: {
+          kind: SourceControlProviderKind.make("azure-devops"),
+          name: "Azure DevOps",
+          baseUrl: "https://dev.azure.com",
+        },
+        remoteName: "upstream",
+        remoteUrl: "https://dev.azure.com/acme/project/_git/repo",
+      },
+    });
+    assert.deepStrictEqual(calls, [...fetches, "switchRef:feature/x"]);
+  }).pipe(
+    Effect.provide(
+      Layer.mergeAll(
+        Layer.mock(AzureDevOpsCli.AzureDevOpsCli)({
+          getPullRequest: () =>
+            Effect.succeed({
+              number: 42,
+              title: "Change",
+              url: "https://dev.azure.com/acme/project/_git/repo/pullrequest/42",
+              baseRefName: "main",
+              headRefName: "feature/x",
+              state: "open",
+              isCrossRepository: false,
+              closedAt: null,
+              mergedAt: null,
+              updatedAt: Option.none(),
+            }),
+        }),
+        TestSourceControlHost.layer({
+          git: {
+            listLocalBranchNames: () => Effect.succeed([...localBranches]),
+            fetchRemoteBranch: (input) => {
+              calls.push(
+                `fetchRemoteBranch:${input.remoteName}/${input.remoteBranch}->${input.localBranch}`,
+              );
+              return Effect.void;
+            },
+            fetchRemoteTrackingBranch: () => {
+              calls.push("fetchRemoteTrackingBranch");
+              return Effect.void;
+            },
+            switchRef: (input) => {
+              calls.push(`switchRef:${input.refName}`);
+              return Effect.succeed({ refName: input.refName });
+            },
+          },
+        }),
+      ),
+    ),
+  );
 });

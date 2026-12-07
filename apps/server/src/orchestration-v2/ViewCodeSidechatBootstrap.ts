@@ -79,7 +79,7 @@ export const readItems = Effect.fn("ViewCodeSidechatBootstrap.readItems")(functi
 export const labelHandoff = (handoff: OrchestrationV2ContextHandoff) => ({
   ...handoff,
   summaryText: handoff.summaryText.replace(
-    "Imported conversation history from the previous ViewCode orchestrator.",
+    "Imported conversation history from before this thread ran here.",
     "Parent conversation snapshot for this side chat. The parent may still be working; its tools and unfinished work are not copied.",
   ),
 });

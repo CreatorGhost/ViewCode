@@ -464,7 +464,6 @@ describe("folder cards", () => {
       projectId: ProjectId.make("app"),
       projectTitle: undefined,
       projectCwd: undefined,
-      branch: null,
       title: "Unsent idea",
       createdAt: NOW,
       draftKey: "a",

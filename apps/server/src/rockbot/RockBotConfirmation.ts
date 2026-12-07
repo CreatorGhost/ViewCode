@@ -9,7 +9,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import * as Context from "effect/Context";
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -67,7 +67,7 @@ const make = Effect.gen(function* () {
   const sink = yield* EventSink.EventSinkV2;
   const executor = yield* ThreadCommandExecutor.ThreadCommandExecutor;
   const sql = yield* SqlClient.SqlClient;
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
 
   const close = (threadId: ThreadId, requestId: RuntimeRequestId, expired: boolean) =>
     executor.withLock(
@@ -235,20 +235,22 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const decision = (threadId: ThreadId, requestId: RuntimeRequestId) =>
-    Effect.gen(function* () {
-      while (true) {
-        const context = yield* projections.getRuntimeResponseContext(threadId, requestId);
-        const request = context.request;
-        if (request === undefined) return "cancel" as ProviderApprovalDecision;
-        if (request.status !== "pending") return request.decision ?? "cancel";
-        yield* Effect.sleep(POLL_INTERVAL);
-      }
-    });
+  const decision = Effect.fn("decision")(function* (
+    threadId: ThreadId,
+    requestId: RuntimeRequestId,
+  ) {
+    while (true) {
+      const context = yield* projections.getRuntimeResponseContext(threadId, requestId);
+      const request = context.request;
+      if (request === undefined) return "cancel" as ProviderApprovalDecision;
+      if (request.status !== "pending") return request.decision ?? "cancel";
+      yield* Effect.sleep(POLL_INTERVAL);
+    }
+  });
 
-  const confirm = (request: RockBotConfirmationRequest) =>
-    Effect.gen(function* () {
-      const requestId = RuntimeRequestId.make(`rockbot-confirm:${yield* crypto.randomUUIDv4()}`);
+  const confirm = Effect.fn("confirm")(
+    function* (request: RockBotConfirmationRequest) {
+      const requestId = RuntimeRequestId.make(`rockbot-confirm:${yield* random.uuidV4()}`);
       if (!(yield* open(request, requestId)))
         return yield* failure(
           "parent_not_active",
@@ -266,13 +268,13 @@ const make = Effect.gen(function* () {
         return false;
       }
       return answered.value === "accept" || answered.value === "acceptForSession";
-    }).pipe(
-      Effect.mapError((error) =>
-        isMcpFailure(error)
-          ? error
-          : failure("orchestration_error", `Could not ask the user to confirm: ${error.message}`),
-      ),
-    );
+    },
+    Effect.mapError((error) =>
+      isMcpFailure(error)
+        ? error
+        : failure("orchestration_error", `Could not ask the user to confirm: ${error.message}`),
+    ),
+  );
 
   return RockBotConfirmation.of({ confirm });
 });
@@ -284,49 +286,47 @@ export const layer = Layer.effect(RockBotConfirmation, make);
  * waits for its user and fails with `user_declined` unless they press Send. A host
  * without the service refuses RockBot rather than letting it write unasked.
  */
-export const confirmIfRockBot = (
+export const confirmIfRockBot = Effect.fn("confirmIfRockBot")(function* (
   caller: { readonly id: ThreadId; readonly kind?: string | null | undefined } | undefined,
   request: { readonly title: string; readonly detail: string },
-) =>
-  Effect.gen(function* () {
-    if (caller?.kind !== "orchestrator") return;
-    const service = yield* Effect.serviceOption(RockBotConfirmation);
-    if (Option.isNone(service)) {
-      return yield* failure(
-        "capability_denied",
-        "This server cannot ask the user to confirm, so RockBot cannot send.",
-      );
-    }
-    const confirmed = yield* service.value.confirm({ threadId: caller.id, ...request });
-    if (!confirmed) {
-      return yield* failure(
-        "user_declined",
-        "The user chose not to send this. Do not retry it unless they ask again.",
-      );
-    }
-  });
+) {
+  if (caller?.kind !== "orchestrator") return;
+  const service = yield* Effect.serviceOption(RockBotConfirmation);
+  if (Option.isNone(service)) {
+    return yield* failure(
+      "capability_denied",
+      "This server cannot ask the user to confirm, so RockBot cannot send.",
+    );
+  }
+  const confirmed = yield* service.value.confirm({ threadId: caller.id, ...request });
+  if (!confirmed) {
+    return yield* failure(
+      "user_declined",
+      "The user chose not to send this. Do not retry it unless they ask again.",
+    );
+  }
+});
 
 /**
  * The gate a chat passes before it reaches another chat the user started separately: the user
  * sees the request in this chat and decides. Fails with `user_declined` unless they accept.
  */
-export const confirmPeer = (
+export const confirmPeer = Effect.fn("confirmPeer")(function* (
   callerId: ThreadId,
   request: Omit<RockBotConfirmationRequest, "threadId" | "peer">,
-) =>
-  Effect.gen(function* () {
-    const service = yield* Effect.serviceOption(RockBotConfirmation);
-    if (Option.isNone(service)) {
-      return yield* failure(
-        "capability_denied",
-        "This server cannot ask the user to confirm, so this chat cannot reach another chat.",
-      );
-    }
-    const confirmed = yield* service.value.confirm({ threadId: callerId, peer: true, ...request });
-    if (!confirmed) {
-      return yield* failure(
-        "user_declined",
-        "The user said no. Do not ask again unless they bring it up; carry on without it, or tell them what you need.",
-      );
-    }
-  });
+) {
+  const service = yield* Effect.serviceOption(RockBotConfirmation);
+  if (Option.isNone(service)) {
+    return yield* failure(
+      "capability_denied",
+      "This server cannot ask the user to confirm, so this chat cannot reach another chat.",
+    );
+  }
+  const confirmed = yield* service.value.confirm({ threadId: callerId, peer: true, ...request });
+  if (!confirmed) {
+    return yield* failure(
+      "user_declined",
+      "The user said no. Do not ask again unless they bring it up; carry on without it, or tell them what you need.",
+    );
+  }
+});

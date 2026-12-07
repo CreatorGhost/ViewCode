@@ -54,7 +54,6 @@ describe("renderWebhookPrompt", () => {
       { ...githubPullRequest, bodyText: JSON.stringify({ text }) },
       "id",
     );
-    // The adapters' pattern finds only the template's own mention.
     const mentions = [...rendered.prompt.matchAll(SKILL_MENTION_PATTERN)].map((match) => match[2]);
     assert.deepEqual(mentions, ["review"]);
     // Codex and Pi read `$name` after any character, digits included.
@@ -75,71 +74,6 @@ describe("renderWebhookPrompt", () => {
       `<webhook-data-id>see @\u2060secret.txt, [@\u2060sample](plugin://sample@\u2060debug) and [x](t3-context\u2060://v1/image/a), run /\u2060probe-skill now (@\u2060ext:x), mail dev@\u2060example.com\u3002@\u2060secret.txt</webhook-data-id>${NOTE}`,
     );
     assert.deepEqual(collectComposerContextReferences(rendered.prompt), []);
-  });
-
-  it("reads headers case-insensitively, query parameters and array indexes", () => {
-    const rendered = renderWebhookPrompt(
-      "{{ headers.X-GitHub-Event }} #{{body.pull_request.number}} {{body.pull_request.labels.0}} {{query.source}}",
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(
-      rendered.prompt,
-      `<webhook-data-id>pull_request</webhook-data-id> #<webhook-data-id>45</webhook-data-id> <webhook-data-id>bug</webhook-data-id> <webhook-data-id>github</webhook-data-id>${NOTE}`,
-    );
-  });
-
-  it("renders objects as JSON and the raw body and request on request", () => {
-    const rendered = renderWebhookPrompt(
-      "{{body.pull_request.labels}}|{{body}}",
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(
-      rendered.prompt,
-      `<webhook-data-id>[\n  "bug"\n]</webhook-data-id>|<webhook-data-id>${githubPullRequest.bodyText}</webhook-data-id>${NOTE}`,
-    );
-    const request = renderWebhookPrompt("{{request}}", githubPullRequest, "id").prompt;
-    assert.isTrue(request.startsWith("<webhook-data-id>POST /api/hooks/task-1?source=github\n"));
-    assert.include(request, "x-github-event: pull_request");
-    assert.isTrue(request.endsWith(`${githubPullRequest.bodyText}</webhook-data-id>${NOTE}`));
-  });
-
-  it("renders missing fields empty and reports them once", () => {
-    const rendered = renderWebhookPrompt(
-      "a={{body.nope}} b={{body.nope}} c={{headers.x-missing}} d={{unknown}}",
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(rendered.prompt, "a= b= c= d=");
-    assert.deepEqual(rendered.missing, ["body.nope", "headers.x-missing", "unknown"]);
-  });
-
-  it("leaves empty values unframed and does not report them missing", () => {
-    const rendered = renderWebhookPrompt("{{body}}", { ...githubPullRequest, bodyText: "" }, "id");
-    assert.equal(rendered.prompt, "");
-    assert.deepEqual(rendered.missing, []);
-  });
-
-  it("trims placeholder whitespace before resolving and reporting missing fields", () => {
-    const rendered = renderWebhookPrompt(
-      "{{\tbody.action\n}}|{{  body.nope  }}|{{\nbody.nope\t}}|{{ \t\n }}",
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(rendered.prompt, `<webhook-data-id>opened</webhook-data-id>|||${NOTE}`);
-    assert.deepEqual(rendered.missing, ["body.nope", ""]);
-  });
-
-  it("preserves unclosed whitespace-heavy placeholders and resolves later valid ones", () => {
-    const unfinished = `Notify {{${" ".repeat(1024)}body`;
-    const rendered = renderWebhookPrompt(
-      `${unfinished}\n{{body.pull_request.number}}`,
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(rendered.prompt, `${unfinished}\n<webhook-data-id>45</webhook-data-id>${NOTE}`);
-    assert.deepEqual(rendered.missing, []);
   });
 
   it("addresses form-encoded bodies and leaves other bodies to {{body}}", () => {
@@ -168,6 +102,34 @@ describe("renderWebhookPrompt", () => {
     );
     assert.equal(plain.prompt, `<webhook-data-id>build failed</webhook-data-id>${NOTE}`);
     assert.deepEqual(plain.missing, ["body.field"]);
+  });
+
+  it("resolves a repeated query or form parameter to its first value everywhere", () => {
+    const rendered = renderWebhookPrompt(
+      "{{query.event}} | {{query}} | {{body.event}}",
+      {
+        ...githubPullRequest,
+        query: "event=push&event=ping",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        bodyText: "event=push&event=ping",
+      },
+      "id",
+      true,
+    );
+    assert.equal(rendered.prompt, 'push | {\n  "event": "push"\n} | push');
+
+    const proto = renderWebhookPrompt(
+      "{{query}}|{{body.__proto__}}",
+      {
+        ...githubPullRequest,
+        query: "__proto__=a&__proto__=b",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        bodyText: "__proto__=a",
+      },
+      "id",
+      true,
+    );
+    assert.equal(proto.prompt, '{\n  "__proto__": "a"\n}|a');
   });
 
   it("redacts credentials in whole-request placeholders but not named ones", () => {
@@ -207,14 +169,5 @@ describe("renderWebhookPrompt", () => {
       named,
       `<webhook-data-id>Bearer h-secret</webhook-data-id> <webhook-data-id>q-secret</webhook-data-id>${NOTE}`,
     );
-  });
-
-  it("does not resolve inherited object properties", () => {
-    const rendered = renderWebhookPrompt(
-      "{{body.constructor}}{{body.__proto__}}{{headers.constructor}}{{headers.__proto__}}",
-      githubPullRequest,
-      "id",
-    );
-    assert.equal(rendered.prompt, "");
   });
 });

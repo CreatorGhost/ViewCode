@@ -2,11 +2,12 @@ import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts";
 
 import { Switch } from "../ui/switch";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 /** Settings -> Appearance -> Project colour: the active project's tint and the composer glow. */
 export function ProjectColorSettings() {
+  const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
 
@@ -18,7 +19,7 @@ export function ProjectColorSettings() {
         resetAction={
           settings.projectColorTint !== DEFAULT_CLIENT_SETTINGS.projectColorTint ? (
             <SettingResetButton
-              label="colour the app with the active project"
+              ariaLabel="Reset colour the app with the active project to default"
               onClick={() =>
                 updateSettings({ projectColorTint: DEFAULT_CLIENT_SETTINGS.projectColorTint })
               }
@@ -39,7 +40,7 @@ export function ProjectColorSettings() {
         resetAction={
           settings.composerGlow !== DEFAULT_CLIENT_SETTINGS.composerGlow ? (
             <SettingResetButton
-              label="composer glow"
+              ariaLabel="Reset composer glow to default"
               onClick={() => updateSettings({ composerGlow: DEFAULT_CLIENT_SETTINGS.composerGlow })}
             />
           ) : null

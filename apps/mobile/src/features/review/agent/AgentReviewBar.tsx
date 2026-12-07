@@ -1,4 +1,4 @@
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
 import { useNavigation } from "@react-navigation/native";
 import {
@@ -21,7 +21,7 @@ import { REVIEW_VERDICT_LABELS } from "@t3tools/shared/reviewFindings";
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { AsyncResult } from "effect/reactivity";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Platform, Pressable, View } from "react-native";
@@ -31,7 +31,8 @@ import { AppText as Text } from "../../../components/AppText";
 import { ControlPill, ControlPillMenu } from "../../../components/ControlPill";
 import { cn } from "../../../lib/cn";
 import { useEnvironmentServerConfig, useThreadShell } from "../../../state/entities";
-import { mobilePreferencesAtom, updateMobilePreferencesAtom } from "../../../state/preferences";
+import { mobilePreferencesAtom, saveMobilePreferences } from "../../../state/preferences";
+import { useAtomCommand } from "../../../state/use-atom-command";
 import { composerPullRequests } from "../../../state/pull-requests";
 import { useEnvironmentQuery } from "../../../state/query";
 import { SidechatModelPicker } from "../../sidechat/SidechatModelPicker";
@@ -203,7 +204,9 @@ export function AgentReviewBar(props: {
       : undefined) ?? inferred;
 
   const preferences = useAtomValue(mobilePreferencesAtom);
-  const savePreferences = useAtomSet(updateMobilePreferencesAtom);
+  const saveMobilePreferencesCommand = useAtomCommand(saveMobilePreferences);
+  const savePreferences = (patch: Parameters<typeof saveMobilePreferencesCommand>[0]) =>
+    void saveMobilePreferencesCommand(patch);
   const mode = reviewDepth(
     AsyncResult.isSuccess(preferences) ? preferences.value.agentReviewMode : undefined,
   );

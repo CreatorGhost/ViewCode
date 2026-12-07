@@ -382,78 +382,78 @@ const make = Effect.gen(function* () {
   const publish = (event: ProviderRuntimeEvent) => (publisher ? publisher(event) : Effect.void);
 
   /** Resolves a pending approval exactly once and tells clients it closed. */
-  const settle = (requestId: string, decision: ProviderApprovalDecision) =>
-    Effect.gen(function* () {
-      const entry = pending.get(requestId);
-      if (!entry) return;
-      pending.delete(requestId);
-      yield* Deferred.succeed(entry.deferred, decision);
-      yield* publish({
-        eventId: EventId.make(`${requestId}:resolved`),
-        type: "request.resolved",
-        provider: entry.provider,
-        providerInstanceId: entry.providerInstanceId,
-        threadId: entry.threadId,
-        turnId: entry.turnId,
-        requestId: RuntimeRequestId.make(requestId),
-        createdAt: yield* nowIso,
-        payload: { requestType: "permission_approval", decision },
-      });
+  const settle = Effect.fn("settle")(function* (
+    requestId: string,
+    decision: ProviderApprovalDecision,
+  ) {
+    const entry = pending.get(requestId);
+    if (!entry) return;
+    pending.delete(requestId);
+    yield* Deferred.succeed(entry.deferred, decision);
+    yield* publish({
+      eventId: EventId.make(`${requestId}:resolved`),
+      type: "request.resolved",
+      provider: entry.provider,
+      providerInstanceId: entry.providerInstanceId,
+      threadId: entry.threadId,
+      turnId: entry.turnId,
+      requestId: RuntimeRequestId.make(requestId),
+      createdAt: yield* nowIso,
+      payload: { requestType: "permission_approval", decision },
     });
+  });
 
-  const askUser = (input: {
+  const askUser = Effect.fn("askUser")(function* (input: {
     readonly caller: ComputerUseCaller;
     readonly turn: TurnContext;
     readonly detail: string;
     readonly destructive: boolean;
     readonly options?: ReadonlyArray<ProviderApprovalOption>;
-  }) =>
-    Effect.gen(function* () {
-      if (!publisher) return "decline" as const;
-      const requestId = `${REQUEST_ID_PREFIX}${NodeCrypto.randomUUID()}`;
-      const deferred = yield* Deferred.make<ProviderApprovalDecision>();
-      return yield* Effect.gen(function* () {
-        const opened = yield* dispatchLock.withPermits(1)(
-          Effect.gen(function* () {
-            if (yield* approvalPending) return false;
-            pending.set(requestId, {
-              threadId: input.caller.threadId,
-              turnId: input.turn.turnId,
-              provider: input.turn.provider,
-              providerInstanceId: input.caller.providerInstanceId,
-              deferred,
-            });
-            yield* publish({
-              eventId: EventId.make(`${requestId}:opened`),
-              type: "request.opened",
-              provider: input.turn.provider,
-              providerInstanceId: input.caller.providerInstanceId,
-              threadId: input.caller.threadId,
-              turnId: input.turn.turnId,
-              requestId: RuntimeRequestId.make(requestId),
-              createdAt: yield* nowIso,
-              payload: {
-                requestType: "permission_approval",
-                appName: APPROVAL_APP_NAME,
-                detail: input.detail,
-                options:
-                  input.options ?? (input.destructive ? DESTRUCTIVE_OPTIONS : ROUTINE_OPTIONS),
-              },
-            });
-            return true;
-          }),
-        );
-        if (!opened) return "paused" as const;
-        const decision = yield* Deferred.await(deferred).pipe(
-          Effect.timeoutOption(APPROVAL_TIMEOUT),
-          Effect.map(Option.getOrElse((): ProviderApprovalDecision => "cancel")),
-          // The CLI gave up (its shell tool timed out or was stopped): close the card.
-          Effect.onInterrupt(() => settle(requestId, "cancel")),
-        );
-        yield* settle(requestId, decision);
-        return decision;
-      }).pipe(Effect.ensuring(settle(requestId, "cancel")));
-    });
+  }) {
+    if (!publisher) return "decline" as const;
+    const requestId = `${REQUEST_ID_PREFIX}${NodeCrypto.randomUUID()}`;
+    const deferred = yield* Deferred.make<ProviderApprovalDecision>();
+    return yield* Effect.gen(function* () {
+      const opened = yield* dispatchLock.withPermits(1)(
+        Effect.gen(function* () {
+          if (yield* approvalPending) return false;
+          pending.set(requestId, {
+            threadId: input.caller.threadId,
+            turnId: input.turn.turnId,
+            provider: input.turn.provider,
+            providerInstanceId: input.caller.providerInstanceId,
+            deferred,
+          });
+          yield* publish({
+            eventId: EventId.make(`${requestId}:opened`),
+            type: "request.opened",
+            provider: input.turn.provider,
+            providerInstanceId: input.caller.providerInstanceId,
+            threadId: input.caller.threadId,
+            turnId: input.turn.turnId,
+            requestId: RuntimeRequestId.make(requestId),
+            createdAt: yield* nowIso,
+            payload: {
+              requestType: "permission_approval",
+              appName: APPROVAL_APP_NAME,
+              detail: input.detail,
+              options: input.options ?? (input.destructive ? DESTRUCTIVE_OPTIONS : ROUTINE_OPTIONS),
+            },
+          });
+          return true;
+        }),
+      );
+      if (!opened) return "paused" as const;
+      const decision = yield* Deferred.await(deferred).pipe(
+        Effect.timeoutOption(APPROVAL_TIMEOUT),
+        Effect.map(Option.getOrElse((): ProviderApprovalDecision => "cancel")),
+        // The CLI gave up (its shell tool timed out or was stopped): close the card.
+        Effect.onInterrupt(() => settle(requestId, "cancel")),
+      );
+      yield* settle(requestId, decision);
+      return decision;
+    }).pipe(Effect.ensuring(settle(requestId, "cancel")));
+  });
 
   /** Newest first, in memory; a server restart forgets it. */
   const activity: Array<ComputerUseActivityEntry> = [];
@@ -463,41 +463,40 @@ const make = Effect.gen(function* () {
    * existing debug line with ids. All carry the command, outcome and numbers
    * only: never text, values, labels, titles, paths or coordinates.
    */
-  const logOutcome = (
+  const logOutcome = Effect.fn("logOutcome")(function* (
     caller: ComputerUseCaller,
     request: ComputerUseRequest | undefined,
     response: ComputerUseResponse,
     durationMs: number,
-  ) =>
-    Effect.gen(function* () {
-      const input = response.ok && response.result.kind === "input" ? response.result : undefined;
-      const effect = input ? input.effect : response.ok ? undefined : response.error.effect;
-      const outcomeFields = {
-        threadId: caller.threadId,
-        command: request?.command ?? "invalid",
-        outcome: response.ok ? ("ok" as const) : response.error.code,
-        ...(effect ? { effect } : {}),
-        ...(input?.tookFocus !== undefined ? { tookFocus: input.tookFocus } : {}),
-        durationMs,
-      };
-      yield* Effect.logInfo("computer use request completed", outcomeFields);
-      const at = yield* nowIso;
-      activity.unshift({ at, ...outcomeFields });
-      activity.length = Math.min(activity.length, ACTIVITY_ENTRIES_KEPT);
-      yield* Effect.logDebug("computer use request", {
-        threadId: caller.threadId,
-        command: request?.command,
-        ...(request && "window" in request ? { window: request.window } : {}),
-        ...(request && "ref" in request ? { ref: request.ref } : {}),
-        ...(response.ok
-          ? { outcome: "ok", ...(input ? { effect: "dispatched" } : {}) }
-          : {
-              outcome: "refused",
-              code: response.error.code,
-              ...(response.error.effect ? { effect: response.error.effect } : {}),
-            }),
-      });
+  ) {
+    const input = response.ok && response.result.kind === "input" ? response.result : undefined;
+    const effect = input ? input.effect : response.ok ? undefined : response.error.effect;
+    const outcomeFields = {
+      threadId: caller.threadId,
+      command: request?.command ?? "invalid",
+      outcome: response.ok ? ("ok" as const) : response.error.code,
+      ...(effect ? { effect } : {}),
+      ...(input?.tookFocus !== undefined ? { tookFocus: input.tookFocus } : {}),
+      durationMs,
+    };
+    yield* Effect.logInfo("computer use request completed", outcomeFields);
+    const at = yield* nowIso;
+    activity.unshift({ at, ...outcomeFields });
+    activity.length = Math.min(activity.length, ACTIVITY_ENTRIES_KEPT);
+    yield* Effect.logDebug("computer use request", {
+      threadId: caller.threadId,
+      command: request?.command,
+      ...(request && "window" in request ? { window: request.window } : {}),
+      ...(request && "ref" in request ? { ref: request.ref } : {}),
+      ...(response.ok
+        ? { outcome: "ok", ...(input ? { effect: "dispatched" } : {}) }
+        : {
+            outcome: "refused",
+            code: response.error.code,
+            ...(response.error.effect ? { effect: response.error.effect } : {}),
+          }),
     });
+  });
 
   /** Input stopped by the pause or a policy check, and where; no target details. */
   const logInputRefused = (
@@ -602,56 +601,59 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const observe = (caller: ComputerUseCaller, windowId: number, query: string | undefined) =>
-    Effect.gen(function* () {
-      const cached = windowFor(caller, windowId);
-      if ("ok" in cached) return cached;
-      const refreshed = yield* refreshWindows(caller);
-      if (refreshed) return refreshed;
-      const window = windowFor(caller, windowId);
-      if ("ok" in window) return window;
-      const observed = yield* driver
-        .observe(window.handle, {
-          maxElements: MAX_OBSERVED_ELEMENTS,
-          ...(query?.trim() ? { query } : {}),
-        })
-        .pipe(
-          Effect.map((value) => ({ _tag: "Observed" as const, value })),
-          Effect.catchTags({
-            ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
-          }),
-        );
-      if (observed._tag === "Failed") {
-        return observed.error.kind === "stale"
-          ? windowGone(caller, window, observed.error)
-          : refused(driverErrorToComputerUseError(observed.error, { input: false }));
-      }
-      const needle = query?.trim().toLowerCase();
-      const matching = needle
-        ? observed.value.elements.filter(
-            (element) =>
-              element.label.toLowerCase().includes(needle) ||
-              (element.value?.toLowerCase().includes(needle) ?? false),
-          )
-        : observed.value.elements;
-      const minted = targetsFor(caller.threadId).recordObservation(window.id, matching);
-      const elements = minted.map(({ ref, element }): ComputerUseElement => ({
-        ref,
-        role: element.role,
-        label: element.label,
-        ...(element.value !== undefined ? { value: element.value } : {}),
-        ...(element.section !== undefined ? { section: element.section } : {}),
-        ...(element.instance !== undefined ? { instance: element.instance } : {}),
-        enabled: element.enabled,
-        focused: element.focused,
-      }));
-      return ok({
-        kind: "observation",
-        window: window.id,
-        elements,
-        truncated: observed.value.truncated,
-      });
+  const observe = Effect.fn("observe")(function* (
+    caller: ComputerUseCaller,
+    windowId: number,
+    query: string | undefined,
+  ) {
+    const cached = windowFor(caller, windowId);
+    if ("ok" in cached) return cached;
+    const refreshed = yield* refreshWindows(caller);
+    if (refreshed) return refreshed;
+    const window = windowFor(caller, windowId);
+    if ("ok" in window) return window;
+    const observed = yield* driver
+      .observe(window.handle, {
+        maxElements: MAX_OBSERVED_ELEMENTS,
+        ...(query?.trim() ? { query } : {}),
+      })
+      .pipe(
+        Effect.map((value) => ({ _tag: "Observed" as const, value })),
+        Effect.catchTags({
+          ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
+        }),
+      );
+    if (observed._tag === "Failed") {
+      return observed.error.kind === "stale"
+        ? windowGone(caller, window, observed.error)
+        : refused(driverErrorToComputerUseError(observed.error, { input: false }));
+    }
+    const needle = query?.trim().toLowerCase();
+    const matching = needle
+      ? observed.value.elements.filter(
+          (element) =>
+            element.label.toLowerCase().includes(needle) ||
+            (element.value?.toLowerCase().includes(needle) ?? false),
+        )
+      : observed.value.elements;
+    const minted = targetsFor(caller.threadId).recordObservation(window.id, matching);
+    const elements = minted.map(({ ref, element }): ComputerUseElement => ({
+      ref,
+      role: element.role,
+      label: element.label,
+      ...(element.value !== undefined ? { value: element.value } : {}),
+      ...(element.section !== undefined ? { section: element.section } : {}),
+      ...(element.instance !== undefined ? { instance: element.instance } : {}),
+      enabled: element.enabled,
+      focused: element.focused,
+    }));
+    return ok({
+      kind: "observation",
+      window: window.id,
+      elements,
+      truncated: observed.value.truncated,
     });
+  });
 
   const nextScreenshotPath = (threadId: ThreadId) =>
     screenshotNumbering.withPermits(1)(
@@ -674,8 +676,8 @@ const make = Effect.gen(function* () {
       }),
     );
 
-  const pruneScreenshots = (directory: string) =>
-    Effect.gen(function* () {
+  const pruneScreenshots = Effect.fn("pruneScreenshots")(
+    function* (directory: string) {
       const numbered = (yield* fs.readDirectory(directory))
         .filter((name) => /^\d+\.png$/.test(name))
         .toSorted((left, right) => Number.parseInt(right, 10) - Number.parseInt(left, 10));
@@ -684,13 +686,13 @@ const make = Effect.gen(function* () {
         (name) => fs.remove(path.join(directory, name), { force: true }),
         { discard: true },
       );
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logWarning("could not prune computer-use screenshots", {
-          errorTag: causeErrorTag(cause),
-        }),
-      ),
-    );
+    },
+    Effect.catchCause((cause) =>
+      Effect.logWarning("could not prune computer-use screenshots", {
+        errorTag: causeErrorTag(cause),
+      }),
+    ),
+  );
 
   /**
    * Whether a password manager or security window overlaps the target. A
@@ -713,83 +715,89 @@ const make = Effect.gen(function* () {
     );
 
   /** Captures a window and makes the image its newest shot. */
-  const capture = (caller: ComputerUseCaller, window: WindowRecord, maxSize: number) =>
-    Effect.gen(function* () {
-      const overlaid = yield* protectedOverlay(window).pipe(
-        Effect.map((value) => ({ _tag: "Checked" as const, value })),
-        Effect.catchTags({
-          ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
-        }),
-      );
-      if (overlaid._tag === "Failed") return overlaid;
-      if (overlaid.value) return { _tag: "Overlaid" as const };
-      const target = yield* nextScreenshotPath(caller.threadId);
-      const captured = yield* driver.screenshot(window.handle, target.file, { maxSize }).pipe(
-        Effect.map((value) => ({ _tag: "Captured" as const, value })),
-        Effect.catchTags({
-          ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
-        }),
-      );
-      if (captured._tag === "Failed") return captured;
-      // A protected window may have appeared while the capture ran.
-      const after = yield* protectedOverlay(window).pipe(
-        Effect.map((overlaid) => (overlaid ? { _tag: "Overlaid" as const } : undefined)),
-        Effect.catchTags({
-          ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
-        }),
-      );
-      if (after) {
-        yield* fs.remove(target.file, { force: true }).pipe(Effect.ignore);
-        return after;
-      }
-      yield* pruneScreenshots(target.directory);
-      const shot = targetsFor(caller.threadId).recordShot(window.id, {
-        handle: window.handle,
-        width: captured.value.width,
-        height: captured.value.height,
-        bounds: captured.value.bounds,
-        maxSize,
-      });
-      return {
-        _tag: "Captured" as const,
-        fields: {
-          shot: shot.shot,
-          window: window.id,
-          path: target.file,
-          width: shot.width,
-          height: shot.height,
-        },
-      };
+  const capture = Effect.fn("capture")(function* (
+    caller: ComputerUseCaller,
+    window: WindowRecord,
+    maxSize: number,
+  ) {
+    const overlaid = yield* protectedOverlay(window).pipe(
+      Effect.map((value) => ({ _tag: "Checked" as const, value })),
+      Effect.catchTags({
+        ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
+      }),
+    );
+    if (overlaid._tag === "Failed") return overlaid;
+    if (overlaid.value) return { _tag: "Overlaid" as const };
+    const target = yield* nextScreenshotPath(caller.threadId);
+    const captured = yield* driver.screenshot(window.handle, target.file, { maxSize }).pipe(
+      Effect.map((value) => ({ _tag: "Captured" as const, value })),
+      Effect.catchTags({
+        ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
+      }),
+    );
+    if (captured._tag === "Failed") return captured;
+    // A protected window may have appeared while the capture ran.
+    const after = yield* protectedOverlay(window).pipe(
+      Effect.map((overlaid) => (overlaid ? { _tag: "Overlaid" as const } : undefined)),
+      Effect.catchTags({
+        ComputerDriverError: (error) => Effect.succeed({ _tag: "Failed" as const, error }),
+      }),
+    );
+    if (after) {
+      yield* fs.remove(target.file, { force: true }).pipe(Effect.ignore);
+      return after;
+    }
+    yield* pruneScreenshots(target.directory);
+    const shot = targetsFor(caller.threadId).recordShot(window.id, {
+      handle: window.handle,
+      width: captured.value.width,
+      height: captured.value.height,
+      bounds: captured.value.bounds,
+      maxSize,
     });
+    return {
+      _tag: "Captured" as const,
+      fields: {
+        shot: shot.shot,
+        window: window.id,
+        path: target.file,
+        width: shot.width,
+        height: shot.height,
+      },
+    };
+  });
 
-  const screenshot = (caller: ComputerUseCaller, windowId: number, maxSize: number | undefined) =>
-    Effect.gen(function* () {
-      const cached = windowFor(caller, windowId);
-      if ("ok" in cached) return cached;
-      const refreshed = yield* refreshWindows(caller);
-      if (refreshed) return refreshed;
-      const window = windowFor(caller, windowId);
-      if ("ok" in window) return window;
-      const captured = yield* capture(
-        caller,
-        window,
-        maxSize ?? COMPUTER_USE_DEFAULT_SCREENSHOT_SIZE,
+  const screenshot = Effect.fn("screenshot")(function* (
+    caller: ComputerUseCaller,
+    windowId: number,
+    maxSize: number | undefined,
+  ) {
+    const cached = windowFor(caller, windowId);
+    if ("ok" in cached) return cached;
+    const refreshed = yield* refreshWindows(caller);
+    if (refreshed) return refreshed;
+    const window = windowFor(caller, windowId);
+    if ("ok" in window) return window;
+    const captured = yield* capture(
+      caller,
+      window,
+      maxSize ?? COMPUTER_USE_DEFAULT_SCREENSHOT_SIZE,
+    );
+    if (captured._tag === "Overlaid") {
+      return refused(
+        computerUseError(
+          "CU-CON-005",
+          "A protected window overlaps this window; move it away and try again.",
+        ),
       );
-      if (captured._tag === "Overlaid") {
-        return refused(
-          computerUseError(
-            "CU-CON-005",
-            "A protected window overlaps this window; move it away and try again.",
-          ),
-        );
-      }
-      if (captured._tag === "Failed") {
-        return captured.error.kind === "stale"
-          ? windowGone(caller, window, captured.error)
-          : refused(driverErrorToComputerUseError(captured.error, { input: false }));
-      }
-      return ok({ kind: "screenshot", ...captured.fields });
-    });
+    }
+    if (captured._tag === "Failed") {
+      return captured.error.kind === "stale"
+        ? windowGone(caller, window, captured.error)
+        : refused(driverErrorToComputerUseError(captured.error, { input: false }));
+    }
+    return ok({ kind: "screenshot", ...captured.fields });
+  });
 
   const unknownWindow = (windowId: number) =>
     refused(
@@ -985,8 +993,8 @@ const make = Effect.gen(function* () {
   };
 
   /** The window shortly after an action, so the agent continues from what is there now. */
-  const afterAction = (caller: ComputerUseCaller, window: WindowRecord) =>
-    Effect.gen(function* () {
+  const afterAction = Effect.fn("afterAction")(
+    function* (caller: ComputerUseCaller, window: WindowRecord) {
       if (Duration.toMillis(settleDelay) > 0) yield* Effect.sleep(settleDelay);
       const maxSize =
         targetsFor(caller.threadId).latestShot(window.id)?.maxSize ??
@@ -995,7 +1003,9 @@ const make = Effect.gen(function* () {
       // No Screen Recording permission, or the window went away: the action
       // still happened, so report it without a picture.
       return captured._tag === "Captured" ? captured.fields : undefined;
-    }).pipe(Effect.orElseSucceed(() => undefined));
+    },
+    Effect.orElseSucceed(() => undefined),
+  );
 
   const noTurn = (message: string, code: "CU-CON-006" | "CU-CON-004") =>
     refused(computerUseError(code, message, "not-dispatched"));
@@ -1034,319 +1044,302 @@ const make = Effect.gen(function* () {
    * immediately before input. That last check takes `dispatchLock` and an
    * allowed one keeps it until the native action returned.
    */
-  const checkAndDispatch = (
+  const checkAndDispatch = Effect.fn("checkAndDispatch")(function* (
     caller: ComputerUseCaller,
     request: ComputerUseInputRequest,
     turn: TurnContext,
     resolved: ResolvedInputTarget,
     asked: boolean,
     destructive: boolean,
-  ) =>
-    Effect.gen(function* () {
-      // Only element targets and clicks were checked for destructiveness up
-      // front; a move or scroll over a "Delete" button is not asked about.
-      const destructiveApplies = resolved._tag === "Element" || request.command === "click";
-      const check = (native?: DriverDispatchTarget) =>
-        Effect.gen(function* () {
-          if ((yield* currentMode) !== "control") {
-            return refused(
-              computerUseError(
-                "CU-CON-002",
-                "Computer use no longer allows input.",
-                "not-dispatched",
-              ),
-            );
-          }
-          const stillRunning = yield* runningTurn(caller);
-          if (stillRunning?.turnId !== turn.turnId) {
-            return noTurn(
-              "The turn ended before the action ran.",
-              asked ? "CU-CON-004" : "CU-CON-006",
-            );
-          }
-          if (yield* approvalPending) return inputPaused;
-          // Fresh, so switching to a stricter setting (or leaving Full access)
-          // mid-action never lets an input through that would now ask.
-          const approvals = yield* currentApprovals;
-          if (
-            !asked &&
-            inputNeedsApproval(approvals, {
-              destructive,
-              granted: stillRunning.fullAccess || turnGrants.get(caller.threadId) === turn.turnId,
-            })
-          ) {
-            return noTurn(
-              "The thread now requires approval; request the action again.",
-              "CU-CON-004",
-            );
-          }
-          const fresh = resolveInputTarget(caller, request);
-          if ("ok" in fresh) return fresh;
-          if (!sameTarget(resolved, fresh)) {
-            return refused(
-              computerUseError(
-                fresh._tag === "Shot" ? "CU-CON-007" : "CU-CON-003",
-                "The target changed since this action was checked; look again.",
-                "not-dispatched",
-              ),
-            );
-          }
-          if (native?.foreground && (yield* screenAllowed(caller, turn.turnId)) !== true) {
-            return noTurn(
-              "This control can only be operated with its window in front, which this task may not do. Act on other controls by reference, or ask the user.",
-              "CU-CON-004",
-            );
-          }
-          if (native) {
-            if (native.window.handle !== fresh.window.handle) {
-              return noTurn("The native target changed before dispatch.", "CU-CON-004");
-            }
-            if (isDenied(native.window)) return deniedApp("not-dispatched");
-            // The label as the agent and the up-front check saw it.
-            if (
-              approvals !== "never" &&
-              !destructive &&
-              destructiveApplies &&
-              native.element &&
-              isDestructiveTarget({ ...native.element, label: clipValue(native.element.label) })
-            ) {
-              return refused(
-                computerUseError(
-                  fresh._tag === "Shot" ? "CU-CON-007" : "CU-CON-003",
-                  "The target now looks destructive; look again and request approval.",
-                  "not-dispatched",
-                ),
-              );
-            }
-          }
-          return undefined;
-        });
-      const refusal = yield* check();
-      yield* logInputRefused(caller, request, refusal, "check");
-      if (refusal) return refusal;
-      let cursorPoint: string | undefined;
-      let cursorShown = false;
-      const cursor = (native: DriverDispatchTarget, action?: "error") =>
-        Effect.gen(function* () {
-          if (driver.background !== true) return true;
-          const bounds = native.window.bounds;
-          const point =
-            native.point ??
-            (bounds
-              ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 }
-              : undefined);
-          if (!point) return true;
-          const key = `${native.window.handle}:${point.x}:${point.y}`;
-          if (!action && key === cursorPoint) return true;
-          cursorPoint = key;
-          const kind =
-            request.command === "type" ||
-            request.command === "type-focused" ||
-            request.command === "set-value"
-              ? "type"
-              : request.command === "scroll" || request.command === "scroll-at"
-                ? "scroll"
-                : request.command === "drag"
-                  ? "drag"
-                  : request.command === "move"
-                    ? "move"
-                    : request.command === "key"
-                      ? "key"
-                      : "click";
-          const ready = yield* showCursor({
-            version: 1,
-            type: "computerUseCursor",
-            requestId: NodeCrypto.randomUUID(),
-            threadId: caller.threadId,
-            threadName: turn.title,
-            windowHandle: native.window.handle,
-            x: point.x,
-            y: point.y,
-            action: action ?? kind,
-          });
-          cursorShown ||= ready;
-          return ready;
-        });
-      let lastNative: DriverDispatchTarget | undefined;
-      const decide = (
-        native: DriverDispatchTarget,
-        phase: DriverDispatchPhase,
-      ): Effect.Effect<DriverDispatchDecision> => {
-        const verdict = (response: ComputerUseResponse | undefined) =>
-          response && !response.ok ? response.error : undefined;
-        lastNative = native;
-        // Arrival happens before taking the dispatch lock. Native policy is checked
-        // again afterwards, so an approval opened during the arc still stops input.
-        const preview =
-          phase === "dispatch" && driver.background !== true
-            ? Effect.succeed(undefined)
-            : Effect.gen(function* () {
-                const response = yield* check(native);
-                if (response) return response;
-                if (yield* cursor(native)) return undefined;
-                return noTurn(
-                  "The agent cursor could not be shown. No input was dispatched; observe again before retrying.",
-                  "CU-CON-004",
-                );
-              });
-        return preview.pipe(
-          Effect.flatMap((response) => {
-            const error = verdict(response);
-            if (error)
-              return logInputRefused(caller, request, response, phase).pipe(
-                Effect.as({ allowed: false, error } as DriverDispatchDecision),
-              );
-            if (phase === "prepare")
-              return Effect.succeed({
-                allowed: true,
-                release: Effect.void,
-              } as DriverDispatchDecision);
-            return Effect.uninterruptibleMask((restore) =>
-              Effect.gen(function* () {
-                yield* restore(dispatchLock.take(1));
-                const response = yield* check(native).pipe(
-                  Effect.onError(() => dispatchLock.release(1)),
-                );
-                const error = verdict(response);
-                if (error) {
-                  yield* dispatchLock.release(1);
-                  yield* logInputRefused(caller, request, response, phase);
-                  return { allowed: false, error } satisfies DriverDispatchDecision;
-                }
-                let released = false;
-                const release = Effect.suspend(() => {
-                  if (released) return Effect.void;
-                  released = true;
-                  return dispatchLock.release(1).pipe(Effect.asVoid);
-                });
-                return { allowed: true, release } satisfies DriverDispatchDecision;
-              }),
-            );
-          }),
+  ) {
+    // Only element targets and clicks were checked for destructiveness up
+    // front; a move or scroll over a "Delete" button is not asked about.
+    const destructiveApplies = resolved._tag === "Element" || request.command === "click";
+    const check = Effect.fn("check")(function* (native?: DriverDispatchTarget) {
+      if ((yield* currentMode) !== "control") {
+        return refused(
+          computerUseError("CU-CON-002", "Computer use no longer allows input.", "not-dispatched"),
         );
-      };
-      return yield* dispatchInput(request, resolved).pipe(
-        Effect.provideService(ComputerDriverDispatchCheck, decide),
-        Effect.catchTags({
-          ComputerDriverError: (error) =>
-            (lastNative && cursorShown ? cursor(lastNative, "error") : Effect.succeed(true)).pipe(
-              Effect.as(inputFailure(caller, resolved, error)),
+      }
+      const stillRunning = yield* runningTurn(caller);
+      if (stillRunning?.turnId !== turn.turnId) {
+        return noTurn("The turn ended before the action ran.", asked ? "CU-CON-004" : "CU-CON-006");
+      }
+      if (yield* approvalPending) return inputPaused;
+      // Fresh, so switching to a stricter setting (or leaving Full access)
+      // mid-action never lets an input through that would now ask.
+      const approvals = yield* currentApprovals;
+      if (
+        !asked &&
+        inputNeedsApproval(approvals, {
+          destructive,
+          granted: stillRunning.fullAccess || turnGrants.get(caller.threadId) === turn.turnId,
+        })
+      ) {
+        return noTurn("The thread now requires approval; request the action again.", "CU-CON-004");
+      }
+      const fresh = resolveInputTarget(caller, request);
+      if ("ok" in fresh) return fresh;
+      if (!sameTarget(resolved, fresh)) {
+        return refused(
+          computerUseError(
+            fresh._tag === "Shot" ? "CU-CON-007" : "CU-CON-003",
+            "The target changed since this action was checked; look again.",
+            "not-dispatched",
+          ),
+        );
+      }
+      if (native?.foreground && (yield* screenAllowed(caller, turn.turnId)) !== true) {
+        return noTurn(
+          "This control can only be operated with its window in front, which this task may not do. Act on other controls by reference, or ask the user.",
+          "CU-CON-004",
+        );
+      }
+      if (native) {
+        if (native.window.handle !== fresh.window.handle) {
+          return noTurn("The native target changed before dispatch.", "CU-CON-004");
+        }
+        if (isDenied(native.window)) return deniedApp("not-dispatched");
+        // The label as the agent and the up-front check saw it.
+        if (
+          approvals !== "never" &&
+          !destructive &&
+          destructiveApplies &&
+          native.element &&
+          isDestructiveTarget({ ...native.element, label: clipValue(native.element.label) })
+        ) {
+          return refused(
+            computerUseError(
+              fresh._tag === "Shot" ? "CU-CON-007" : "CU-CON-003",
+              "The target now looks destructive; look again and request approval.",
+              "not-dispatched",
             ),
+          );
+        }
+      }
+      return undefined;
+    });
+    const refusal = yield* check();
+    yield* logInputRefused(caller, request, refusal, "check");
+    if (refusal) return refusal;
+    let cursorPoint: string | undefined;
+    let cursorShown = false;
+    const cursor = Effect.fn("cursor")(function* (native: DriverDispatchTarget, action?: "error") {
+      if (driver.background !== true) return true;
+      const bounds = native.window.bounds;
+      const point =
+        native.point ??
+        (bounds ? { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 } : undefined);
+      if (!point) return true;
+      const key = `${native.window.handle}:${point.x}:${point.y}`;
+      if (!action && key === cursorPoint) return true;
+      cursorPoint = key;
+      const kind =
+        request.command === "type" ||
+        request.command === "type-focused" ||
+        request.command === "set-value"
+          ? "type"
+          : request.command === "scroll" || request.command === "scroll-at"
+            ? "scroll"
+            : request.command === "drag"
+              ? "drag"
+              : request.command === "move"
+                ? "move"
+                : request.command === "key"
+                  ? "key"
+                  : "click";
+      const ready = yield* showCursor({
+        version: 1,
+        type: "computerUseCursor",
+        requestId: NodeCrypto.randomUUID(),
+        threadId: caller.threadId,
+        threadName: turn.title,
+        windowHandle: native.window.handle,
+        x: point.x,
+        y: point.y,
+        action: action ?? kind,
+      });
+      cursorShown ||= ready;
+      return ready;
+    });
+    let lastNative: DriverDispatchTarget | undefined;
+    const decide = (
+      native: DriverDispatchTarget,
+      phase: DriverDispatchPhase,
+    ): Effect.Effect<DriverDispatchDecision> => {
+      const verdict = (response: ComputerUseResponse | undefined) =>
+        response && !response.ok ? response.error : undefined;
+      lastNative = native;
+      // Arrival happens before taking the dispatch lock. Native policy is checked
+      // again afterwards, so an approval opened during the arc still stops input.
+      const preview =
+        phase === "dispatch" && driver.background !== true
+          ? Effect.undefined
+          : Effect.gen(function* () {
+              const response = yield* check(native);
+              if (response) return response;
+              if (yield* cursor(native)) return undefined;
+              return noTurn(
+                "The agent cursor could not be shown. No input was dispatched; observe again before retrying.",
+                "CU-CON-004",
+              );
+            });
+      return preview.pipe(
+        Effect.flatMap((response) => {
+          const error = verdict(response);
+          if (error)
+            return logInputRefused(caller, request, response, phase).pipe(
+              Effect.as({ allowed: false, error } as DriverDispatchDecision),
+            );
+          if (phase === "prepare")
+            return Effect.succeed({
+              allowed: true,
+              release: Effect.void,
+            } as DriverDispatchDecision);
+          return Effect.uninterruptibleMask((restore) =>
+            Effect.gen(function* () {
+              yield* restore(dispatchLock.take(1));
+              const response = yield* check(native).pipe(
+                Effect.onError(() => dispatchLock.release(1)),
+              );
+              const error = verdict(response);
+              if (error) {
+                yield* dispatchLock.release(1);
+                yield* logInputRefused(caller, request, response, phase);
+                return { allowed: false, error } satisfies DriverDispatchDecision;
+              }
+              let released = false;
+              const release = Effect.suspend(() => {
+                if (released) return Effect.void;
+                released = true;
+                return dispatchLock.release(1).pipe(Effect.asVoid);
+              });
+              return { allowed: true, release } satisfies DriverDispatchDecision;
+            }),
+          );
         }),
       );
-    });
+    };
+    return yield* dispatchInput(request, resolved).pipe(
+      Effect.provideService(ComputerDriverDispatchCheck, decide),
+      Effect.catchTags({
+        ComputerDriverError: (error) =>
+          (lastNative && cursorShown ? cursor(lastNative, "error") : Effect.succeed(true)).pipe(
+            Effect.as(inputFailure(caller, resolved, error)),
+          ),
+      }),
+    );
+  });
 
   /**
    * Under `ask`, the first input in a turn that needs the screen asks whether
    * to show the task on screen; the answer holds for the rest of the turn.
    * Returns the refusal when the input may not take the screen.
    */
-  const askForScreen = (caller: ComputerUseCaller, turn: TurnContext, window: WindowRecord) =>
-    Effect.gen(function* () {
-      const allowed = yield* screenAllowed(caller, turn.turnId);
-      if (allowed === true) return undefined;
-      if (allowed === false) return noTurn(KEPT_IN_BACKGROUND, "CU-CON-004");
+  const askForScreen = Effect.fn("askForScreen")(function* (
+    caller: ComputerUseCaller,
+    turn: TurnContext,
+    window: WindowRecord,
+  ) {
+    const allowed = yield* screenAllowed(caller, turn.turnId);
+    if (allowed === true) return undefined;
+    if (allowed === false) return noTurn(KEPT_IN_BACKGROUND, "CU-CON-004");
+    const decision = yield* askUser({
+      caller,
+      turn,
+      destructive: false,
+      options: SCREEN_OPTIONS,
+      detail: `Show this on your screen? To work in ${window.app}, the agent needs to bring its windows to the front and use the mouse and keyboard until this response ends. In the background it can only act on controls directly.`,
+    });
+    if (decision === "paused") return inputPaused;
+    if (decision === "cancel") {
+      return noTurn("No answer arrived about showing this task on screen.", "CU-CON-004");
+    }
+    const onScreen = decision !== "decline";
+    screenChoices.set(caller.threadId, { turnId: turn.turnId, onScreen });
+    return onScreen ? undefined : noTurn(KEPT_IN_BACKGROUND, "CU-CON-004");
+  });
+
+  const input = Effect.fn("input")(function* (
+    caller: ComputerUseCaller,
+    request: ComputerUseInputRequest,
+  ) {
+    const turn = yield* runningTurn(caller);
+    if (!turn) {
+      return noTurn(
+        "No turn is running in this thread; computer actions only happen while you are working on the user's request.",
+        "CU-CON-006",
+      );
+    }
+    // Read with the turn, before the hit test; the final check reads it again.
+    const approvals = yield* currentApprovals;
+    if (yield* approvalPending) {
+      yield* logInputRefused(caller, request, inputPaused, "request");
+      return inputPaused;
+    }
+    const resolved = resolveInputTarget(caller, request);
+    if ("ok" in resolved) return resolved;
+    // Everything but press, set-value and type by ref brings the window to
+    // the front; those only do when their fallback needs it (checked by the
+    // driver's prepare call).
+    const backgroundCandidate =
+      driver.background === true &&
+      !resolved.window.focused &&
+      ["click", "key", "scroll", "scroll-at", "drag", "move", "type-focused"].includes(
+        request.command,
+      );
+    if (!backgroundCandidate && (resolved._tag !== "Element" || request.command === "scroll")) {
+      const onScreen = yield* askForScreen(caller, turn, resolved.window);
+      if (onScreen) return onScreen;
+    }
+    const hit = yield* hitFor(request, resolved);
+    const destructive =
+      resolved._tag === "Element"
+        ? isDestructiveTarget(resolved.ref)
+        : request.command === "key"
+          ? isDestructiveChord(request.keys)
+          : request.command === "click" && hit != null && isDestructiveTarget(hit);
+    const granted = turn.fullAccess || turnGrants.get(caller.threadId) === turn.turnId;
+    const asked = inputNeedsApproval(approvals, { destructive, granted });
+    if (asked) {
       const decision = yield* askUser({
         caller,
         turn,
-        destructive: false,
-        options: SCREEN_OPTIONS,
-        detail: `Show this on your screen? To work in ${window.app}, the agent needs to bring its windows to the front and use the mouse and keyboard until this response ends. In the background it can only act on controls directly.`,
+        destructive,
+        detail: describeInputForApproval(request, {
+          app: resolved.window.app,
+          windowTitle: resolved.window.title,
+          ...(resolved._tag === "Element" ? { element: resolved.ref } : {}),
+          ...(hit !== undefined ? { hit } : {}),
+        }),
       });
-      if (decision === "paused") return inputPaused;
-      if (decision === "cancel") {
-        return noTurn("No answer arrived about showing this task on screen.", "CU-CON-004");
-      }
-      const onScreen = decision !== "decline";
-      screenChoices.set(caller.threadId, { turnId: turn.turnId, onScreen });
-      return onScreen ? undefined : noTurn(KEPT_IN_BACKGROUND, "CU-CON-004");
-    });
-
-  const input = (caller: ComputerUseCaller, request: ComputerUseInputRequest) =>
-    Effect.gen(function* () {
-      const turn = yield* runningTurn(caller);
-      if (!turn) {
-        return noTurn(
-          "No turn is running in this thread; computer actions only happen while you are working on the user's request.",
-          "CU-CON-006",
-        );
-      }
-      // Read with the turn, before the hit test; the final check reads it again.
-      const approvals = yield* currentApprovals;
-      if (yield* approvalPending) {
+      if (decision === "paused") {
         yield* logInputRefused(caller, request, inputPaused, "request");
         return inputPaused;
       }
-      const resolved = resolveInputTarget(caller, request);
-      if ("ok" in resolved) return resolved;
-      // Everything but press, set-value and type by ref brings the window to
-      // the front; those only do when their fallback needs it (checked by the
-      // driver's prepare call).
-      const backgroundCandidate =
-        driver.background === true &&
-        !resolved.window.focused &&
-        ["click", "key", "scroll", "scroll-at", "drag", "move", "type-focused"].includes(
-          request.command,
+      if (decision === "decline" || decision === "cancel") {
+        return refused(
+          computerUseError(
+            "CU-CON-004",
+            "The user declined this action, or no answer arrived.",
+            "not-dispatched",
+          ),
         );
-      if (!backgroundCandidate && (resolved._tag !== "Element" || request.command === "scroll")) {
-        const onScreen = yield* askForScreen(caller, turn, resolved.window);
-        if (onScreen) return onScreen;
       }
-      const hit = yield* hitFor(request, resolved);
-      const destructive =
-        resolved._tag === "Element"
-          ? isDestructiveTarget(resolved.ref)
-          : request.command === "key"
-            ? isDestructiveChord(request.keys)
-            : request.command === "click" && hit != null && isDestructiveTarget(hit);
-      const granted = turn.fullAccess || turnGrants.get(caller.threadId) === turn.turnId;
-      const asked = inputNeedsApproval(approvals, { destructive, granted });
-      if (asked) {
-        const decision = yield* askUser({
-          caller,
-          turn,
-          destructive,
-          detail: describeInputForApproval(request, {
-            app: resolved.window.app,
-            windowTitle: resolved.window.title,
-            ...(resolved._tag === "Element" ? { element: resolved.ref } : {}),
-            ...(hit !== undefined ? { hit } : {}),
-          }),
-        });
-        if (decision === "paused") {
-          yield* logInputRefused(caller, request, inputPaused, "request");
-          return inputPaused;
-        }
-        if (decision === "decline" || decision === "cancel") {
-          return refused(
-            computerUseError(
-              "CU-CON-004",
-              "The user declined this action, or no answer arrived.",
-              "not-dispatched",
-            ),
-          );
-        }
-        if (!destructive && (decision === "acceptForSession" || decision === "acceptAlways")) {
-          turnGrants.set(caller.threadId, turn.turnId);
-        }
+      if (!destructive && (decision === "acceptForSession" || decision === "acceptAlways")) {
+        turnGrants.set(caller.threadId, turn.turnId);
       }
-      const dispatched = yield* checkAndDispatch(
-        caller,
-        request,
-        turn,
-        resolved,
-        asked,
-        destructive,
-      );
-      if ("ok" in dispatched) return dispatched;
-      const after = yield* afterAction(caller, resolved.window);
-      return ok({
-        kind: "input",
-        effect: "dispatched",
-        tookFocus: dispatched.tookFocus,
-        ...(after ? { screenshot: after } : {}),
-      });
+    }
+    const dispatched = yield* checkAndDispatch(caller, request, turn, resolved, asked, destructive);
+    if ("ok" in dispatched) return dispatched;
+    const after = yield* afterAction(caller, resolved.window);
+    return ok({
+      kind: "input",
+      effect: "dispatched",
+      tookFocus: dispatched.tookFocus,
+      ...(after ? { screenshot: after } : {}),
     });
+  });
 
   const run = (caller: ComputerUseCaller, request: ComputerUseRequest, mode: ComputerUseMode) => {
     if (isInputRequest(request)) {
@@ -1387,29 +1380,28 @@ const make = Effect.gen(function* () {
       ),
     );
 
-  const handle: ComputerUseServiceShape["handle"] = (caller, body) =>
-    Effect.gen(function* () {
-      const startedAt = yield* Clock.currentTimeMillis;
-      let request: ComputerUseRequest | undefined;
-      const response = yield* Effect.gen(function* () {
-        const mode = yield* currentMode;
-        if (mode === "off") {
-          return refused(
-            computerUseError("CU-CON-001", "Computer use is turned off in ViewCode settings."),
-          );
-        }
-        const validated = validateComputerUseRequest(body);
-        if (!validated.ok) return refused(validated.error);
-        request = validated.request;
-        return yield* run(caller, validated.request, mode);
-      }).pipe(
-        Effect.catch((error) => internalError(caller, Cause.fail(error))),
-        Effect.catchDefect((defect) => internalError(caller, Cause.die(defect))),
-      );
-      const finishedAt = yield* Clock.currentTimeMillis;
-      yield* logOutcome(caller, request, response, finishedAt - startedAt);
-      return response;
-    });
+  const handle: ComputerUseServiceShape["handle"] = Effect.fn("handle")(function* (caller, body) {
+    const startedAt = yield* Clock.currentTimeMillis;
+    let request: ComputerUseRequest | undefined;
+    const response = yield* Effect.gen(function* () {
+      const mode = yield* currentMode;
+      if (mode === "off") {
+        return refused(
+          computerUseError("CU-CON-001", "Computer use is turned off in ViewCode settings."),
+        );
+      }
+      const validated = validateComputerUseRequest(body);
+      if (!validated.ok) return refused(validated.error);
+      request = validated.request;
+      return yield* run(caller, validated.request, mode);
+    }).pipe(
+      Effect.catch((error) => internalError(caller, Cause.fail(error))),
+      Effect.catchDefect((defect) => internalError(caller, Cause.die(defect))),
+    );
+    const finishedAt = yield* Clock.currentTimeMillis;
+    yield* logOutcome(caller, request, response, finishedAt - startedAt);
+    return response;
+  });
 
   const status: ComputerUseServiceShape["status"] = Effect.gen(function* () {
     const mode = yield* currentMode;
@@ -1438,7 +1430,7 @@ const make = Effect.gen(function* () {
     handle,
     status,
     recentActivity,
-    trackNativeApproval: (input) => {
+    trackNativeApproval: Effect.fn("ComputerUseService.trackNativeApproval")((input) => {
       if (input.requestId.startsWith(REQUEST_ID_PREFIX)) return Effect.void;
       const key = `${input.threadId}:${input.requestId}`;
       return input.pending && !input.userInput
@@ -1450,8 +1442,8 @@ const make = Effect.gen(function* () {
         : Effect.sync(() => {
             liveProviderApprovals.delete(key);
           });
-    },
-    trackProviderApproval: (event) => {
+    }),
+    trackProviderApproval: Effect.fn("ComputerUseService.trackProviderApproval")((event) => {
       if (!event.requestId || event.requestId.startsWith(REQUEST_ID_PREFIX)) return Effect.void;
       const key = `${event.threadId}:${event.requestId}`;
       // Every request clients render as an approval card (the projection's
@@ -1468,58 +1460,59 @@ const make = Effect.gen(function* () {
             liveProviderApprovals.delete(key);
           })
         : Effect.void;
-    },
-    attachRuntimeEventPublisher: (publishEvent) =>
-      Effect.acquireRelease(
-        Effect.sync(() => {
-          publisher = publishEvent;
-        }),
-        () =>
+    }),
+    attachRuntimeEventPublisher: Effect.fn("ComputerUseService.attachRuntimeEventPublisher")(
+      (publishEvent) =>
+        Effect.acquireRelease(
           Effect.sync(() => {
-            if (publisher === publishEvent) publisher = undefined;
+            publisher = publishEvent;
           }),
-      ),
-    respondToApproval: ({ threadId, requestId, decision }) =>
-      Effect.gen(function* () {
-        if (!requestId.startsWith(REQUEST_ID_PREFIX)) return "not-owned";
-        const entry = pending.get(requestId);
-        if (!entry || entry.threadId !== threadId) return "stale";
-        const turn = yield* runningTurn({ threadId, providerInstanceId: entry.providerInstanceId });
-        if (turn?.turnId !== entry.turnId) {
-          yield* settle(requestId, "cancel");
-          return "stale";
-        }
-        yield* settle(requestId, decision);
-        return "handled";
-      }),
-    endTurn: (threadId, turnId) =>
-      Effect.gen(function* () {
-        // No id (an interrupt): the turn the projection shows as running.
-        const ended =
-          turnId ?? (yield* threadState.activeTurn(threadId)) ?? lastRunningTurn.get(threadId);
-        if (ended) endedTurns.set(threadId, ended);
-        // A provider request still tracked for an ended turn will never be answered.
-        for (const [key, owner] of liveProviderApprovals)
-          if (
-            owner.threadId === threadId &&
-            (turnId === undefined || owner.turnId === undefined || owner.turnId === turnId)
-          )
-            liveProviderApprovals.delete(key);
-        if (turnId === undefined || turnGrants.get(threadId) === turnId)
-          turnGrants.delete(threadId);
-        yield* cancelPending(
-          (entry) =>
-            entry.threadId === threadId && (turnId === undefined || entry.turnId === turnId),
-        );
-      }),
-    releaseThread: (threadId) =>
-      Effect.gen(function* () {
-        for (const [key, owner] of liveProviderApprovals)
-          if (owner.threadId === threadId) liveProviderApprovals.delete(key);
-        targetsByThread.get(threadId)?.reset();
-        turnGrants.delete(threadId);
-        yield* cancelPending((entry) => entry.threadId === threadId);
-      }),
+          () =>
+            Effect.sync(() => {
+              if (publisher === publishEvent) publisher = undefined;
+            }),
+        ),
+    ),
+    respondToApproval: Effect.fn("ComputerUseService.respondToApproval")(function* ({
+      threadId,
+      requestId,
+      decision,
+    }) {
+      if (!requestId.startsWith(REQUEST_ID_PREFIX)) return "not-owned";
+      const entry = pending.get(requestId);
+      if (!entry || entry.threadId !== threadId) return "stale";
+      const turn = yield* runningTurn({ threadId, providerInstanceId: entry.providerInstanceId });
+      if (turn?.turnId !== entry.turnId) {
+        yield* settle(requestId, "cancel");
+        return "stale";
+      }
+      yield* settle(requestId, decision);
+      return "handled";
+    }),
+    endTurn: Effect.fn("ComputerUseService.endTurn")(function* (threadId, turnId) {
+      // No id (an interrupt): the turn the projection shows as running.
+      const ended =
+        turnId ?? (yield* threadState.activeTurn(threadId)) ?? lastRunningTurn.get(threadId);
+      if (ended) endedTurns.set(threadId, ended);
+      // A provider request still tracked for an ended turn will never be answered.
+      for (const [key, owner] of liveProviderApprovals)
+        if (
+          owner.threadId === threadId &&
+          (turnId === undefined || owner.turnId === undefined || owner.turnId === turnId)
+        )
+          liveProviderApprovals.delete(key);
+      if (turnId === undefined || turnGrants.get(threadId) === turnId) turnGrants.delete(threadId);
+      yield* cancelPending(
+        (entry) => entry.threadId === threadId && (turnId === undefined || entry.turnId === turnId),
+      );
+    }),
+    releaseThread: Effect.fn("ComputerUseService.releaseThread")(function* (threadId) {
+      for (const [key, owner] of liveProviderApprovals)
+        if (owner.threadId === threadId) liveProviderApprovals.delete(key);
+      targetsByThread.get(threadId)?.reset();
+      turnGrants.delete(threadId);
+      yield* cancelPending((entry) => entry.threadId === threadId);
+    }),
     releaseAll: Effect.gen(function* () {
       liveProviderApprovals.clear();
       for (const targets of targetsByThread.values()) targets.reset();

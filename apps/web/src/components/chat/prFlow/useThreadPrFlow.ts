@@ -1,5 +1,6 @@
 import { useAtom, useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import type { EnvironmentThread } from "@t3tools/client-runtime/state/models";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { projectScriptCwd } from "@t3tools/shared/projectScripts";
@@ -7,7 +8,7 @@ import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { Atom } from "effect/reactivity";
 import { useEffect, useRef } from "react";
 
@@ -134,7 +135,13 @@ export function useThreadPrFlow(
     environmentId,
     shell?.projectId ?? null,
   );
-  const { perform } = usePullRequestActionRunner({ environmentId, reference, resolveMergeMethod });
+  const terminology = sourceControlClients.get(project?.repositoryIdentity?.provider).changeRequest;
+  const { perform } = usePullRequestActionRunner({
+    environmentId,
+    reference,
+    terminology,
+    resolveMergeMethod,
+  });
   const [local, setLocal] = useAtom(prFlowLocalAtom(scopedThreadKey(threadRef)));
   const command = useThreadProjectionSelector(threadRef, selectRunningCommand);
   const gitCommandsKey = useThreadProjectionSelector(threadRef, selectGitCommandsKey);

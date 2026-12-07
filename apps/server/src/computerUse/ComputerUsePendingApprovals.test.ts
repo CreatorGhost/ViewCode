@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
 import {
   EventId,
@@ -18,7 +19,13 @@ import {
 
 const layer = pendingApprovalsLayer.pipe(
   Layer.provideMerge(
-    Layer.mergeAll(Sqlite.layerMemory, Projections.layer.pipe(Layer.provide(Sqlite.layerMemory))),
+    Layer.mergeAll(
+      Sqlite.layerMemory,
+      Projections.layer.pipe(
+        Layer.provide(Sqlite.layerMemory),
+        Layer.provide(NodeCrypto.layerDigest),
+      ),
+    ),
   ),
 );
 it.effect(

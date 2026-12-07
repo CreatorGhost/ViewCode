@@ -11,7 +11,8 @@ import type {
   ServerConfig,
   ThreadId,
 } from "@t3tools/contracts";
-import { hasThreadLinks, relabelThreadLinks } from "@t3tools/shared/threadLinks";
+import { hasThreadLinks } from "@t3tools/shared/threadLinks";
+import { relabelThreadLinks } from "@t3tools/shared/threadLinksCopy";
 import { Atom } from "effect/reactivity";
 import { useMemo } from "react";
 
@@ -106,8 +107,10 @@ export function useLiveThreadLinkLabels(markdown: string, environmentId: Environ
     () =>
       titles.size === 0
         ? markdown
-        : relabelThreadLinks(markdown, (threadId) => titles.get(threadId)),
-    [markdown, titles],
+        : relabelThreadLinks(markdown, environmentId, (ref) =>
+            ref.environmentId === environmentId ? titles.get(ref.threadId) : undefined,
+          ),
+    [environmentId, markdown, titles],
   );
 }
 

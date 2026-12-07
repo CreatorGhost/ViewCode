@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { MoonIcon, SunIcon } from "lucide-react";
 import type { CSSProperties } from "react";
 import {
@@ -5,13 +6,13 @@ import {
   THEME_PREVIEW_RENDER_SPECS,
 } from "@t3tools/shared/themePreview";
 import { cn } from "../../lib/utils";
-import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
   getThemeColorsForMode,
   getThemeModes,
   type ThemeAppearance,
   type ThemeDefinition,
 } from "../../themePalette";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 const THEME_PREVIEW_ROLES = [
   "sidebar",
@@ -176,6 +177,7 @@ export function ThemeModePicks({
   activeModes: ReadonlyArray<ThemeMode>;
   onSelectMode: (mode: ThemeMode) => void;
 }) {
+  const gt = useGT();
   const anyPicked = activeModes.some((mode) => mode !== "system");
   return (
     <div
@@ -188,32 +190,33 @@ export function ThemeModePicks({
         const isPicked = activeModes.includes(mode);
         const Icon = mode === "light" ? SunIcon : MoonIcon;
         return (
-          <Tooltip key={mode}>
-            <TooltipTrigger
-              render={
-                <button
-                  aria-label={`Use ${label} for ${mode} mode only`}
-                  aria-pressed={isPicked}
-                  className={cn(
-                    "flex size-5 cursor-pointer items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                    isPicked
-                      ? "border-transparent bg-foreground text-background"
-                      : "border-border/70 bg-background/80 text-muted-foreground hover:text-foreground",
-                  )}
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    onSelectMode(mode);
-                  }}
-                  type="button"
-                >
-                  <Icon className="size-3" />
-                </button>
-              }
-            />
-            <TooltipPopup>
-              {mode === "light" ? "Use for light mode only" : "Use for dark mode only"}
-            </TooltipPopup>
-          </Tooltip>
+          <SharedTooltipTrigger
+            key={mode}
+            render={
+              <button
+                aria-label={
+                  mode === "light"
+                    ? gt`Use ${{ label }} for light mode only`
+                    : gt`Use ${{ label }} for dark mode only`
+                }
+                aria-pressed={isPicked}
+                className={cn(
+                  "flex size-5 cursor-pointer items-center justify-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  isPicked
+                    ? "border-transparent bg-foreground text-background"
+                    : "border-border/70 bg-background/80 text-muted-foreground hover:text-foreground",
+                )}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onSelectMode(mode);
+                }}
+                type="button"
+              >
+                <Icon className="size-3" />
+              </button>
+            }
+            label={mode === "light" ? gt`Use for light mode only` : gt`Use for dark mode only`}
+          />
         );
       })}
     </div>
@@ -226,6 +229,7 @@ export function ThemeModePicks({
  * this is its feedback.
  */
 export function ThemeOnlyBadge({ mode, picked }: { mode: ThemeAppearance; picked: boolean }) {
+  const gt = useGT();
   const Icon = mode === "light" ? SunIcon : MoonIcon;
   return (
     <span
@@ -237,7 +241,7 @@ export function ThemeOnlyBadge({ mode, picked }: { mode: ThemeAppearance; picked
       )}
     >
       <Icon aria-hidden className="size-3" />
-      {mode === "light" ? "Light only" : "Dark only"}
+      {mode === "light" ? gt`Light only` : gt`Dark only`}
     </span>
   );
 }

@@ -1,3 +1,4 @@
+import * as Schema from "effect/Schema";
 import type { ClientSettings, VoiceModelTier } from "@t3tools/contracts";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
@@ -249,7 +250,7 @@ export function speakReadAloud(
       console.warn("The natural voice failed; reading with the system voice.", error);
       useReadAloudStore.setState({ notice: { key, reason: "error", tier: voice.tier } });
       readWithSystemVoice(
-        chunks.slice(error instanceof ReadAloudChunkError ? error.chunkIndex : 0),
+        chunks.slice(Schema.is(ReadAloudChunkError)(error) ? error.chunkIndex : 0),
         null,
       );
     }

@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
@@ -138,7 +139,10 @@ const harness = Effect.gen(function* () {
     }),
   );
   const context = yield* Layer.build(
-    Messaging.layer.pipe(Layer.provide(layers), Layer.provide(NodeServices.layer)),
+    Messaging.layer.pipe(
+      Layer.provide(layers),
+      Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+    ),
   );
   const messaging = Context.get(context, Messaging.AgentMessaging);
   return { messaging, sends, commands, events, recorded, runs, delegated };

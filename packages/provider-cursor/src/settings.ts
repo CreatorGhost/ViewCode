@@ -29,6 +29,7 @@ export const CursorSettings = makeProviderSettingsSchema(
         },
       }),
     ),
+    // Preserve V1 CLI fields when V2's SDK rewrites shared settings.
     binaryPath: Schema.optionalKey(TrimmedString).pipe(
       Schema.annotateKey({
         title: "Binary path",

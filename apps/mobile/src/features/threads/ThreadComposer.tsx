@@ -53,7 +53,7 @@ import {
   type ViewStyle,
 } from "react-native";
 import Svg, { Path } from "react-native-svg";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/FilePreviewModal";
+import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import {
   composerAttachmentUploadBlockReason,
   composerAttachmentsStillUploading,
@@ -94,7 +94,7 @@ import {
   ComposerAttachmentStrip,
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
-import { VideoPreviewModal, type VideoPreviewSource } from "../../components/VideoPreviewModal";
+import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { GlassSurface } from "../../components/GlassSurface";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { fileRoutePathSegments } from "../files/filePath";
@@ -138,6 +138,7 @@ import {
   ComposerDictationDraftContent,
   ComposerDictationPrimaryAction,
   ComposerDictationStartAction,
+  ComposerDictationError,
   ComposerDictationStatus,
   ComposerDictationToolbar,
 } from "../voice-input/ComposerDictationControl";
@@ -670,7 +671,6 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     label: props.selectedThread.title || "Untitled thread",
     thread: { environmentId: props.environmentId, threadId: props.selectedThread.id },
     readDraftMessage: () => getComposerDraftSnapshot(composerOwnerKey).text,
-    subscribeToDraftChanges: (onChange) => appAtomRegistry.subscribe(composerDraftsAtom, onChange),
     selection: composerMenu.selection,
     onChangeDraftMessage: (text) => setComposerDraftText(composerOwnerKey, text),
     onChangeSelection: composerMenu.onSelectionChange,
@@ -1270,13 +1270,21 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
                   onCancel={voiceInput.cancel}
                 />
                 {isVoiceInputPresented ? (
-                  <ComposerDictationStatus
-                    audioLevels={voiceInput.audioLevels}
-                    elapsedSeconds={voiceInput.elapsedSeconds}
-                    phase={voiceInput.state.phase}
-                    presentation={voicePresentation}
-                    onDismissError={voiceInput.cancel}
-                  />
+                  <>
+                    {voicePresentation.statusKind === "error" ? (
+                      <ComposerDictationError
+                        error={voicePresentation.statusLabel}
+                        onDismiss={voiceInput.cancel}
+                      />
+                    ) : (
+                      <ComposerDictationStatus
+                        audioLevels={voiceInput.audioLevels}
+                        elapsedSeconds={voiceInput.elapsedSeconds}
+                        phase={voiceInput.state.phase}
+                        presentation={voicePresentation}
+                      />
+                    )}
+                  </>
                 ) : (
                   <View className="min-w-0 flex-1 flex-row items-center">
                     <ComposerAttachmentButton

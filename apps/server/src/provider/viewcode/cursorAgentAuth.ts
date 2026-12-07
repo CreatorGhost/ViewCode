@@ -34,77 +34,76 @@ export const makeCursorAgentAuth = Effect.fn("makeCursorAgentAuth")(function* (o
   const failure = (operation: string, detail: string, cause?: unknown) =>
     new ProviderSetupError({ instanceId: options.instanceId, operation, detail, cause });
 
-  const login = (context: ProviderAuthFlow.ProviderAuthFlowContext) =>
-    Effect.gen(function* () {
-      if (Option.isNone(pty)) {
-        return yield* failure(
-          "start",
-          "Interactive sign-in is unavailable here. Run `cursor-agent login` in a terminal.",
-        );
-      }
-      const exited = yield* Deferred.make<number>();
-      const output = yield* Queue.sliding<string>(64);
-      const process = yield* pty.value
-        .spawn({
-          shell: cursorAgentCommand(options.settings),
-          args: ["login"],
-          cwd: options.cwd,
-          cols: 80,
-          rows: 24,
-          env: options.environment,
-        })
-        .pipe(
-          Effect.mapError((cause) =>
-            failure("start", "Could not start `cursor-agent login`.", cause),
-          ),
-        );
-      const detachData = process.onData((data) => {
-        Queue.offerUnsafe(output, data.slice(-TRANSCRIPT_LIMIT));
-      });
-      const detachExit = process.onExit(({ exitCode }) => {
-        Deferred.doneUnsafe(exited, Effect.succeed(exitCode));
-      });
-      yield* Effect.addFinalizer(() =>
-        Effect.sync(() => {
-          detachData();
-          detachExit();
-          try {
-            process.kill();
-          } catch {}
-        }),
+  const login = Effect.fn("login")(function* (context: ProviderAuthFlow.ProviderAuthFlowContext) {
+    if (Option.isNone(pty)) {
+      return yield* failure(
+        "start",
+        "Interactive sign-in is unavailable here. Run `cursor-agent login` in a terminal.",
       );
-      let transcript = "";
-      let outputOffset = 0;
-      const update = () =>
-        context.setInteraction(
-          { type: "terminal", id: "terminal", output: transcript, outputOffset },
-          (response) =>
-            response.type === "terminal"
-              ? Effect.try({
-                  try: () => {
-                    if (response.size) process.resize(response.size.cols, response.size.rows);
-                    if (response.data) process.write(response.data);
-                  },
-                  catch: () => failure("respond", "The sign-in terminal is no longer available."),
-                })
-              : Effect.void,
-        );
-      yield* update();
-      yield* Queue.take(output).pipe(
-        Effect.flatMap((data) => {
-          outputOffset += data.length;
-          transcript = (transcript + data).slice(-TRANSCRIPT_LIMIT);
-          return update();
-        }),
-        Effect.forever,
-        Effect.forkScoped,
+    }
+    const exited = yield* Deferred.make<number>();
+    const output = yield* Queue.sliding<string>(64);
+    const process = yield* pty.value
+      .spawn({
+        shell: cursorAgentCommand(options.settings),
+        args: ["login"],
+        cwd: options.cwd,
+        cols: 80,
+        rows: 24,
+        env: options.environment,
+      })
+      .pipe(
+        Effect.mapError((cause) =>
+          failure("start", "Could not start `cursor-agent login`.", cause),
+        ),
       );
-      if ((yield* Deferred.await(exited)) !== 0) {
-        return yield* failure("start", "`cursor-agent login` did not finish successfully.");
-      }
-      yield* context.verifying;
-      yield* options.onChanged(true);
+    const detachData = process.onData((data) => {
+      Queue.offerUnsafe(output, data.slice(-TRANSCRIPT_LIMIT));
     });
+    const detachExit = process.onExit(({ exitCode }) => {
+      Deferred.doneUnsafe(exited, Effect.succeed(exitCode));
+    });
+    yield* Effect.addFinalizer(() =>
+      Effect.sync(() => {
+        detachData();
+        detachExit();
+        try {
+          process.kill();
+        } catch {}
+      }),
+    );
+    let transcript = "";
+    let outputOffset = 0;
+    const update = () =>
+      context.setInteraction(
+        { type: "terminal", id: "terminal", output: transcript, outputOffset },
+        (response) =>
+          response.type === "terminal"
+            ? Effect.try({
+                try: () => {
+                  if (response.size) process.resize(response.size.cols, response.size.rows);
+                  if (response.data) process.write(response.data);
+                },
+                catch: () => failure("respond", "The sign-in terminal is no longer available."),
+              })
+            : Effect.void,
+      );
+    yield* update();
+    yield* Queue.take(output).pipe(
+      Effect.flatMap((data) => {
+        outputOffset += data.length;
+        transcript = (transcript + data).slice(-TRANSCRIPT_LIMIT);
+        return update();
+      }),
+      Effect.forever,
+      Effect.forkScoped,
+    );
+    if ((yield* Deferred.await(exited)) !== 0) {
+      return yield* failure("start", "`cursor-agent login` did not finish successfully.");
+    }
+    yield* context.verifying;
+    yield* options.onChanged(true);
+  });
 
   const logout = runCursorAgentCommand(options.settings, ["logout"], options.environment).pipe(
     Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, spawner),

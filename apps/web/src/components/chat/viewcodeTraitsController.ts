@@ -7,7 +7,11 @@ import type {
 } from "@t3tools/contracts";
 import { buildProviderOptionSelectionsFromDescriptors } from "@t3tools/shared/model";
 import { useComposerDraftStore } from "../../composerDraftStore";
-import { getTraitsSectionVisibility, type TraitsPersistence } from "./TraitsPicker";
+import {
+  getTraitsSectionVisibility,
+  type PromptUltrathink,
+  type TraitsPersistence,
+} from "./TraitsPicker";
 type ProviderOptions = ReadonlyArray<ProviderOptionSelection>;
 function replaceDescriptorCurrentValue(
   descriptors: ReadonlyArray<ProviderOptionDescriptor>,
@@ -34,7 +38,7 @@ export type TraitsControllerInput = {
   instanceId?: ProviderInstanceId | undefined;
   models: ReadonlyArray<ServerProviderModel>;
   model: string | null | undefined;
-  prompt: string;
+  promptUltrathink: PromptUltrathink;
   modelOptions?: ProviderOptions | null | undefined;
   allowPromptInjectedEffort?: boolean;
   planModeEnabled: boolean;
@@ -51,7 +55,7 @@ export function useTraitsController({
   instanceId,
   models,
   model,
-  prompt,
+  promptUltrathink,
   modelOptions,
   allowPromptInjectedEffort = true,
   planModeEnabled,
@@ -72,15 +76,16 @@ export function useTraitsController({
       model,
       persistSticky: true,
     });
+    persistence.onDraftModelOptionsChange?.();
   };
   const visibility = getTraitsSectionVisibility({
     provider,
     models,
     model,
-    prompt,
+    promptUltrathink,
     modelOptions,
     allowPromptInjectedEffort,
-    planModeEnabled,
+    includePlanAgent: planModeEnabled,
   });
   const { descriptors } = visibility;
   const updateDescriptors = (nextDescriptors: ReadonlyArray<ProviderOptionDescriptor>) => {

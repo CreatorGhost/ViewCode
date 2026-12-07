@@ -1,6 +1,7 @@
 // One dictation at a time, app-wide: the composer that started it owns it and
 // gets the transcript when the user confirms. The waveform listens to levels
 // directly so the 20 bars a second never re-render React.
+import * as Schema from "effect/Schema";
 import { DICTATION_MODEL_KEY, type EnvironmentId, type VoiceModelsState } from "@t3tools/contracts";
 import { create } from "zustand";
 
@@ -265,7 +266,7 @@ async function prepare(current: Session): Promise<void> {
       onEnded: () => fail(current, "microphone-lost", "The microphone was disconnected."),
     });
   } catch (error) {
-    const reason = error instanceof DictationCaptureError ? error.reason : "microphone-busy";
+    const reason = Schema.is(DictationCaptureError)(error) ? error.reason : "microphone-busy";
     const message = error instanceof Error ? error.message : "Couldn't start the microphone.";
     fail(current, reason, message);
     return;

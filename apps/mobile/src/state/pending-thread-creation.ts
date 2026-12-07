@@ -28,6 +28,37 @@ export type PendingThreadCreation = {
   readonly outcome: PendingThreadCreationOutcome | null;
 };
 
+/**
+ * The creation a thread screen shows before the server has the thread, and the ref its detail
+ * may subscribe with. The shell can arrive before creation is acknowledged, so the detail waits
+ * for delivery: an early not-found is cached as a deleted thread.
+ */
+export function selectThreadCreationDetail<Ref>(input: {
+  readonly threadRef: Ref | null;
+  readonly threadKey: string | null;
+  readonly queuedMessagesByThreadKey: Readonly<
+    Record<string, ReadonlyArray<QueuedThreadMessage> | undefined>
+  >;
+  readonly outcomes: Readonly<Record<string, PendingThreadCreationOutcome | undefined>>;
+}): { readonly pendingCreation: PendingThreadCreation | null; readonly detailRef: Ref | null } {
+  const pendingCreation = ((): PendingThreadCreation | null => {
+    if (input.threadKey === null) {
+      return null;
+    }
+    const queued = input.queuedMessagesByThreadKey[input.threadKey]?.find(
+      (message) => message.creation !== undefined,
+    );
+    const outcome = input.outcomes[input.threadKey] ?? null;
+    const message = queued ?? outcome?.message ?? null;
+    return message === null ? null : { message, outcome };
+  })();
+  const detailRef =
+    pendingCreation === null || pendingCreation.outcome?.kind === "delivered"
+      ? input.threadRef
+      : null;
+  return { pendingCreation, detailRef };
+}
+
 /** Keep the screen's creation state until its detail can take over the pill. */
 export function resolvePendingThreadCreation(input: {
   readonly threadKey: string | null;

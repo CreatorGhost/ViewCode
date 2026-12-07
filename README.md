@@ -180,10 +180,13 @@ app from T3 Code also connects.
 - End goals and how each was verified: [docs/END_GOALS.md](./docs/END_GOALS.md);
   screenshots are in [docs/evidence/](./docs/evidence)
 - User guides inherited from T3 Code: [docs/user/](./docs/user)
-- Architecture: [docs/internals/overview.md](./docs/internals/overview.md)
+- Architecture: [docs/internals/01_architecture.md](./docs/internals/01_architecture.md);
+  ViewCode's own decisions: [docs/internals/viewcode.md](./docs/internals/viewcode.md)
 
 ## Credits
 
-ViewCode is built on T3 Code by T3 Tools Inc. (MIT). See [LICENSE](./LICENSE). The
+ViewCode is built on T3 Code by T3 Tools Inc. (MIT). See [LICENSE](./LICENSE). ViewCode is an
+unofficial fork, not affiliated with or endorsed by T3 Tools, Inc.; the MIT license covers only the
+source code, not T3 Code's name or branding (see [TRADEMARK.md](./TRADEMARK.md)). The
 agent-orchestration model follows Traycer's published protocol. The visual design
 takes cues from Droppy Code and MonoCode (both MIT).

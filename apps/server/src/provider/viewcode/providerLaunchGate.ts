@@ -167,7 +167,10 @@ export function guardProviderInstance(
       ? { refreshModels: () => driverGuard(instance.refreshModels!()) }
       : {}),
     ...(instance.consumeResetCredit
-      ? { consumeResetCredit: () => driverGuard(instance.consumeResetCredit!()) }
+      ? {
+          consumeResetCredit: (creditId: string | undefined) =>
+            driverGuard(instance.consumeResetCredit!(creditId)),
+        }
       : {}),
     orchestrationAdapter: {
       ...instance.orchestrationAdapter,
@@ -187,6 +190,11 @@ export function guardProviderInstance(
         textGuard("generateThreadTitle", instance.textGeneration.generateThreadTitle(input)),
       generateReviewGuide: (input) =>
         textGuard("generateReviewGuide", instance.textGeneration.generateReviewGuide(input)),
+      generateTranscriptionPostProcessing: (input) =>
+        textGuard(
+          "generateTranscriptionPostProcessing",
+          instance.textGeneration.generateTranscriptionPostProcessing(input),
+        ),
       generateSpokenSummary: (input) =>
         textGuard("generateSpokenSummary", instance.textGeneration.generateSpokenSummary(input)),
     },

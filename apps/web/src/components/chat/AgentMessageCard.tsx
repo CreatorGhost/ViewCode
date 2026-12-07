@@ -21,7 +21,7 @@ export interface AgentMessageRenderContext {
   readonly environmentId: EnvironmentId;
   readonly markdownCwd: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
-  readonly skills: ReadonlyArray<Pick<ServerProviderSkill, "name" | "displayName">>;
+  readonly skills: ReadonlyArray<ServerProviderSkill>;
 }
 
 /** The other agent's name; links to its thread when that thread exists here. */

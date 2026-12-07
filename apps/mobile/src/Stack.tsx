@@ -4,13 +4,14 @@ import {
   NavigationState,
   StackActions,
   useNavigation,
+  type StaticParamList,
 } from "@react-navigation/native";
 import {
   createNativeStackNavigator,
   createNativeStackScreen,
   type NativeStackNavigationOptions,
 } from "@react-navigation/native-stack";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 import {
   Platform,
   Pressable,
@@ -30,7 +31,8 @@ import {
   type RenderFailureProps,
 } from "./components/RenderErrorBoundary";
 import { ArchivedThreadsRouteScreen } from "./features/archive/ArchivedThreadsRouteScreen";
-import { useAgentNotificationNavigation } from "./features/agent-awareness/notificationNavigation";
+import { setAgentNotificationPathname } from "./features/agent-awareness/notificationNavigation";
+import { recordAppShortcutNavigationState } from "./features/shortcuts/appShortcutsRuntime";
 import { useDirectPushRegistration } from "./features/agent-awareness/useDirectPushRegistration";
 import { AttachmentFileScreen } from "./features/files/AttachmentFileScreen";
 import { ThreadFilesTreeScreen, ThreadFileScreen } from "./features/files/ThreadFilesRouteScreen";
@@ -55,9 +57,21 @@ import { GitOverviewSheet } from "./features/threads/git/GitOverviewSheet";
 import {
   PullRequestRouteScreen,
   PullRequestFileRouteScreen,
-  PullRequestFilesRouteScreen,
 } from "./features/pull-requests/PullRequestRouteScreen";
+import { PullRequestFilesSheet } from "./features/pull-requests/PullRequestFiles";
 import { PullRequestReviewSheet } from "./features/pull-requests/PullRequestReviewSheet";
+import { PullRequestGuideStopScreen } from "./features/pull-requests/guide/PullRequestGuideScreen";
+import { PullRequestLabelsScreen } from "./features/pull-requests/PullRequestLabelsScreen";
+import { PullRequestEditScreen } from "./features/pull-requests/PullRequestEditScreen";
+import { PullRequestFilterSearchScreen } from "./features/pull-requests/PullRequestFilterSearchScreen";
+import { IssueAssigneesScreen } from "./features/issues/IssueAssigneesScreen";
+import { IssueEditScreen } from "./features/issues/IssueEditScreen";
+import { IssueLabelsScreen } from "./features/issues/IssueLabelsScreen";
+import { IssueFilterSearchScreen } from "./features/issues/IssueFilterSearchScreen";
+import { IssueRouteScreen } from "./features/issues/IssueRouteScreen";
+import { LinkedThreadSheet } from "./features/threads/LinkedThreadSheet";
+import { WorkflowRunRouteScreen } from "./features/workflows/WorkflowRunRouteScreen";
+import { WorkflowStepSheet } from "./features/workflows/WorkflowStepSheet";
 import { PullRequestsRouteScreen } from "./features/pull-requests/PullRequestsRouteScreen";
 import { PullRequestReviewersScreen } from "./features/pull-requests/PullRequestReviewersScreen";
 import { PullRequestInlineCommentScreen } from "./features/pull-requests/PullRequestInlineCommentScreen";
@@ -90,11 +104,17 @@ import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsD
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
 import { SettingsEnvironmentsRouteScreen } from "./features/settings/SettingsEnvironmentsRouteScreen";
 import {
-  SettingsEnvironmentAgentBehaviorRouteScreen,
   SettingsEnvironmentMaintenanceRouteScreen,
-  SettingsEnvironmentNewThreadsRouteScreen,
   SettingsEnvironmentSourceControlRouteScreen,
+  SettingsThreadsRouteScreen,
+  SettingsWorktreesRouteScreen,
 } from "./features/settings/SettingsServerControlsRouteScreen";
+import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
+import {
+  SettingsIssueTrackerRouteScreen,
+  SettingsSourceControlProviderRouteScreen,
+} from "./features/settings/SettingsSourceControlDetailRouteScreens";
+import { SettingsLanguageRouteScreen } from "./features/settings/SettingsLanguageRouteScreen";
 import { SettingsKeyboardRouteScreen } from "./features/settings/SettingsKeyboardRouteScreen";
 import { SettingsLegalRouteScreen } from "./features/settings/SettingsLegalRouteScreen";
 import {
@@ -109,25 +129,29 @@ import { SettingsAboutRouteScreen } from "./features/settings/SettingsAboutRoute
 import { ImportSessionsRouteScreen } from "./features/agentSessions/ImportSessionsRouteScreen";
 import { SettingsNotificationsRouteScreen } from "./features/settings/SettingsNotificationsRouteScreen";
 import { SettingsRouteScreen } from "./features/settings/SettingsRouteScreen";
-import { SettingsThreadsRouteScreen } from "./features/settings/SettingsThreadsRouteScreen";
 import { SettingsEnvironmentFilterProvider } from "./features/settings/settings-environment-filter";
 import { ShowcaseCaptureCoordinator } from "./features/showcase/ShowcaseCaptureCoordinator";
 import {
   SettingsLegalDocumentCloseHeaderButton,
   SettingsLegalDocumentExternalHeaderButton,
 } from "./features/settings/components/SettingsLegalDocumentRouteScreen";
-import { useAppShortcuts } from "./features/shortcuts/useAppShortcuts";
 import { useIncomingShare } from "./features/sharing/IncomingShareProvider";
 import {
   EMPTY_INCOMING_SHARE_PRESENTATION_STATE,
   transitionIncomingSharePresentation,
 } from "./features/sharing/incoming-share-presentation";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "./native/native-glass";
-import { deriveLayout } from "./lib/layout";
+import { deriveLayout } from "./lib/viewcodeLayout";
 import { nativeHeaderScrollEdgeEffects } from "./native/StackHeader";
-import { FORM_SHEET_PRESENTATION_OPTIONS } from "./native/sheet-surface";
 import { useThreadOutboxDrain } from "./state/use-thread-outbox-drain";
-import { useComposerAttachmentUploadWorker } from "./state/composer-attachment-uploads";
+
+/**
+ * Form sheets inherit the live React Navigation palette supplied by App. Each
+ * presented route paints its content with bg-sheet, including nested pushes.
+ */
+const FORM_SHEET_PRESENTATION_OPTIONS = {
+  presentation: "formSheet" as const,
+};
 
 const HEADER_SCROLL_EDGE_EFFECTS = nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version);
 
@@ -174,6 +198,20 @@ const PULL_REQUEST_HEADER_OPTIONS: AppScreenOptions = {
 };
 
 // Solid header variant for screens inside sheets (centered title, no editor style).
+const SEARCH_SHEET_OPTIONS: AppScreenOptions = {
+  ...FORM_SHEET_PRESENTATION_OPTIONS,
+  sheetAllowedDetents: [0.75, 0.92],
+  sheetGrabberVisible: true,
+  headerShown: false,
+};
+
+const EDIT_SHEET_OPTIONS: AppScreenOptions = {
+  ...FORM_SHEET_PRESENTATION_OPTIONS,
+  sheetAllowedDetents: [0.75, 0.92],
+  sheetGrabberVisible: true,
+  headerShown: false,
+};
+
 const SHEET_SOLID_HEADER_OPTIONS: AppScreenOptions = {
   ...SOLID_HEADER_OPTIONS,
   unstable_navigationItemStyle: undefined,
@@ -222,20 +260,23 @@ const SettingsContentStack = createNativeStackNavigator({
       linking: "environments/:environmentId",
       options: { title: "Environment" },
     }),
-    SettingsEnvironmentNewThreads: createNativeStackScreen({
-      screen: SettingsEnvironmentNewThreadsRouteScreen,
-      linking: "new-threads",
-      options: { title: "New threads" },
-    }),
     SettingsEnvironmentSourceControl: createNativeStackScreen({
       screen: SettingsEnvironmentSourceControlRouteScreen,
       linking: "source-control",
       options: { title: "Source control" },
     }),
-    SettingsEnvironmentAgentBehavior: createNativeStackScreen({
-      screen: SettingsEnvironmentAgentBehaviorRouteScreen,
-      linking: "agent-behavior",
-      options: { title: "Agent behavior" },
+    SettingsSourceControlProvider: createNativeStackScreen({
+      screen: SettingsSourceControlProviderRouteScreen,
+      options: { title: "Source control" },
+    }),
+    SettingsIssueTracker: createNativeStackScreen({
+      screen: SettingsIssueTrackerRouteScreen,
+      options: { title: "Issue tracker" },
+    }),
+    SettingsWorktrees: createNativeStackScreen({
+      screen: SettingsWorktreesRouteScreen,
+      linking: "worktrees",
+      options: { title: "Worktrees" },
     }),
     SettingsEnvironmentMaintenance: createNativeStackScreen({
       screen: SettingsEnvironmentMaintenanceRouteScreen,
@@ -249,8 +290,18 @@ const SettingsContentStack = createNativeStackNavigator({
     }),
     SettingsThreads: createNativeStackScreen({
       screen: SettingsThreadsRouteScreen,
-      linking: "thread-preferences",
-      options: { title: "Thread behavior" },
+      linking: "threads",
+      options: { title: "Threads" },
+    }),
+    SettingsLabs: createNativeStackScreen({
+      screen: SettingsLabsRouteScreen,
+      linking: "labs",
+      options: { title: "Labs" },
+    }),
+    SettingsLanguage: createNativeStackScreen({
+      screen: SettingsLanguageRouteScreen,
+      linking: "language",
+      options: { title: "Language" },
     }),
     SettingsAbout: createNativeStackScreen({
       screen: SettingsAboutRouteScreen,
@@ -373,7 +424,8 @@ const SettingsSheetStack = createNativeStackNavigator({
       screen: SettingsContentStack,
       linking: "",
       layout: ({ children }) => (
-        <SettingsEnvironmentFilterProvider>{children}</SettingsEnvironmentFilterProvider>
+        // The sheet unmounts when Settings closes, which resets the scope selection.
+        <SettingsEnvironmentFilterProvider open>{children}</SettingsEnvironmentFilterProvider>
       ),
     }),
   },
@@ -535,7 +587,6 @@ function workspaceLocationFromState(state: NavigationState) {
 // each enqueue, shell change, or reconnect.
 function ThreadOutboxDrainWorker() {
   useThreadOutboxDrain();
-  useComposerAttachmentUploadWorker();
   return null;
 }
 
@@ -551,11 +602,15 @@ function RootStackLayout(props: {
   const path = getPathFromState(props.state, navigationPathConfig);
   const pathname = path.startsWith("/") ? path : `/${path}`;
   const workspaceLocation = workspaceLocationFromState(props.state);
-  useAgentNotificationNavigation(workspaceLocation.pathname);
+  useLayoutEffect(() => {
+    setAgentNotificationPathname(workspaceLocation.pathname);
+  }, [workspaceLocation.pathname]);
   // Registers this phone for notifications from each connected computer.
   useDirectPushRegistration();
-  // Launcher app shortcuts: routes shortcut taps and tracks opened threads.
-  useAppShortcuts(props.state);
+  // Launcher app shortcuts track the opened thread; `App.tsx` routes their taps.
+  useEffect(() => {
+    recordAppShortcutNavigationState(props.state);
+  }, [props.state]);
   useEffect(() => {
     const topRouteName = props.state.routes[props.state.index]?.name;
     const transition = transitionIncomingSharePresentation(sharePresentationRef.current, {
@@ -663,7 +718,7 @@ const RootStackConfig = createNativeStackNavigator({
       options: PULL_REQUEST_HEADER_OPTIONS,
     }),
     PullRequestFiles: createNativeStackScreen({
-      screen: PullRequestFilesRouteScreen,
+      screen: PullRequestFilesSheet,
       options: {
         ...FORM_SHEET_PRESENTATION_OPTIONS,
         sheetAllowedDetents: [0.6, 0.92],
@@ -702,6 +757,69 @@ const RootStackConfig = createNativeStackNavigator({
         ...FORM_SHEET_PRESENTATION_OPTIONS,
         sheetAllowedDetents: [0.75, 0.92],
         sheetGrabberVisible: true,
+        headerShown: false,
+      },
+    }),
+    // Upstream's pull request, issue and workflow pages, reached from ViewCode's PR browser.
+    PullRequestGuideStop: createNativeStackScreen({
+      screen: PullRequestGuideStopScreen,
+      options: PULL_REQUEST_HEADER_OPTIONS,
+    }),
+    PullRequestLabels: createNativeStackScreen({
+      screen: PullRequestLabelsScreen,
+      options: SEARCH_SHEET_OPTIONS,
+    }),
+    PullRequestFilterSearch: createNativeStackScreen({
+      screen: PullRequestFilterSearchScreen,
+      options: SEARCH_SHEET_OPTIONS,
+    }),
+    PullRequestEdit: createNativeStackScreen({
+      screen: PullRequestEditScreen,
+      options: EDIT_SHEET_OPTIONS,
+    }),
+    Issue: createNativeStackScreen({
+      screen: IssueRouteScreen,
+      linking: "issues/:environmentId/:projectId/:tracker/:scope/:issueKey",
+      options: PULL_REQUEST_HEADER_OPTIONS,
+    }),
+    IssueEdit: createNativeStackScreen({
+      screen: IssueEditScreen,
+      options: EDIT_SHEET_OPTIONS,
+    }),
+    IssueLabels: createNativeStackScreen({
+      screen: IssueLabelsScreen,
+      options: SEARCH_SHEET_OPTIONS,
+    }),
+    IssueAssignees: createNativeStackScreen({
+      screen: IssueAssigneesScreen,
+      options: SEARCH_SHEET_OPTIONS,
+    }),
+    IssueFilterSearch: createNativeStackScreen({
+      screen: IssueFilterSearchScreen,
+      options: SEARCH_SHEET_OPTIONS,
+    }),
+    WorkflowRun: createNativeStackScreen({
+      screen: WorkflowRunRouteScreen,
+      linking: { path: "workflows/:environmentId/:runId" },
+      options: PULL_REQUEST_HEADER_OPTIONS,
+    }),
+    WorkflowStep: createNativeStackScreen({
+      screen: WorkflowStepSheet,
+      options: {
+        ...FORM_SHEET_PRESENTATION_OPTIONS,
+        sheetAllowedDetents: [0.6, 0.92],
+        sheetGrabberVisible: true,
+        headerShown: false,
+      },
+    }),
+    LinkedThread: createNativeStackScreen({
+      screen: LinkedThreadSheet,
+      options: {
+        ...(Platform.OS === "android"
+          ? { presentation: "fullScreenModal" as const }
+          : FORM_SHEET_PRESENTATION_OPTIONS),
+        sheetAllowedDetents: Platform.OS === "android" ? undefined : [0.92],
+        sheetGrabberVisible: Platform.OS !== "android",
         headerShown: false,
       },
     }),
@@ -1018,3 +1136,6 @@ const navigationPathConfig = {
 declare module "@react-navigation/native" {
   interface RootNavigator extends RootStackType {}
 }
+
+/** The pages of ViewCode's Settings sheet; see `openSettingsPage`. */
+export type SettingsContentParamList = StaticParamList<typeof SettingsContentStack>;

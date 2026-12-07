@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { STATUS_SHOW_DELAY_MS } from "@t3tools/client-runtime/delayed-status";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useDelayedConnectionStatus } from "./useDelayedConnectionStatus";
+
+// client-runtime's delayed-status show delay, which it no longer exports.
+const STATUS_SHOW_DELAY_MS = 400;
 
 interface Pill {
   readonly label: string;

@@ -44,7 +44,7 @@ export async function undoReviewFixes<E>(
   const commandId = CommandId.make(randomUUID());
   let interrupted = false;
   try {
-    await waitForRevertedMessage(threadRef, message.id, target.turnCount, commandId, async () => {
+    await waitForRevertedMessage(threadRef, target.turnCount, commandId, async () => {
       const result = await undoFixes(commandId);
       if (result._tag === "Failure") {
         interrupted = isAtomCommandInterrupted(result);

@@ -2,6 +2,7 @@ import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Semaphore from "effect/Semaphore";
+import { normalizeHost } from "@t3tools/source-control-core/server/pullRequestUtils";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
 
 import * as GitHubCredentials from "./GitHubCredentials.ts";
@@ -60,7 +61,11 @@ export const make = Effect.gen(function* () {
   const gate = yield* Semaphore.make(1);
 
   const select = Effect.fn("GitHubAccountRouting.select")(function* (input: Target) {
-    const hostname = GitHubRequestPolicy.normalizeHost(input.host ?? "github.com");
+    const hostname = normalizeHost(input.host ?? "github.com");
+    // A GitHub App session is chosen per request by the request policy, which falls back to the
+    // personal login when the app is refused; pinning a login here would bypass the app.
+    const app = yield* api.appCredential(hostname).pipe(Effect.orElseSucceed(() => Option.none()));
+    if (Option.isSome(app)) return null;
     const initial = yield* credentials.get(hostname);
     const repository = input.repository?.trim().replace(/\.git$/u, "");
     if (repository === undefined || !/^[^/\s]+\/[^/\s]+$/u.test(repository)) return initial;
@@ -89,6 +94,7 @@ export const make = Effect.gen(function* () {
                 host: hostname,
                 token: credential.token,
                 credentialFingerprint: credential.fingerprint,
+                source: credential.source,
               }),
             );
         const remember = (account: string | undefined, duration: number) => {
@@ -139,11 +145,13 @@ export const make = Effect.gen(function* () {
       const pinned = yield* GitHubRequestPolicy.PinnedGitHubCredential;
       if (pinned !== null || input.repository === undefined) return yield* operation;
       const credential = yield* select(input);
+      if (credential === null) return yield* operation;
       return yield* operation.pipe(
         Effect.provideService(GitHubRequestPolicy.PinnedGitHubCredential, {
           host: credential.host,
           token: credential.token,
           credentialFingerprint: credential.fingerprint,
+          source: credential.source,
         }),
       );
     });

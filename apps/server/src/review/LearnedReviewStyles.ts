@@ -66,12 +66,11 @@ const learnedReviewStylePath = (
     `${account.login.toLowerCase()}.json`,
   );
 
-const readLearnedFile = (target: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(target))) return Option.none<LearnedReviewStyleFile>();
-    return decodeFile(yield* fs.readFileString(target));
-  });
+const readLearnedFile = Effect.fn("readLearnedFile")(function* (target: string) {
+  const fs = yield* FileSystem.FileSystem;
+  if (!(yield* fs.exists(target))) return Option.none<LearnedReviewStyleFile>();
+  return decodeFile(yield* fs.readFileString(target));
+});
 
 /**
  * The samples file a reviewer should read for an account, or null when nothing was learned for

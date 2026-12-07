@@ -1,11 +1,15 @@
 import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
+import { msg } from "gt-react";
 
-export type ThreadSyncPhase = "loading" | "syncing" | "stalled";
+import { m, type MessageResolver } from "./i18n/messages";
+
+export type ThreadSyncPhase = "loading" | "syncing" | "failed" | "stalled";
 
 export function resolveThreadSyncPhase(input: {
   readonly detailExists: boolean;
   readonly shellExists: boolean;
   readonly status: EnvironmentThreadStatus;
+  readonly hasError: boolean;
   /** The first load stopped making progress while connected. */
   readonly stalled?: boolean;
 }): ThreadSyncPhase | null {
@@ -17,21 +21,23 @@ export function resolveThreadSyncPhase(input: {
     case "empty":
     case "cached":
     case "synchronizing":
-      if (input.detailExists) return "syncing";
-      return input.stalled === true ? "stalled" : "loading";
+      if (!input.detailExists) return input.stalled === true ? "stalled" : "loading";
+      return input.hasError ? "failed" : "syncing";
     case "deleted":
     case "live":
       return null;
   }
 }
 
-export function threadSyncLabel(phase: ThreadSyncPhase): string {
+export function threadSyncLabel(phase: ThreadSyncPhase, resolve: MessageResolver = m): string {
   switch (phase) {
     case "loading":
-      return "Loading messages...";
+      return resolve(msg("Loading messages..."));
     case "syncing":
-      return "Syncing messages...";
+      return resolve(msg("Syncing messages..."));
+    case "failed":
+      return resolve(msg("Could not sync messages"));
     case "stalled":
-      return "Messages are not loading. Reload to try again.";
+      return resolve(msg("Messages are not loading. Reload to try again."));
   }
 }

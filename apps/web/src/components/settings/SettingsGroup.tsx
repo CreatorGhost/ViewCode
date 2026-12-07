@@ -13,8 +13,8 @@ export function SettingsGroup({
 }) {
   return (
     <div
-      {...props}
       data-slot="settings-group"
+      {...props}
       data-variant={variant}
       className={cn(
         "relative overflow-visible text-foreground",
@@ -23,7 +23,7 @@ export function SettingsGroup({
           : "space-y-1",
         variant === "grouped" &&
           divided &&
-          "[&>*+*]:border-t [&>*+*]:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
+          "*:not-first:border-t *:not-first:border-border/50 [&>[data-slot=settings-row]]:rounded-none",
         className,
       )}
     />

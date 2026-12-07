@@ -8,7 +8,7 @@ import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import {
   threadPullRequestKeyOf,
   visibleThreadPullRequests,
-} from "@t3tools/shared/threadPullRequests";
+} from "@t3tools/client-runtime/thread-pull-requests";
 import { memo, useEffect, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 

@@ -20,6 +20,7 @@ import * as ThreadLaunchService from "../orchestration-v2/ThreadLaunchService.ts
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
+import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as RockBotConfirmation from "../rockbot/RockBotConfirmation.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
@@ -96,6 +97,8 @@ const projection = (
       },
     ],
     visibleTurnItems: [],
+    providerTurns: [],
+    attempts: [],
     runtimeRequests: [],
     messages: options.messages ?? [],
     contextTransfers: [],
@@ -141,7 +144,9 @@ function harness(input: {
               (byId.get(threadId)?.thread ?? null) as unknown as OrchestrationV2ThreadShell | null,
             ),
           getProjectThreadRecords: (request) => get(request.threadId),
-          getTimelinePage: () => Effect.succeed({ items: [], totalItems: 0, hasMore: false }),
+          getRunCount: () => Effect.succeed(1),
+          getTimelinePage: () =>
+            Effect.succeed({ items: [], totalItems: 0, hasMore: false, hasEarlier: false }),
           sendToThread: (request) => {
             sent.push(request.text);
             return Effect.succeed({
@@ -155,6 +160,7 @@ function harness(input: {
         Layer.mock(ProjectService.ProjectService)({}),
         Layer.mock(SecretRequests.SecretRequests)({}),
         Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
+        Layer.mock(RemoteDelegation.RemoteDelegation)({}),
         Layer.mock(ProviderAdapterRegistry.ProviderAdapterRegistryV2)({
           list: () => Effect.succeed([]),
         }),

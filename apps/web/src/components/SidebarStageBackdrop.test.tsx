@@ -8,7 +8,7 @@ import {
 describe("SidebarStageBackdrop", () => {
   it("resolves stage artwork only when enabled", () => {
     expect(resolveSidebarStageBackdropVariant("Dev")).toBe("dev");
-    expect(resolveSidebarStageBackdropVariant("Dev", false)).toBeNull();
+    expect(resolveSidebarStageBackdropVariant("Dev", "pill")).toBeNull();
     expect(resolveSidebarStageBackdropVariant("Alpha")).toBeNull();
   });
 
@@ -21,7 +21,7 @@ describe("SidebarStageBackdrop", () => {
   it.each(["Nightly", "nightly", " NIGHTLY "])(
     "hides upstream Nightly artwork and identification for %j",
     (stageLabel) => {
-      expect(resolveSidebarStageBackdropVariant(stageLabel, true)).toBeNull();
+      expect(resolveSidebarStageBackdropVariant(stageLabel, "artwork")).toBeNull();
       expect(resolveEnvironmentIdentificationPillLabel(stageLabel)).toBeNull();
     },
   );

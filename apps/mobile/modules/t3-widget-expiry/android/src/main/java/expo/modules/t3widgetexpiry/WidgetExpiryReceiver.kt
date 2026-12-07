@@ -50,7 +50,6 @@ class WidgetExpiryReceiver : BroadcastReceiver() {
     private const val EXTRA_DEADLINES = "expo.modules.t3widgetexpiry.DEADLINES"
     private const val PREFERENCES = "expo.modules.t3widgetexpiry.DEADLINES"
 
-    /** Arms one inexact, non-wakeup alarm for the next future deadline and carries the rest. */
     fun schedule(context: Context, name: String, deadlines: LongArray) {
       val alarms = context.getSystemService(AlarmManager::class.java)
       val now = System.currentTimeMillis()
@@ -75,6 +74,11 @@ class WidgetExpiryReceiver : BroadcastReceiver() {
       alarms.cancel(operation)
       val next = pending.firstOrNull() ?: return
       alarms.set(AlarmManager.RTC, next, operation)
+    }
+
+    fun hasInstalledWidget(context: Context, name: String): Boolean {
+      val provider = providerComponent(context, name)
+      return AppWidgetManager.getInstance(context).getAppWidgetIds(provider).isNotEmpty()
     }
 
     // Mirrors expo-widgets' widgetProviderComponentName for the generated provider class.

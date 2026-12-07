@@ -1,6 +1,7 @@
 // @effect-diagnostics nodeBuiltinImport:off - The command is run against a real local HTTP server.
 import * as NodeHttp from "node:http";
 
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
 import type { ViewCodeRelaySetupState } from "@t3tools/contracts";
@@ -117,7 +118,7 @@ describe("settingsFileRelayAccess", () => {
       const settingsPath = path.join(directory, "settings.json");
       if (contents !== null) yield* fs.writeFileString(settingsPath, contents);
       return yield* use(settingsPath);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
 
   it.effect("writes the relay into a home that has no settings file yet", () =>
     withSettingsFile(null, (settingsPath) =>
@@ -302,7 +303,13 @@ describe("viewcode quick-connect", () => {
         .filter((line): line is string => typeof line === "string")
         .join("\n");
     }).pipe(
-      Effect.provide(Layer.mergeAll(NodeServices.layer, NetService.layer, TestConsole.layer)),
+      Effect.provide(
+        Layer.mergeAll(
+          Layer.merge(NodeServices.layer, NodeCrypto.layer),
+          NetService.layer,
+          TestConsole.layer,
+        ),
+      ),
     );
 
   /** A running server as the command finds one: its state file and the descriptor it answers with. */
@@ -349,7 +356,7 @@ describe("viewcode quick-connect", () => {
         }),
       });
       return yield* use(stateDir, baseDir);
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer));
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)));
 
   it.effect("prints a pairing code through the relay when Quick connect is already set up", () =>
     withRunningServer((stateDir, baseDir) =>
@@ -381,6 +388,6 @@ describe("viewcode quick-connect", () => {
       const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "viewcode-quick-connect-none-" });
       const failure = yield* Effect.flip(runQuickConnect(baseDir));
       assert.include(String(failure), "No running ViewCode server found.");
-    }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer))),
   );
 });

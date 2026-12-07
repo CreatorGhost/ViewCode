@@ -232,6 +232,7 @@ export function t3CodeThreadToAgentSession(
     createdAt: normalizeTimestamp(thread.createdAt, messages[0]?.createdAt ?? fallback),
     updatedAt: fallback,
     messages,
+    omittedMessageCount: all.length - messages.length,
     ...(thread.parentThreadId === null ? {} : { parentProviderSessionId: thread.parentThreadId }),
     userMessageCount: classification.userMessageCount,
     hiddenReason: classification.hiddenReason,
@@ -275,6 +276,7 @@ export function cursorThreadToAgentSession(
     createdAt: normalizeTimestamp(thread.createdAt, messages[0]?.createdAt ?? fallback),
     updatedAt: fallback,
     messages,
+    omittedMessageCount: all.length - messages.length,
     userMessageCount: classification.userMessageCount,
     // A single prompt is mostly a one-off Cursor CLI command, not a conversation.
     hiddenReason:
@@ -379,6 +381,7 @@ export const make = Effect.gen(function* () {
           inode: null,
           birthtimeMs: null,
         },
+        worktree: null,
       });
     };
     const roots = candidates.filter((c) => c.source === "cursor").map((c) => c.cwd);

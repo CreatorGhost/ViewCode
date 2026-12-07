@@ -39,7 +39,7 @@ export async function stageShowcaseAgentActivity(
 
   // A retried or revisited scene must not stack a second card.
   await Promise.all(getAgentLiveActivities().map((existing) => existing.end("immediate")));
-  // ActivityKit only starts activities while the app is foreground, which
-  // holds here: the runner locks the device after the scene reports ready.
+  // ActivityKit needs foreground startup; the runner locks only after this scene is ready.
+  // oxlint-disable-next-line t3code/no-untranslated-copy -- showcase runner failure, read by the screenshot runner
   return startAgentLiveActivity(activity) !== null || "Live Activity did not start";
 }

@@ -57,7 +57,8 @@ export const findCursorAgentExecutable = Effect.fn("ViewCode.findCursorAgentExec
   const platform = yield* HostProcess.Platform;
   const home = yield* HostProcess.HomeDirectory;
   const resolve = yield* SpawnExecutableResolution;
-  return resolve(expandHomePath(cursorAgentCommand(settings), home), platform, environment);
+  const command = expandHomePath(cursorAgentCommand(settings), home);
+  return yield* Effect.promise(async () => resolve(command, platform, environment));
 });
 
 /** The runtime this instance uses; the PATH lookup only happens when it decides the default. */

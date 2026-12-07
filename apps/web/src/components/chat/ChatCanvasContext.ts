@@ -1,6 +1,14 @@
 import { createContext, useContext } from "react";
-import type { ChatCanvasPreview, resolveChatCanvasLayout } from "./chatCanvasLayout";
-import type { PreviewMiniPlayerObstacles } from "../preview/previewMiniPlayerLayout";
+import type { resolveChatCanvasLayout } from "./chatCanvasLayout";
+import type { resolveThreadDetailsCardLayout } from "./threadDetailsCardLayout";
+import type { ScopedThreadRef } from "@t3tools/contracts";
+
+/** The inline details card's measured full-density height at a card width. */
+export interface DetailsCardMeasurement {
+  readonly threadRef: ScopedThreadRef;
+  readonly width: number;
+  readonly fullContentHeight: number;
+}
 
 export const ChatCanvasContext = createContext<{
   /** The canvas box. `container` is its stored size; read this for a live one (see ChatCanvas). */
@@ -9,11 +17,17 @@ export const ChatCanvasContext = createContext<{
   lane: { padding: number; minChatWidth: number };
   layout: ReturnType<typeof resolveChatCanvasLayout>;
   previewKey: string | null;
-  reportPreview: (preview: ChatCanvasPreview) => void;
-  clearPreview: (key: string) => void;
-  registerTimeline: (element: HTMLElement | null) => void;
-  reportDetailsCard: (card: PreviewMiniPlayerObstacles["detailsCard"]) => void;
+  measureDetailsCard: (measurement: DetailsCardMeasurement) => void;
   detailsCardTopInset: number;
+  /** Where an inline card sits when nothing overlaps it; null when the canvas is too narrow. */
+  preferredDetailsCard: ReturnType<typeof resolveThreadDetailsCardLayout>;
+  /** Where the inline card sits now; null when it shows as a popover. */
+  detailsCardPlacement: ReturnType<typeof resolveThreadDetailsCardLayout>;
 } | null>(null);
 
 export const useChatCanvas = () => useContext(ChatCanvasContext);
+
+export const ChatCanvasTimelineContext = createContext<{
+  previewEndInset: number | null;
+  registerTimeline: (element: HTMLElement | null) => void;
+} | null>(null);

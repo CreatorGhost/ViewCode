@@ -19,14 +19,14 @@
  * a click cannot land on a window that moved or on something now covering it.
  */
 import * as Context from "effect/Context";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 
-import type {
-  ComputerUseError,
+import {
   ComputerUseErrorCode,
-  ComputerUseRect,
-  ComputerUseWindowKind,
+  type ComputerUseError,
+  type ComputerUseRect,
+  type ComputerUseWindowKind,
 } from "@t3tools/contracts";
 
 export interface DriverDispatchTarget {
@@ -119,38 +119,43 @@ export interface DriverStatus {
   readonly reason?: string;
 }
 
-export type DriverErrorKind =
-  | "policy"
-  /** Platform unsupported, native module missing, or the worker would not start. */
-  | "unavailable"
-  /** Accessibility not granted to the process the driver runs as. */
-  | "permission-accessibility"
-  /** Screen Recording not granted (screenshots). */
-  | "permission-screen"
-  /** Handle unknown to this driver process, or identity no longer matches. */
-  | "stale"
-  /** The OS refused or the action is unsupported on the element. */
-  | "failed"
-  | "timeout"
-  /** The driver process answered with something that is not a valid reply. */
-  | "malformed";
+const DriverErrorKind = Schema.Literals([
+  "policy",
+  // Platform unsupported, native module missing, or the worker would not start.
+  "unavailable",
+  // Accessibility not granted to the process the driver runs as.
+  "permission-accessibility",
+  // Screen Recording not granted (screenshots).
+  "permission-screen",
+  // Handle unknown to this driver process, or identity no longer matches.
+  "stale",
+  // The OS refused or the action is unsupported on the element.
+  "failed",
+  "timeout",
+  // The driver process answered with something that is not a valid reply.
+  "malformed",
+]);
+export type DriverErrorKind = typeof DriverErrorKind.Type;
 
-export class ComputerDriverError extends Data.TaggedError("ComputerDriverError")<{
-  readonly kind: DriverErrorKind;
-  /** Safe to show: never contains typed text, values or window contents. */
-  readonly message: string;
-  /**
-   * For input calls: whether the OS may have received the input. `unknown`
-   * when the driver died or timed out after dispatching.
-   */
-  readonly dispatched: "no" | "yes" | "unknown";
-  readonly code?: ComputerUseErrorCode;
-  /**
-   * With `stale`: the handle came from a driver worker that has since
-   * restarted, so the target may well still exist; list or observe again.
-   */
-  readonly reason?: "restarted";
-}> {}
+export class ComputerDriverError extends Schema.TaggedError<ComputerDriverError>()(
+  "ComputerDriverError",
+  {
+    kind: DriverErrorKind,
+    /** Safe to show: never contains typed text, values or window contents. */
+    message: Schema.String,
+    /**
+     * For input calls: whether the OS may have received the input. `unknown`
+     * when the driver died or timed out after dispatching.
+     */
+    dispatched: Schema.Literals(["no", "yes", "unknown"]),
+    code: Schema.optional(ComputerUseErrorCode),
+    /**
+     * With `stale`: the handle came from a driver worker that has since
+     * restarted, so the target may well still exist; list or observe again.
+     */
+    reason: Schema.optional(Schema.Literal("restarted")),
+  },
+) {}
 
 /** What an input call did besides the input itself. */
 export interface DriverInputResult {

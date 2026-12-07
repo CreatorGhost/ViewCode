@@ -4,7 +4,7 @@
  *
  * @module AcpTextGeneration
  */
-import * as Crypto from "effect/Crypto";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -28,7 +28,7 @@ export interface AcpTextGenerationAgent {
   ) => Effect.Effect<
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     EffectAcpErrors.AcpError,
-    Crypto.Crypto | Scope.Scope
+    SecureRandom.SecureRandom | Scope.Scope
   >;
   readonly configure: (
     runtime: AcpSessionRuntime.AcpSessionRuntime["Service"],
@@ -39,7 +39,7 @@ export interface AcpTextGenerationAgent {
 export const makeAcpTextGeneration = Effect.fn("makeAcpTextGeneration")(function* (
   agent: AcpTextGenerationAgent,
 ) {
-  const crypto = yield* Crypto.Crypto;
+  const random = yield* SecureRandom.SecureRandom;
   const runner: TextGenerationOperations.Runner = (run) =>
     Effect.gen(function* () {
       const fail = (detail: string, cause?: unknown) =>
@@ -82,7 +82,7 @@ export const makeAcpTextGeneration = Effect.fn("makeAcpTextGeneration")(function
         yield* Ref.get(outputRef),
       );
     }).pipe(
-      Effect.provideService(Crypto.Crypto, crypto),
+      Effect.provideService(SecureRandom.SecureRandom, random),
       Effect.mapError((cause) =>
         isTextGenerationError(cause)
           ? cause

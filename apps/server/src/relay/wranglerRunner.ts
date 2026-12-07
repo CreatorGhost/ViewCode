@@ -18,8 +18,8 @@ import {
 } from "@t3tools/shared/HostProcess";
 import { resolveCommandPath, resolveSpawnCommand } from "@t3tools/shared/shell";
 import { WRANGLER_PACKAGE } from "@t3tools/shared/viewcodeRelaySetup";
-import * as Data from "effect/Data";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import type * as Scope from "effect/Scope";
@@ -31,11 +31,14 @@ import { findRelayWorkerFiles, stageRelayWorker } from "./relayWorkerSource.ts";
  * A setup step that cannot continue. `message` is one plain sentence for the
  * person; `details` is redacted tool output for a collapsed "Details".
  */
-export class RelaySetupFailure extends Data.TaggedError("RelaySetupFailure")<{
-  readonly message: string;
-  readonly details?: string;
-  readonly action?: "install-node";
-}> {}
+export class RelaySetupFailure extends Schema.TaggedError<RelaySetupFailure>()(
+  "RelaySetupFailure",
+  {
+    message: Schema.String,
+    details: Schema.optional(Schema.String),
+    action: Schema.optional(Schema.Literal("install-node")),
+  },
+) {}
 
 export interface WranglerResult {
   readonly exitCode: number;
@@ -380,7 +383,7 @@ export const prepareNodeWrangler =
       return session;
     }).pipe(
       Effect.mapError((cause) =>
-        cause instanceof RelaySetupFailure
+        Schema.is(RelaySetupFailure)(cause)
           ? cause
           : new RelaySetupFailure({ message: WORKER_MISSING_MESSAGE, details: String(cause) }),
       ),

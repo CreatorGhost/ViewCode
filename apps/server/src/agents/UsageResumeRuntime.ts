@@ -96,7 +96,7 @@ export const layer = Layer.effect(
     const threads = yield* ThreadManagement.ThreadManagementService;
     const activity = yield* ActivityStore.ReviewActivityStoreV2;
     return UsageResumeRuntime.of({
-      getThread: (threadId) =>
+      getThread: Effect.fn("UsageResumeRuntime.getThread")((threadId) =>
         threads.getThreadShell(threadId).pipe(
           Effect.map((shell) =>
             shell === null
@@ -115,7 +115,8 @@ export const layer = Layer.effect(
           ),
           Effect.orElseSucceed(() => undefined),
         ),
-      append: (input) =>
+      ),
+      append: Effect.fn("UsageResumeRuntime.append")((input) =>
         activity.append(input).pipe(
           Effect.catchCause((cause) =>
             Effect.logWarning("Could not record usage resume activity.", {
@@ -124,6 +125,7 @@ export const layer = Layer.effect(
             }),
           ),
         ),
+      ),
       events: Effect.succeed(
         threads.streamDomainEvents.pipe(
           Stream.mapEffect((event) =>

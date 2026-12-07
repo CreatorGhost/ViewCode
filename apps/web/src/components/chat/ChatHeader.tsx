@@ -1,9 +1,11 @@
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
+  type ScopedThreadRef,
   type ThreadId,
   type ThreadGoal,
 } from "@t3tools/contracts";
+import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { BotIcon } from "lucide-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
@@ -11,6 +13,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { T, useGT, Var } from "gt-react";
 import {
   memo,
   useEffect,
@@ -20,11 +23,15 @@ import {
   type ReactNode,
   type MouseEvent as ReactMouseEvent,
 } from "react";
+import { flushSync } from "react-dom";
 import { isTrailingDoubleClick } from "../Sidebar.logic";
+import { Badge } from "../ui/badge";
 import { toastManager } from "../ui/toast";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
 import { threadEnvironment } from "../../state/threads";
+import { canShareWithGuestAtom } from "./guestShareAvailability";
+import { useAtomValue } from "@effect/atom-react";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { ProjectFavicon } from "../ProjectFavicon";
@@ -34,6 +41,8 @@ import { SplitPaneControls } from "../../splitView/SplitPaneControls";
 import type { ThreadGoalRunState } from "@t3tools/client-runtime/threadGoal";
 import { ThreadGoalChip } from "./ThreadGoalChip";
 import { cn } from "~/lib/utils";
+import { GuestShareIndicator } from "./GuestShareControls";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 interface ChatHeaderProps {
   activeThreadEnvironmentId: EnvironmentId;
@@ -44,6 +53,7 @@ interface ChatHeaderProps {
   threadGoalRunState?: ThreadGoalRunState;
   threadGoalRunBlockedReason?: string | null;
   onRunThreadGoal?: () => void;
+  activeThreadLinkOrigin?: string | null | undefined;
   isServerThread: boolean;
   activeProject: EnvironmentProject | null;
   /** A RockBot chat: its tab carries RockBot's glyph, since its folder names no project. */
@@ -56,9 +66,10 @@ interface ChatHeaderProps {
   toolbarControlCount?: number;
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
+  onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
 }
 
-export function resolveRenameCommit(input: {
+function resolveRenameCommit(input: {
   readonly title: string;
   readonly originalTitle: string;
 }): { action: "commit"; title: string } | { action: "reject-empty" } | { action: "noop" } {
@@ -68,11 +79,9 @@ export function resolveRenameCommit(input: {
   return { action: "commit", title: trimmed };
 }
 
-// How long a click on the thread title waits before opening the action menu, so
-// a double-click-to-rename can cancel it first. Only the native desktop menu
-// needs this: it swallows input while open, so the wait must cover the OS
-// double-click interval.
+// Desktop waits this long on a title click so a double-click can rename instead.
 const TITLE_MENU_OPEN_DELAY_MS = 500;
+
 export const ChatHeader = memo(function ChatHeader({
   activeThreadEnvironmentId,
   activeThreadId,
@@ -82,6 +91,7 @@ export const ChatHeader = memo(function ChatHeader({
   threadGoalRunState,
   threadGoalRunBlockedReason = null,
   onRunThreadGoal,
+  activeThreadLinkOrigin,
   isServerThread,
   activeProject,
   isRockBot = false,
@@ -89,14 +99,17 @@ export const ChatHeader = memo(function ChatHeader({
   actions,
   toolbarControlCount,
   onOpenProjectSettings,
+  onFindInThread,
 }: ChatHeaderProps) {
   const splitPane = useSplitPaneActions();
+  const gt = useGT();
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);
   const canOperateThread = useEnvironmentScope(
     activeThreadEnvironmentId,
     AuthOrchestrationOperateScope,
   );
+  const canShareWithGuest = useAtomValue(canShareWithGuestAtom(activeThreadEnvironmentId));
   const updateThreadMetadata = useOrchestrationCommand(threadEnvironment.updateMetadata, {
     reportFailure: false,
   });
@@ -120,6 +133,7 @@ export const ChatHeader = memo(function ChatHeader({
       ? renaming.title
       : null;
   const renameCommittedRef = useRef(false);
+  const titleButtonRef = useRef<HTMLButtonElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -133,12 +147,19 @@ export const ChatHeader = memo(function ChatHeader({
       title: activeThreadTitle,
     });
   };
+  const closeRename = () => {
+    flushSync(() => setRenaming(null));
+    titleButtonRef.current?.focus({ preventScroll: true });
+  };
   const commitRename = (title: string) => {
     setRenaming(null);
     if (!readEnvironmentScope(activeThreadEnvironmentId, AuthOrchestrationOperateScope)) return;
-    const resolution = resolveRenameCommit({ title, originalTitle: activeThreadTitle });
+    const resolution = resolveRenameCommit({
+      title,
+      originalTitle: renamingTitle ?? activeThreadTitle,
+    });
     if (resolution.action === "reject-empty") {
-      toastManager.add({ type: "warning", title: "Thread title cannot be empty" });
+      toastManager.add({ type: "warning", title: gt`Thread title cannot be empty` });
       return;
     }
     if (resolution.action === "noop") return;
@@ -150,8 +171,8 @@ export const ChatHeader = memo(function ChatHeader({
         const error = squashAtomCommandFailure(result);
         toastManager.add({
           type: "error",
-          title: "Failed to rename thread",
-          description: error instanceof Error ? error.message : "An error occurred.",
+          title: gt`Failed to rename thread`,
+          description: error instanceof Error ? error.message : gt`An error occurred.`,
         });
       }
     });
@@ -160,6 +181,8 @@ export const ChatHeader = memo(function ChatHeader({
     threadRef: isServerThread ? activeThreadRef : null,
     projectCwd: activeProjectCwd,
     onStartRename: startRename,
+    onFind: onFindInThread,
+    canShareWithGuest,
   });
   const titleMenuAnchorRef = useRef<HTMLElement | null>(null);
   const titleMenuTimerRef = useRef<number | null>(null);
@@ -198,10 +221,10 @@ export const ChatHeader = memo(function ChatHeader({
       openTitleMenuNow();
     }, TITLE_MENU_OPEN_DELAY_MS);
   };
+  // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("[data-thread-title-chevron]") !== null) return;
-    cancelPendingTitleMenu();
     closeMenu();
     startRename();
   };
@@ -212,31 +235,34 @@ export const ChatHeader = memo(function ChatHeader({
     const tab = target.closest("[data-thread-tab]");
     if (tab && tab.getAttribute("data-active") !== "true") return;
     if (!isServerThread && onOpenProjectSettings === undefined) return;
-    cancelPendingTitleMenu();
     event.preventDefault();
     if (!isServerThread) {
       const api = readLocalApi();
       if (!api) return;
       void api.contextMenu
-        .show([{ id: "project-settings", label: "Project settings", icon: "settings" }], {
-          x: event.clientX,
-          y: event.clientY,
-        })
+        .show(
+          [{ id: "project-settings", label: gt`Project settings`, icon: "settings" }],
+          { x: event.clientX, y: event.clientY },
+          contextMenuSourceOf(event),
+        )
         .then((action) => {
           if (action === "project-settings") onOpenProjectSettings?.();
         });
       return;
     }
-    openMenu({ x: event.clientX, y: event.clientY });
+    openMenu({ x: event.clientX, y: event.clientY }, contextMenuSourceOf(event));
   };
   const handleRenameKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === "Enter") {
+      event.preventDefault();
       renameCommittedRef.current = true;
       commitRename(event.currentTarget.value);
+      closeRename();
     } else if (event.key === "Escape") {
+      event.preventDefault();
       renameCommittedRef.current = true;
-      setRenaming(null);
+      closeRename();
     }
   };
   const activeTabExtras: ActiveTabExtras = {
@@ -251,7 +277,7 @@ export const ChatHeader = memo(function ChatHeader({
           renameField: (
             <input
               autoFocus
-              aria-label="Thread title"
+              aria-label={gt`Thread title`}
               className="min-w-0 flex-1 rounded-sm bg-transparent text-xs font-medium text-foreground outline-none ring-1 ring-inset ring-ring/50 focus:ring-ring"
               defaultValue={renamingTitle}
               onClick={(event) => event.stopPropagation()}
@@ -296,7 +322,7 @@ export const ChatHeader = memo(function ChatHeader({
       }
       onContextMenu={handleHeaderContextMenu}
     >
-      <div className="min-w-0 flex-1" aria-label="Thread" role="group">
+      <div className="min-w-0 flex-1" aria-label={gt`Thread`} role="group">
         <OpenThreadTabs
           activeRef={activeThreadRef}
           fallbackTitle={activeThreadTitle}
@@ -325,6 +351,24 @@ export const ChatHeader = memo(function ChatHeader({
             : {})}
         />
       ) : null}
+      {renamingTitle === null && activeThreadLinkOrigin ? (
+        <SharedTooltipTrigger
+          render={<Badge variant="info" size="sm" />}
+          label={
+            <>
+              <T>
+                Started by an agent on <Var>{activeThreadLinkOrigin}</Var> through a linked
+                environment.
+              </T>
+            </>
+          }
+        >
+          <T>
+            From <Var>{activeThreadLinkOrigin}</Var>
+          </T>
+        </SharedTooltipTrigger>
+      ) : null}
+      {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
       {actions}
     </div>
   );

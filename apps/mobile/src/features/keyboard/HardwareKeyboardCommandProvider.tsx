@@ -1,5 +1,6 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { resolveThreadReferenceCopyTarget } from "@t3tools/shared/threadReference";
+import { resolveThreadCurrentPullRequestLink } from "@t3tools/client-runtime/thread-pull-requests";
+import type { ThreadPullRequestLink } from "@t3tools/contracts";
 import {
   createContext,
   use,
@@ -36,6 +37,32 @@ const EMPTY_COPY_FEEDBACK: GitActionProgress = {
 const COPY_FEEDBACK_DISMISS_MS = 3_000;
 
 const CommandPaletteContext = createContext<ReactNode>(null);
+
+/** ⌘⇧C copies the thread's pull request link, or the thread ID when it has none. */
+function resolveThreadReferenceCopyTarget(input: {
+  readonly threadId: string;
+  readonly pullRequests?: ReadonlyArray<ThreadPullRequestLink> | undefined;
+  readonly linkedPullRequestUrl?: string | null;
+}) {
+  const pullRequestUrl =
+    resolveThreadCurrentPullRequestLink(input.pullRequests ?? [])?.url ??
+    input.linkedPullRequestUrl;
+  return pullRequestUrl
+    ? {
+        kind: "pull-request" as const,
+        value: pullRequestUrl,
+        clipboardTarget: "pull request link",
+        successTitle: "PR link copied",
+        failureTitle: "Failed to copy PR link",
+      }
+    : {
+        kind: "thread" as const,
+        value: input.threadId,
+        clipboardTarget: "thread ID",
+        successTitle: "Thread ID copied",
+        failureTitle: "Failed to copy thread ID",
+      };
+}
 
 /** Render inside the workspace so palette actions share its navigation and pane state. */
 export function HardwareKeyboardCommandOverlay() {

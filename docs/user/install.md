@@ -89,14 +89,12 @@ A standalone server or an SSH session cannot open the local desktop app this way
 Use a ViewCode mobile build that matches your server's orchestration protocol.
 See [ViewCode Android app](./android-app.md) for Android build and installation.
 Pair the phone with your server using [remote access](./remote-access.md).
-The phone uses the server's provider installations and credentials.
+The phone uses the server's provider installations and credentials. If the mobile app crashes on
+launch, open **Settings → Diagnostics** on the next launch to copy recent startup crash reports.
 
 ## Providers
 
-Open **Settings → Providers** in the web or desktop app, select the environment,
-and enable the provider you want. Installation, login, and configuration belong
-to that environment's machine, even when you connect from a phone or another
-computer.
+Open **Settings → Providers** (web or desktop), select the environment, and enable the providers you use. Installation and sign-in always happen on the **environment's machine**.
 
 A provider that is missing or too old shows an icon beside its name. Select it to
 see the reason and to install or update in place. One-click install covers the
@@ -107,8 +105,10 @@ Code) and needs `npm` on that machine; the others show the command to run.
 | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Codex        | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
 | Claude       | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                              |
-| Cursor       | Install [Cursor CLI](https://cursor.com/cli), then run `agent login`.                                                                                     |
-| Grok Build   | Install [Grok Build CLI](https://x.ai/cli), then run `grok login`.                                                                                        |
+| Grok Build   | Enable Grok Build (Cursor) and sign in in Settings, or set `CURSOR_API_KEY`. For its CLI runtime, install [Cursor CLI](https://cursor.com/cli) and run `agent login`. |
+| Kiro         | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                |
+| fx           | Install [fx](https://fx.sh), then run `fx login`.                                                                                                         |
+| ACP Registry | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                                                               |
 | OpenCode     | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                  |
 | Antigravity  | Install and sign in with Google from ViewCode's provider settings.                                                                                        |
 | Command Code | Install [Command Code](https://commandcode.ai) (`npm i -g command-code`), then run `cmd login`.                                                           |
@@ -119,8 +119,8 @@ Code) and needs `npm` on that machine; the others show the command to run.
 
 Provider CLIs must be on the server's `PATH`. If ViewCode cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.
-Cursor's executable is `cursor-agent`, although its login command is
-`agent login`. Codex connected through ChatGPT and Antigravity can use their
+The Grok Build (Cursor) CLI runtime's executable is `cursor-agent`, although its login command
+is `agent login`. Codex connected through ChatGPT and Antigravity can use their
 managed runtimes without a `PATH` entry.
 
 A new install starts with every provider off. The welcome screen asks which ones
@@ -150,8 +150,32 @@ their original values.
 
 For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Claude](./providers-claude.md), [OpenCode](./providers-opencode.md),
-[Antigravity](./providers-antigravity.md), [Droid](./providers-droid.md),
-[Devin](./providers-devin.md), and [Pi](./providers-pi.md).
+[Grok Build](./providers-grok.md), [Antigravity](./providers-antigravity.md),
+[Kiro](./providers-kiro.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md),
+[Droid](./providers-droid.md), [Devin](./providers-devin.md), [Pi](./providers-pi.md), and
+[ACP providers](./providers-acp.md).
+
+### Provider check timeouts
+
+If a working CLI times out during ViewCode's readiness check, increase its probe deadline (in
+milliseconds) in the server's environment and restart:
+
+```bash
+T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 viewcode serve
+```
+
+| Provider     | Environment variable                   |
+| ------------ | -------------------------------------- |
+| Codex        | `T3CODE_CODEX_PROBE_TIMEOUT_MS`        |
+| Claude       | `T3CODE_CLAUDE_PROBE_TIMEOUT_MS`       |
+| Grok Build   | `T3CODE_CURSOR_PROBE_TIMEOUT_MS`       |
+| Antigravity  | `T3CODE_ANTIGRAVITY_PROBE_TIMEOUT_MS`  |
+| Kiro         | `T3CODE_KIRO_PROBE_TIMEOUT_MS`         |
+| fx           | `T3CODE_FX_PROBE_TIMEOUT_MS`           |
+| Pi           | `T3CODE_PI_PROBE_TIMEOUT_MS`           |
+| Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
+| OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
+| ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
 
 ## Company policy
 
@@ -181,12 +205,14 @@ Provider keys are `codex`, `claudeAgent`, `cursor`, `grok`, `opencode`,
 `antigravity`, `commandCode`, `droid`, `devin`, `pi` and `muse`; `acpRegistry`
 blocks every agent added from the ACP registry. Only `"allowed": false` blocks.
 Users cannot lift the policy from settings or the environment. A policy file that
-cannot be read is reported in the server log and blocks nothing.
+cannot be read is reported in the server log and blocks nothing. For the other policy keys, see
+[managed policy](./managed-policy.md).
 
 ## Next steps
 
+- [User guide index](./README.md): overview of how ViewCode works.
 - [Working with threads](./thread-sidebar.md): start tasks and organize parallel work.
-- [Permission modes](./permission-modes.md): choose when agents ask before acting.
+- [Permission modes](./permission-modes.md): control when agents ask before acting.
 - [Remote access](./remote-access.md): connect from another device.
 - [Running in the background](./background-service.md): keep a host available.
 - [Updating ViewCode](./updating.md): update the app and connected servers.

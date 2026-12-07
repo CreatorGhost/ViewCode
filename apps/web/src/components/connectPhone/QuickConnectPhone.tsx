@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
-import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
+import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useUpdatePrimarySettings } from "../../hooks/useSettings";
 import { readLocalApi } from "~/localApi";
 import { authEnvironment } from "~/state/auth";
@@ -127,7 +127,7 @@ function useRelaySetupActions() {
 type SetupActions = ReturnType<typeof useRelaySetupActions>;
 
 function CopyButton({ value, label }: { readonly value: string; readonly label: string }) {
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: label });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: namedClipboardTarget(label) });
   return (
     <Button
       size="icon-xs"
@@ -141,7 +141,9 @@ function CopyButton({ value, label }: { readonly value: string; readonly label: 
 }
 
 function CopyLinkButton({ value }: { readonly value: string }) {
-  const { copyToClipboard, isCopied } = useCopyToClipboard({ target: "sign-in link" });
+  const { copyToClipboard, isCopied } = useCopyToClipboard({
+    target: namedClipboardTarget("sign-in link"),
+  });
   return (
     <Button variant="outline" size="sm" onClick={() => copyToClipboard(value, undefined)}>
       {isCopied ? <CheckIcon /> : <CopyIcon />}

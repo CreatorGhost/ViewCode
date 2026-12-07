@@ -2,7 +2,7 @@ import { useState, useSyncExternalStore } from "react";
 
 import { Switch } from "../ui/switch";
 import { SettingsRow } from "./settingsLayout";
-import { searchableSetting } from "./settingsSearch";
+import { useSearchableSetting } from "./settingsSearch";
 
 /** Mirrors `WindowGlassState` in apps/desktop/src/window/windowGlassChannels.ts. */
 interface WindowGlassState {
@@ -47,6 +47,7 @@ function useWindowGlassState(bridge: WindowGlassBridge | undefined): WindowGlass
  * Changes apply live; the OS "Reduce transparency" setting always wins.
  */
 export function WindowTransparencySetting() {
+  const searchableSetting = useSearchableSetting();
   const bridge = typeof window === "undefined" ? undefined : window.viewcodeWindowGlass;
   const state = useWindowGlassState(bridge);
   const [isUpdating, setIsUpdating] = useState(false);

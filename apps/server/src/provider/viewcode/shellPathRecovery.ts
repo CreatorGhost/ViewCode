@@ -7,6 +7,7 @@ import {
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
+import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 /**
@@ -20,13 +21,19 @@ const RECOVERY_COOLDOWN_MS = 60_000;
 
 export type ShellPathReader = (shell: string) => Effect.Effect<string | undefined>;
 
+class LoginShellReadError extends Schema.TaggedError<LoginShellReadError>()("LoginShellReadError", {
+  cause: Schema.Defect(),
+}) {}
+
 const readLoginShellPath: ShellPathReader = (shell) =>
-  Effect.tryPromise((signal) =>
-    readEnvironmentFromLoginShellAsync(shell, ["PATH"], {
-      timeoutMs: RECOVERY_TIMEOUT_MS,
-      signal,
-    }),
-  ).pipe(
+  Effect.tryPromise({
+    try: (signal) =>
+      readEnvironmentFromLoginShellAsync(shell, ["PATH"], {
+        timeoutMs: RECOVERY_TIMEOUT_MS,
+        signal,
+      }),
+    catch: (cause) => new LoginShellReadError({ cause }),
+  }).pipe(
     Effect.map((environment) => environment.PATH),
     Effect.orElseSucceed(() => undefined),
   );
