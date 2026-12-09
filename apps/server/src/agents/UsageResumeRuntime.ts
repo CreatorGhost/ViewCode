@@ -49,6 +49,12 @@ export class UsageResumeRuntime extends Context.Service<
       readonly commandId: import("@t3tools/contracts").CommandId;
     }) => Effect.Effect<void>;
     readonly events: Effect.Effect<Stream.Stream<UsageResumeEvent>, never, Scope.Scope>;
+    /** What the thread's next turn runs on; the orchestrator plans the handoff. */
+    readonly setModelSelection: (input: {
+      readonly threadId: ThreadId;
+      readonly modelSelection: ModelSelection;
+      readonly commandId: import("@t3tools/contracts").CommandId;
+    }) => Effect.Effect<void>;
   }
 >()("t3/agents/UsageResumeRuntime") {}
 
@@ -125,6 +131,24 @@ export const layer = Layer.effect(
             }),
           ),
         ),
+      ),
+      setModelSelection: Effect.fn("UsageResumeRuntime.setModelSelection")((input) =>
+        threads
+          .dispatch({
+            type: "thread.model-selection.set",
+            commandId: input.commandId,
+            threadId: input.threadId,
+            modelSelection: input.modelSelection,
+          })
+          .pipe(
+            Effect.asVoid,
+            Effect.catchCause((cause) =>
+              Effect.logWarning("Could not switch the thread's account.", {
+                threadId: input.threadId,
+                cause,
+              }),
+            ),
+          ),
       ),
       events: Effect.succeed(
         threads.streamDomainEvents.pipe(

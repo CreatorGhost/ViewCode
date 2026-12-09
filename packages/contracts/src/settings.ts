@@ -115,6 +115,12 @@ export const SidebarAutoSettleAfterDays = Schema.Number.check(
   }),
 );
 export type SidebarAutoSettleAfterDays = typeof SidebarAutoSettleAfterDays.Type;
+// ViewCode: see `switchAccountAtUsagePercent`.
+export const ACCOUNT_SWITCH_USAGE_PERCENT_CHOICES = [80, 90, 95] as const;
+export const DEFAULT_ACCOUNT_SWITCH_USAGE_PERCENT = 90;
+export const AccountSwitchUsagePercent = Schema.Number.check(
+  Schema.isBetween({ minimum: 50, maximum: 99 }),
+);
 const DEFAULT_SIDEBAR_AUTO_SETTLE_AFTER_DAYS: SidebarAutoSettleAfterDays = 7;
 
 export const MAX_SNOOZE_PRESET_MINUTES = 30 * 24 * 60;
@@ -1722,6 +1728,14 @@ export const ServerSettings = Schema.Struct({
    * shows the reset time but schedules nothing.
    */
   resumeAfterUsageLimit: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(true))),
+  /**
+   * ViewCode: once a thread's account has used this much of a usage window,
+   * its next message moves to another account of the same provider with more
+   * left, and a turn the limit stops moves and continues at once. Null is off.
+   */
+  switchAccountAtUsagePercent: Schema.NullOr(AccountSwitchUsagePercent).pipe(
+    Schema.withDecodingDefault(Effect.succeed(null)),
+  ),
   // ViewCode: see `SpeakMode`.
   speakMode: SpeakMode.pipe(Schema.withDecodingDefault(Effect.succeed("off" as const))),
   /**
@@ -2514,6 +2528,7 @@ export const ServerSettingsPatch = Schema.Struct({
   enableProviderUpdateChecks: Schema.optionalKey(Schema.Boolean),
   continueThreadsAfterServerUpdate: Schema.optionalKey(Schema.Boolean),
   resumeAfterUsageLimit: Schema.optionalKey(Schema.Boolean),
+  switchAccountAtUsagePercent: Schema.optionalKey(Schema.NullOr(AccountSwitchUsagePercent)),
   speakMode: Schema.optionalKey(SpeakMode),
   keepAwakeForUsageResume: Schema.optionalKey(Schema.Boolean),
   keepAwakeWhileAgentsWork: Schema.optionalKey(Schema.Boolean),

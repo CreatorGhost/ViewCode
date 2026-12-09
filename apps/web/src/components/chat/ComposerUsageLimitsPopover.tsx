@@ -1,6 +1,7 @@
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
+import { T, useGT } from "gt-react";
 import { memo, useState } from "react";
 
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -30,6 +31,7 @@ import {
   usageWindowTitle,
 } from "./composerUsageLimits.logic";
 import { formatContextWindowCost } from "./ContextWindowMeter.logic";
+import { type AccountChoice, otherAccountChoices } from "./accountSwitchChoices";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 
 const RING_RADIUS = 9;
@@ -76,6 +78,10 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
   compacting: boolean;
   /** Identifies the thread the readings belong to, so a switch resets the card. */
   threadKey: string;
+  /** ViewCode: the model the thread runs, so another account can take it over. */
+  selectedModel?: string | undefined;
+  /** ViewCode: moves the thread to another account of the same provider. */
+  onUseAccount?: ((instanceId: ProviderInstanceId) => void) | undefined;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
   const [open, setOpen] = useState(false);
@@ -148,6 +154,15 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
             key={`${props.environmentId}:${leadEntry.instanceId}:${props.threadKey}`}
             environmentId={props.environmentId}
             leadEntry={leadEntry}
+            accountChoices={
+              props.onUseAccount && props.selectedModel
+                ? otherAccountChoices(props.instanceEntries, leadEntry, props.selectedModel)
+                : []
+            }
+            onUseAccount={(instanceId) => {
+              setOpen(false);
+              props.onUseAccount?.(instanceId);
+            }}
             contextWindow={props.contextWindow}
             onCompact={props.onCompact}
             compactDisabled={props.compactDisabled}
@@ -165,6 +180,8 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
 function UsageLimitsPanel(props: {
   environmentId: EnvironmentId;
   leadEntry: ProviderInstanceEntry;
+  accountChoices: ReadonlyArray<AccountChoice>;
+  onUseAccount: (instanceId: ProviderInstanceId) => void;
   contextWindow: ContextWindowSnapshot | null;
   onCompact: (() => void) | undefined;
   compactDisabled: boolean;
@@ -173,8 +190,9 @@ function UsageLimitsPanel(props: {
   onClose: () => void;
 }) {
   const { environmentId, leadEntry, contextWindow, compacting } = props;
+  const gt = useGT();
   const navigate = useNavigate();
-  const instanceEntries = [leadEntry];
+  const instanceEntries = [leadEntry, ...props.accountChoices.map((choice) => choice.entry)];
   const { refreshing, openedAt, error } = useUsageRefreshOnOpen(environmentId, instanceEntries);
   const section = buildUsageSections({
     lead: usageProviderInput(leadEntry),
@@ -251,10 +269,13 @@ function UsageLimitsPanel(props: {
         </p>
       ) : null}
       {contextWindow && segments ? (
-        <section className="flex flex-col gap-2.5 px-4 pt-3.5 pb-3.5" aria-label="Context window">
+        <section
+          className="flex flex-col gap-2.5 px-4 pt-3.5 pb-3.5"
+          aria-label={gt`Context window`}
+        >
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="flex items-baseline gap-1.5 font-medium">
-              Context
+              <T>Context</T>
               {contextPercent !== null ? (
                 <span className="text-muted-foreground tabular-nums">
                   {formatUsedPercent(contextPercent)}
@@ -275,42 +296,46 @@ function UsageLimitsPanel(props: {
           ) : null}
           <dl className="grid grid-cols-2 gap-x-5 gap-y-1.5 text-xs">
             <LegendItem
-              label="Used"
+              label={gt`Used`}
               value={formatTokenCount(segments.used)}
               swatchClassName={toneFillClassName(contextTone)}
             />
             {segments.free !== null ? (
               <LegendItem
-                label="Free"
+                label={gt`Free`}
                 value={formatTokenCount(segments.free)}
                 swatchClassName="bg-foreground/8"
               />
             ) : null}
             {segments.reserved !== null ? (
               <LegendItem
-                label="Reserved"
+                label={gt`Reserved`}
                 value={formatTokenCount(segments.reserved)}
                 swatchClassName="bg-foreground/24"
-                hint="Kept free so compacting has room to run"
+                hint={gt`Kept free so compacting has room to run`}
               />
             ) : null}
             {contextWindow.cost ? (
-              <LegendItem label="Cost" value={formatContextWindowCost(contextWindow.cost)} />
+              <LegendItem label={gt`Cost`} value={formatContextWindowCost(contextWindow.cost)} />
             ) : processedTokens !== null && processedTokens > 0 ? (
-              <LegendItem label="Processed" value={formatTokenCount(processedTokens)} />
+              <LegendItem label={gt`Processed`} value={formatTokenCount(processedTokens)} />
             ) : null}
           </dl>
         </section>
       ) : leadEntry.snapshot.reportsContextWindow !== true ? (
         // Say so rather than leave a gap: a missing row reads as broken, and the
         // account usage below is a different measure.
-        <section className="flex flex-col gap-1 px-4 pt-3.5 pb-3" aria-label="Context window">
+        <section className="flex flex-col gap-1 px-4 pt-3.5 pb-3" aria-label={gt`Context window`}>
           <div className="flex items-baseline justify-between gap-3 text-sm">
-            <span className="font-medium">Context</span>
-            <span className="text-muted-foreground">Not reported</span>
+            <span className="font-medium">
+              <T>Context</T>
+            </span>
+            <span className="text-muted-foreground">
+              <T>Not reported</T>
+            </span>
           </div>
           <p className="text-muted-foreground text-xs">
-            {leadEntry.displayName} does not report how much of the context window this thread uses.
+            {gt`${{ provider: leadEntry.displayName }} does not report how much of the context window this thread uses.`}
           </p>
         </section>
       ) : null}
@@ -324,7 +349,18 @@ function UsageLimitsPanel(props: {
           props.onClose();
           void navigate({ to: "/usage" });
         }}
+        inUse={props.accountChoices.length > 0}
       />
+      {props.accountChoices.length > 0 ? (
+        <>
+          <div className="border-border/70 border-t" />
+          <OtherAccounts
+            choices={props.accountChoices}
+            refreshing={refreshing}
+            onUse={props.onUseAccount}
+          />
+        </>
+      ) : null}
       {showFooter ? (
         <>
           <div className="border-border/70 border-t" />
@@ -349,7 +385,7 @@ function UsageLimitsPanel(props: {
                   disabled={props.compactDisabled || compacting || compacted}
                   onClick={props.onCompact}
                 >
-                  {compacted ? "Compacted" : "Compact now"}
+                  {compacted ? gt`Compacted` : gt`Compact now`}
                 </Button>
               ) : null}
             </div>
@@ -378,6 +414,7 @@ function ContextBar(props: {
   compacting: boolean;
 }) {
   const { maxTokens, segments } = props;
+  const gt = useGT();
   const percent = (tokens: number) => Math.max(0, Math.min(100, (tokens / maxTokens) * 100));
   const blocks = [
     {
@@ -391,7 +428,7 @@ function ContextBar(props: {
   return (
     <div
       role="meter"
-      aria-label="Context window used"
+      aria-label={gt`Context window used`}
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(percent(segments.used))}
@@ -455,8 +492,11 @@ function UsageSectionView(props: {
   refreshing: boolean;
   now: number;
   onOpenUsage: () => void;
+  /** Marks this as the account the thread uses, next to the other accounts. */
+  inUse?: boolean;
 }) {
   const { section, entry } = props;
+  const gt = useGT();
   return (
     <section
       className="flex flex-col gap-3 px-4 py-3"
@@ -473,8 +513,15 @@ function UsageSectionView(props: {
         <span className="min-w-0 flex-1 truncate text-muted-foreground text-xs">
           {providerTitle(entry.displayName, entry.snapshot.auth.label)}
         </span>
+        {props.inUse ? (
+          <span className="shrink-0 rounded-full bg-primary/12 px-1.5 py-0.5 font-medium text-2xs text-primary">
+            <T>In use</T>
+          </span>
+        ) : null}
         {props.refreshing && section.status === "ready" ? (
-          <span className="shrink-0 text-muted-foreground text-2xs">Checking…</span>
+          <span className="shrink-0 text-muted-foreground text-2xs">
+            <T>Checking…</T>
+          </span>
         ) : null}
         <Tooltip>
           <TooltipTrigger
@@ -482,21 +529,25 @@ function UsageSectionView(props: {
               <Button
                 variant="ghost-muted"
                 size="icon-xs"
-                aria-label="Open usage"
+                aria-label={gt`Open usage`}
                 onClick={props.onOpenUsage}
               />
             }
           >
             <ArrowUpRightIcon aria-hidden="true" />
           </TooltipTrigger>
-          <TooltipPopup side="top">Open usage</TooltipPopup>
+          <TooltipPopup side="top">
+            <T>Open usage</T>
+          </TooltipPopup>
         </Tooltip>
       </div>
       {section.status === "ready" && section.message ? (
         <span className="text-muted-foreground text-xs">{section.message}</span>
       ) : null}
       {section.status === "checking" ? (
-        <span className="text-muted-foreground text-xs">Checking…</span>
+        <span className="text-muted-foreground text-xs">
+          <T>Checking…</T>
+        </span>
       ) : section.status === "message" ? (
         <span className="text-muted-foreground text-xs">{section.message}</span>
       ) : (
@@ -528,7 +579,9 @@ function UsageSectionView(props: {
       )}
       {section.resetCredits ? (
         <div className="flex items-baseline justify-between gap-2 text-xs">
-          <span className="min-w-0 text-muted-foreground">Banked reset credits</span>
+          <span className="min-w-0 text-muted-foreground">
+            <T>Banked reset credits</T>
+          </span>
           <span className="shrink-0 font-medium tabular-nums">
             {formatBankedResets(section.resetCredits)}
           </span>
@@ -536,6 +589,70 @@ function UsageSectionView(props: {
       ) : section.resetCreditsUnavailableReason ? (
         <p className="text-muted-foreground text-2xs">{section.resetCreditsUnavailableReason}</p>
       ) : null}
+    </section>
+  );
+}
+
+/** ViewCode: one tap moves the thread to another account; the next message runs there. */
+function OtherAccounts(props: {
+  choices: ReadonlyArray<AccountChoice>;
+  refreshing: ReadonlySet<ProviderInstanceId>;
+  onUse: (instanceId: ProviderInstanceId) => void;
+}) {
+  const gt = useGT();
+  return (
+    <section className="flex flex-col gap-2.5 px-4 py-3" aria-label={gt`Other accounts`}>
+      <span className="text-muted-foreground text-xs">
+        <T>Other accounts</T>
+      </span>
+      <ul className="flex flex-col gap-2.5">
+        {props.choices.map(({ entry, usedPercent }) => (
+          <li key={entry.instanceId} className="flex items-center gap-2.5">
+            <ProviderInstanceIcon
+              driverKind={entry.driverKind}
+              displayName={entry.displayName}
+              accentColor={entry.accentColor}
+              className="size-4"
+              iconClassName="size-4"
+            />
+            <span className="flex min-w-0 flex-1 flex-col gap-1">
+              <span className="truncate text-sm">{entry.displayName}</span>
+              {usedPercent === null ? (
+                <span className="text-muted-foreground text-2xs">
+                  {props.refreshing.has(entry.instanceId) ? (
+                    <T>Checking…</T>
+                  ) : (
+                    <T>Usage not reported</T>
+                  )}
+                </span>
+              ) : (
+                <span className="flex items-center gap-2">
+                  <UsageBar
+                    label={gt`${{ account: entry.displayName }} used`}
+                    percent={usedPercent}
+                    tone={usageTone(usedPercent)}
+                  />
+                  <span className="shrink-0 text-muted-foreground text-2xs tabular-nums">
+                    {formatUsedPercent(usedPercent)}
+                  </span>
+                </span>
+              )}
+            </span>
+            <Button
+              variant="primary-soft"
+              size="xs"
+              className="shrink-0"
+              aria-label={gt`Use ${{ account: entry.displayName }} for this chat`}
+              onClick={() => props.onUse(entry.instanceId)}
+            >
+              <T>Use this account</T>
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground text-2xs">
+        <T>Your next message runs on the account you pick, with this conversation carried over.</T>
+      </p>
     </section>
   );
 }

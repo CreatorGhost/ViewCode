@@ -3322,7 +3322,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       ? (file: File) => resolveLocalFilePath(file, window.desktopBridge?.getPathForFile)
       : null;
 
-
   const insertLocalFilePathLinks = (
     paths: ReadonlyArray<string>,
     options: {
@@ -4816,6 +4815,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       compactDisabledReason={props.compactDisabledReason}
                       compacting={props.isCompacting}
                       threadKey={activeThreadId ?? "draft"}
+                      selectedModel={selectedModel}
+                      onUseAccount={(instanceId) =>
+                        onProviderModelSelect(instanceId, selectedModel, { focusComposer: true })
+                      }
                       {...(providerSupportsManualCompaction(selectedProviderEntry)
                         ? { onCompact: compactThreadContextStable }
                         : {})}

@@ -386,6 +386,8 @@
     ]
   ],
   "fdd298e5952bda51": "대기열 메시지를 편집하려면 질문에 답하세요",
+  "efe351f7ec99eea8": "이 응답을 읽을 수 없습니다.",
+  "15dd6ee655517763": "읽기를 다시 시작할 수 없습니다.",
   "84207cfdd492fd97": "컨텍스트만, 코드 없음",
   "79ffc779b271fe0b": [
     [
@@ -1929,6 +1931,186 @@
       }
     ]
   ],
+  "94f620455e9bb3e0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Started ", ["count"], " review"],
+        "other": ["Started ", ["count"], " reviews"]
+      }
+    ]
+  ],
+  "6260eb6ab41effb5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to start ", ["count"], " review"],
+        "other": ["Tried to start ", ["count"], " reviews"]
+      }
+    ]
+  ],
+  "1d1661a3cc03d4c4": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Recorded review findings ", ["count"], " time"],
+        "other": ["Recorded review findings ", ["count"], " times"]
+      }
+    ]
+  ],
+  "4e3b1b542ba6709e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to record review findings ", ["count"], " time"],
+        "other": ["Tried to record review findings ", ["count"], " times"]
+      }
+    ]
+  ],
+  "db3a4aeb76b5525a": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Posted review findings ", ["count"], " time"],
+        "other": ["Posted review findings ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5d1705676a770bba": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to post review findings ", ["count"], " time"],
+        "other": ["Tried to post review findings ", ["count"], " times"]
+      }
+    ]
+  ],
+  "b5d1f649f0e631e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed agents ", ["count"], " time"],
+        "other": ["Listed agents ", ["count"], " times"]
+      }
+    ]
+  ],
+  "d03474d791135ef0": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list agents ", ["count"], " time"],
+        "other": ["Tried to list agents ", ["count"], " times"]
+      }
+    ]
+  ],
+  "464d4982924012e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed available models ", ["count"], " time"],
+        "other": ["Listed available models ", ["count"], " times"]
+      }
+    ]
+  ],
+  "e74f78e2eb2c0791": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list available models ", ["count"], " time"],
+        "other": ["Tried to list available models ", ["count"], " times"]
+      }
+    ]
+  ],
+  "a65e768ff31102ec": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read the thread goal ", ["count"], " time"],
+        "other": ["Read the thread goal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "fd58052130c7ff92": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read the thread goal ", ["count"], " time"],
+        "other": ["Tried to read the thread goal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "11fe5aac65713c36": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated the thread goal ", ["count"], " time"],
+        "other": ["Updated the thread goal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "c7bfb640a499dd1e": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update the thread goal ", ["count"], " time"],
+        "other": ["Tried to update the thread goal ", ["count"], " times"]
+      }
+    ]
+  ],
+  "b5d3851eb317f357": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Read thread debug mode ", ["count"], " time"],
+        "other": ["Read thread debug mode ", ["count"], " times"]
+      }
+    ]
+  ],
+  "58f4b5eb9880427d": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to read thread debug mode ", ["count"], " time"],
+        "other": ["Tried to read thread debug mode ", ["count"], " times"]
+      }
+    ]
+  ],
+  "1c8e56781199385f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated thread debug mode ", ["count"], " time"],
+        "other": ["Updated thread debug mode ", ["count"], " times"]
+      }
+    ]
+  ],
+  "9e21e662d62c3d17": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update thread debug mode ", ["count"], " time"],
+        "other": ["Tried to update thread debug mode ", ["count"], " times"]
+      }
+    ]
+  ],
   "ee013911cb499b1e": "연결된 풀 리퀘스트",
   "55b3d573e44ed675": "풀 리퀘스트 연결 시도함",
   "a4929d2246c030dc": [
@@ -2382,10 +2564,10 @@
     ["host"],
     "에 연결하려면 앱을 업데이트하거나 호환되는 릴리스를 사용하세요."
   ],
-  "c74f5d4944999841": [
-    "이 클라이언트에는 더 최신 서버가 필요합니다. 연결하려면 ",
+  "129cc826bb2a8bc1": [
+    "This client requires a newer server. Update ViewCode on ",
     ["host"],
-    "의 T3 Code를 업데이트하세요."
+    " to connect."
   ],
   "061db4286660c980": "이 기기는 오프라인입니다",
   "7ada273df5553bca": "이 기기에서 아직 T3 Connect 로그인을 불러오는 중입니다",
@@ -2515,8 +2697,8 @@
   "9e0bfb0117e752dd": "환경 URL이 올바르지 않습니다.",
   "78b74c9039fcde9a": "저장된 bearer 환경만 편집할 수 있습니다.",
   "3aebd53b885b54da": "저장된 bearer 자격 증명을 사용할 수 없습니다.",
-  "b621c5f18bf15dbe": [["host"], "의 T3 Code는 스스로 업데이트할 수 없으니 직접 업데이트하세요."],
-  "eb5348123c451d7e": [["host"], "이(가) 호환되는 T3 Code 버전으로 돌아오지 않았습니다."],
+  "c3e4724a731c7d8b": ["Update ViewCode on ", ["host"], " manually; it cannot update itself."],
+  "78dab7fac936d24a": [["host"], " did not come back on a compatible ViewCode version."],
   "967e098b5f1cd486": "사용 가능",
   "7ca97056e5a14fad": "오프라인",
   "e5178e2feb17b236": "연결하는 중...",
@@ -2638,6 +2820,11 @@
   ],
   "0711643f9d3fb731": "릴레이가 만료된 에이전트 활동 게시 증명을 거부했습니다.",
   "57a2b2f0a8bbe64e": ["릴레이가 에이전트 활동 게시 증명을 거부했습니다(", ["reason"], ")."],
+  "60b223a4ed49fb07": "이 컴퓨터의 키가 바뀌었습니다. 새로 고친 뒤 코드를 다시 비교하세요.",
+  "93cd1976850fed52": ["릴레이가 컴퓨터 요청을 거부했습니다 (", ["reason"], ")."],
+  "2bd26446508bc312": "이 컴퓨터 요청은 더 이상 존재하지 않습니다.",
+  "c68e969fff89a16e": "이 컴퓨터 요청은 이미 처리되었습니다.",
+  "6fc38d4f0413a5d5": "이 주소로 대기 중인 컴퓨터가 너무 많습니다.",
   "95690dfe04bff138": ["릴레이에서 내부 오류가 발생했습니다(", ["reason"], ")."],
   "451052f59781a678": "릴레이가 요청을 완료하기 전에 시간이 초과되었습니다(HTTP 504). 몇 분 후 다시 시도하세요. 계속 실패하면 보고할 때 추적 ID를 복사하세요.",
   "cd1b7f7fe4209f60": ["릴레이가 예상치 못한 HTTP ", ["status"], "을(를) 반환했습니다."],
@@ -2658,6 +2845,9 @@
   "aac81e62cf8cd19b": "릴레이 T3 Chat 연결 조회 시간이 초과되었습니다.",
   "fd16edb8e14be650": "릴레이 T3 Chat 연결 요청 시간이 초과되었습니다.",
   "3757a7e7e6614061": "릴레이 T3 Chat 연결 해제 시간이 초과되었습니다.",
+  "ee5ae0984a30bebf": "컴퓨터 요청을 불러오는 시간이 초과되었습니다.",
+  "d9496b9763a7f3b3": "컴퓨터 추가 시간이 초과되었습니다.",
+  "54466884913fc9fd": "컴퓨터 거부 시간이 초과되었습니다.",
   "3972e190f347696f": "릴레이 URL은 안전한 절대 HTTPS 출처여야 합니다.",
   "ea5ada135b0ccf17": "릴레이 DPoP 액세스 토큰을 교환할 수 없습니다.",
   "737d3906ffff5cc6": "릴레이 DPoP 액세스 토큰을 교환할 수 없습니다:",
@@ -2689,6 +2879,12 @@
   "2a84feba2a5a0f50": "T3 Chat 연결을 시작할 수 없습니다:",
   "2574c185a04794cc": "T3 Chat 계정 연결을 해제할 수 없습니다.",
   "9aede2e3f482a399": "T3 Chat 계정 연결을 해제할 수 없습니다:",
+  "3fee85a44fb6e14e": "컴퓨터 요청을 불러올 수 없습니다.",
+  "56aab9a5adf8bd92": "컴퓨터 요청을 불러올 수 없습니다:",
+  "64d07c90396d11ae": "컴퓨터를 추가할 수 없습니다.",
+  "d94081fe7365f85b": "컴퓨터를 추가할 수 없습니다:",
+  "a91876ba6f77c9da": "컴퓨터를 거부할 수 없습니다.",
+  "9d4f6d521e23b390": "컴퓨터를 거부할 수 없습니다:",
   "732a89aba392f0e2": "릴레이가 예상치 못한 DPoP 액세스 토큰 범위를 부여했습니다.",
   "5f452876d6f22e93": "릴레이 토큰 DPoP 증명을 만들 수 없습니다.",
   "5ccb5d6ac62fb4c4": "릴레이 요청 DPoP 증명을 만들 수 없습니다.",
@@ -2698,6 +2894,7 @@
   "5dcd1920bf4390e5": "환경 등록을 해제하기 전에 T3 Connect에 로그인하세요.",
   "90eecee7de5a621f": "T3 Chat을 연결하기 전에 T3 Connect에 로그인하세요.",
   "165d0f587b040a74": "T3 Chat 연결을 해제하기 전에 T3 Connect에 로그인하세요.",
+  "92ec6fee3f2afee1": "컴퓨터를 추가하거나 거부하기 전에 T3 Connect에 로그인하세요.",
   "4ab74e5b04bcbbdb": "릴레이 데이터를 불러오기 전에 T3 Connect에 로그인하세요.",
   "f50c2c167df8c59e": "T3 Connect 데이터를 불러올 수 없습니다.",
   "3d04fa76db44a4c8": ["이 연결에는 ", ["scope"], "이(가) 필요합니다."],
@@ -3032,7 +3229,7 @@
   "bebcd316dae945d9": "디스크의 파일이 아닌 프로젝트 항목만 제거합니다.",
   "35dbd4fa0d95b57e": "이 그룹화된 프로젝트의 다른 항목은 영향을 받지 않습니다.",
   "0e54bead1984a4c7": "이 작업은 되돌릴 수 없습니다.",
-  "fc2ffe5f298d89fa": "이 환경 세션은 더 이상 유효하지 않습니다(invalid_credential). 페이지를 새로 고치거나 T3 Code를 종료했다가 다시 여세요.",
+  "a0449d4bdba56156": "This environment session is no longer valid (invalid_credential). Refresh the page or quit and reopen ViewCode.",
   "f35ed412353e4761": "환경이 PR 요청에 응답하지 않았습니다.",
   "fbd8f6c6e68baa18": "환경이 제거되었습니다.",
   "d08ccb18ce9f350f": "환경 HTTP 연결이 준비되지 않았습니다.",
@@ -3275,7 +3472,7 @@
   "86fd5e56fce46f08": "설정된 훅",
   "983f531acc51c3c2": "왜 이 질문을 받나요?",
   "2f74dfe54d8347e3": "전체 액세스는 승인을 건너뛰지만, 에이전트 자체 설정의 ask 규칙이 이 작업과 일치하므로 계속 확인을 요청합니다. 이 메시지를 멈추려면 해당 규칙을 제거하거나 범위를 좁히세요.",
-  "ec72bcb7a2beb08b": "전체 액세스는 승인을 건너뛰지만, 에이전트는 경로를 확인할 수 없는 삭제처럼 어떤 설정으로도 건너뛸 수 없는 자체 안전 검사에서는 여전히 멈춥니다. T3 Code는 이를 끌 수 없으므로 요청을 확인하고 예상한 내용이면 승인하세요.",
+  "514a92c64e8ad2ef": "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ViewCode can't turn these off, so check the request and approve it if it's what you expect.",
   "1c7d050a23500052": [
     [
       "count",
@@ -3546,12 +3743,13 @@
     ]
   ],
   "87c10abe82b4aaef": "파일 검색함",
-  "7701f3e9568afec7": [
+  "bcc9120da0856b09": [
     [
       "count",
       "plural",
       {
-        "other": ["코드 ", ["count"], "번 검색함"]
+        "one": "Searched the codebase",
+        "other": ["Searched the codebase ", ["count"], " times"]
       }
     ]
   ],
@@ -5495,7 +5693,7 @@
   "bab82f0afb2e27af": "이 에이전트의 한도를 보려면 사용량 접근을 허용하세요.",
   "8d4299c18369f2e4": "이 계정에는 구독 한도가 없습니다.",
   "b44af9ec1c794684": "한도를 읽을 수 없습니다.",
-  "7f885e0e9626b3d2": "보고된 한도가 없습니다.",
+  "23e96fbe494e1bf8": "No usage recorded yet.",
   "0c6e1cc420310b66": [
     ["source"],
     ": Codex, Claude, Grok 계정이 없습니다. 건너뜀: ",
@@ -5745,6 +5943,7 @@
   "19b2e495ea84d16a": "메시지를 불러오는 중...",
   "4998b32b94fbd13b": "메시지를 동기화하는 중...",
   "b93a0fc300745519": "메시지를 동기화할 수 없습니다",
+  "a159d69f8de6f531": "Messages are not loading. Reload to try again.",
   "62c207851d05f9f0": [["date"], " ", ["time"]],
   "c93553a31cf568c7": ["어제 ", ["time"]],
   "268dae0b09025f0b": ["내일 ", ["time"]],
@@ -5762,7 +5961,7 @@
   "6d29eb163aa86dc7": [["duration"], " 후 만료"],
   "33097b99f6ffff3b": "이 컴퓨터에서는 파일을 사용할 수 없습니다.",
   "5e082ee6394012c0": "파일을 끌 수 없습니다",
-  "e053282fe38fdc95": "버전이 일치하지 않습니다. 클라이언트와 서버를 같은 T3 Code 버전으로 맞춰 보세요.",
+  "4e1a751cf8f12ea3": "Version mismatch. Try syncing the client and server to the same ViewCode version.",
   "5a9071da109c45cb": "해당 테마 파일은 유효한 JSON이 아닙니다.",
   "891e0ec4c7b45484": "VS Code 테마",
   "a7bcc4ed3e4e3383": "해당 VS Code 테마에는 \"editor.background\" 색이 없어 팔레트를 만들 수 없습니다.",
@@ -5837,12 +6036,12 @@
   "71ef516a6e88d519": "DPoP 증명 키를 불러올 수 없습니다.",
   "3f9563182b529c14": "DPoP 증명에 서명할 수 없습니다.",
   "ff1dd4ea3170126c": "릴레이 클라이언트 사용 가능 여부를 확인할 수 없습니다.",
-  "a70625f38285bc8f": [
-    "T3 Code는 ",
+  "4b7eeacc80f5b65c": [
+    "ViewCode cannot install the relay client automatically on ",
     ["platform"],
     "-",
     ["arch"],
-    "에 릴레이 클라이언트를 자동으로 설치할 수 없습니다."
+    "."
   ],
   "d65253205c9f4a93": "릴레이 클라이언트 설치를 확인할 수 없습니다.",
   "4a5bb477d80642f2": "릴레이 클라이언트 설치가 취소되었습니다.",
@@ -5869,6 +6068,8 @@
   "0bb9f236205a2fd7": ["환경 연결 증명을 가져올 수 없습니다: ", ["detail"]],
   "e2899c8054fbb173": "환경 릴레이 액세스를 구성할 수 없습니다.",
   "c378c8beacc25fb8": ["환경 릴레이 액세스를 구성할 수 없습니다: ", ["detail"]],
+  "2051bcb1d997fe24": "Could not restart the T3 Connect tunnel.",
+  "bd2804511abfd2ac": ["Could not restart the T3 Connect tunnel: ", ["detail"]],
   "e8ff40bafb2c5f3f": "T3 Connect 시간이 초과되었습니다. 다시 시도하세요.",
   "a5caf3bdb8b7f889": "T3 Connect에 연결할 수 없습니다. 네트워크를 확인하세요.",
   "f8dffda1d3226be0": "T3 Connect를 사용할 수 없습니다. 다시 시도하세요.",
@@ -5944,6 +6145,8 @@
   "68c3fc91482c027e": "닫기(Esc)",
   "9cf217639b7829ef": "기본 사이드바 전환",
   "5a5871ff4f304d82": ["기본 사이드바 전환(", ["shortcut"], ")"],
+  "2fbd421139ce3c29": "뒤로",
+  "c4828c33d09ed09c": "앞으로",
   "3d57efc5e941cd4b": "스레드",
   "9ca05b5fe661652d": "참조 검색...",
   "ed84bc1fcb047d58": "원격에서 워크트리 시작",
@@ -6045,7 +6248,6 @@
   "51739a26cade1165": "풀 리퀘스트를 연결할 수 없습니다",
   "18d85c7136c84604": "풀 리퀘스트 연결을 해제할 수 없습니다",
   "4a2528bddfc4b083": "요청에 실패했습니다.",
-  "89345e9a975112a8": "Mermaid 다이어그램",
   "075797c48575b7e8": "Markdown 소스 표시",
   "20df453ecfaeffbd": "렌더링된 Markdown 표시",
   "6175dd43131634a3": "템플릿 사용",
@@ -6129,6 +6331,11 @@
   "730483f0d07d3c11": "입력창이 사용 중입니다. 준비되면 다시 시도하세요.",
   "271a3606de81e9f3": "앱의 메시지를 받으려면 시작된 스레드가 필요합니다.",
   "94dd8557c6472b2a": "앱의 메시지를 보낼 수 없습니다.",
+  "e45dcf348dd8213e": "이 연결로는 스레드를 변경할 수 없습니다.",
+  "2b0c600a89b5727a": "Choose a project before compacting",
+  "238d3300cf35c7ab": "Compaction is unavailable for this provider",
+  "0707401cb2c4f2fd": "Compact once the current turn ends",
+  "d8af9ef5b1e4d98d": "Compacting is unavailable right now",
   "a3bf0c85c10be78d": "사이드 채팅에서는 사이드 채팅을 시작할 수 없습니다.",
   "809d0e3585ae77f9": "서브에이전트 스레드에서는 사이드 채팅을 시작할 수 없습니다.",
   "2bf8fbd744403f7e": "사이드 채팅이 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.",
@@ -6136,6 +6343,15 @@
   "04c97ae61f290b83": "사이드 채팅은 첫 메시지 후에 시작됩니다.",
   "48b6684ebd5e0190": "스레드의 워크트리가 설정되면 사용할 수 있습니다.",
   "f8abce94738017ae": "컨텍스트를 압축하지 못했습니다.",
+  "eb31ea9df727b983": "Not connected to this environment.",
+  "e76ad88934cb6681": "The thread is not ready to send yet.",
+  "3c1c28cfac5f7050": "No model is available to send to.",
+  "46c6689e51bce577": "Send or clear the message in the composer first.",
+  "bf70b38be3f26c1e": "Couldn't start the goal.",
+  "8c87ef2cc4358cb0": "This thread has no goal yet",
+  "87bb7e105731f6bc": "The goal is paused",
+  "48f26b41f468c796": "Run the goal when the current turn ends",
+  "95720d786d8ff33e": "Can't run the goal right now",
   "b5c3bd0f05b3cde3": "지금은 채팅에서 입력을 받을 수 없습니다.",
   "a4207f6bc2774754": [
     [
@@ -6146,7 +6362,7 @@
       }
     ]
   ],
-  "e45dcf348dd8213e": "이 연결로는 스레드를 변경할 수 없습니다.",
+  "975bb7be3a02afdc": "You do not have permission to operate this thread",
   "4cf9f622f256004d": "작업 폴더를 찾을 수 없음",
   "4a57287a5c4bd4c6": "머신 준비 중",
   "0d6d366bbbfd7ebe": "대화 되감는 중",
@@ -6804,6 +7020,7 @@
     ],
     " 작업을 사용하려면 브랜치를 만들고 체크아웃하세요."
   ],
+  "62f38222fd3eef09": ["Create ", ["term"]],
   "dd0d376a9100cb49": [["name"], "의 Git 작업"],
   "2baafdd458681dbe": "Git 작업",
   "ef55448144914e38": "Git 작업 옵션",
@@ -6843,12 +7060,14 @@
   "895e269833827873": "업스트림보다 뒤처져 있습니다. 먼저 풀하거나 리베이스하세요.",
   "f1f3d81d2a97f0ed": "초기화하는 중...",
   "463a465f7da99e88": "Git 초기화",
+  "661de58142f3222f": "Git actions",
   "f138b297bd462725": "Git 작업 옵션",
   "52a49c91029053f0": "폴더",
   "49ab62abc64e7594": "기본 브랜치",
   "105f99a4e5b6c362": "파일",
   "72c74536ea4cbbb4": "완료",
   "b0d6a54da63aa886": "편집",
+  "9bbecec926c3b695": "다시 시도",
   "f780864e3218484a": "없음",
   "df6dad594cd78417": "제외됨",
   "983426d3b3735ae3": "커밋 메시지(선택 사항)",
@@ -6868,7 +7087,7 @@
   "ae659281075cedc6": "연결된 컴퓨터 없음",
   "3ad17519c118edf8": "다시 켜거나 다른 컴퓨터를 연결하세요.",
   "1fa714c0c7855545": "에이전트는 내 컴퓨터에서 실행됩니다.",
-  "5ba39b13f1bfe4f5": "에이전트는 내 컴퓨터에서 실행됩니다. 먼저 그 컴퓨터에서 T3 Code를 시작하세요.",
+  "4e4c6d9839cc82a2": "Your agents run on your computer. Start ViewCode there first.",
   "0e2f68b7c6915c72": "환경 열기",
   "6b4bbecf3df324fa": "로그인 다시 시도",
   "83be7aade7ff6360": "로그인됨",
@@ -7199,7 +7418,7 @@
   "d71dae2d1974f886": ["종료하려면 ", ["shortcut"], "을(를) 한 번 더 누르세요"],
   "95edd468c7119d8f": "보기를 다시 열 수 없습니다",
   "158a785cabe10dda": "작업 영역 패널",
-  "bd64f274f3a7c225": "브라우저 미리 보기는 T3 Code 데스크톱 앱에서만 사용할 수 있습니다.",
+  "d1a8abd0ddfdaacc": "Browser previews are only available in the ViewCode desktop app.",
   "0391227db64b87f9": "터미널은 프로젝트 스레드에서만 사용할 수 있습니다.",
   "102c7f0fb471514a": "파일은 프로젝트가 열려 있을 때만 사용할 수 있습니다.",
   "f50dec606ae09c8d": "변경 사항은 Git 저장소의 서버 스레드에서만 사용할 수 있습니다.",
@@ -7315,29 +7534,39 @@
   "a44c52a5872e5f6a": "업데이트 명령을 클립보드에 복사하지 못했습니다.",
   "d301890d58e8e79d": "다시 실행 명령을 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "2bf4d5fc40e2f0fa": "다시 실행 명령을 클립보드에 복사하지 못했습니다.",
-  "5212684812814585": [
+  "f283232f454895a8": [
+    "Update the ViewCode desktop apps on ",
     ["servers"],
-    "의 T3 Code 데스크톱 앱을 업데이트할까요? 해당 머신에서 앱이 닫히고 다시 실행됩니다."
+    "? They will close and relaunch on those machines."
   ],
   "4b615738deb70c94": "모두 업데이트",
   "fcd997c4fbc229c5": "업데이트 명령 복사됨",
   "8b21f11b7c0996f8": "다시 실행 명령 복사됨",
-  "9aebed060b7e8b35": [
-    ["serverLabel"],
-    "에서 `",
+  "61c07cd11ee18edf": [
+    "Run `",
     ["command"],
-    "`을(를) 실행한 다음 평소 옵션으로 t3를 다시 시작하세요."
+    "` on ",
+    ["serverLabel"],
+    ", then restart ",
+    ["cli"],
+    " with your usual options."
   ],
-  "966bdcf0e0beaf09": [
+  "ec24b53c350c01a3": [
+    "Stop ",
+    ["cli"],
+    " on ",
     ["serverLabel"],
-    "에서 t3를 중지한 다음 같은 하위 명령과 옵션으로 `",
+    ", then relaunch with `",
     ["command"],
-    "`을(를) 사용해 다시 실행하세요. 설치된 t3 명령은 업데이트되지 않습니다."
+    "` using the same subcommand and options. This does not update an installed ",
+    ["cli"],
+    " command."
   ],
   "bb3c0629dd10fa7b": "업데이트 명령을 복사할 수 없습니다",
-  "1b9a7ec8537ef018": [
+  "8149554f9b128cfe": [
+    "Update the ViewCode desktop app that runs the ",
     ["serverLabel"],
-    "을(를) 실행하는 T3 Code 데스크톱 앱을 업데이트할까요? 해당 머신에서 앱이 닫히고 다시 실행됩니다."
+    "? It will close and relaunch on that machine."
   ],
   "791034d8f578b489": "업데이트 명령 복사",
   "e57d9acafee56822": "다시 실행 명령 복사",
@@ -7357,91 +7586,6 @@
   "6268469827bc3657": "계획 준비됨",
   "1afc6188772d29dd": "스레드에 다시 알림을 설정할 수 없습니다",
   "feb74aaaa671c005": "해당 다시 알림 시간이 지났습니다. 다른 시간을 선택하세요.",
-  "9fc9c45ad6a9bd17": "스레드 작업을 사용할 수 없음",
-  "c09ae2eda0c0bdb5": "이 연결로는 선택한 스레드 중 하나 이상을 변경할 수 없습니다.",
-  "b80b9f86f2172c46": "모든 프로젝트",
-  "7f1ecb85ce32596b": "브랜치를 복사하지 못했습니다",
-  "373e4ba119612e4e": "스레드 ID를 복사하지 못했습니다",
-  "98fc8937fe327596": "스레드 제목은 비워 둘 수 없습니다",
-  "44d341907571bd4f": "스레드 이름을 바꾸지 못했습니다",
-  "19180f7cff28da58": "스레드를 정리하지 못했습니다",
-  "a2443e01cb5501bc": "스레드 정리를 취소하지 못했습니다",
-  "99b72aeecee88e20": "스레드를 깨우지 못했습니다",
-  "aaaf9d1c347e7d96": "스레드를 고정하지 못했습니다",
-  "00659cc1f70ba570": "스레드 고정을 해제하지 못했습니다",
-  "b06495be9eda6e6c": "활성 스레드 순서를 바꾸지 못했습니다",
-  "dff11c9fb579760b": "고정된 스레드 순서를 바꾸지 못했습니다",
-  "28aac5ae57d05f80": "스레드에 다시 알림을 설정하지 못했습니다",
-  "4155b76a259950e4": ["정리(", ["count"], ")"],
-  "09c559484f1464e3": ["다시 알림(", ["count"], ")"],
-  "bc5ec5a92e253965": "사용자 지정…",
-  "0dd9c50df357f591": ["읽지 않음으로 표시(", ["count"], ")"],
-  "fc5b2a4b55f5fcc0": ["삭제(", ["count"], ")"],
-  "0deb66c028bd202e": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["스레드 ", ["count"], "개에 다시 알림을 설정하지 못했습니다"]
-      }
-    ]
-  ],
-  "a775ec2c21165f4b": "스레드에 다시 알림을 설정하지 못했습니다",
-  "67b15904fced4288": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["스레드 ", ["count"], "개를 삭제할까요?"]
-      }
-    ]
-  ],
-  "fda0450ccea561e4": "이 스레드들의 대화 기록이 영구적으로 삭제됩니다.",
-  "2f1902bea5d4da3c": "스레드를 삭제하지 못했습니다",
-  "d8110806b37e275e": "스레드를 만들 수 없습니다",
-  "d83ad0e030e11756": "프로젝트 생성됨",
-  "34a59f5a86403a52": "스레드를 프로젝트로 전환할 수 없습니다",
-  "47ceb9578c6420dc": "자동 정리를 업데이트하지 못했습니다",
-  "d496164500ab1b6d": "경로를 사용할 수 없음",
-  "aed3c03f29d8a756": "이 스레드에는 복사할 작업 영역 경로가 없습니다.",
-  "4bc62b1c19ddcfc8": ["스레드 \"", ["title"], "\"을(를) 보관할까요?"],
-  "0b4cbe90b5ec4cd8": "스레드를 보관했지만 이동하지 못했습니다",
-  "bce781677dec6069": "스레드를 보관하지 못했습니다",
-  "5e26a7ec14a66804": ["스레드 \"", ["title"], "\"을(를) 삭제할까요?"],
-  "58be89b53188dea6": "이 스레드의 대화 기록이 영구적으로 삭제됩니다.",
-  "2713f967f437f01d": "스레드를 삭제하지 못했습니다",
-  "2a75a0477e58f02c": ["프로젝트: ", ["projects"]],
-  "985e9f1dac7c604e": "프로젝트 검색",
-  "c5411f9b4e5753a8": "프로젝트 검색...",
-  "a39800db88f2d5c6": [["project"], " 프로젝트 설정"],
-  "67869bdb794465ef": "스레드 검색 결과",
-  "234faf7d865dd9e7": "스레드 메시지를 검색할 수 없습니다",
-  "783b07af89f80cc1": "스레드를 찾을 수 없음",
-  "ca631f58b4dc43da": "이 프로젝트들에 활성 스레드가 없습니다",
-  "90ed733a01d81862": [["project"], "에 활성 스레드가 없습니다"],
-  "88ebc386a522f422": "이 프로젝트들에 아직 스레드가 없습니다",
-  "cbe7b2d6bc34a814": [["project"], "에 아직 스레드가 없습니다"],
-  "9d9449dceadb1b2c": [
-    [
-      "count",
-      "plural",
-      {
-        "other": [["count"], "개 더 보기"]
-      }
-    ]
-  ],
-  "a23adc330fb9a3a3": "간략히 보기",
-  "1c8202dc72ed807c": "고정됨",
-  "3b9253caa570fffe": "활성",
-  "abfca5724188e907": "작업 중",
-  "738ac7479292dfc6": "다시 알림 설정됨",
-  "663f4b255cfd45d7": "정리됨",
-  "3fa8f2db539948b2": "불러오는 중",
-  "b655b62eded46c1a": "이전 스레드를 불러올 수 없습니다. 다시 시도",
-  "08ff4b5e32bc46b8": "일치하는 프로젝트가 없습니다.",
-  "6392f9e0f61ae70c": "아직 프로젝트가 없습니다",
-  "19df05d390e2c3ae": "모든 프로젝트 표시",
-  "84fa7d3765db7e84": "아직 스레드가 없습니다",
   "57f6a7a84e965183": [
     [
       "count",
@@ -7518,8 +7662,8 @@
   "3cfff9baf0809826": "게스트 요청",
   "fdfb7966ab932a7c": "입력 필요",
   "c14ef1651db95d7f": "스레드 열기",
-  "70bdebaa3d291d3b": "스레드를 사용할 수 없음",
   "f3de0e2fedbaace6": "이 스레드를 불러올 수 없습니다",
+  "70bdebaa3d291d3b": "스레드를 사용할 수 없음",
   "a351ebbdcf1a3f7a": "이 스레드는 이 앱이 연결되어 있지 않은 환경에 있습니다.",
   "54fccb6e1ebbd42a": [["label"], ":"],
   "3e597ec938e7551b": "나:",
@@ -7917,15 +8061,17 @@
   "d8b012879dd4aea8": ["이미지 첨부 파일, ", ["name"], ", ", ["size"]],
   "c8cd74c7315ff2e9": ["사용할 수 없는 컨텍스트, ", ["label"]],
   "37f1cbba3275d771": "이 설치는 올바른 아키텍처를 사용하고 있습니다.",
-  "0a9ab095e055f9f1": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 사용 가능한 업데이트를 다운로드하여 네이티브 Apple Silicon 빌드로 전환하세요.",
-  "f7fa423b8e364a86": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 다운로드한 Apple Silicon 빌드를 설치하려면 다시 시작하세요.",
-  "8f474b265b1c1c18": "이 Mac은 Apple Silicon을 사용하지만 T3 Code는 아직 Rosetta에서 Intel 빌드로 실행 중입니다. 다음 앱 업데이트 때 네이티브 Apple Silicon 빌드로 교체됩니다.",
+  "cfdbd74eb63b14e8": "This Mac has Apple Silicon, but ViewCode is still running the Intel build under Rosetta. Download the available update to switch to the native Apple Silicon build.",
+  "e6fb6a833275e2e9": "This Mac has Apple Silicon, but ViewCode is still running the Intel build under Rosetta. Restart to install the downloaded Apple Silicon build.",
+  "cc47b50d91476382": "This Mac has Apple Silicon, but ViewCode is still running the Intel build under Rosetta. The next app update will replace it with the native Apple Silicon build.",
   "58403ab5a809153d": [
     "업데이트 ",
     ["version"],
     "이(가) 적용되지 않았습니다. 클릭하여 다시 시도하세요."
   ],
   "5bfbd8914c1139f8": [["version"], " 다운로드에 실패했습니다. 클릭하여 다시 시도하세요."],
+  "9e16638d31efce1e": "An update is available. Download it from GitHub.",
+  "772e98e4b3f87dfd": ["Version ", ["version"], " is available. Download it from GitHub."],
   "2e6c772c4d4be938": "업데이트 다운로드 가능",
   "0e1c64e5095b181a": ["업데이트 ", ["version"], " 다운로드 가능"],
   "c45575c537bfaa12": ["업데이트 다운로드 중(", ["percent"], "%)"],
@@ -7948,12 +8094,12 @@
   "da7dbb06eb0521bc": "최신 상태",
   "1d45e88138b4a837": "업데이트를 다운로드할 준비가 되었습니다",
   "f44a122983fb1952": "업데이트를 설치할 준비가 되었습니다",
-  "3ac5c5f3a546423a": [
-    "업데이트 ",
+  "f862d8d2f6fcdace": [
+    "Install update ",
     ["version"],
-    "을(를) 설치하고 T3 Code를 다시 시작할까요?\n\n실행 중인 작업은 모두 중단됩니다. 계속하기 전에 준비가 되었는지 확인하세요."
+    " and restart ViewCode?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing."
   ],
-  "3675d866837f3ca0": "업데이트를 설치하고 T3 Code를 다시 시작할까요?\n\n실행 중인 작업은 모두 중단됩니다. 계속하기 전에 준비가 되었는지 확인하세요.",
+  "a03e1d43450c369a": "Install update and restart ViewCode?\n\nAny running tasks will be interrupted. Make sure you're ready before continuing.",
   "592fa6b64e637926": "이 빌드에서는 자동 업데이트를 사용할 수 없습니다.",
   "21f3082feec7a4a3": "업데이트를 사용할 수 없음",
   "785d723afe13e35d": "업데이트 확인",
@@ -8030,6 +8176,7 @@
   "62430a10261a50af": "스레드 정리",
   "b4ed06cfd051c3f4": "스레드 깨우기",
   "05c1a270adf3cba8": "다시 알림",
+  "bc5ec5a92e253965": "사용자 지정…",
   "8b6b79702f5776bd": "스레드 이름 바꾸기",
   "3c857a9759c68dc6": "다시 생성하는 중…",
   "a63790d180d14271": "제목 다시 생성",
@@ -8110,10 +8257,12 @@
   ],
   "48a27989d7021873": ["대상을 나열할 수 없습니다: ", ["cause"]],
   "973e4a358c53313f": ["비활성화된 대상을 나열할 수 없습니다: ", ["cause"]],
+  "90dc1a10c5f91071": ["고정된 대상을 나열할 수 없습니다: ", ["cause"]],
   "85597037a07d509b": ["연결을 등록할 수 없습니다: ", ["cause"]],
   "23deac1c3ab0c1ab": ["연결 경로를 설정할 수 없습니다: ", ["cause"]],
   "a16c00b0b70123d2": ["연결을 제거할 수 없습니다: ", ["cause"]],
   "0aec0587f838a979": ["연결 사용 여부를 설정할 수 없습니다: ", ["cause"]],
+  "a76c815f75905b7c": ["연결 고정 상태를 설정할 수 없습니다: ", ["cause"]],
   "a07cfe14a1b67ee4": ["셸을 불러올 수 없습니다: ", ["cause"]],
   "63ad088bf0d29f54": ["셸을 저장할 수 없습니다: ", ["cause"]],
   "dca14d90e7fef651": ["스레드를 불러올 수 없습니다: ", ["cause"]],
@@ -8242,6 +8391,10 @@
   "609cb65aa4b24ee9": "텍스트를 클립보드에 복사하지 못했습니다.",
   "a2e88c6000ce259f": "텍스트를 읽는 중 클립보드 API를 사용할 수 없습니다.",
   "29e03bbf849d87e3": "클립보드에서 텍스트를 읽지 못했습니다.",
+  "2738331b829934c0": "환경을 고정할 수 없습니다",
+  "97f8c83ea826b655": "환경 고정을 해제할 수 없습니다",
+  "fd9d8d170c75cbb5": "환경을 고정하지 못했습니다.",
+  "4836930a469c8a9c": "환경 고정을 해제하지 못했습니다.",
   "d0615e8d78797816": [["label"], " 저장소를 만들 수 없습니다"],
   "5c159f439485e134": [["error"], " 다시 시도하려면 Git 메뉴에서 저장소 게시를 사용하세요."],
   "2b0b172fde910204": [["label"], "에 게시됨"],
@@ -8250,7 +8403,7 @@
   "d13cfe60eca8e859": ["첫 커밋 없이 ", ["name"], " 생성됨"],
   "9415847bb6dca558": [["error"], " 프로젝트는 ", ["path"], "에 있습니다."],
   "6d9a543832f6486a": [["error"], " 이 클라이언트가 동기화되면 사이드바에 표시됩니다."],
-  "d2c9a067a5175e4c": "T3 Code에서 프로젝트를 추가할 수 없습니다.",
+  "69630ea47d3933b9": "ViewCode could not add the project.",
   "fb68ae7ea4686b5e": "선택한 환경에 연결한 후 다시 시도하세요.",
   "12c17fc60b42a941": [["environment"], "을(를) 연결한 후 다시 시도하세요."],
   "03a98c96b3759e56": ["현재 환경의 ", ["title"]],
@@ -8288,8 +8441,31 @@
   "540d71acaee1e158": "T3 Code에서 새 스레드를 열 수 없습니다.",
   "6e01e12de3f3f856": "이 머신에서는 프로젝트 없이 스레드를 시작할 수 없습니다.",
   "2154e532c4f5d9e7": "분류를 시작하는 중…",
+  "7f1ecb85ce32596b": "브랜치를 복사하지 못했습니다",
+  "373e4ba119612e4e": "스레드 ID를 복사하지 못했습니다",
+  "9fc9c45ad6a9bd17": "스레드 작업을 사용할 수 없음",
+  "28aac5ae57d05f80": "스레드에 다시 알림을 설정하지 못했습니다",
+  "d8110806b37e275e": "스레드를 만들 수 없습니다",
+  "19180f7cff28da58": "스레드를 정리하지 못했습니다",
+  "a2443e01cb5501bc": "스레드 정리를 취소하지 못했습니다",
+  "99b72aeecee88e20": "스레드를 깨우지 못했습니다",
+  "aaaf9d1c347e7d96": "스레드를 고정하지 못했습니다",
+  "00659cc1f70ba570": "스레드 고정을 해제하지 못했습니다",
+  "47ceb9578c6420dc": "자동 정리를 업데이트하지 못했습니다",
+  "d83ad0e030e11756": "프로젝트 생성됨",
+  "34a59f5a86403a52": "스레드를 프로젝트로 전환할 수 없습니다",
+  "d496164500ab1b6d": "경로를 사용할 수 없음",
+  "aed3c03f29d8a756": "이 스레드에는 복사할 작업 영역 경로가 없습니다.",
+  "4bc62b1c19ddcfc8": ["스레드 \"", ["title"], "\"을(를) 보관할까요?"],
+  "0b4cbe90b5ec4cd8": "스레드를 보관했지만 이동하지 못했습니다",
+  "bce781677dec6069": "스레드를 보관하지 못했습니다",
+  "5e26a7ec14a66804": ["스레드 \"", ["title"], "\"을(를) 삭제할까요?"],
+  "58be89b53188dea6": "이 스레드의 대화 기록이 영구적으로 삭제됩니다.",
+  "2713f967f437f01d": "스레드를 삭제하지 못했습니다",
   "73a5d7d37a9886ae": "스레드 작업을 사용할 수 없음",
   "26510fdbb3f18bcb": "이 스레드를 아직 불러오지 않았습니다.",
+  "d6e8468861c69a2d": "New child agent",
+  "5c1c70562e2a4d88": "This connection cannot create agents.",
   "bc7f37aa902e403d": "제공자가 활성 상태인 동안에는 보관할 수 없습니다.",
   "00fd39155f15d018": "이 환경의 서버는 아직 정리를 지원하지 않습니다. 정리를 사용하려면 서버를 업데이트하세요.",
   "2fe165f267edbf80": "이 환경의 서버는 아직 다시 알림을 지원하지 않습니다. 다시 알림을 사용하려면 서버를 업데이트하세요.",
@@ -8505,7 +8681,7 @@
     "을(를) 다시 연결하세요."
   ],
   "886648d451e3a22e": "미리 보기는 데스크톱 전용입니다",
-  "5941315e5a7107f4": "앱 내 미리 보기를 사용하려면 데스크톱 앱에서 T3 Code를 여세요.",
+  "a2f65d997cdd852a": "Open ViewCode in the desktop app to use the in-app preview.",
   "ea57f4b5a0a6b25f": [
     [
       "mode",
@@ -8768,10 +8944,13 @@
   "9589508432b3f913": "인용을 클릭하여 다시 시도하세요.",
   "6d81f52fa8882a54": "인용된 텍스트가 변경되었습니다",
   "e6314752a98ebf43": "원본 응답을 표시합니다. 저장된 인용은 변경되지 않습니다.",
+  "f6b33f6c6ccc404d": "선택 항목 작업",
   "ffabe82493bb2edc": "선택 영역이 너무 길어 인용할 수 없습니다",
   "9e1e62e0dcb6c4a6": "입력창에 선택 영역 인용",
   "3f14c9a413fb5094": "선택 영역 줄이기",
   "66181bbbc33b88fc": "인용",
+  "b6b373dd217d8ca9": "Ask in side chat",
+  "a64fc1719e73c34e": "여기부터 읽기",
   "b4e94c16db1d9373": "서브에이전트",
   "a296bc3c238859b9": "명령",
   "b6ef047cb7b6c0dd": "모니터",
@@ -8847,16 +9026,8 @@
   ],
   "bb5a5ea74c0d66a4": "이 ChatGPT 연결에서는 Fast와 Ultrafast를 사용할 수 없습니다. 계정에서 지원하는 속도 옵션을 사용하려면 기존 Codex CLI 로그인을 사용하세요.",
   "5c0eb4217bb673bd": "ChatGPT 요금제 사용 중",
-  "5ccdfad88d67abce": "스레드 탐색 경로",
-  "e250dd3ecc9f364a": ["상위 스레드 열기: ", ["title"]],
-  "8db02b98d4297404": [["title"], " 스레드 작업"],
-  "6776c8c65bce6d94": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "에서 새 스레드"
-  ],
+  "98fc8937fe327596": "스레드 제목은 비워 둘 수 없습니다",
+  "44d341907571bd4f": "스레드 이름을 바꾸지 못했습니다",
   "618698958b0620de": [
     "연결된 환경을 통해 ",
     {
@@ -8912,6 +9083,7 @@
   "890b662798f00182": "출력이 없습니다.",
   "346e42415ac6d374": "이전 출력은 표시되지 않음",
   "c1bd3baa29cca071": "입력창 컨트롤 더 보기",
+  "85525f76a6c11e9d": "Debug mode",
   "3276283a85b605cb": "이미지 첨부 파일",
   "2b42c1091a72572f": "초안 첨부 파일이 유지되지 않을 수 있음",
   "92628396c558d315": "준비 중",
@@ -8964,8 +9136,12 @@
   "cd358c393d027b01": "스킬을 찾을 수 없습니다. 제공자 명령을 둘러보려면 /를 입력하세요.",
   "9b58ae686ab3c847": "일치하는 파일이나 폴더가 없습니다.",
   "c073826b4a985c97": "일치하는 명령이 없습니다.",
+  "7b63e594d77624cd": "Debug mode: click to leave",
   "4d6e99a8f2d89906": "제공자 설정 열기",
   "4a2910e1cc245da8": "사용 가능한 제공자 없음",
+  "8501e5303e03a18e": "Debug",
+  "3520a67ec15b7041": "Debug mode: the agent reproduces and gathers evidence before fixing. Click to leave.",
+  "77b0ad6a370ba355": "Attach folder",
   "bfe31dadc9126bc6": "Codex 피드백 스레드 ID를 복사하는 중 클립보드 API를 사용할 수 없습니다.",
   "d76cb55304e8b30c": "Codex 피드백 스레드 ID를 클립보드에 복사하지 못했습니다.",
   "868c5460ca1ae356": "스레드 ID를 복사할 수 없습니다",
@@ -9013,10 +9189,10 @@
   "5df4ae7aee07f400": "다음 질문",
   "3e6dabf84db3ba18": "답변 제출",
   "2e34de0062311a6e": "답변 제출",
-  "3f3fb47cac945d51": "중지하는 중",
-  "e7bc4bcbd3a22324": "생성 중지",
   "5274e0fdc6fa45c5": "중지하는 중…",
   "54ecd49e45235577": "중단",
+  "3f3fb47cac945d51": "중지하는 중",
+  "e7bc4bcbd3a22324": "생성 중지",
   "b81daff902d87761": "이전 질문",
   "786e36352b17e2bf": "이전",
   "1c536540feb64924": "대기열 메시지 업데이트",
@@ -9141,9 +9317,39 @@
   "5c40f1cc9782862d": "클릭하여 계정 표시",
   "e8077c880effb48e": "클릭하여 계정 숨기기",
   "6df4c22a9ae17336": "사용량 관리",
+  "f70dcd91536eb023": "컨텍스트 창",
+  "c7544b1b91c150cf": "Used",
+  "8b55896cd9047cf2": "Free",
+  "0b0bea69c8fb5f70": "Reserved",
+  "0e6a473b8b0ffaef": "Kept free so compacting has room to run",
+  "d57eef71f53204b9": "비용",
+  "40caf8ec20c982b8": "Processed",
+  "305680c48dec7357": [
+    ["provider"],
+    " does not report how much of the context window this thread uses."
+  ],
+  "804a569c67c73f7b": "Compacted",
+  "353f06a88a38cba6": "Compact now",
+  "fd95c18e46d7dce9": "Context window used",
+  "ea86390a27cd7d7f": "Other accounts",
+  "62655fba98ea5e49": [["account"], " used"],
+  "be42f66173ab480d": ["Use ", ["account"], " for this chat"],
+  "e398ffac9e373fe3": "Context",
+  "15319b0b2fd76d7e": "Not reported",
+  "cc0b642bad761dcd": "사용 중",
+  "fc05a3512bf05489": "확인 중…",
+  "8255451194795cb6": "Open usage",
+  "025c3fb7c13c35c3": "Banked reset credits",
+  "2096e72fdfd7443f": "Other accounts",
+  "42fd85dc7900bb64": "Usage not reported",
+  "73bcdc43b7e33b6f": "Use this account",
+  "06c53d06650b196d": "Your next message runs on the account you pick, with this conversation carried over.",
   "afdcf9a76edcdcff": ["추가 ", ["additions"], "개, 삭제 ", ["deletions"], "개"],
   "4c363d865e9f082e": "프로젝트 선택",
+  "985e9f1dac7c604e": "프로젝트 검색",
+  "c5411f9b4e5753a8": "프로젝트 검색...",
   "348af08b0abfeedd": "프로젝트 추가",
+  "08ff4b5e32bc46b8": "일치하는 프로젝트가 없습니다.",
   "1bbfd30a652f7e0f": "또는 프로젝트 없이 시작",
   "f003a9f95602d5f5": [
     {
@@ -9177,6 +9383,7 @@
   "ddb7e6f8ce99e657": "이 컴퓨터에서 에이전트를 실행할 수 있는 사람만 보고서를 보내거나 거절할 수 있습니다.",
   "03c1eb603c112f47": "보내지 않기",
   "653405e4ed498d9f": "보내기",
+  "f983c86e40757526": [["lineStart"], "행"],
   "a2d36524ccd2b5fb": [["lineStart"], "–", ["lineEnd"], "행"],
   "f63fb71a692af97e": "파일 내용",
   "a74ff7b09cc64019": [
@@ -9312,6 +9519,7 @@
   ],
   "000b0df227182d39": "다른 주소…",
   "02a9a9ff42e37247": "연결된 환경",
+  "5ccdfad88d67abce": "스레드 탐색 경로",
   "4004d4b5a854dac4": [["label"], " (", ["via"], " 경유) · 작업 중"],
   "bff148052d4f9ff3": [["label"], " (", ["via"], " 경유)"],
   "6e7b13e85e075f50": [["label"], "에 연결됨"],
@@ -9353,8 +9561,6 @@
   "ca22903258f8a238": "통합 브라우저에서 열기",
   "46377bad527326ed": "다운로드",
   "ca2745d6d9c14356": [["label"], " 파일 옵션"],
-  "d69220a359d235f6": "다이어그램 표시",
-  "96416bed11a3cdfc": "코드 표시",
   "b62419981ad56c12": "표 복사",
   "6c71d251d9917587": "Markdown으로 복사",
   "d510b122f84051a0": "CSV로 복사",
@@ -9411,17 +9617,6 @@
   "2d951e0612bc14d6": "링크 복사",
   "880d3e6e7ff86899": "브라우저가 연 페이지의 주소",
   "e52585cdfcf317cf": "로그인 완료",
-  "64e950d19d0040cd": "다이어그램을 렌더링할 수 없습니다.",
-  "d10c9348f818220f": "다이어그램 렌더러를 불러오지 못했습니다.",
-  "a257fdaf5b8d5def": "다이어그램 펼치기",
-  "b50416697e3ad34f": [
-    "다이어그램을 렌더링할 수 없습니다: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "9bbecec926c3b695": "다시 시도",
   "de5331276861cb54": "메시지 복사",
   "4e61e6a74e395adc": [
     [
@@ -9434,6 +9629,7 @@
   ],
   "42b5d2e261922d73": "대체된 시도",
   "c2cd1abeed1da46d": "컨텍스트 압축",
+  "96596a9c1cf43dcc": "소리 내어 읽을 수 없음",
   "b155a9a21242207e": "컨텍스트 출처",
   "fe3b3460786d3529": "상위 스레드",
   "06eaa31e4413f4f0": "상위 스레드 열기",
@@ -9533,6 +9729,8 @@
   "9ca43e8bca70373f": "이 머신으로 가는 SSH 경로 없음",
   "d5ae5c08f9db2c83": [["environment"], "에서 편집하려면 컴퓨터에서 여세요"],
   "d8f1e3a66bc7b3d6": "이 머신에서 편집하려면 컴퓨터에서 여세요",
+  "3a2fa721a14ef096": ["Looking for an SSH route to ", ["environment"], "…"],
+  "2051472310e8c85f": "Looking for an SSH route…",
   "3b6694c08c9f2258": ["SSH로 엽니다. ", ["environment"], "에 내 키가 필요합니다"],
   "b0f02ddec2025ee5": "SSH로 엽니다. 이 머신에 내 키가 필요합니다",
   "8460977d313fdaef": "기본 편집기에서 파일 열기",
@@ -9686,6 +9884,16 @@
   "de5c52c3f47ff209": "T3 Code에서 보냄",
   "ded43a280aed9f20": "스레드 열기",
   "7635dd64bbbe10ec": "자동화 열기",
+  "a5f0bcfda41e0b8c": "읽기 다시 시작",
+  "945aec5c9eb93728": "읽기 일시 정지",
+  "e8390228d598643b": "소리 내어 읽기",
+  "da71f3e542e592d1": "읽기 준비 중",
+  "93efe2d31392f93f": "일시 중지됨",
+  "1651b2b4470b3502": "소리 내어 읽는 중",
+  "ee5965c6551e270b": "현재 위치로 이동",
+  "3156457de567e2e3": "소리 내어 읽기 속도",
+  "88e63f144acff25e": "읽기 중지",
+  "912fdb97fe4427d7": "음성 생성 취소",
   "6f0e108a57a89d78": "풀 리퀘스트를 사용할 수 없음",
   "41a63028636d3638": "풀 리퀘스트를 탐색하려면 이 환경의 T3 Code 서버를 업데이트하세요.",
   "9d4dd7d1d3c2c1bf": "이슈를 사용할 수 없음",
@@ -9722,7 +9930,6 @@
   "f89100d54ae622a7": "취소됨",
   "80c1884a08d542b2": "중단됨",
   "a004925201ea5f96": ["터미널 발췌, ", ["label"]],
-  "f983c86e40757526": [["lineStart"], "행"],
   "5ab46cb99970414f": "캡처한 터미널 출력",
   "557a3ede45db441c": ["터미널 발췌, ", ["label"], ", 만료됨"],
   "ebd68575d384a0ee": [
@@ -9844,6 +10051,16 @@
   "0d10fae8b000d03a": ["담당자: ", ["names"]],
   "42f634397f3960aa": "스레드 세부 정보에 표시",
   "e3738ef0423ddfe7": "기본값으로 재설정",
+  "378baf0052fef265": ["디스크 ", ["count"], "개에서 ", ["free"], " 남음"],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " 사용 중 (", ["percent"], "%)"],
+  "dad537d19fd2b20d": [["total"], " 중 ", ["free"], " 남음"],
+  "db135655b9ec1f23": [["percent"], "% 사용 중 · 디스크 1개 · ", ["name"]],
+  "5e392fe6184a9cfd": [["percent"], "% 사용 중"],
+  "6e3c8364346c2462": ["디스크 공간이 거의 없음 · ", ["free"], " 남음"],
+  "73c1c19ec2b2398d": "디스크 공간이 거의 없음",
+  "dc7dde9e5aa8c55e": "디스크가 가득 차면 에이전트가 실패합니다. 공간을 확보하거나 사용하지 않는 워크트리를 삭제하세요.",
+  "58a95270c996a4c9": ["디스크 공간 부족 · ", ["free"], " 남음"],
+  "8c4d63afc3ec27fc": "디스크 공간 부족",
   "6db1a671fe0d556c": "머신 부하",
   "a249c54a2e2de3b4": "CPU",
   "15166c1be00d83be": "사용할 수 없음",
@@ -9853,6 +10070,7 @@
   "1c528b5b00db717f": [["available"], " 사용 가능"],
   "2a38ecc77815d9a8": "시스템이 메모리를 확보하는 동안 에이전트가 계속 기다리고 있습니다.",
   "b4d3e3d43fd03323": "디스크",
+  "41301931ddd142c7": [["total"], " 중 ", ["used"], " 사용 중, ", ["free"], " 남음"],
   "8ab1235557b08956": "표시할 항목 선택",
   "f3e7ef7251a8e6f4": "입력창에 추가됨",
   "14f9582ca9470f21": "작업이 입력창에 들어 있습니다. 검토한 후 보내세요.",
@@ -10012,7 +10230,6 @@
   "e9a32d3bc6c4b17d": "예상보다 느림",
   "0424f7ef1bbd30f8": "한도",
   "4dd4656ecbf1e048": "설정",
-  "f70dcd91536eb023": "컨텍스트 창",
   "000eb0d8ff801e9b": "컨텍스트",
   "0f31682a17c49180": [["used"], "% 사용됨"],
   "dd447f5d45485234": ["토큰 ", ["usedTokens"], "개 사용됨"],
@@ -10252,6 +10469,8 @@
     },
     " 다운로드"
   ],
+  "5556dee2a37ac6f9": "Sent by ViewCode",
+  "d23954f980346182": "Not delivered. The agent may not have received this message.",
   "31c5a7eb89641aba": "여기서부터 편집",
   "918cd5477d0c0e9b": "전체 메시지 표시",
   "b11d48e47593e6a3": ["도구 입력\n", ["input"]],
@@ -10271,11 +10490,12 @@
   ],
   "6c7a46304d5a10a9": ["사용량 한도에 도달했습니다. ", ["resetTime"], " 후에 다시 시도하세요."],
   "1879b8ed43369156": "사용량 한도에 도달했습니다.",
-  "f6d3932712b66fe8": [["label"], ", 도구 호출 실패"],
   "e294915783acc627": "도구 호출 실패",
+  "f6d3932712b66fe8": [["label"], ", 도구 호출 실패"],
   "8ecb601325fea12b": [["title"], " 열기"],
   "bbe34284050132a0": "생성된 스레드 열기",
   "8fb2556815ae2a75": "서브에이전트 스레드 열기",
+  "fc4aee2041fbfde4": "Open review findings in panel",
   "d75cf9ecf4f0be12": [
     {
       "t": "span",
@@ -10358,6 +10578,7 @@
   ],
   "91aadfc843c600de": "Google 계정 확인",
   "a2aaca7ff8310186": "채팅 열기",
+  "8251def45cd3f5ad": "Open in panel",
   "3a02a2fef4bc8115": "활동",
   "2e3883e61e916493": "이미지",
   "ba2e438fdf4bed98": "도구 호출",
@@ -10368,14 +10589,8 @@
     ". 설정 진행 상황을 표시합니다."
   ],
   "ff6edf13509031be": "워크트리 설정 중…",
-  "eb06160a98c4dd18": [
-    "작업 중 ",
-    {
-      "t": "WorkingTimer",
-      "i": 1
-    }
-  ],
-  "90e4f528f3f30fc2": "작업 중...",
+  "283c8ca45ebb5ca5": "Working for",
+  "ff1728d6a7065373": "Working",
   "6f4b0e797341e214": "백그라운드 설정",
   "e81927b01b8b505c": [
     "압축 중 ",
@@ -10531,6 +10746,7 @@
   "822ad2526e8f464c": "받아쓰기 시작",
   "92e49aaf78e105ee": ["워크플로 시작됨: ", ["title"]],
   "fc1ade45e18cea7e": [["title"], " 단계"],
+  "a23adc330fb9a3a3": "간략히 보기",
   "44ac2acedecb3119": "전체 스크립트 표시",
   "24eea689f67a94a3": "워크플로 시작됨",
   "9ec40be10697b223": "워크트리 설정 중…",
@@ -10692,12 +10908,13 @@
   "d20f79d41609a48e": "채팅 코드 블록",
   "31b60d3150b19482": "이 질문에는 첨부 파일을 추가할 수 없습니다.",
   "ae7c801438d57a3c": ["‘", ["name"], "’을(를) 이미지로 읽을 수 없습니다."],
-  "422734bb99eac85f": ["메시지당 최대 ", ["max"], "개 파일을 첨부할 수 있습니다."],
   "e6fe89c225496515": [
     "'",
     ["name"],
     "'은(는) 지원되는 이미지 형식이 아닙니다. GIF, HEIC, HEIF, JPEG, PNG 또는 WebP 이미지를 첨부하세요."
   ],
+  "019717b4c58809c6": ["‘", ["name"], "’은(는) 압축 후에도 너무 커서 첨부할 수 없습니다."],
+  "422734bb99eac85f": ["메시지당 최대 ", ["max"], "개 파일을 첨부할 수 있습니다."],
   "d4e09351930b6f94": ["'", ["name"], "'이(가) 비어 있거나 읽을 수 없습니다."],
   "c6ccb0295c76cfbb": ["큰 붙여넣기가 ", ["name"], "(으)로 첨부됨"],
   "e21de5544877528d": [
@@ -10706,7 +10923,6 @@
     ["shortcut"],
     "을(를) 사용하세요."
   ],
-  "019717b4c58809c6": ["‘", ["name"], "’은(는) 압축 후에도 너무 커서 첨부할 수 없습니다."],
   "0fcedfe017ea763a": [
     ["names"],
     "을(를) 복원할 수 없습니다: 입력창이 첨부 파일 한도(",
@@ -10731,6 +10947,8 @@
   "da42facd035a4101": "원본에서 다운로드하지 못했습니다.",
   "0eb20c05c6f7254f": "첨부 파일 한도에 도달했습니다.",
   "ee0fa654072fd5eb": "초안에서 이 첨부 파일을 거부했습니다(중복 또는 첨부 파일 한도 도달).",
+  "11b403e22ac86a9f": "Set, edit, run, pause, resume or clear this thread's goal",
+  "8c2dae0e8ec0f0e8": "Switch to evidence-first debug mode",
   "9b9e4718603d7ee4": "이 스레드의 응답 모델 전환",
   "7622fc5f36567f48": "새 사이드 채팅에서 곁가지 질문하기",
   "fc03ea4f0b8998b7": "/side와 같음",
@@ -10952,6 +11170,7 @@
   "fdf333d770d205eb": "이 응답을 포크하지 못했습니다.",
   "9c6f5ea8d239c0b5": "포크가 생성되었지만 스레드 데이터가 이 클라이언트에 도달하지 않았습니다. 다시 연결한 후 사이드바에서 열어 보세요.",
   "073385b60f0e5c2c": "이 제공자는 사용량 한도를 사용할 수 없습니다",
+  "93507a3ca554631d": "Couldn't add the dictated text to this prompt",
   "4640f697bfdc6447": "승인",
   "cba84391fe8c5d31": "입력 요청",
   "ff97ee611373f57a": "완료",
@@ -10969,7 +11188,7 @@
   "5f22769ea6e0ca23": "모바일 클라이언트",
   "e3fdf96d0915cc82": "환경에서 알림을 받는 모바일 기기입니다.",
   "fe4e834cd36123fe": "모바일 클라이언트 없음",
-  "3260726e13a6882b": "휴대폰에 T3 Code를 설치하고 T3 Connect에 로그인하면 푸시 알림과 실시간 현황을 받을 수 있습니다.",
+  "93aee1a42209fa18": "Install ViewCode on your phone and sign in to T3 Connect to get push notifications and Live Activities.",
   "de111af2fe5653a6": "모바일 클라이언트를 불러올 수 없습니다",
   "789f6d23627d33da": "T3 Connect 설정",
   "095fd3460c161958": "더 이상 T3 Connect 계정에 없습니다.",
@@ -11141,6 +11360,46 @@
   "caaf2ca5395728f5": "다시 표시하지 않음",
   "fb4516dffeebe159": "완료",
   "a4461ecfdea68985": "아직 계정에 게시된 다른 환경이 없습니다. 다른 기기에서 게시하면 여기에 표시됩니다.",
+  "f86e7e678621647e": "컴퓨터를 추가할 수 없음",
+  "8b883c038d6b98a6": "컴퓨터를 거부할 수 없음",
+  "d87189f4efe88d9a": "잠시 후 다시 시도하세요.",
+  "cd54512f1e4f9f95": "참여 대기 중인 컴퓨터",
+  "d0f0ffdbc8828415": [
+    "보고됨: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", T3 Code ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "e68641b96cc3941d": [
+    "접속 위치: ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b8993e80e33c44b6": [
+    "요청 ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "b8cdfff5c128f754": "거부",
+  "826346d0d6895dd7": "컴퓨터 추가",
+  "60886391b6fa0380": "이 요청의 키가 일치하지 않습니다. 거부하세요.",
+  "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",
+  "ed5a32eddd489a9d": "컴퓨터 연결을 기다리는 중",
   "1a8f76b3aee18b3c": "현재 설치 확인 중",
   "eff1b91c43c2b398": "설치 프로그램 대기 중",
   "5e9af86ca862bfd6": "릴레이 클라이언트 다운로드 중",
@@ -11149,20 +11408,20 @@
   "cc1b93a186ef9ecd": "실행 파일 검증 중",
   "3d8d39f959fa89d0": "설치 활성화 중",
   "3b60fb128c3c1e17": "릴레이 클라이언트를 설치할까요?",
-  "cf6558acffa20924": "T3 Code가 T3 Connect를 통한 보안 액세스를 위해 이 환경을 준비하고 있습니다.",
-  "c9916e8ceda11dc2": "이 환경을 T3 Connect로 사용하려면 T3 Code에 릴레이 클라이언트가 필요합니다.",
+  "858811043f102306": "ViewCode is preparing this environment for secure access through T3 Connect.",
+  "f64f5474707a9839": "ViewCode needs the relay client to make this environment available through T3 Connect.",
   "6ea64dac7a097177": [["total"], "단계 중 ", ["step"], "단계"],
   "8ad71d41ce8a808e": "릴레이 클라이언트 설치 진행률",
-  "2eadb8e0944eeee6": "릴레이 클라이언트를 설치하는 동안 T3 Code를 열어 두세요.",
+  "84f0509997929aa9": "Keep ViewCode open while the relay client is installed.",
   "0932e0330e2f409d": "관리형 릴레이 클라이언트",
-  "09e245b0d699fee4": [
-    "T3 Code가 버전",
+  "1ef8fb604f3aa87e": [
+    "ViewCode will download and install version",
     " ",
     {
       "i": 1,
       "v": "v"
     },
-    "을(를) 로컬에 다운로드하여 설치합니다."
+    " locally."
   ],
   "f042fc0f38af7e57": "다운로드 및 설치",
   "07aba5247a9f1d38": [
@@ -11212,7 +11471,9 @@
   "be40f211fbbc30c2": "SSH 확인 메시지에 실패했습니다.",
   "525b4957642458df": "이 SSH 확인 요청이 만료되었습니다. 다시 연결해 보세요.",
   "f76ea65218a25f9f": "SSH 확인 필요",
-  "cfbb06329c48922a": [
+  "6f82cc71acf0625a": [
+    "Enter the password or verification code required by",
+    " ",
     {
       "t": "code",
       "i": 1,
@@ -11221,7 +11482,7 @@
         "v": "v"
       }
     },
-    "에 필요한 비밀번호 또는 확인 코드를 입력하세요. T3 Code는 입력값을 로컬 SSH 프로세스에 전달하고 이 호스트에 다시 사용하도록 메모리에 보관합니다. 디스크에는 기록하지 않습니다."
+    ". ViewCode passes your response to the local SSH process and keeps it in memory to reuse for this host. ViewCode does not write it to disk."
   ],
   "1c26f62937f27d39": "SSH 키로 비밀번호를 대신할 수 있지만 서버에서 여전히 확인 코드를 요구할 수 있습니다.",
   "542ef10ed251b050": "접기 명령 시간이 초과되었습니다.",
@@ -11502,6 +11763,7 @@
   "5795a0816a769bb2": "HTML 소스 표시",
   "e72b61666a3eb635": "렌더링된 페이지 표시",
   "66251caf5c62b282": "이 파일을 불러올 수 없습니다.",
+  "13d102953829974d": "파일을 복사할 수 없습니다",
   "17152036324b3d69": "파일을 불러올 수 없습니다. 다시 시도하세요.",
   "844e7289a3f27db4": "파일을 저장할 수 없습니다",
   "6c987c36a20ce867": "다시 시도하세요.",
@@ -11512,7 +11774,6 @@
   "cd5b9b44450869c0": "자동 줄 바꿈 켜기",
   "ee361b7450085f83": "미리 보기 복사",
   "537ec701af9e7cd6": "내용 복사",
-  "13d102953829974d": "파일을 복사할 수 없습니다",
   "54367c72c33f08aa": "복사하기 전에 파일을 다 불러올 때까지 기다리세요.",
   "194297f5a3784c22": "파일 준비 중…",
   "875b2caa1031dd9a": "파일 저장",
@@ -11594,7 +11855,6 @@
   "8fb4451717425201": "동영상 미리 보기",
   "2d65ecab1d4b2e9e": "오디오 미리보기",
   "6b15826a94660c9d": "낭독 일시 정지",
-  "e8390228d598643b": "소리 내어 읽기",
   "db2ceba8607de735": "낭독을 재생할 수 없습니다.",
   "23bbde5000dbfcac": [["number"], "장"],
   "2eadad21918d4f2e": "이전 장",
@@ -12026,6 +12286,7 @@
   "9d82ebf35bfb4043": "아직 활동이 없습니다.",
   "72676bb6ee0259c2": "상태",
   "b41dac24853bef0c": "참여",
+  "b80b9f86f2172c46": "모든 프로젝트",
   "5bcb1854d06fdb27": [["hidden"], "개 숨김"],
   "e339f34bb2e4ad66": "전체",
   "2b234896c0ffea22": [
@@ -12093,6 +12354,7 @@
   "05853523f71247da": "트래커별 필터",
   "bae60e3f04d27020": "이슈 새로 고침",
   "df23678c28c56593": "모든 프로젝트가 숨겨져 있습니다",
+  "19df05d390e2c3ae": "모든 프로젝트 표시",
   "2ccf231996dc89c2": "읽을 트래커 없음",
   "ffdb63a22901a1fa": "원격 저장소가 지원되는 트래커에 있는 프로젝트를 추가하세요.",
   "bde6b3c04b760b43": [
@@ -12259,11 +12521,13 @@
   "4c55f95d7bf70897": "설정을 읽을 수 없습니다",
   "a88b5d1676f9a308": "아직 연결하는 중",
   "a57764994115b134": "저장된 설정을 불러올 수 없습니다.",
-  "ea18b97c64846a15": "T3 Code에서 이 작업 영역을 확인할 수 없습니다.",
+  "230aa8073b8141c7": "ViewCode could not confirm this workspace.",
   "cc423ba542c74378": "새로 고침",
   "148cf2b3cf1dc68a": "로그인 코드를 복사하는 동안 클립보드 API를 사용할 수 없습니다.",
   "462408c0af7ee994": "로그인 코드를 클립보드에 복사하지 못했습니다.",
+  "b9c52595a28114dd": "설치할 수 없습니다.",
   "9b69b797e414b981": [["agent"], " 로그인을 시작할 수 없습니다."],
+  "c870f332717d2183": "로그인할 수 없습니다. 다시 시도하세요.",
   "4591b4cd227d043e": "설치됨 · 다음 차례",
   "0275eb1124b6ad4a": "다음 차례",
   "8eacea665a81477b": "설정 안 됨",
@@ -12273,12 +12537,10 @@
   "263bbf1f89b24081": ["설치 중 · ", ["total"], "MB 중 ", ["downloaded"], "MB"],
   "dda722035074c27b": [["step"], "/", ["total"], "단계"],
   "b7a51955fca275ca": ["설정 취소: ", ["agent"]],
-  "c870f332717d2183": "로그인할 수 없습니다. 다시 시도하세요.",
   "8301f8ff80b05204": "로그인 페이지를 열 수 없습니다. 링크를 복사해 브라우저에서 여세요.",
   "fca4fee455eb9f83": ["설치됨 · ", ["version"]],
   "621605b2a21e3ef5": "설치됨",
   "f05e14274ba999ff": [["agent"], " 설치"],
-  "b9c52595a28114dd": "설치할 수 없습니다.",
   "3cb18bcc0f51cfd2": "공식 설치 프로그램을 시작하는 중…",
   "fafa2027faa4bc6f": "공식 설치 프로그램으로 설치합니다.",
   "1f9bc880de61009e": "설치",
@@ -12290,8 +12552,8 @@
   "30e0e6c6c14637ab": "로그인이 중지되었습니다.",
   "1dc0940634d324a9": "로그인 페이지를 준비하는 중…",
   "7b87ecd5d1497d56": "로그인 페이지",
-  "e960190b2d7ffefd": [["host"], " 열림"],
   "32f61b4fa30d9d3e": [["host"], "에서 로그인"],
+  "e960190b2d7ffefd": [["host"], " 열림"],
   "f1163af4ee00a757": [["host"], "에서 로그인을 마치세요. 완료되면 이 페이지가 업데이트됩니다."],
   "2cf71d200399706e": [
     "새 탭에서 ",
@@ -12513,7 +12775,6 @@
   "7b10d40dd15938e5": "휴대폰에서 이 컴퓨터에 연결할 수 있습니다. 같은 계정으로 앱에 로그인하세요.",
   "8330812e7b81f020": "이 컴퓨터에서 T3 Connect가 켜져 있습니다. 같은 계정으로 앱에 로그인하세요.",
   "b625d6ba3be34a56": "여기서 T3 Connect에 로그인한 다음 앱에서도 같은 계정으로 로그인하세요.",
-  "fc05a3512bf05489": "확인 중…",
   "8ea6b18a95b11d41": [
     "이 터미널에서",
     " ",
@@ -12609,7 +12870,7 @@
   ],
   "ea8745cfdf25286d": "쿠키 지우기",
   "2f7b5572591cd41e": "캐시 지우기",
-  "08f60905277199d4": "미리 보기는 T3 Code 데스크톱 앱에서만 사용할 수 있습니다.",
+  "6fd0ea2f32c80e4d": "Preview is only available in the ViewCode desktop app.",
   "4c3c081c81a78125": "브라우저 미리 보기를 제어하려면 미리 보기 액세스 권한으로 이 클라이언트를 다시 페어링하세요.",
   "62b5ae473fdf126c": ["기록에서 ", ["url"], " 제거"],
   "88520f583bd9918c": "세부 정보 숨기기",
@@ -12903,6 +13164,8 @@
   "7cbc47dbf1db8280": "이 브랜치를 삭제하려면 다시 연결하세요",
   "1a573846e5637317": "새로 고침",
   "15eb78d09462585e": "변경 사항을 살펴보고 자세히 읽어야 할 부분을 안내합니다.",
+  "74e8543cbfe58997": "Review with agent...",
+  "a5e16ba1a88b8716": "Starts a review here, in a thread you can keep talking to.",
   "8b4eec0d51aba17c": "관리자의 편집 허용",
   "536e6b51857fe979": "관리자가 이 브랜치에 푸시할 수 있습니다. 포크에 워크플로가 있으면 해당 시크릿에 대한 액세스 권한도 부여될 수 있습니다.",
   "23ffc2d4097c7026": "자동 병합 끄기",
@@ -13324,6 +13587,7 @@
   "024ec064a9f0b185": "가이드",
   "74e3163daa24f352": "타임라인",
   "260d3f90ee2189e8": "코드",
+  "c21b877ce1c130c4": "Review",
   "2b93a48530141456": "체크아웃 명령을 복사할 수 없습니다",
   "3024842038c65a19": [
     [
@@ -13432,6 +13696,18 @@
     " 자체 워크트리에 있으며, 해당 워크트리에서 스레드가 열려 있습니다."
   ],
   "8c5f332ff347a550": "체크아웃 준비됨",
+  "34bb5bc6948a02bf": [
+    [
+      "term",
+      "select",
+      {
+        "cr": "변경 요청",
+        "mr": "병합 요청",
+        "other": "풀 리퀘스트"
+      }
+    ],
+    " 활동을 불러올 수 없습니다"
+  ],
   "1517e82329a0bdd1": ["브랜치 ", ["branch"], "을(를) 삭제할까요?"],
   "c4d6af780a065085": [
     ["repository"],
@@ -13653,6 +13929,7 @@
   ],
   "40aef797726fc7a7": ["모든 호스트에서 “", ["query"], "” 검색 중"],
   "0cded91bcc813e54": "확인 중...",
+  "14b1e5974a72a723": "Pull requests could not be read",
   "90d5841d810ade3e": "이 필터에 해당하는 항목 없음",
   "9c5012ffad51f359": "풀 리퀘스트 없음",
   "60cc693d94033735": "더 보려면 상태, 참여 또는 프로젝트 필터를 넓히세요.",
@@ -13811,7 +14088,6 @@
   "6f3a7b3922cc79e5": "이미 요청함",
   "3625557b4fc8ba68": "설명에서 일치",
   "ad822604a0059e71": "설명에서 일치",
-  "e11c623ba869d152": "이 저장소에서 사용할 수 있는 병합 방법이 없습니다.",
   "4a136718f03dfa56": "닫기",
   "38164fb184cc3c21": ["#", ["number"], " 닫기"],
   "63b6d31612729cbf": "즉시 닫기",
@@ -14317,7 +14593,7 @@
   "a29603c0eaad2794": "풀 리퀘스트 검색 또는 label:bug",
   "15ee8bc75c1646fe": "먼저 풀 리퀘스트를 선택하세요",
   "73b5306b70c02abc": "풀 리퀘스트를 불러오는 중…",
-  "7b70b87449bbc2ac": "풀 리퀘스트를 탐색하려면 T3 Code 서버를 업데이트하세요.",
+  "fb139967a12a782f": "Update your ViewCode servers to browse pull requests.",
   "afacf4f25b6a2a2a": [["error"], " 마지막으로 불러온 풀 리퀘스트를 표시합니다."],
   "0dbb6316a2cd3f42": "풀 리퀘스트 업데이트 중",
   "46980a32845968e2": "더 불러오는 중",
@@ -14682,6 +14958,7 @@
   "8b3cdd5bc557db66": "로그아웃하는 중",
   "5271f62a8c9e39ef": "로그아웃",
   "0e103942c3075828": "ACP 세션용 프로젝트",
+  "3fa8f2db539948b2": "불러오는 중",
   "7f6d7b2143902b76": "세션 나열",
   "0de5bb0237ad2aac": "가져옴",
   "d76b0cdb99764c73": "가져오는 중",
@@ -14838,6 +15115,8 @@
   "e1ade8e1d15f6e0d": "Nightly 아트워크",
   "e37677a15b1dc4dc": "Dev 아트워크",
   "83e9890e28774019": "버전 배지",
+  "12953b4c84ca5d93": "Narrow",
+  "93aeb736cb88d3aa": "Normal",
   "fa19d6dfe885a810": "보통",
   "82489df317cb56f7": "넓게",
   "238e97d628be7d44": "전체",
@@ -14859,7 +15138,7 @@
   "1813954669ddaa0c": "큰 화면에서 메시지와 입력창이 넓어질 수 있는 폭을 설정합니다.",
   "7f4b166614d1fe7c": "채팅 너비 기본값으로 재설정",
   "32c32aa9d218981f": "채팅 너비",
-  "178bafafeb9d19bb": "보통(기본값)",
+  "9aa32fab57ee10ff": "Normal (default)",
   "c4b380f3ddfed211": "채팅의 HTML 미리 보기가 메시지보다 넓어질 수 있게 합니다. 메시지는 가운데에 유지됩니다.",
   "1c8dbd99150e8f2e": "HTML 미리 보기 너비 기본값으로 재설정",
   "42f01328ce4aba60": "HTML 미리 보기 너비",
@@ -14921,6 +15200,7 @@
   "21a479a4e2ae9e93": [["time"], "에 링크 생성됨"],
   "9e63ae73ea8df3f1": "페어링 링크 범위",
   "dbe183a9dbab32db": "링크 표시",
+  "96416bed11a3cdfc": "코드 표시",
   "ed2bb78baf496744": "호스팅된 앱 페어링 링크",
   "1beaf4a85c14844b": "페어링 코드",
   "e4492a691453dc80": "여기서는 클립보드에 복사할 수 없습니다. 연결하려는 기기에서 이 호스팅된 앱 링크를 열거나 직접 복사하세요.",
@@ -15019,7 +15299,7 @@
   "5247ed94e26abd56": "브랜치 이름 지정 기본값으로 재설정",
   "9a835a956650e76e": "워크트리 브랜치 이름 지정",
   "74676ac4a7cd9524": "브랜치 접두사",
-  "19d337d9daa26d6c": "예를 들어 t3 또는 t3/를 입력하면 t3/add-search가 됩니다. 접두사를 쓰지 않으려면 비워 두세요.",
+  "7a8be6c04bccc077": "For example, vc or vc/ produces vc/add-search. Leave empty for no prefix.",
   "d6f4fc131b68cf58": "브랜치 접두사 기본값으로 재설정",
   "b61b6fd318d4cd4c": "접두사 없음",
   "ea59a37d51ad7dd7": "브랜치 이름 지정 지침",
@@ -15041,8 +15321,8 @@
   "cd5e05a529847cb4": "시스템 설정을 열 수 없습니다. 허용을 다시 시도하세요.",
   "47fc369e9a4a7dd4": "전체 디스크 접근 권한",
   "a7d90441942c4c42": ["이번 가져오기를 위해 ", ["browser"], "의 쿠키를 읽습니다."],
-  "77251d338cdf52b3": "아직 액세스 권한이 필요합니다. 방금 허용했다면 T3 Code를 종료했다가 다시 연 후 가져오기를 다시 시도하세요.",
-  "21e392c4f60f319d": "허용한 후에도 액세스가 업데이트되지 않으면 T3 Code를 종료했다가 다시 연 후 가져오기를 다시 시도하세요.",
+  "e29affb37fe00771": "Access is still required. Quit and reopen ViewCode if you just allowed it, then retry the import.",
+  "faf21795c91df416": "If access doesn't update after you allow it, quit and reopen ViewCode, then retry the import.",
   "e4955b221bd7c8ed": "프로필 한도에 도달했습니다. 가져올 기존 프로필을 선택하세요.",
   "85ad4f28189b521f": "원본",
   "d61bde17529b8cf1": "대상",
@@ -15107,20 +15387,21 @@
     "이(가) 열려 있어 아직 쿠키를 읽을 수 없습니다. 종료한 후 계속하세요."
   ],
   "33e46d95a6e43975": "종료했습니다",
-  "9623c035979e93f8": [
-    "T3 Code가 ",
+  "a8963e4db71fb4a3": [
+    "Let ViewCode read ",
     {
       "i": 1,
       "v": "v"
     },
-    "의 쿠키를 읽도록 허용"
+    "’s cookies"
   ],
-  "a3129436abe86cbd": [
+  "711e1d2573c83db3": [
+    "To import cookies from ",
     {
       "i": 1,
       "v": "v"
     },
-    "에서 쿠키를 가져오려면 T3 Code에 전체 디스크 접근 권한이 필요합니다. 시스템 설정에서 켠 다음 돌아와서 가져오기를 완료하세요. 가져오기가 끝나면 다시 취소할 수 있습니다."
+    ", ViewCode needs Full Disk Access. Turn it on in System Settings, then come back to finish the import. You can revoke it again once the import is done."
   ],
   "defcbc970d66a405": [
     {
@@ -15170,7 +15451,7 @@
   "23c1cb8450787fa4": "변경 사항 준비 중…",
   "e5303c69b96c06dc": "변경 사항 검토",
   "c2ab637b0bf64772": "데스크톱에 연결하는 중…",
-  "a0b6b4d806b5ec1a": "단축키 연결을 완료하려면 T3 Code를 다시 시작하세요.",
+  "c8f24b1b7b6f9d70": "Restart ViewCode to finish connecting your shortcut.",
   "85474a0da7454f91": "데스크톱의 단축키 설정 파일을 사용하세요. 사용자 지정 --config 또는 NIRI_CONFIG로 위치를 바꿀 수 있습니다.",
   "b62fb1454a000d47": "데스크톱의 단축키 설정 파일을 사용하세요. Omarchy에서는 기본 파일이 아닌 자체 바인딩 파일을 사용하세요.",
   "1fea9b88e86bfcea": ["백업: ", ["path"]],
@@ -15184,10 +15465,10 @@
   "256a718904049152": "단축키",
   "8e69f303e7e62311": "단축키를 누르세요. Esc로 취소합니다.",
   "8ab8ef3dc5c9ccbe": "이 변경 사항만 저장됩니다. 백업을 보관합니다.",
-  "95e47bf4ef6fd9ca": "T3 Code가 데스크톱 설정을 읽도록 허용하세요. 저장하기 전에 모든 변경 사항을 여기서 검토합니다.",
+  "d19610a33638efe4": "Allow ViewCode to read your desktop settings. You'll review any changes here before saving.",
   "0f3ce8b38a3b806f": "문제 해결",
   "b472a7b2482b54bf": "설정 파일",
-  "09015c1f17899798": "T3 Code는 이 파일에 포함된 파일도 읽습니다.",
+  "42508a45289de5d7": "ViewCode also reads any files included by this file.",
   "527020f2ae8b43af": [
     {
       "i": 1,
@@ -15199,15 +15480,14 @@
   "e1fcc4b74faaae02": "단축키 제거…",
   "efa55bbb1d3aa45e": "변경 사항 검토",
   "3e02b74615e20d82": "수동 설정",
-  "5d5c589966c37d41": [
-    "중지하려면 T3 Code에서 캡처를 끄세요. 키를 해제하려면 ",
+  "cb002f18424136f8": [
+    "Turn capture off in ViewCode to stop it. Remove the shortcut from ",
     {
       "i": 1,
       "v": "v"
     },
-    "에서",
     " ",
-    "단축키를 제거하세요."
+    "to free up the keys."
   ],
   "4bf700ad94c0c486": "단축키를 추가했습니다",
   "cfbbe439fd61d6dd": "연결할 ChatGPT 계정",
@@ -15305,7 +15585,6 @@
     "을(를) 업데이트하세요."
   ],
   "d7acad5dde4c1d1b": "API 키를 확인하는 중…",
-  "8257030da7a4ad4e": "모델",
   "e3202f9db28aaf1c": [
     {
       "i": 1,
@@ -15527,7 +15806,7 @@
   "4b3ae2362abf9fda": "WSL 백엔드",
   "40054beb65cb31c5": "(기본값)",
   "d239ed7c6e542da6": "WSL만",
-  "b9afdfa7a2a0bdc8": "WSL 백엔드만 실행합니다. 이 설정을 바꾸면 T3 Code가 다시 시작됩니다.",
+  "067ea44c1c7fbfd2": "Run only the WSL backend. ViewCode restarts when this changes.",
   "ba3bf51fa2a6ae22": "WSL만 실행",
   "6a8d63ab52d247dd": "Tailscale Serve를 사용해 MagicDNS HTTPS URL로 이 백엔드를 노출합니다.",
   "98d6a6eacdf5ff2b": "Tailscale HTTPS 켜기",
@@ -15545,6 +15824,8 @@
   "4014c9f0505a6337": "네트워크 노출 정보를 사용할 수 없습니다.",
   "49811d498a77ce28": "기본 환경",
   "7174ec78d27b54d4": "이 머신의 추가 작업",
+  "70cf445fcddd0a13": "고정 해제",
+  "a0264063c718257f": "고정",
   "32f50e2de26da758": "버전",
   "7bc4713b617218c1": "서버",
   "a6fb12d3c1a0859c": "업데이트 다시 시도",
@@ -15554,8 +15835,8 @@
   "a353886ba6693ab7": "승인된 클라이언트",
   "320abbac2c297ca3": "네트워크 액세스를 켤까요?",
   "e3f8e8aa11137a18": "네트워크 액세스를 끌까요?",
-  "3b8f7de77090e308": "다른 기기가 네트워크를 통해 T3 Code에 연결할 수 있게 합니다. 기기를 페어링하여 액세스 권한을 부여하세요. T3 Code가 다시 시작됩니다.",
-  "c54e82dfb776c756": "로컬 네트워크로 연결된 기기의 연결이 끊어집니다. T3 Connect나 Tailscale HTTPS 같은 기존 터널은 계속 작동합니다. T3 Code가 다시 시작됩니다.",
+  "20414fb5f12a2764": "Let your other devices connect to ViewCode over the network. Pair devices to give them access. ViewCode will restart.",
+  "5a1c6387785d3e42": "Devices connected over your local network will disconnect. Existing tunnels, such as T3 Connect or Tailscale HTTPS, keep working. ViewCode will restart.",
   "cbe80eca0e698d0a": "다시 시작하고 켜기",
   "2628614d596fcd69": "다시 시작하고 끄기",
   "a2d5eb6f5a1d67ea": "WSL을 끄고 Windows로 다시 전환할까요?",
@@ -15564,12 +15845,12 @@
   "25514bc3306419ab": "WSL 백엔드 시작",
   "05274816cd0b8669": "WSL 백엔드만 실행할까요?",
   "c3e67c8230a47a12": "Windows 백엔드를 다시 켤까요?",
-  "3cc29418bc44d000": "T3 Code가 Windows 백엔드로 다시 시작됩니다. WSL에서 연 스레드와 프로젝트는 배포판 안에 안전하게 남아 있으며 WSL을 다시 켜면 다시 사용할 수 있습니다.",
-  "fe18ba9e7509e759": "WSL 백엔드가 중지됩니다. WSL에서 연 스레드와 프로젝트는 배포판 안에 안전하게 남아 있지만 WSL을 다시 켤 때까지 T3 Code에서 사용할 수 없습니다.",
-  "fbf7274fe7a1fbfe": "T3 Code가 새 배포판에서 WSL 백엔드를 다시 시작합니다. 현재 배포판에서 실행 중인 세션은 중단됩니다.",
+  "0469fc9dfecf545b": "ViewCode will restart on the Windows backend. Threads and projects opened against WSL stay safe inside the distro and become available again when you re-enable WSL.",
+  "b7f5953da98d3b6b": "The WSL backend will stop. Threads and projects opened against WSL stay safe inside the distro, but they'll be unavailable in ViewCode until you re-enable WSL.",
+  "9eb35ab705b3b271": "ViewCode will restart the WSL backend on the new distro. Sessions still running on the current distro will be interrupted.",
   "bf5ef5a44a36a059": "WSL 백엔드를 Windows 백엔드와 함께 실행할까요, 아니면 Windows 백엔드를 중지하고 WSL만 사용할까요? 나중에 설정에서 바꿀 수 있습니다.",
-  "0255a98cce960cf6": "T3 Code가 다시 시작되고 WSL 백엔드만 실행합니다. 이 설정을 다시 끌 때까지 Windows 쪽 프로젝트에 액세스할 수 없습니다.",
-  "1014abcc6eb046f1": "T3 Code가 다시 시작되고 WSL과 함께 Windows 백엔드를 다시 실행합니다.",
+  "f894d6e75d5aebf0": "ViewCode will restart and start only the WSL backend. Your Windows-side projects won't be accessible until you turn this off again.",
+  "635c281a68b650a4": "ViewCode will restart and bring the Windows backend back up alongside WSL.",
   "033c5775e5fb5b00": "WSL만 사용",
   "c920939b5c6dd8af": "두 백엔드 모두 실행",
   "81c78109f4ae0e38": "Windows로 전환",
@@ -15599,13 +15880,15 @@
   "5efa21c55ba2ac54": "이 연결로는 액세스 링크를 만들 수 있지만 승인된 클라이언트는 볼 수 없습니다.",
   "40335d08877bc746": "적용하는 중…",
   "84fc63fcbcce915e": "Tailscale HTTPS를 끌까요?",
-  "ffc4349140138783": "T3 Code가 Tailscale Serve 없이 로컬 백엔드를 다시 시작합니다.",
+  "402a5cad1f8ab1c3": "ViewCode will restart the local backend without Tailscale Serve.",
   "336b538d6e55ed78": "다시 시작하는 중…",
   "cd7ad8d91a063d09": "Tailscale HTTPS를 설정할까요?",
-  "fba4061567111460": "T3 Code가 Tailscale Serve를 켠 상태로 로컬 백엔드를 다시 시작하고, Tailscale에 HTTPS 트래픽을 이 백엔드로 프록시하도록 요청합니다.",
+  "cef82775eb27d258": "ViewCode will restart the local backend with Tailscale Serve enabled and ask Tailscale to proxy HTTPS traffic to this backend.",
   "2a0148ea9068a814": "HTTPS 포트",
   "7f4f2ba57d3d1c76": "1에서 65535 사이의 포트를 입력하세요.",
   "82af9c66caf2f40c": "HTTPS 엔드포인트",
+  "3f48a92617b7e6ce": "고정됨",
+  "f505b62311ba6476": "기타 환경",
   "7925ae502ce5cf55": "값",
   "ed9c8f4da4edf8e3": "선택지 값",
   "05464c1206795a4e": "선택지 레이블",
@@ -15896,7 +16179,6 @@
   "e61af87abfb993fc": [["route"], " 순서 변경, ", ["position"], "번째"],
   "7b7075fbefa09a51": [["route"], " 경로 제거"],
   "ead3fcfb887f845b": "경로 추가",
-  "cc0b642bad761dcd": "사용 중",
   "9270e2da9105b813": "로그인 거부됨",
   "191fa21f1cfda1ef": "호스트가 이 기기의 로그인을 거부했습니다. 경로 추가로 이 주소를 다시 페어링하세요.",
   "219bc3612d646a01": "경로 제거",
@@ -16226,9 +16508,9 @@
   "82af8a0e0d14fc69": "사용자 지정 검색 URL",
   "31d7676b713825e4": "검색어가 들어갈 위치에 %s를 사용하세요.",
   "a34a786b38317a5a": "%s를 포함한 http 또는 https URL을 입력하세요. 그 전까지는 DuckDuckGo로 검색합니다.",
-  "990d57f287b68a18": "풀 리퀘스트 링크를 클릭하면 T3 Code에서 열립니다. 끄면 풀 리퀘스트 링크를 다른 링크처럼 Git 호스트에서 엽니다.",
-  "7db68e9926f245ec": "T3 Code에서 풀 리퀘스트 열기 기본값으로 재설정",
-  "90aa1603550454ad": "T3 Code에서 풀 리퀘스트 열기",
+  "ffbf0dd970a8469f": "Clicking a pull request link opens it in ViewCode. Turn off to open pull request links like any other link, on your git host.",
+  "4d4a9c350ff27da1": "Reset open pull requests in ViewCode to default",
+  "3398f0ba5fcf429b": "Open pull requests in ViewCode",
   "62017ef7b25bf4cd": "일부 환경에 기기 설정이 저장되지 않았습니다",
   "1fa14cc049b3d8bc": [["environments"], "을(를) 업데이트할 수 없습니다."],
   "b54d5742ca89d371": "업데이트",
@@ -16454,7 +16736,7 @@
   "0d1271defa812dae": "keybindings.json 열기",
   "ba861fd9cbf4595e": "단축키를 변경하려면 환경을 연결하세요.",
   "d2579ef5c9a5da83": "이 연결로는 단축키를 볼 수 있지만 변경할 수는 없습니다.",
-  "64b7e0256ef5677d": "T3 Code가 아직 이 조건을 인식하지 못합니다. 저장할 수는 있지만 런타임이 제공하지 않으면 일치하지 않을 수 있습니다.",
+  "14bded0d41684ac1": "ViewCode does not recognize this condition yet. It can still be saved, but it may not match unless the runtime provides it.",
   "be1f3ea0fa490562": "두 조건이 모두 적용될 수 있으면 가장 최근에 일치한 바인딩이 우선합니다.",
   "bc73d7a0c9ccc021": "시각적으로 계속 편집하려면 위의 식을 수정하세요.",
   "7189314b73d9fe61": "할당되지 않음",
@@ -16660,13 +16942,13 @@
   "0437f14dc850d81d": [["environment"], " 부하 기본 설정"],
   "a49a651079f9664d": "공유 프로젝트의 새 스레드는 각 머신의 기본 설정을 반영해 CPU와 메모리 여유가 가장 많은 머신에서 시작됩니다.",
   "eee9cceb562f819c": "이 설정을 변경할 수 없습니다.",
-  "d05c902c7595fac6": "이 컴퓨터에서 에이전트를 실행합니다. 끄면 원격 환경에서만 T3 Code를 사용합니다.",
+  "b4ce036d7c862139": "Run agents on this computer. Turn off to use ViewCode only with remote environments.",
   "6dae9abc78e31699": "꺼져 있습니다. 에이전트는 원격 환경에서만 실행됩니다.",
   "c876a52d35e9bda6": "로컬 환경",
   "98f22d2462790e6b": "로컬 환경을 끌까요?",
   "b0923967c1b81c03": "로컬 환경을 켤까요?",
-  "7df5338e0ff40aa1": "T3 Code가 이 컴퓨터에서 서버를 실행하지 않은 상태로 다시 시작됩니다. 여기서 실행 중인 에이전트와 터미널은 중지되고, 다른 기기는 더 이상 이 컴퓨터에 연결할 수 없습니다. 프로젝트, 기록, 원격 환경에는 영향이 없습니다.",
-  "e23483a27292247a": "T3 Code가 다시 시작되고 이 컴퓨터에서 서버를 다시 실행합니다.",
+  "78fc12a090a55448": "ViewCode will restart without running a server on this computer. Any agents and terminals running here will stop, and other devices will no longer be able to connect to this computer. Your projects, history, and remote environments are unaffected.",
+  "3310c0ee13940686": "ViewCode will restart and start running a server on this computer again.",
   "ad4c0dc7cb149010": "다시 시작하고 끄기",
   "6cf55bab5d92fa90": "다시 시작하고 켜기",
   "46d479d1b152442f": [["server"], " 저장됨"],
@@ -16749,6 +17031,17 @@
   "9c44d877725e13a7": "휴대폰이나 태블릿에서 서버에 연결하세요.",
   "a70037f5ab490816": [["store"], " 링크"],
   "cdcdc54a444a3636": "휴대폰 카메라로 스캔하세요.",
+  "4d8e39af5dac3ee2": "모든 언어",
+  "a08041ce01ad26cd": "모델 검색",
+  "09239b357ef4f844": ["언어별 필터: ", ["languagesLabel"]],
+  "8718916fbebbc891": "언어 검색",
+  "77dce8bc4cb85009": "언어별 모델 찾아보기",
+  "ef01f3dbff322a51": ["모델 정렬 및 필터: ", ["sort"], ", 다운로드한 항목만"],
+  "4b3d0128311d3d2f": ["모델 정렬 및 필터: ", ["sort"]],
+  "dc4980666a27677e": "모든 언어",
+  "111dbc8f88feacff": "일치하는 언어가 없습니다.",
+  "003aa9115365f752": "정렬 기준",
+  "736406a96ddadcd8": "다운로드한 항목만",
   "3f2d35c74165d3fb": [
     "T3 Code에서 여러 ",
     {
@@ -16763,11 +17056,21 @@
       "c": "자세히 알아보기"
     }
   ],
-  "b98758fde5f1896b": "스레드가 완료되거나 실패하거나, 입력 또는 승인이 필요할 때 시스템 알림을 표시합니다. T3 Code가 열려 있는 동안 이 기기에 적용됩니다.",
+  "254a109029f633d0": "System alerts when a thread finishes, fails, or needs input or approval. Applies to this device while ViewCode is open.",
   "8f3543ce0f2efc8f": "알림을 사용하려면 HTTPS로 접속한 지원 브라우저나 데스크톱 앱이 필요합니다. 소리만 사용하는 옵션은 계속 사용할 수 있습니다.",
   "ef17f1556922239b": "이 브라우저에서는 알림을 사용할 수 없습니다. 소리만 사용하는 옵션은 계속 사용할 수 있습니다.",
   "9ee6f063bf6f5ed6": "브라우저 또는 시스템 설정에서 알림을 허용한 뒤 이 옵션을 다시 선택하세요. 소리만 사용하는 옵션은 계속 사용할 수 있습니다.",
   "492e983fffbd2d95": "스레드 알림",
+  "09b131a81b2a523b": "OpenRouter 로그인을 시작할 수 없습니다. 다시 시도하세요.",
+  "02157f2744ed96c4": "OpenRouter가 이 로그인을 받아들이지 않았습니다. 다시 로그인하세요.",
+  "293d38ac52586556": "OpenRouter에 연결할 수 없습니다. 다시 시도하세요.",
+  "e395a22746810e5d": "이 OpenRouter 로그인이 만료되었습니다. 다시 로그인하세요.",
+  "f4abbd30baa9742f": "OpenRouter가 이 코드를 받아들이지 않았습니다. 다시 로그인하세요.",
+  "3b93e2367d454a12": "OpenRouter 코드",
+  "efe494823426a7f9": "다시 로그인",
+  "fa06965dfd9ea0d0": "OpenRouter로 로그인",
+  "afbadb4e8f9cf280": "OpenRouter에서 로그인을 마친 후 여기로 돌아오세요.",
+  "394673f8222519ae": "또는 API 키 붙여넣기",
   "6fecb28c9edcca49": ["라이선스 매니페스트 요청이 ", ["status"], " 상태로 실패했습니다."],
   "3da7bd7eaf07f4f9": "라이선스 매니페스트를 불러올 수 없습니다.",
   "fde6363e9a175991": "라이선스 매니페스트를 불러오는 데 너무 오래 걸렸습니다.",
@@ -16871,6 +17174,7 @@
   "d32ef9a8b21669ae": "이미지 선택기를 열 수 없습니다",
   "e79dec7f0ce21466": [["fileManager"], "에서 열기"],
   "b4325276a4aec612": "이미지 파일 검색…",
+  "2f17bc2f797f18ec": "Suggested logos",
   "9818db0d6372ba41": "아이콘 유형",
   "f81f2c8c3965f135": "아이콘 색상",
   "da3bebd127e59f24": "Lucide 아이콘 검색",
@@ -16878,6 +17182,7 @@
   "226f216d4807b637": "사용자 지정 이모지",
   "38961df1c9b91935": "이모지 붙여넣기",
   "19fd1473d84aba97": "프로젝트 아이콘 선택",
+  "7ebdfc3b2cc08f83": "Use a logo from the project, or choose an icon, emoji, or monogram.",
   "c2bc67f3ce7ee110": "아이콘, 이모지 또는 모노그램을 선택하세요.",
   "9aea02b654162049": "아이콘",
   "78f6d1e1dbb5b986": "이모지",
@@ -17056,8 +17361,10 @@
   ],
   "a11d2816a2b3106c": "로그인 터미널 불러오는 중…",
   "b2f7638eb3def111": "마지막 localhost 페이지가 로드되지 않으면 전체 URL을 여기에 붙여 넣으세요.",
+  "fabd1e9c76a3b35a": "Installing",
   "c47139011d99f0e2": "업데이트 중",
   "3cc17a9a8be985ae": [["version"], " 설치"],
+  "b163685d371e9562": "Install now",
   "a4678daede86a9b0": "다시 설치",
   "2029bda2eb50edc2": "지금 업데이트",
   "e02e5f476042e71b": [["field"], " 지우기"],
@@ -17076,17 +17383,21 @@
   "d4928279c839faef": "이 프로젝트에서 재정의됨. 이 값의 출처 표시",
   "6354a335c8a432c8": "켬",
   "90fc5f40ed8b2f39": "끔",
+  "c72b46178d070303": "Blocked by your organization",
   "9c879fc1e77251e8": "비활성화됨",
   "34021b408b41eecb": "다시 설치 필요",
   "33c02c55555d380f": "이 설치에 시작하는 데 필요한 파일이 없습니다. 다시 설치하여 문제를 해결하세요.",
   "ec1f688f2993ccac": "업데이트 시작 중",
+  "09f4b6575da2ea05": [["provider"], " install command copied"],
   "965f8441ae89f0ab": [["provider"], " 업데이트 명령을 복사했습니다"],
+  "1f167b842c3828e9": "Run it in a terminal when you are ready to install.",
   "f8629709823c09c4": "업데이트할 준비가 되면 터미널에서 실행하세요.",
   "1dab73615bc88ab3": [["provider"], " 업데이트 명령을 복사할 수 없습니다"],
   "d756b352c0ab8b98": "호환되지 않음",
   "cefb1c0307768675": "지원되지 않음",
   "bd07ccc79ad985fc": "제한적 지원",
   "99bf362c59c64097": [["status"], ", 세부 정보 보기"],
+  "916402678a8b045a": "Copy install command",
   "2e8d6bb7d3ab294e": [["provider"], " 선택"],
   "18e3d04a9ccf0009": ["업데이트 중 · ", ["progress"]],
   "c8dd07c646952679": [["provider"], " 사용 여부 기본값으로 재설정"],
@@ -17111,6 +17422,7 @@
     " ",
     "계정으로 인증됨"
   ],
+  "fd3c5e4c881d66c2": "or, install manually using",
   "04f54f84318fea01": "또는 다음 명령으로 직접 업데이트",
   "8e728d2eab98cf3d": "인증 계속",
   "a6f85db69fe94dc7": [
@@ -17255,7 +17567,7 @@
   "e466d65f3252de93": [["provider"], "을(를) 업데이트할 수 없습니다"],
   "f3d22b20bb1626fd": "제공자 업데이트 명령을 시작할 수 없습니다.",
   "bf8dc75bfb03ff52": "제공자 인스턴스를 업데이트할 수 없습니다",
-  "1e152e52e1854268": "이 환경은 이 설정을 지원하지 않습니다. 해당 환경의 T3 Code를 업데이트하세요.",
+  "ad71269d988e1e5d": "This environment does not support this setting. Update ViewCode on it.",
   "169deb753849aaea": [["provider"], " 제공자 인스턴스를 제거할까요?"],
   "c7cbf68c5346e288": "제공자 인스턴스를 삭제할 수 없습니다",
   "e2b388715f77b641": "제공자는 삭제되었지만 관리 파일이 남아 있습니다",
@@ -17330,6 +17642,157 @@
   "db1e3734340dd332": "풀 리퀘스트 라우팅 권한을 저장할 수 없습니다",
   "e91d7f236678f00d": [["environment"], " 풀 리퀘스트 라우팅"],
   "ae4761ddc038b102": "여기서 신뢰하는 머신은 서로의 소스 제어 액세스를 통해 PR 데이터를 읽을 수 있습니다. 두 머신 모두에서 사용하도록 설정하세요. 읽기 및 작업은 해당 권한을 소유한 머신보다 넓은 권한을 사용할 수 있습니다. 이 기기에만 적용됩니다.",
+  "06b1ecea7b15828d": [["name"], "(으)로 답변을 소리 내어 읽을까요?"],
+  "bee4ec4cd3cfddf7": "키를 업데이트해도 소리 내어 읽기는 계속 켜져 있습니다.",
+  "d714166664a03cf0": [
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    "에서 받아쓰기나 소리 내어 읽기에 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "을(를) 사용하는 모든 사람이 액세스 권한을 잃습니다."
+  ],
+  "6a2aa7285096e11d": [
+    "재생하는 답변은 ",
+    {
+      "c": {
+        "i": 3,
+        "v": "v"
+      },
+      "i": 2,
+      "t": "strong"
+    },
+    "을(를) 통해 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "(으)로 전송되며 해당 API 키로 요금이 청구됩니다. 이 키는 받아쓰기와 공유됩니다."
+  ],
+  "82c3fa468dc6423c": [
+    "계속하려면 ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에 연결하세요."
+  ],
+  "b0900f4938210634": "API 키",
+  "0387aace40c65bee": [["name"], " 파일 사용 중지. 파일은 디스크에 남습니다"],
+  "d810ec7c6078968a": [["name"], " 삭제"],
+  "d36051f565e7adbe": "모델을 다운로드할 수 없습니다. 환경의 연결 상태와 디스크 공간을 확인하세요.",
+  "0a75e07822f0a9dc": "모델을 변경할 수 없습니다. 다시 시도하세요.",
+  "b04636a77e7686a9": "추천",
+  "d7a188a723ac7d5a": [
+    [
+      "count",
+      "plural",
+      {
+        "other": ["언어 ", ["count"], "개"]
+      }
+    ]
+  ],
+  "382b5d1725db7488": [["name"], " 다운로드 진행률"],
+  "43585b71a2f6edd2": "다운로드 확인 중…",
+  "f3df412f1662e110": [["percent"], "% 다운로드됨"],
+  "635dac88b4f0e978": [["name"], " 다운로드 취소"],
+  "71c234bec79ffadf": "단어 타이밍",
+  "3c7e71927fd34fac": "읽고 있는 단어를 정확히 따라가고, 선택한 단어부터 바로 읽기 시작합니다. 모델이 없으면 강조 표시 위치는 추정치입니다. 이 모델은 비상업적 용도로만 사용할 수 있습니다.",
+  "6824eba4ad58e35a": "단어 타이밍 다운로드 취소",
+  "6914a3bab90407f8": "단어 타이밍 모델 삭제",
+  "28b12cbfd2d8ff59": ["다운로드 (", ["size"], ")"],
+  "5980af7915ca477f": "해당 경로에서 음성 모델 파일을 찾을 수 없습니다.",
+  "f604a0ac7b8d5637": "이 환경에 이미 있는 모델 파일 또는 폴더 경로",
+  "18cdcfdb859e8bde": "이미 다른 곳에 다운로드했나요? 모델 파일 또는 폴더 경로를 붙여 넣으세요",
+  "4c322a734555389a": "가장 작음",
+  "7cf85962765685ae": "선택한 환경에 한 번 다운로드되며, 텍스트가 환경 밖으로 나가지 않고 답변을 읽습니다.",
+  "5022f68899d7f68b": "음성 모델 검색",
+  "a895ce2cca36dcc5": "소리 내어 읽기 모델",
+  "885e0aee8c35a656": "음성 모델을 불러올 수 없습니다. 선택한 환경과 제공자 구성을 확인하세요.",
+  "261386581f512a13": "음성 제공자",
+  "9ed2e7d282523c0e": [
+    ["environment"],
+    "에 ",
+    ["company"],
+    " API 키가 없습니다. 키 버튼으로 추가하세요."
+  ],
+  "effc8d20d853fff8": ["이 환경에 ", ["company"], " API 키가 없습니다. 키 버튼으로 추가하세요."],
+  "281d3070965b1ad3": "완료된 답변은 복사 옆의 재생 버튼으로 읽습니다. 호스팅 제공자는 선택한 환경을 통해 응답 텍스트를 받고, 로컬 모델은 해당 환경에서 실행됩니다.",
+  "6245b7bc0bbe2c25": "소리 내어 읽기 제공자",
+  "2852779774344558": "선택한 환경(사용할 수 없음)",
+  "53e6bb4bce806746": "사용할 수 없는 환경",
+  "16686b85fec51704": "시스템 음성",
+  "dae732e30148d98c": "끔",
+  "d5d3f2346f187a20": "소리 내어 읽기 키 관리",
+  "b4ce3aedbbaf7da7": "모델",
+  "22ad648f364e866c": ["답변을 소리 내어 읽는 ", ["company"], " 모델입니다."],
+  "46358e5ef2c56554": "소리 내어 읽기 모델",
+  "19e2a9ff13a49122": "음성",
+  "eebf4c72cea52c81": "비워 두면 제공자의 기본 음성을 사용합니다.",
+  "3a00471c7a24c9ca": "기본값",
+  "191adbb054026bc0": "소리 내어 읽기 음성",
+  "97f5396b2104de65": "음성 검색",
+  "95392c8b9041ca83": "기본 음성",
+  "b971c34c2a6001c1": "속도",
+  "b406fdff78ca6204": "재생 속도입니다.",
+  "06159fe223ae0433": "코드 블록 건너뛰기",
+  "8e581086faee8a75": "본문과 인라인 식별자는 읽고 코드 블록은 읽지 않습니다.",
+  "a7ed9f047a895afc": "읽을 때 코드 블록 건너뛰기",
+  "c4bc14284dfb850e": "미리 듣기",
+  "327315889483ee44": "선택한 음성 제공자로 짧은 샘플을 재생합니다.",
+  "184c28e16922152d": "T3 Code입니다. 에이전트의 응답을 소리 내어 읽을 준비가 되었습니다.",
+  "95be9183d2878d55": "미리 듣기 중지",
+  "92d17671e6a4dff8": "미리 듣기 재생",
+  "41713934f94f2521": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "의 파일 사용 중"
+  ],
+  "bff944189ba9c100": "다운로드",
+  "b3976c9787134fd1": "선택됨",
+  "f4c5cba0cd5dbb68": "모델 사용",
+  "0b5ab0399461fdbd": "기존 항목 사용",
+  "b2ae5ae37b088f1b": "일치하는 모델이 없습니다.",
+  "3b7e02db063aee0c": [
+    {
+      "c": [
+        {
+          "i": 3,
+          "v": "v"
+        },
+        "을(를) 통한"
+      ],
+      "i": 2,
+      "t": "span"
+    },
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "26aafec418058787": "이 기기에서",
+  "23196cabaa71f1da": "환경에서",
+  "0380a55af2abd035": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "을(를) 통한 클라우드"
+  ],
+  "6793112a0a873441": "키 관리",
+  "172bd168010e1783": "일치하는 음성 모델이 없습니다.",
+  "15cf1e5f6faf65ee": "일치하는 음성이 없습니다.",
   "add9fe899cdbb545": "이름을 바꾸려면 이 환경에 연결하세요.",
   "b628f596e7e9e45d": "이름을 바꾸려면 이 환경의 T3 Code를 업데이트하세요.",
   "d9b307729a2ddeaf": "기기 이름",
@@ -17514,6 +17977,8 @@
   ],
   "356a351409aa54b5": [["label"], " 서버"],
   "7c16da895b8f6c2a": "업데이트",
+  "36fe056f9e13d36f": [["label"], " 고정 해제"],
+  "b71568956ab7ff02": [["label"], " 고정"],
   "b0c86b3130480d20": [["label"], " 끄기"],
   "84cc62623bcaa084": [["label"], " 켜기"],
   "9e36adf4dc5897ed": "끄기",
@@ -17584,11 +18049,6 @@
   "0f484a0f0e6fd385": [["environments"], "에서 예약된 작업 불러오는 중"],
   "b8a4f85c2d1fe38e": ["예약된 작업을 불러올 수 없음: ", ["environments"]],
   "8e9ec7138b378b59": [["environments"], "에 작업 없음"],
-  "ee29435a561b86a5": "예약되지 않음",
-  "91c0fe1419e4a850": "1분 이내",
-  "7137f6f0bd5b92f5": [["minutes"], "분 후"],
-  "6a7f69bef2f46ade": [["hours"], "시간 후"],
-  "1f2255cd761b5a11": [["days"], "일 후"],
   "c234d189cb320d47": "실행한 적 없음",
   "fc52382a95ac165d": "실행 중",
   "5ff891d376a6312e": "성공",
@@ -17613,8 +18073,8 @@
   "5c31830a0107114a": ["\"", ["title"], "\"을(를) 삭제할까요?"],
   "916cac37cfe13e64": "이 작업은 되돌릴 수 없습니다.",
   "b0526919863fa87e": "예약된 작업을 업데이트할 수 없습니다",
-  "93efe2d31392f93f": "일시 중지됨",
   "1c4e8f979f5fe1f0": "수신 대기 중",
+  "ee29435a561b86a5": "예약되지 않음",
   "9eef6c4b1c023fee": [["title"], " 사용"],
   "8e922e5211799412": [["title"], " 작업"],
   "8b56e0605e19e3dc": "예약된 실행",
@@ -17775,16 +18235,20 @@
   "ee817488b5716bc0": "1Password 계정을 입력하세요.",
   "75302d75e5939d6a": "이 이름의 시크릿 제공자가 이미 있습니다.",
   "96f46fc6fb6f61f4": [["label"], " 편집"],
-  "a6163bffd6001d73": "1Password 제공자 추가",
+  "7a7f558757613071": "Add a secret provider",
+  "f08a2066601d507f": "Secret provider type",
   "bb3d45845cb2f870": "개인",
   "bfea440b9c1f4c9d": "변경 사항 저장",
-  "8fce5b783b71ed3f": [
+  "bf54d22f1102936b": [
+    "Provider variables on ",
     {
       "i": 1,
       "v": "v"
     },
-    "의 제공자 변수는 이름으로 이 제공자의 값을 읽을 수 있습니다. 값은 제공자가 시작될 때 해당 서버에서 op CLI로 읽습니다."
+    " can read values from it by name, using its CLI on that server when a provider starts."
   ],
+  "09c4fffdb41e5d17": "Install the bw CLI on that server, sign in, and start the server with an unlocked BW_SESSION. Reference values as bw://item/field, where field is password, username, totp, uri, notes or a custom field name.",
+  "86dbfcee6c450bf3": "Install the bws CLI on that server and start the server with a machine account token in BWS_ACCESS_TOKEN. Reference values as bws://secret-id.",
   "daf8daec701f0863": "계정",
   "c3d6c8494c7d4b8f": "op account list에 표시되는 계정 약칭, https://를 뺀 로그인 주소 또는 ID입니다.",
   "455cb08bf8dff9c6": "값",
@@ -17800,7 +18264,7 @@
   "7b4a7b001b62dc5e": [["label"], " 확인"],
   "5207923ffaa3ba45": ["음성 · ", ["provider"]],
   "f4c41486b4a774b1": "구성된 시크릿 제공자가 없습니다.",
-  "64f4418aeb64d5dc": "1Password 계정을 추가한 뒤 제공자 변수의 소스로 선택하세요.",
+  "ad78d1825d104b8f": "Add 1Password or Bitwarden, then pick it as the source of a provider variable.",
   "89f807b5e63060fe": "계정 표시 전환",
   "c65abbd37077ac5b": ["지원되지 않는 제공자(", ["kind"], ")"],
   "4894cdf29cd39a41": [
@@ -18097,6 +18561,14 @@
   "54eb3ed5fa2972b7": "ghq처럼 위 폴더 아래 github.com/owner/repo에 복제합니다.",
   "87925bc70e6eb4fb": "호스트 폴더로 복제 기본값으로 재설정",
   "487cb8e319034ca3": "다시 알림",
+  "d1e13923b50bf38b": "When a provider's usage limit stops a thread, continue it about a minute after the limit resets, even if you are away. Off still shows the reset time.",
+  "fca5aae76f4921d6": "Resume automatically after usage limits reset",
+  "95a5c52799206ce3": "With more than one account for a provider, such as two Claude accounts, a thread moves to the account with the most usage left once its own passes the threshold. A turn the limit stops continues there at once.",
+  "1d0c68cb86a91bd7": "Switch accounts near the usage limit",
+  "3b830e5b13482b15": "Switch at",
+  "5eef0625aea33abd": "How much of a 5-hour or weekly limit an account may use before threads move off it.",
+  "44536c590ed6e6fe": "Stops the computer from sleeping while a resume is waiting. The screen may still turn off. The computer must stay on and not sleep, and a closed laptop lid may still put it to sleep.",
+  "b38a86ccddcea6cd": "Keep the computer awake until then",
   "537b13fd9a0e132a": "사용량 한도가 초기화되면 스레드를 자동으로 재개합니다. 각 스레드에서 자동 재개를 취소할 수 있습니다.",
   "a2311e0445c5d648": "사용량 한도가 초기화될 때까지 스레드를 미룹니다. 초기화 후 에이전트를 계속하려면 자동 재개를 사용하세요.",
   "c3f360650bc87130": "자동 정리",
@@ -18132,9 +18604,9 @@
   ],
   "f21837892a7c1322": "에이전트를 확인하고, 프로젝트를 가져오고, 휴대폰을 설정하세요.",
   "4caaafb5bd6e5556": "법적 고지",
-  "3f03f3e80b3c8c28": "T3 Code가 수집하는 가명 처리된 제품 사용 데이터를 포함해 데이터를 처리하는 방법입니다.",
+  "840027807c417e06": "Anonymous usage analytics are disabled by default. Collection requires explicit opt-in.",
   "839480a750be0623": ["데이터를 처리하는 방법입니다. ", ["telemetryOff"]],
-  "54519fa37a8ba2b2": "T3 Code에서 사용하는 종속성, 에셋, 선택적 도구에 대한 고지입니다.",
+  "7ba357e82714fa22": "Notices for dependencies, assets, and optional tools used by ViewCode.",
   "e39a57514be028e9": "검토",
   "7c0512387c3a42ea": "Stable",
   "3476687eaa175b32": "Nightly",
@@ -18497,10 +18969,11 @@
   "7c4ba57761477cff": "앱 텍스트 캡처를 허용할 수 없습니다",
   "f39eb68f8fe1edc6": "이 단축키를 확인할 수 없습니다.",
   "33de3826e1268c6a": "단축키를 누르세요. Esc로 취소합니다.",
-  "fe5dae7423558ddf": ["T3 Code가 이미 \"", ["command"], "\"에 이 단축키를 사용합니다."],
+  "faeaadace5d0ebe7": ["ViewCode already uses this for \"", ["command"], "\"."],
   "eb34ce091b425e55": "단축키 확인 중…",
   "8babdbdd84de9c84": "저장할 준비가 되었습니다.",
   "3f6cbae9912730a2": "Ctrl+Shift+2 같은 단축키를 사용해 보세요.",
+  "8896353db3274e27": "Restart ViewCode to finish capture setup.",
   "2c6b81d2ab02f19e": "캡처 액세스를 확인할 수 없습니다",
   "549d8157b9c49f9e": "캡처 설정을 닫을 수 없습니다",
   "d1be1ccc03646cd9": "SnapShots",
@@ -18536,7 +19009,7 @@
   "2d192f49e02b8859": "액세스",
   "17c269657b2c23a1": "단축키",
   "1815b62081d354ef": "확장 설치",
-  "61012ca3fada17ac": "T3 Code GNOME 확장을 사용하면 다른 창을 캡처해 초안으로 가져올 수 있습니다. 설치 후 한 번 로그아웃하세요.",
+  "09adfb0a387dad79": "The ViewCode GNOME extension lets you capture other windows and bring them into your draft. Sign out once after installing.",
   "08a52827eb121ee5": "확장이 설치되었습니다",
   "82803d4b15897dd5": "작업을 저장한 뒤 로그아웃했다가 다시 로그인하세요. 설정이 여기에서 기다리고 있습니다.",
   "7fa9827113b721e0": "확장 업데이트",
@@ -18544,13 +19017,13 @@
   "c0b46f14d6e28750": "GNOME 확장 허용",
   "18d968335ebca0e2": "GNOME 확장을 열고 확장을 켠 뒤 다시 확인하세요.",
   "9f3f07294dea7d56": "확장 사용",
-  "d68983a388835743": "창 캡처를 시작하려면 T3 Code SnapShots를 사용하도록 설정하세요.",
+  "fd898b67ae5b2393": "Enable ViewCode SnapShots to start capturing windows.",
   "a89203266254bb69": "캡처 준비 완료",
   "f9e09253d998c3a3": "다음으로 단축키를 선택하세요.",
   "76a265aaea458a65": "자동 캡처를 사용할 수 없습니다",
   "a34017c7bb90d72b": "명령 팔레트의 스냅샷 찍기를 사용해 창을 선택하세요.",
   "9368ba432b822921": "확장을 설정할 수 없습니다",
-  "b699ae86604091ff": "GNOME 확장에서 T3 Code SnapShots를 확인한 뒤 다시 시도하세요.",
+  "889f11562c80642e": "Check ViewCode SnapShots in GNOME Extensions, then try again.",
   "b330a212b79494e3": "다시 시도해 보세요",
   "b2ade4e31e35e148": "스냅샷을 확인할 수 없습니다. 계속하려면 다시 시도하세요.",
   "40ad1b4baf743921": "캡처 액세스 확인",
@@ -18559,7 +19032,7 @@
   "0cc7fef8947a1735": "캡처 도우미를 다시 설치한 뒤 다시 확인하세요.",
   "09b4a36d585552d2": "캡처 도우미 업데이트",
   "b360e6afc4560223": "스냅샷 허용",
-  "be40edef8eae1849": "T3 Code의 캡처 도우미를 사용하면 다른 앱을 캡처하고 초안으로 돌아올 수 있습니다. T3 Code에 포함되어 있습니다.",
+  "da89f9dd4a3281e0": "ViewCode's capture helper lets you capture other apps and return to your draft. It's included with ViewCode.",
   "1c17416799e52ded": "매번 창 선택",
   "83c414f0c86928ae": "데스크톱이 자동 캡처를 지원하지 않습니다. 대신 캡처할 창을 선택합니다.",
   "f23678ed61f02362": "처음 캡처할 때 데스크톱에서 권한을 요청할 수 있습니다.",
@@ -18590,7 +19063,7 @@
   "065d4e8c98bf7fd1": "도우미 재설치",
   "96f626130ea0ccc5": "캡처에 확인이 필요합니다. 돌아가서 액세스를 확인하세요.",
   "435b1ca4e061c17d": "이 단계를 완료할 수 없습니다. 다시 시도하거나 고급에서 도움말을 확인하세요.",
-  "cb2d986e3d65b30a": "T3 Code에 포함되어 있습니다. 다운로드할 필요가 없습니다.",
+  "86f11749f55cbb9d": "Included with ViewCode. No download needed.",
   "e67452f247cc5272": "확장 사용 안 함",
   "199401965e68b97b": "캡처 도우미 제거",
   "1da20f6040c60f86": [
@@ -19168,7 +19641,6 @@
     ]
   ],
   "62ed9af1f3e53073": "저장하고 계속",
-  "a08041ce01ad26cd": "모델 검색",
   "9ad488fdfbc6d6b0": [["name"], " 모델을 불러올 수 없습니다"],
   "58515932773d9d0e": [["name"], " 모델"],
   "b396d0685d40620a": "모델 목록을 불러올 수 없습니다.",
@@ -19213,7 +19685,6 @@
     "이(가) 응답했습니다. 작동합니다."
   ],
   "74718b8533319acb": "텍스트 생성 모델 따르기",
-  "b2ae5ae37b088f1b": "일치하는 모델이 없습니다.",
   "726e44c1a56e4a44": "배경",
   "89d6e86f80c8fc6b": "도구 모음 배경",
   "27fa2e889df0f1ce": "도구 모음 텍스트",
@@ -19368,7 +19839,7 @@
   "2d5c2ae988aab0e2": "테마 파일이 잘못되었습니다.",
   "e0dba26c06830eb7": "파일 선택",
   "7a0519cb192a9918": "읽는 중…",
-  "d9faaa2e9a656592": "T3 Code 또는 VS Code .json 파일을 끌어다 놓으세요",
+  "9d8e02a5198fd691": "Drop ViewCode or VS Code .json files",
   "d9b33fc9ec6e71e5": "테마 추가",
   "bd980445dcea2bc1": "또는 파일 가져오기",
   "00980f2deaad3a4c": "테마 JSON",
@@ -19377,10 +19848,12 @@
   "0de53300d56102e3": "둘 다 유지",
   "764069b629eec551": "테마 파일",
   "512f8a349811f09b": "테마 추가",
-  "105b517d6f26eedd": [["label"], " 밝은 모드 사용"],
-  "b7d70c86cfb1f2b3": [["label"], " 어두운 모드 사용"],
+  "e047f38f402f1bd9": ["Use ", ["label"], " for light mode only"],
+  "f853d2ec525345a5": ["Use ", ["label"], " for dark mode only"],
   "705547f361b619a6": "밝은 모드에만 사용",
   "a1d31348fd8e97d0": "어두운 모드에만 사용",
+  "1a7ca8798cf89d1b": "Light only",
+  "68348260c86127e6": "Dark only",
   "072c44b1534e2f1d": "다운로드 많은 순",
   "dc494c6688b58d18": "평점 높은 순",
   "c1b811c0d252c23e": "최신순",
@@ -19456,10 +19929,17 @@
   "2c720fa3093b1a00": "테마 선택을 저장할 수 없습니다",
   "92e7ba839f4303ed": "테마를 제거할 수 없습니다",
   "6f51c824d48f2358": "모양 모드",
-  "51a0a7b4979ebaaf": "시스템 모양 따르기",
-  "0c77a4b58ee4661c": "라이트 모드 사용",
-  "ed5c578b721bb839": "다크 모드 사용",
   "c723e7e9b895c396": [["label"], " 사본"],
+  "b7820e2fee29c980": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " theme"],
+        "other": [["count"], " themes"]
+      }
+    ]
+  ],
   "0ba43ff0bdd2944b": [
     [
       "count",
@@ -19611,6 +20091,8 @@
     },
     "(으)로 전환"
   ],
+  "d6179da8b7681aeb": "Claude account usage",
+  "16cda3e5231e18a7": "Read your existing Claude Code login from macOS Keychain to show and use banked resets. macOS may ask you to allow access.",
   "72c93eccca3a0af2": "구성된 사용량 소스가 없습니다.",
   "2a942f0bc16dcc63": "HTTP 할당량 소스",
   "d0c48c036ea14b08": [["name"], " · 사용 안 함"],
@@ -19629,7 +20111,6 @@
   "c40923cf1430cbfe": "10분 후",
   "4bd1a474bd649f6f": "15분 후",
   "cbf46839bd191a3b": "1시간 후",
-  "b04636a77e7686a9": "추천",
   "2f66d69eba48ff4c": "더 빠름",
   "f354124cf85736d0": "더 정확함",
   "d6680863aecd5aad": "Handy 참조 벤치마크에서 선택한 언어의 정확도와 속도가 균형을 이룹니다.",
@@ -19639,21 +20120,6 @@
   "a7e74fc6f2e96237": "녹음이 끝나기 전에 말하는 동안 초안에 단어를 표시합니다.",
   "0e49a875f4e8853c": "번역",
   "e8ec4ed1bb30bb41": "다른 언어로 말한 내용을 영어 텍스트로 작성할 수 있습니다. 사용하려면 영어로 번역을 켜세요.",
-  "d7a188a723ac7d5a": [
-    [
-      "count",
-      "plural",
-      {
-        "other": ["언어 ", ["count"], "개"]
-      }
-    ]
-  ],
-  "382b5d1725db7488": [["name"], " 다운로드 진행률"],
-  "43585b71a2f6edd2": "다운로드 확인 중…",
-  "f3df412f1662e110": [["percent"], "% 다운로드됨"],
-  "635dac88b4f0e978": [["name"], " 다운로드 취소"],
-  "0387aace40c65bee": [["name"], " 파일 사용 중지. 파일은 디스크에 남습니다"],
-  "d810ec7c6078968a": [["name"], " 삭제"],
   "07eef13e9bd59a25": "쉼표로 구분해 단어 추가",
   "79bd76f73cb78738": [["label"], "에 단어나 구문 추가"],
   "77c7740b0f77268b": [["term"], "의 별칭"],
@@ -19689,21 +20155,14 @@
   "41672160686ac197": "모델 언로드",
   "df473787d3255703": "모델이 유휴 상태로 있으면 환경에서 모델 메모리를 해제합니다.",
   "8b1eae2b2d097c84": "모델 언로드 시점을 변경할 수 없습니다",
-  "4c322a734555389a": "가장 작음",
   "7093490e3e3d7f13": "가장 정확함",
   "b0666712d61dddd1": "가장 빠름",
-  "4d8e39af5dac3ee2": "모든 언어",
   "49948e775d2c43a0": ["이 환경에서는 오디오를 받아쓸 수 없습니다: ", ["reason"], "."],
   "5dfc522fe7e3f728": [
     "등급과 30초당 소요 초는 사용자의 하드웨어가 아닌 Handy 참조 ",
     ["tier"],
     " 기준입니다. 균형 잡힌 추천을 받으려면 언어를 선택하세요."
   ],
-  "09239b357ef4f844": ["언어별 필터: ", ["languagesLabel"]],
-  "8718916fbebbc891": "언어 검색",
-  "77dce8bc4cb85009": "언어별 모델 찾아보기",
-  "ef01f3dbff322a51": ["모델 정렬 및 필터: ", ["sort"], ", 다운로드한 항목만"],
-  "4b3d0128311d3d2f": ["모델 정렬 및 필터: ", ["sort"]],
   "23604cafef636979": [["language"], "에서 가장 정확함"],
   "fe315230bfb476ef": "받아쓰기 모델",
   "75aebd806f505fd2": "모델을 다운로드할 수 없습니다",
@@ -19711,8 +20170,6 @@
   "d3d4ee48c1a1c271": "다운로드를 취소할 수 없습니다",
   "61dcc4eb4e4ea337": "모델을 삭제할 수 없습니다",
   "fcd0d677469f083a": "해당 경로의 모델을 사용할 수 없습니다",
-  "f604a0ac7b8d5637": "이 환경에 이미 있는 모델 파일 또는 폴더 경로",
-  "18cdcfdb859e8bde": "이미 다른 곳에 다운로드했나요? 모델 파일 또는 폴더 경로를 붙여 넣으세요",
   "798b900ac3d8496c": "환경 연결을 기다리는 중",
   "87f5a4a50c13781c": "받아쓰기 테스트",
   "8315d9aff8b15b04": "인식된 음성이 없습니다. 다시 시도하세요.",
@@ -19730,8 +20187,8 @@
     "에서는 오디오를 로컬로 받아쓸 수 없습니다. 다른 대상을 선택하세요."
   ],
   "74f386d545336418": "음성이 텍스트로 변환되는 곳입니다.",
-  "2852779774344558": "선택한 환경(사용할 수 없음)",
-  "53e6bb4bce806746": "사용할 수 없는 환경",
+  "466fedece1f482ae": "모델",
+  "b04d07a7e53f477b": "받아쓰기를 전사하는 OpenRouter 모델입니다.",
   "5e9c9a38a3605adb": "모델이 지원하는 언어를 확인하는 중…",
   "93fbea9e08d34925": "자동은 Mac의 언어를 사용합니다. 언어는 처음 사용할 때 다운로드됩니다.",
   "366c2e196d62d437": "제공자가 언어를 자동으로 감지합니다.",
@@ -19760,37 +20217,14 @@
   "c0669001abafbec7": "사용자 지정 정리 지침",
   "aee29150e98ad30c": "수정 신호",
   "a828c1aab4c856c6": "실수를 바로잡을 때 말하는 문구입니다(예: “방금 거 취소”).",
-  "41713934f94f2521": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "의 파일 사용 중"
-  ],
-  "bff944189ba9c100": "다운로드",
-  "b3976c9787134fd1": "선택됨",
-  "f4c5cba0cd5dbb68": "모델 사용",
   "38b344bfa7d50343": "별칭",
   "c893707203cb6aee": "먼저 환경을 연결하세요.",
   "adbdddea9a7ee3ec": "지금 해제",
   "a4f43ec3d6dbdef6": "자동",
-  "dc4980666a27677e": "모든 언어",
-  "111dbc8f88feacff": "일치하는 언어가 없습니다.",
-  "003aa9115365f752": "정렬 기준",
-  "736406a96ddadcd8": "다운로드한 항목만",
-  "0b5ab0399461fdbd": "기존 항목 사용",
   "790951b4fc82052f": "모델 테스트",
   "a3eda37e8d337ebb": "한 문장을 말해 보세요. 정리를 건너뛰므로 모델이 들은 그대로 확인할 수 있습니다.",
   "c613b9c5d54f3c91": "마이크 새로 고침",
   "1119a2b45988a069": "이 Mac에서",
-  "23196cabaa71f1da": "환경에서",
-  "0380a55af2abd035": [
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "을(를) 통한 클라우드"
-  ],
   "625f25278bc683ba": "선택한 환경(사용할 수 없음)",
   "e69e34d4f44d4136": "기본 제공",
   "cddc988a3dec56bf": "기준 브랜치가 추적하는 원격 브랜치의 최신 커밋을 사용하며, 이름이 달라도 마찬가지입니다. 그렇지 않으면 origin의 같은 이름 브랜치를 사용합니다. 해당 원격 브랜치가 없으면 로컬 브랜치를 사용합니다.",
@@ -19854,7 +20288,7 @@
   "d0e96f3fe761fab8": "사용자 지정 엔드포인트",
   "8666717172688da8": "제공자 상태 확인 중",
   "e855a298a345f695": "서버가 설치 및 인증 정보를 보고하기를 기다리는 중입니다.",
-  "c0e943a50a58a9bf": "이 제공자는 설치되어 있지만 T3 Code의 새 세션에서는 사용 안 함으로 설정되어 있습니다.",
+  "5017668c01f5aa98": "This provider is installed but disabled for new sessions in ViewCode.",
   "0e32cc7d63961210": "찾을 수 없음",
   "f07b905ec4f8c3cb": "PATH에서 CLI를 찾을 수 없습니다.",
   "08edaeb8f59af541": ["인증되지 않음 · ", ["method"]],
@@ -19901,6 +20335,10 @@
   "422484200eafc3e7": "너무 오래됨",
   "f7dd19c838cedc00": "기간 시작됨",
   "501f7cad16bb6365": "실행됨",
+  "91c0fe1419e4a850": "1분 이내",
+  "7137f6f0bd5b92f5": [["minutes"], "분 후"],
+  "6a7f69bef2f46ade": [["hours"], "시간 후"],
+  "1f2255cd761b5a11": [["days"], "일 후"],
   "78f1a93496fc08c7": "이 설정은 환경 전체에 적용되며 프로젝트에서 재정의할 수 없습니다.",
   "2cd5344147152fed": "프로젝트 재정의를 저장하려면 선택한 체크아웃을 연결하거나 해당 환경을 업데이트하세요.",
   "7adfab5b775b2fbe": ["이 설정을 저장하려면 ", ["environment"], "에 연결하세요."],
@@ -19989,6 +20427,8 @@
   "f1057208d1899124": "다시 알림 프리셋 시간 나중에 오늘 밤 내일 다음 주 알림",
   "79cc709a153be9b7": "사용량 할당량 속도 제한 초기화 깨우기 복구 계속",
   "97159b8f9c3349a4": "사용량 할당량 속도 제한 초기화 복구 계속",
+  "3c992150d98e345b": "usage quota rate limit reset recover continue away",
+  "a3b7132bc6cd5510": "sleep awake power usage limit resume",
   "cac7d70a0cd22347": "숨기기 접기 실행 중 모니터링 스레드 인박스 사이드바 선반 작업 중",
   "743dda5e37bdd614": "베타 폴더 프로젝트 트리 클래식 사이드바",
   "43eeee8c6cc810b8": "베타 단순 사이드바 폴더 행 여러 줄 브랜치 풀 리퀘스트 세부 정보",
@@ -20005,6 +20445,7 @@
   "f64cfb78d6194173": "베타 알파 simlock callstack 시뮬레이터 에뮬레이터 iOS Android 풀 임대 게이트웨이",
   "53893f6abff70b43": "베타 빠른 워크트리 체크아웃 복제 apfs copy-on-write 캐시 macOS 속도",
   "7980d0b2268783f3": "마이크 오디오 보내기 받아쓰기 대상 음성 stt 받아쓰기 환경 머신 동의 개인정보 클라우드 OpenAI Grok OpenRouter",
+  "e7099a2abf7a2773": "tts 텍스트 음성 변환 소리 내어 읽기 음성 재생 Grok OpenRouter ElevenLabs",
   "3645943f4c91d7ff": "마이크 입력 오디오 장치 순서 우선순위 선호",
   "a2fbf8687257120c": "음성 키보드 단축키 길게 누르기 전환 자동",
   "4313846f0ecda368": "음성 번역 영어 자동 감지",
@@ -20200,9 +20641,45 @@
   "a294d1740aa48375": "단축키 누르기…",
   "9648647691fbd9e4": "단축키 변경",
   "5d79960ab601b701": "단축키 선택",
-  "2fbd421139ce3c29": "뒤로",
-  "c4828c33d09ed09c": "앞으로",
-  "18600b36873c0a35": "T3 Code 홈",
+  "1e4dfa0c94e3c55e": "Window transparency",
+  "e121b4ff1bdb9588": "see-through translucent vibrancy mica blur desktop background",
+  "349b373f87830e98": "Chat density",
+  "75d0ee72ac7c520e": "compact comfortable spacing transcript messages rows gap",
+  "e67f4f0fceb9d43f": "Collapse finished turns",
+  "7b203e26f48014c9": "fold tool calls commands work summary worked for transcript",
+  "901eb7316a5ce98a": "Colour the app with the active project",
+  "95f249c2e179f334": "project color colour tint sidebar accent",
+  "3d23c9b887056ea1": "Composer glow",
+  "bde820167a2dd091": "glow halo composer running working light accent",
+  "16481e3ea8e1900a": "Actions and Git in the top bar",
+  "300192ad7baf70da": "add action scripts commit push pull request header toolbar buttons hide",
+  "584c3084831625f7": "Read aloud engine",
+  "6e938e4d90932aba": "speak speech text to speech tts natural voice kokoro download model offline remove system",
+  "d8cb7d3f123b92c1": "Read aloud voice",
+  "71cf53a25ca2cb13": "speak speech text to speech tts listen voices system preview",
+  "ac4779ec914f8369": "Read aloud speed",
+  "b08f6bae75a66faf": "speak speech text to speech tts rate fast slow",
+  "e8ad51b3397d0245": "Speak replies",
+  "d0195ea38856bd71": "speak mode read aloud automatically summary full reply turn finishes voice tts",
+  "737e62481be13763": "Dictation",
+  "3417d1b804c8467d": "dictate voice input speech to text microphone mic transcribe moonshine download model offline remove",
+  "536d8537e52fab70": "quota rate limit five hour 5-hour weekly continue resume reset away claude codex",
+  "9489b5b6f1567ce0": "multiple accounts claude swap rotate quota rate limit threshold five hour weekly codex",
+  "9cecfdead340205b": "sleep suspend power usage limit resume desktop lid",
+  "58ad5f56bf08a3b8": "claude macOS keychain banked resets reset credits login permission",
+  "df6f0d819c36337e": "agent see operate control apps screen screenshot accessibility desktop mouse keyboard observe approval",
+  "b07b0a86832dae3d": "Ask before computer input",
+  "8a2d445b300505f7": "computer use approval ask permission risky never thread full access click type confirm",
+  "ef2bf698f0c2e05f": "Show on screen",
+  "b2d7ec42f5cae52a": "computer use show on screen background front focus raise window ask once per task",
+  "96fed514ff93b400": "Recent actions",
+  "ed47ae6b2448053a": "computer use recent actions history log activity agent clicks",
+  "166e8e69d1b33a9b": "Getting started",
+  "3e26f47309665655": "computer use getting started setup guide how accessibility screen recording permission macos",
+  "4e6ba2d41866359d": "Bitbucket credentials",
+  "bd10ee4d4e066224": "bitbucket atlassian access token api token email credentials sign in",
+  "fe1f21e65422dd80": "ViewCode home",
+  "5347b4740d893313": "Connect phone",
   "aba2fe3ecdb4e1ed": [
     [
       "count",
@@ -20231,7 +20708,6 @@
   "363c45212a7c270b": [["count"], "대의 머신이 과부하 상태입니다"],
   "a5f1381358ff85c4": "메모리 부족",
   "17cd422cc04c96ad": [["name"], "의 메모리 부족"],
-  "73c1c19ec2b2398d": "디스크 공간이 거의 없음",
   "ac73cf5a2fe2e009": [["name"], "의 디스크 공간이 거의 없음"],
   "d931ea4a823c5243": "머신 과부하",
   "20de429f218cecde": [["name"], " 과부하"],
@@ -20253,14 +20729,20 @@
   "47b0ec14afc8d78e": ", 실패",
   "d65c42826207b5ea": ", 완료",
   "ed6d7d499e49f776": ", 작업 중",
+  "6776c8c65bce6d94": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "에서 새 스레드"
+  ],
   "e2d530b6975f1016": "제공자 업데이트 알림 닫기",
   "3cef7762c22f5fb1": "제공자 상태가 바뀔 때까지 닫기",
-  "689aaab6a2ebc383": ["새 스레드(", ["shortcut"], ")"],
-  "ec7b0cdfbad3781b": "최근 검색",
-  "864ca44018ff0359": "검색 기록 지우기",
+  "30c41e21bd8c338b": "Search chats",
+  "fb726afff84d00e0": "Search chats and agents",
   "fb3e47fd490abb12": "스레드 검색어 지우기",
-  "dc86c8aff6df73a3": ["현재 프로젝트에서 새 스레드: Shift+클릭(", ["shortcut"], ")"],
-  "632c589328065f7f": "현재 프로젝트에서 새 스레드: Shift+클릭",
+  "77ef604cad88bfa8": ["Command palette (", ["shortcut"], ")"],
+  "5390b5742f991f49": "Command palette, also searches chats",
   "0470729a34dd357e": [
     "이 머신의 메모리가 부족한 동안 ",
     ["usage"],
@@ -20815,44 +21297,6 @@
   "59e6cdf357f52c19": "선은 균등하게 사용했을 때의 위치입니다.",
   "82f94ffdb2c10992": "초기화 크레딧을 사용할까요?",
   "2ddc8e12899a5f25": "크레딧 사용",
-  "41f3328940bf1211": ["계정 ", ["initials"]],
-  "21fbd82ecb2862c7": "요금제",
-  "542b6cc324265cb6": "경유",
-  "b542cf2e60ab1a0a": "남음",
-  "d842db45f35ec58e": "초기화",
-  "e686e0ac1986b577": "균등 속도",
-  "9915572f1f5d2fac": ["지금까지 ", ["timeLeft"], "% 남음"],
-  "1c882890d60a10ff": "복원",
-  "978ddc74c8ebe025": ["풀의 +", ["percent"], "%"],
-  "1d276746d73a51bd": "초기화 크레딧 사용 중…",
-  "06ec0d8964fa64d8": [["name"], ": ", ["remaining"], "% 남음"],
-  "a8a79aa2f38c0d46": "구간",
-  "6bbf019322d4310a": "$0 한도",
-  "809a44f7d19a7a67": "사용량 관리",
-  "a00e74aaa421c524": "남음",
-  "79dc57b3b1a40f91": [
-    {
-      "t": "span",
-      "i": 1,
-      "c": [
-        "↻ +",
-        {
-          "i": 2,
-          "v": "v"
-        },
-        "%"
-      ]
-    },
-    " ",
-    {
-      "i": 3,
-      "v": "v"
-    },
-    " 후"
-  ],
-  "8bd6f07136317c8f": "선택한 환경에 구독 한도를 보고하는 제공자가 없습니다.",
-  "87f5d0c61b335f38": "연결된 계정으로 ChatGPT에서 사용량을 확인하세요.",
-  "d57eef71f53204b9": "비용",
   "794c799ae95f95cd": "가격 없음",
   "f22f04439026c7a9": "토큰",
   "ccc3d1ee721610e0": "100만 토큰당",
@@ -20952,6 +21396,7 @@
   "6753deea17e91bf5": "ChatGPT 공유 사용량",
   "b3481abb98960bd9": "합계",
   "8a86175b5560c0b4": "분석",
+  "8257030da7a4ad4e": "모델",
   "f144193ca84271f5": "비용",
   "fc41173bcd7495a4": "비율",
   "b4ae29a86f8a6ade": "토큰",
@@ -21624,230 +22069,5 @@
   "8a7fde7c3ead39fc": "검토 가이드 준비됨",
   "6d7f7e9d1c304fbf": "검토 가이드 실패",
   "3c0251c48f1b09b1": "가이드 열기",
-  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다",
-  "60b223a4ed49fb07": "이 컴퓨터의 키가 바뀌었습니다. 새로 고친 뒤 코드를 다시 비교하세요.",
-  "93cd1976850fed52": ["릴레이가 컴퓨터 요청을 거부했습니다 (", ["reason"], ")."],
-  "2bd26446508bc312": "이 컴퓨터 요청은 더 이상 존재하지 않습니다.",
-  "c68e969fff89a16e": "이 컴퓨터 요청은 이미 처리되었습니다.",
-  "6fc38d4f0413a5d5": "이 주소로 대기 중인 컴퓨터가 너무 많습니다.",
-  "ee5ae0984a30bebf": "컴퓨터 요청을 불러오는 시간이 초과되었습니다.",
-  "d9496b9763a7f3b3": "컴퓨터 추가 시간이 초과되었습니다.",
-  "54466884913fc9fd": "컴퓨터 거부 시간이 초과되었습니다.",
-  "3fee85a44fb6e14e": "컴퓨터 요청을 불러올 수 없습니다.",
-  "56aab9a5adf8bd92": "컴퓨터 요청을 불러올 수 없습니다:",
-  "64d07c90396d11ae": "컴퓨터를 추가할 수 없습니다.",
-  "d94081fe7365f85b": "컴퓨터를 추가할 수 없습니다:",
-  "a91876ba6f77c9da": "컴퓨터를 거부할 수 없습니다.",
-  "9d4f6d521e23b390": "컴퓨터를 거부할 수 없습니다:",
-  "92ec6fee3f2afee1": "컴퓨터를 추가하거나 거부하기 전에 T3 Connect에 로그인하세요.",
-  "f86e7e678621647e": "컴퓨터를 추가할 수 없음",
-  "8b883c038d6b98a6": "컴퓨터를 거부할 수 없음",
-  "d87189f4efe88d9a": "잠시 후 다시 시도하세요.",
-  "cd54512f1e4f9f95": "참여 대기 중인 컴퓨터",
-  "d0f0ffdbc8828415": [
-    "보고됨: ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " ",
-    {
-      "i": 2,
-      "v": "v"
-    },
-    ", T3 Code ",
-    {
-      "i": 3,
-      "v": "v"
-    }
-  ],
-  "e68641b96cc3941d": [
-    "접속 위치: ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "b8993e80e33c44b6": [
-    "요청 ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "b8cdfff5c128f754": "거부",
-  "826346d0d6895dd7": "컴퓨터 추가",
-  "60886391b6fa0380": "이 요청의 키가 일치하지 않습니다. 거부하세요.",
-  "53d86c6c1d6bd54c": "컴퓨터에 이 코드가 표시될 때만 추가하세요.",
-  "ed5a32eddd489a9d": "컴퓨터 연결을 기다리는 중",
-  "90dc1a10c5f91071": ["고정된 대상을 나열할 수 없습니다: ", ["cause"]],
-  "a76c815f75905b7c": ["연결 고정 상태를 설정할 수 없습니다: ", ["cause"]],
-  "2738331b829934c0": "환경을 고정할 수 없습니다",
-  "97f8c83ea826b655": "환경 고정을 해제할 수 없습니다",
-  "fd9d8d170c75cbb5": "환경을 고정하지 못했습니다.",
-  "4836930a469c8a9c": "환경 고정을 해제하지 못했습니다.",
-  "70cf445fcddd0a13": "고정 해제",
-  "a0264063c718257f": "고정",
-  "3f48a92617b7e6ce": "고정됨",
-  "f505b62311ba6476": "기타 환경",
-  "36fe056f9e13d36f": [["label"], " 고정 해제"],
-  "b71568956ab7ff02": [["label"], " 고정"],
-  "34bb5bc6948a02bf": [
-    [
-      "term",
-      "select",
-      {
-        "cr": "변경 요청",
-        "mr": "병합 요청",
-        "other": "풀 리퀘스트"
-      }
-    ],
-    " 활동을 불러올 수 없습니다"
-  ],
-  "6e3c8364346c2462": ["디스크 공간이 거의 없음 · ", ["free"], " 남음"],
-  "dc7dde9e5aa8c55e": "디스크가 가득 차면 에이전트가 실패합니다. 공간을 확보하거나 사용하지 않는 워크트리를 삭제하세요.",
-  "58a95270c996a4c9": ["디스크 공간 부족 · ", ["free"], " 남음"],
-  "db135655b9ec1f23": [["percent"], "% 사용 중 · 디스크 1개 · ", ["name"]],
-  "378baf0052fef265": ["디스크 ", ["count"], "개에서 ", ["free"], " 남음"],
-  "0ac46648469c172c": [["used"], " / ", ["total"], " 사용 중 (", ["percent"], "%)"],
-  "dad537d19fd2b20d": [["total"], " 중 ", ["free"], " 남음"],
-  "5e392fe6184a9cfd": [["percent"], "% 사용 중"],
-  "41301931ddd142c7": [["total"], " 중 ", ["used"], " 사용 중, ", ["free"], " 남음"],
-  "8c4d63afc3ec27fc": "디스크 공간 부족",
-  "efe351f7ec99eea8": "이 응답을 읽을 수 없습니다.",
-  "15dd6ee655517763": "읽기를 다시 시작할 수 없습니다.",
-  "f6b33f6c6ccc404d": "선택 항목 작업",
-  "a64fc1719e73c34e": "여기부터 읽기",
-  "96596a9c1cf43dcc": "소리 내어 읽을 수 없음",
-  "a5f0bcfda41e0b8c": "읽기 다시 시작",
-  "945aec5c9eb93728": "읽기 일시 정지",
-  "da71f3e542e592d1": "읽기 준비 중",
-  "1651b2b4470b3502": "소리 내어 읽는 중",
-  "ee5965c6551e270b": "현재 위치로 이동",
-  "3156457de567e2e3": "소리 내어 읽기 속도",
-  "88e63f144acff25e": "읽기 중지",
-  "912fdb97fe4427d7": "음성 생성 취소",
-  "09b131a81b2a523b": "OpenRouter 로그인을 시작할 수 없습니다. 다시 시도하세요.",
-  "02157f2744ed96c4": "OpenRouter가 이 로그인을 받아들이지 않았습니다. 다시 로그인하세요.",
-  "293d38ac52586556": "OpenRouter에 연결할 수 없습니다. 다시 시도하세요.",
-  "e395a22746810e5d": "이 OpenRouter 로그인이 만료되었습니다. 다시 로그인하세요.",
-  "f4abbd30baa9742f": "OpenRouter가 이 코드를 받아들이지 않았습니다. 다시 로그인하세요.",
-  "3b93e2367d454a12": "OpenRouter 코드",
-  "efe494823426a7f9": "다시 로그인",
-  "fa06965dfd9ea0d0": "OpenRouter로 로그인",
-  "afbadb4e8f9cf280": "OpenRouter에서 로그인을 마친 후 여기로 돌아오세요.",
-  "394673f8222519ae": "또는 API 키 붙여넣기",
-  "06b1ecea7b15828d": [["name"], "(으)로 답변을 소리 내어 읽을까요?"],
-  "bee4ec4cd3cfddf7": "키를 업데이트해도 소리 내어 읽기는 계속 켜져 있습니다.",
-  "d714166664a03cf0": [
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    "에서 받아쓰기나 소리 내어 읽기에 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "을(를) 사용하는 모든 사람이 액세스 권한을 잃습니다."
-  ],
-  "6a2aa7285096e11d": [
-    "재생하는 답변은 ",
-    {
-      "c": {
-        "i": 3,
-        "v": "v"
-      },
-      "i": 2,
-      "t": "strong"
-    },
-    "을(를) 통해 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "(으)로 전송되며 해당 API 키로 요금이 청구됩니다. 이 키는 받아쓰기와 공유됩니다."
-  ],
-  "82c3fa468dc6423c": [
-    "계속하려면 ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    "에 연결하세요."
-  ],
-  "b0900f4938210634": "API 키",
-  "d36051f565e7adbe": "모델을 다운로드할 수 없습니다. 환경의 연결 상태와 디스크 공간을 확인하세요.",
-  "0a75e07822f0a9dc": "모델을 변경할 수 없습니다. 다시 시도하세요.",
-  "71c234bec79ffadf": "단어 타이밍",
-  "3c7e71927fd34fac": "읽고 있는 단어를 정확히 따라가고, 선택한 단어부터 바로 읽기 시작합니다. 모델이 없으면 강조 표시 위치는 추정치입니다. 이 모델은 비상업적 용도로만 사용할 수 있습니다.",
-  "6824eba4ad58e35a": "단어 타이밍 다운로드 취소",
-  "6914a3bab90407f8": "단어 타이밍 모델 삭제",
-  "28b12cbfd2d8ff59": ["다운로드 (", ["size"], ")"],
-  "5980af7915ca477f": "해당 경로에서 음성 모델 파일을 찾을 수 없습니다.",
-  "7cf85962765685ae": "선택한 환경에 한 번 다운로드되며, 텍스트가 환경 밖으로 나가지 않고 답변을 읽습니다.",
-  "5022f68899d7f68b": "음성 모델 검색",
-  "a895ce2cca36dcc5": "소리 내어 읽기 모델",
-  "885e0aee8c35a656": "음성 모델을 불러올 수 없습니다. 선택한 환경과 제공자 구성을 확인하세요.",
-  "261386581f512a13": "음성 제공자",
-  "9ed2e7d282523c0e": [
-    ["environment"],
-    "에 ",
-    ["company"],
-    " API 키가 없습니다. 키 버튼으로 추가하세요."
-  ],
-  "effc8d20d853fff8": ["이 환경에 ", ["company"], " API 키가 없습니다. 키 버튼으로 추가하세요."],
-  "281d3070965b1ad3": "완료된 답변은 복사 옆의 재생 버튼으로 읽습니다. 호스팅 제공자는 선택한 환경을 통해 응답 텍스트를 받고, 로컬 모델은 해당 환경에서 실행됩니다.",
-  "6245b7bc0bbe2c25": "소리 내어 읽기 제공자",
-  "16686b85fec51704": "시스템 음성",
-  "dae732e30148d98c": "끔",
-  "d5d3f2346f187a20": "소리 내어 읽기 키 관리",
-  "b4ce3aedbbaf7da7": "모델",
-  "22ad648f364e866c": ["답변을 소리 내어 읽는 ", ["company"], " 모델입니다."],
-  "46358e5ef2c56554": "소리 내어 읽기 모델",
-  "19e2a9ff13a49122": "음성",
-  "eebf4c72cea52c81": "비워 두면 제공자의 기본 음성을 사용합니다.",
-  "3a00471c7a24c9ca": "기본값",
-  "191adbb054026bc0": "소리 내어 읽기 음성",
-  "97f5396b2104de65": "음성 검색",
-  "95392c8b9041ca83": "기본 음성",
-  "b971c34c2a6001c1": "속도",
-  "b406fdff78ca6204": "재생 속도입니다.",
-  "06159fe223ae0433": "코드 블록 건너뛰기",
-  "8e581086faee8a75": "본문과 인라인 식별자는 읽고 코드 블록은 읽지 않습니다.",
-  "a7ed9f047a895afc": "읽을 때 코드 블록 건너뛰기",
-  "c4bc14284dfb850e": "미리 듣기",
-  "327315889483ee44": "선택한 음성 제공자로 짧은 샘플을 재생합니다.",
-  "184c28e16922152d": "T3 Code입니다. 에이전트의 응답을 소리 내어 읽을 준비가 되었습니다.",
-  "95be9183d2878d55": "미리 듣기 중지",
-  "92d17671e6a4dff8": "미리 듣기 재생",
-  "3b7e02db063aee0c": [
-    {
-      "c": [
-        {
-          "i": 3,
-          "v": "v"
-        },
-        "을(를) 통한"
-      ],
-      "i": 2,
-      "t": "span"
-    },
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    }
-  ],
-  "26aafec418058787": "이 기기에서",
-  "6793112a0a873441": "키 관리",
-  "172bd168010e1783": "일치하는 음성 모델이 없습니다.",
-  "15cf1e5f6faf65ee": "일치하는 음성이 없습니다.",
-  "466fedece1f482ae": "모델",
-  "b04d07a7e53f477b": "받아쓰기를 전사하는 OpenRouter 모델입니다.",
-  "e7099a2abf7a2773": "tts 텍스트 음성 변환 소리 내어 읽기 음성 재생 Grok OpenRouter ElevenLabs"
+  "f105ebba00bd4f07": "검토 가이드를 시작할 수 없습니다"
 }
