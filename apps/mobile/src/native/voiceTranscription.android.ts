@@ -4,6 +4,10 @@ import { msg, type Msg } from "gt-react-native";
 import { Platform } from "react-native";
 import type { NativeVoiceRecorder } from "../features/voice-input/lazyVoiceRecorder";
 import { m } from "../i18n/messages";
+import {
+  createAndroidSpeechTranscriber,
+  isAndroidSpeechRecognitionAvailable,
+} from "./androidSpeechRecorder";
 
 import {
   VoiceTranscriptionError,
@@ -48,8 +52,19 @@ export function createLiveVoiceRecorder() {
     : null;
 }
 
+// ViewCode: Google's on-device model runs on few phones, so Android's system SpeechRecognizer
+// (androidSpeechRecorder.ts) takes over where it is missing; voiceRecorder.android.ts follows.
+let speechRecognizerFallback = false;
+
+export function usesAndroidSpeechFallback(): boolean {
+  return speechRecognizerFallback;
+}
+
 export async function getLocalVoiceTranscriber(): Promise<VoiceTranscriber | null> {
-  if (!native || !(await native.checkAvailability())) return null;
+  const googleAvailable = native ? await native.checkAvailability().catch(() => false) : false;
+  speechRecognizerFallback = !googleAvailable && isAndroidSpeechRecognitionAvailable();
+  if (speechRecognizerFallback) return createAndroidSpeechTranscriber();
+  if (!native || !googleAvailable) return null;
   const module = native;
   return {
     prepare: async ({ signal }) => {

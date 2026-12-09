@@ -30,8 +30,11 @@ vi.mock("expo-speech-recognition", () => ({
   },
 }));
 
-import { AndroidSpeechRecorder, takeAndroidSpeechTranscript } from "./androidSpeechRecorder";
-import { getLocalVoiceTranscriber } from "./voiceTranscription.android";
+import {
+  AndroidSpeechRecorder,
+  createAndroidSpeechTranscriber,
+  takeAndroidSpeechTranscript,
+} from "./androidSpeechRecorder";
 
 const result = (transcript: string, isFinal: boolean) => ({
   isFinal,
@@ -39,7 +42,8 @@ const result = (transcript: string, isFinal: boolean) => ({
 });
 
 async function startRecording(onStatus = vi.fn()) {
-  const recorder = new AndroidSpeechRecorder(onStatus);
+  const recorder = new AndroidSpeechRecorder();
+  recorder.addListener("recordingStatusUpdate", onStatus);
   await recorder.prepareToRecordAsync();
   recorder.record({ forDuration: 120 });
   return { recorder, onStatus, uri: recorder.uri ?? "" };
@@ -71,6 +75,7 @@ describe("AndroidSpeechRecorder", () => {
     emit("end");
 
     expect(onStatus).toHaveBeenCalledWith({
+      id: uri,
       isFinished: true,
       hasError: false,
       error: null,
@@ -87,6 +92,7 @@ describe("AndroidSpeechRecorder", () => {
     const failing = await startRecording();
     emit("error", { error: "not-allowed", message: "denied" });
     expect(failing.onStatus).toHaveBeenCalledWith({
+      id: failing.uri,
       isFinished: false,
       hasError: true,
       error: "Microphone access is off for ViewCode.",
@@ -95,7 +101,7 @@ describe("AndroidSpeechRecorder", () => {
   });
 });
 
-describe("getLocalVoiceTranscriber on Android", () => {
+describe("createAndroidSpeechTranscriber", () => {
   it("hands over the recorder's transcript once", async () => {
     const { recorder, uri } = await startRecording();
     emit("result", result("Ship it", true));
@@ -104,9 +110,9 @@ describe("getLocalVoiceTranscriber on Android", () => {
     await stopped;
 
     const signal = new AbortController().signal;
-    const prepared = await getLocalVoiceTranscriber()?.prepare({ signal });
-    await expect(prepared?.transcribe(uri, { signal })).resolves.toBe("Ship it");
-    await expect(prepared?.transcribe(uri, { signal })).rejects.toThrow(
+    const prepared = await createAndroidSpeechTranscriber().prepare({ signal });
+    await expect(prepared.transcribe(uri, { signal })).resolves.toBe("Ship it");
+    await expect(prepared.transcribe(uri, { signal })).rejects.toThrow(
       "Speech recognition did not return a transcript.",
     );
   });
