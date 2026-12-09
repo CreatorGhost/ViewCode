@@ -3,6 +3,7 @@ import {
   EventId,
   MessageId,
   type ModelSelection,
+  type ServerProvider,
   ThreadId,
   USAGE_RESUME_ACTIVITY_KIND,
   type UsageResumePayload,
@@ -36,6 +37,7 @@ import { DesktopTelemetryReceiver } from "../resourceTelemetry/DesktopTelemetryR
 import { forkParked } from "../serverActivation.ts";
 import { ServerSettingsService } from "../serverSettings.ts";
 import { AgentMessaging, AgentMessagingError } from "./AgentMessagingV2.ts";
+import { hasSiblingAccount, pickAccountSwitch } from "./accountAutoSwitch.ts";
 import {
   type RateLimitSignal,
   USAGE_RESET_MARGIN_MS,
@@ -46,30 +48,9 @@ import {
 } from "./usageResetTime.ts";
 
 /**
- * Continues a thread by itself once its provider's usage limit resets, or
- * shortly after a transient throttle.
- *
- * A turn that ends with a usage-limit error schedules the usage-reset continue
- * prompt for the reset time plus a minute (at least five seconds out). The
- * reset time comes from the provider's own signal recorded during the turn,
- * else the error text, else a recent usage reading; only a future time counts.
- * A turn a server or proxy throttled for a moment ("temporarily limiting
- * requests", HTTP 429, a retry hint under five minutes) is retried after 10s,
- * 30s and 60s instead, with a plain "continue", and never counts as out of
- * usage. One failure is decided once, however many events report it: the
- * decision is keyed by the turn request that failed.
- *
- * Child agents are left to their lead (see AgentMessaging); every other thread
- * resumes here. The schedule is one JSON file per thread under
- * `<stateDir>/usage-resume/`, so it survives a restart; one sleeping fiber
- * waits for the earliest schedule and is woken whenever the set changes. Any
- * user turn, a model switch, Cancel, Resume now, archiving or deleting drops
- * it. A resume that hits the limit again is rescheduled once from the fresh
- * reset time. A resume due while the thread is busy waits a minute more; one
- * due while the user has the agent stopped is cancelled.
- *
- * The desktop is told whether any resume is pending so it can keep the
- * computer from suspending. Nothing wakes a sleeping computer.
+ * Continues a thread once its usage limit resets, or shortly after a transient
+ * throttle. Schedules survive a restart as one file per thread under
+ * `<stateDir>/usage-resume/`; any user turn, model switch or Cancel drops one.
  */
 
 /** Wait past the reset so the provider has certainly cleared the window. */
@@ -78,6 +59,8 @@ export const USAGE_RESUME_DELAY_MS = USAGE_RESET_MARGIN_MS;
 const USAGE_RESUME_MIN_DELAY_MS = 5_000;
 /** Resumes attempted for one stretch of being out of usage before giving up. */
 const USAGE_RESUME_MAX_ATTEMPTS = 2;
+/** Limit stops in a row answered by moving to another account before waiting for the reset. */
+const MAX_ACCOUNT_MOVES = 2;
 /** An overdue schedule found at startup runs this long after boot. */
 export const USAGE_RESUME_STARTUP_GRACE_MS = 5_000;
 /** A due resume finds the thread busy: it tries again this much later. */
@@ -259,6 +242,84 @@ const make = Effect.gen(function* () {
     yield* wake;
   });
 
+  const accountName = (provider: ServerProvider) => provider.displayName ?? provider.instanceId;
+  // Limit stops answered by moving account since the thread last worked; a stale reading cannot bounce it forever.
+  const accountMoves = new Map<string, number>();
+
+  /**
+   * The account the thread should move to when switching accounts is on, after
+   * reading every account of the same provider. Only a thread still set to run
+   * on the account that ran its last turn moves; a pick the user made stands.
+   */
+  const findAccountSwitch = Effect.fnUntraced(function* (
+    thread: UsageResumeThread,
+    outOfUsage: boolean,
+  ) {
+    const threshold = (yield* settingsService.getSettings).switchAccountAtUsagePercent;
+    if (threshold === null || thread.providerInstanceId !== thread.modelSelection.instanceId) {
+      return null;
+    }
+    const before = yield* registry.getProviders;
+    if (!hasSiblingAccount(before, thread.providerInstanceId)) return null;
+    const driver = before.find((p) => p.instanceId === thread.providerInstanceId)?.driver;
+    yield* Effect.forEach(
+      before.filter((provider) => provider.driver === driver && provider.enabled),
+      (provider) => registry.refreshUsageLimits(provider.instanceId),
+      { concurrency: "unbounded", discard: true },
+    );
+    return pickAccountSwitch({
+      providers: yield* registry.getProviders,
+      selection: thread.modelSelection,
+      thresholdPercent: threshold,
+      outOfUsage,
+      nowMs: yield* now,
+    });
+  });
+
+  /** A finished turn left its account near its limit: the next message goes to another one. */
+  const switchBeforeLimit = Effect.fnUntraced(function* (threadId: ThreadId) {
+    const thread = yield* findThread(threadId);
+    if (!thread || thread.archived) return;
+    const picked = yield* findAccountSwitch(thread, false);
+    if (picked === null) return;
+    yield* runtime.setModelSelection({
+      threadId,
+      modelSelection: picked.selection,
+      commandId: CommandId.make(`server:account-switch:${yield* uuid}`),
+    });
+    yield* note(
+      threadId,
+      { state: "resumed" },
+      `${accountName(picked.from)} has used ${Math.round(picked.fromUsedPercent ?? 0)}% of its usage; the next message goes to ${accountName(picked.to)}.`,
+    );
+  });
+
+  /** The limit stopped the turn: continue on another account now. False when none can take it. */
+  const continueOnAnotherAccount = Effect.fnUntraced(function* (thread: UsageResumeThread) {
+    const moves = accountMoves.get(thread.id) ?? 0;
+    if (moves >= MAX_ACCOUNT_MOVES) return false;
+    const picked = yield* findAccountSwitch(thread, true);
+    if (picked === null) return false;
+    const messageId = MessageId.make(yield* uuid);
+    ours.add(messageId);
+    const outcome = yield* messaging
+      .continueAfterLimit(thread.id, messageId, "usage", picked.selection)
+      .pipe(Effect.orElseSucceed(() => "gone" as const));
+    if (outcome !== "started") {
+      ours.delete(messageId);
+      return false;
+    }
+    accountMoves.set(thread.id, moves + 1);
+    attempts.delete(thread.id);
+    yield* publishState(thread.id, null);
+    yield* note(
+      thread.id,
+      { state: "resumed" },
+      `${accountName(picked.from)} is out of usage; continued on ${accountName(picked.to)}.`,
+    );
+    return true;
+  });
+
   const handleUsageLimit = Effect.fnUntraced(function* (
     thread: UsageResumeThread,
     error: string,
@@ -266,6 +327,8 @@ const make = Effect.gen(function* () {
     nowMs: number,
   ) {
     const threadId = thread.id;
+    // A child is left to its lead, as below; any other thread moves to an account with usage left.
+    if (!thread.child && (yield* continueOnAnotherAccount(thread))) return;
     const resetsAt = yield* resolveReset(thread, error, recorded, nowMs);
     // A child is left to its lead, who is told when it resets (see AgentMessaging).
     // The banner still says when, and Resume now still works.
@@ -475,8 +538,11 @@ const make = Effect.gen(function* () {
         attempts.delete(job.threadId);
         retries.delete(job.threadId);
         yield* publishState(job.threadId, null);
+        accountMoves.delete(job.threadId);
+        yield* switchBeforeLimit(job.threadId);
         return;
       case "user-turn":
+        accountMoves.delete(job.threadId);
         yield* drop(job.threadId, false);
         return;
       case "model": {

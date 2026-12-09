@@ -56,7 +56,11 @@ interface Window {
 
 const makeHarness = (
   stateDir: string,
-  settings: { resumeAfterUsageLimit?: boolean; keepAwakeForUsageResume?: boolean } = {},
+  settings: {
+    resumeAfterUsageLimit?: boolean;
+    keepAwakeForUsageResume?: boolean;
+    switchAccountAtUsagePercent?: number | null;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const events = yield* PubSub.unbounded<UsageResumeEvent>();
@@ -65,7 +69,12 @@ const makeHarness = (
       threadId: string;
       messageId: string;
       reason: "usage" | "transient";
+      instanceId?: string;
     }>();
+    /** A second Claude account's usage windows; null means there is no second account. */
+    const spareWindows = yield* Ref.make<ReadonlyArray<Window> | null>(null);
+    /** Accounts the thread's next turn was moved to. */
+    const switched = yield* Ref.make<ReadonlyArray<string>>([]);
     /** What AgentMessaging answers when asked to continue the thread. */
     const outcome = yield* Ref.make<"started" | "busy" | "paused" | "gone">("started");
     const summaries = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -102,24 +111,45 @@ const makeHarness = (
         events: PubSub.subscribe(events).pipe(
           Effect.map((subscription) => Stream.fromSubscription(subscription)),
         ),
+        setModelSelection: ({ modelSelection }) =>
+          Ref.update(switched, (all) => [...all, modelSelection.instanceId]),
       }),
       Layer.mock(ProviderRegistry)({
         // A fresh reading: the service ignores stale ones.
-        getProviders: Effect.all([Ref.get(windows), Clock.currentTimeMillis]).pipe(
-          Effect.map(
-            ([all, nowMs]) =>
-              [
-                { instanceId: "claudeAgent", usageLimits: { checkedAt: iso(nowMs), windows: all } },
-              ] as never,
-          ),
+        getProviders: Effect.all([
+          Ref.get(windows),
+          Ref.get(spareWindows),
+          Clock.currentTimeMillis,
+        ]).pipe(
+          Effect.map(([all, spare, nowMs]) => {
+            const account = (instanceId: string, accountWindows: ReadonlyArray<Window>) => ({
+              instanceId,
+              driver: "claudeAgent",
+              enabled: true,
+              models: [{ slug: "sonnet" }],
+              usageLimits: { checkedAt: iso(nowMs), windows: accountWindows },
+            });
+            return [
+              account("claudeAgent", all),
+              ...(spare === null ? [] : [account("claudeSpare", spare)]),
+            ] as never;
+          }),
         ),
+        refreshUsageLimits: () => Effect.void,
       }),
       Layer.mock(AgentMessaging)({
-        continueAfterLimit: (threadId, messageId, reason) =>
+        continueAfterLimit: (threadId, messageId, reason, modelSelection) =>
           Ref.get(outcome).pipe(
             Effect.tap((result) =>
               result === "started"
-                ? Queue.offer(continues, { threadId, messageId, reason })
+                ? Queue.offer(continues, {
+                    threadId,
+                    messageId,
+                    reason,
+                    ...(modelSelection === undefined
+                      ? {}
+                      : { instanceId: modelSelection.instanceId }),
+                  })
                 : Effect.void,
             ),
           ),
@@ -142,6 +172,8 @@ const makeHarness = (
     return {
       publish,
       windows,
+      spareWindows,
+      switched,
       parent,
       published,
       continues,
@@ -249,6 +281,110 @@ const fiveHourWindow = (resetsAtMs: number): Window => ({
 });
 
 describe("UsageResume", () => {
+  const spent = (usedPercent: number): Window => ({
+    id: "five_hour",
+    kind: "session",
+    label: "5-hour",
+    usedPercent,
+    resetsAt: iso(HOUR),
+  });
+
+  it.effect("continues on another account at once when the limit stops a turn", () =>
+    scoped((stateDir, [file]) =>
+      withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(100)]);
+          yield* Ref.set(harness.spareWindows, [spent(10)]);
+          yield* harness.fail();
+          yield* settle;
+
+          const started = yield* Queue.take(harness.continues);
+          assert.equal(started.instanceId, "claudeSpare");
+          assert.deepEqual(yield* harness.states, ["resumed"]);
+          assert.isFalse(yield* exists(file!));
+          assert.include(
+            (yield* Ref.get(harness.summaries)).join("\n"),
+            "continued on claudeSpare",
+          );
+        }),
+      ),
+    ),
+  );
+
+  it.effect("stops moving after two limit stops in a row and waits for the reset", () =>
+    scoped((stateDir) =>
+      withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(100)]);
+          yield* Ref.set(harness.spareWindows, [spent(10)]);
+          for (const request of ["run-1", "run-2", "run-3"]) {
+            yield* harness.publish({
+              type: "failed",
+              threadId: THREAD,
+              error: LIMIT_TEXT,
+              request,
+            });
+            yield* settle;
+          }
+          assert.equal(yield* Queue.size(harness.continues), 2);
+          assert.deepEqual(yield* harness.states, ["resumed", "scheduled"]);
+        }),
+      ),
+    ),
+  );
+
+  it.effect("waits for the reset as before when no other account has usage left", () =>
+    scoped((stateDir) =>
+      withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(100)]);
+          yield* Ref.set(harness.spareWindows, [spent(95)]);
+          yield* harness.fail();
+          yield* settle;
+          assert.deepEqual(yield* harness.states, ["scheduled"]);
+          assert.equal(yield* Queue.size(harness.continues), 0);
+        }),
+      ),
+    ),
+  );
+
+  it.effect("moves the next message to another account once a turn ends past the threshold", () =>
+    scoped((stateDir) =>
+      withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(92)]);
+          yield* Ref.set(harness.spareWindows, [spent(10)]);
+          yield* harness.idle(null);
+          yield* settle;
+          assert.deepEqual(yield* Ref.get(harness.switched), ["claudeSpare"]);
+          assert.equal(yield* Queue.size(harness.continues), 0);
+
+          // Off, or below the threshold, nothing moves.
+          yield* Ref.set(harness.windows, [spent(50)]);
+          yield* harness.idle(null);
+          yield* settle;
+          assert.deepEqual(yield* Ref.get(harness.switched), ["claudeSpare"]);
+        }),
+      ),
+    ),
+  );
+
+  it.effect("leaves accounts alone when switching is off", () =>
+    scoped((stateDir) =>
+      withResume(stateDir, {}, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(100)]);
+          yield* Ref.set(harness.spareWindows, [spent(10)]);
+          yield* harness.idle(null);
+          yield* harness.fail();
+          yield* settle;
+          assert.deepEqual(yield* Ref.get(harness.switched), []);
+          assert.deepEqual(yield* harness.states, ["scheduled"]);
+        }),
+      ),
+    ),
+  );
+
   it.effect(
     "schedules from the usage window, resumes a minute after the reset, and holds the computer awake meanwhile",
     () =>

@@ -21,6 +21,8 @@ import {
 } from "@t3tools/contracts";
 import {
   DEFAULT_UNIFIED_SETTINGS,
+  ACCOUNT_SWITCH_USAGE_PERCENT_CHOICES,
+  DEFAULT_ACCOUNT_SWITCH_USAGE_PERCENT,
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
@@ -573,6 +575,10 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.resumeAfterUsageLimit !== DEFAULT_UNIFIED_SETTINGS.resumeAfterUsageLimit
       ? ["Resume after usage limits"]
       : []),
+    ...(settings.switchAccountAtUsagePercent !==
+    DEFAULT_UNIFIED_SETTINGS.switchAccountAtUsagePercent
+      ? ["Switch accounts near the usage limit"]
+      : []),
     ...(settings.keepAwakeForUsageResume !== DEFAULT_UNIFIED_SETTINGS.keepAwakeForUsageResume
       ? ["Keep awake for usage resume"]
       : []),
@@ -767,6 +773,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleKeepPullRequests: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleKeepPullRequests,
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       resumeAfterUsageLimit: DEFAULT_UNIFIED_SETTINGS.resumeAfterUsageLimit,
+      switchAccountAtUsagePercent: DEFAULT_UNIFIED_SETTINGS.switchAccountAtUsagePercent,
       keepAwakeForUsageResume: DEFAULT_UNIFIED_SETTINGS.keepAwakeForUsageResume,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
@@ -2077,6 +2084,54 @@ export function ThreadsSettingsPanel() {
             />
           }
         />
+        {/* ViewCode: agents/accountAutoSwitch.ts picks the account; UsageResume applies it. */}
+        <SettingsRow
+          {...setting("switch-account-near-usage-limit")}
+          serverScoped
+          settingKeys={["switchAccountAtUsagePercent"]}
+          description={gt`With more than one account for a provider, such as two Claude accounts, a thread moves to the account with the most usage left once its own passes the threshold. A turn the limit stops continues there at once.`}
+          control={
+            <ScopedSwitch
+              settingKeys={["switchAccountAtUsagePercent"]}
+              checked={settings.switchAccountAtUsagePercent !== null}
+              onCheckedChange={(checked) =>
+                updateSettings({
+                  switchAccountAtUsagePercent: checked
+                    ? DEFAULT_ACCOUNT_SWITCH_USAGE_PERCENT
+                    : null,
+                })
+              }
+              aria-label={gt`Switch accounts near the usage limit`}
+            />
+          }
+        />
+        {settings.switchAccountAtUsagePercent !== null ? (
+          <SettingsRow
+            serverScoped
+            settingKeys={["switchAccountAtUsagePercent"]}
+            title={gt`Switch at`}
+            description={gt`How much of a 5-hour or weekly limit an account may use before threads move off it.`}
+            control={
+              <Select
+                value={String(settings.switchAccountAtUsagePercent)}
+                onValueChange={(value) =>
+                  updateSettings({ switchAccountAtUsagePercent: Number(value) })
+                }
+              >
+                <SelectTrigger size="sm" className="w-full sm:w-28" aria-label={gt`Switch at`}>
+                  <SelectValue>{`${settings.switchAccountAtUsagePercent}%`}</SelectValue>
+                </SelectTrigger>
+                <SelectPopup align="end" alignItemWithTrigger={false}>
+                  {ACCOUNT_SWITCH_USAGE_PERCENT_CHOICES.map((percent) => (
+                    <SelectItem hideIndicator key={percent} value={String(percent)}>
+                      {`${percent}%`}
+                    </SelectItem>
+                  ))}
+                </SelectPopup>
+              </Select>
+            }
+          />
+        ) : null}
         {isElectron ? (
           <SettingsRow
             {...setting("keep-awake-for-usage-resume")}
@@ -2096,22 +2151,22 @@ export function ThreadsSettingsPanel() {
           />
         ) : null}
         {viewcodeProductPolicy.nativeUsageRecoveryUi ? (
-        <SettingsRow
-          serverScoped
-          {...setting("auto-resume-limited-threads")}
-          description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
-          settingKeys={["autoResumeLimitedThreads"]}
-          control={
-            <ScopedSwitch
-              settingKeys={["autoResumeLimitedThreads"]}
-              checked={settings.autoResumeLimitedThreads}
-              onCheckedChange={(checked) =>
-                updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
-              }
-              aria-label={gt`Resume after usage limits`}
-            />
-          }
-        />
+          <SettingsRow
+            serverScoped
+            {...setting("auto-resume-limited-threads")}
+            description={gt`Automatically resume threads when their usage limits reset. You can cancel auto-resume in each thread.`}
+            settingKeys={["autoResumeLimitedThreads"]}
+            control={
+              <ScopedSwitch
+                settingKeys={["autoResumeLimitedThreads"]}
+                checked={settings.autoResumeLimitedThreads}
+                onCheckedChange={(checked) =>
+                  updateSettings({ autoResumeLimitedThreads: Boolean(checked) })
+                }
+                aria-label={gt`Resume after usage limits`}
+              />
+            }
+          />
         ) : null}
         <SettingsRow
           serverScoped

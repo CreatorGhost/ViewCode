@@ -177,16 +177,16 @@ export interface AgentMessagingShape {
     input: AgentControlInput,
   ) => Effect.Effect<AgentControlResult, AgentControlError>;
   /**
-   * Continues a thread stopped on a limit, clearing its out-of-quota mark:
-   * the usage-reset prompt once a usage limit reset, a plain "continue" after
-   * a transient throttle. Mail queued for the agent follows when that turn
-   * ends. Says why nothing started when the thread is gone or archived,
-   * paused by the user, or busy.
+   * Continues a thread stopped on a limit and clears its out-of-quota mark.
+   * Queued mail follows when that turn ends. Says why nothing started when
+   * the thread is gone, paused by the user, or busy.
    */
   readonly continueAfterLimit: (
     threadId: ThreadId,
     messageId: MessageId,
     reason: "usage" | "transient",
+    /** Another account to continue on; the orchestrator hands the conversation over. */
+    modelSelection?: ModelSelection,
   ) => Effect.Effect<"started" | "busy" | "paused" | "gone", AgentMessagingError>;
   /**
    * Starts a server-written turn (a pull request watch wake) when the thread is free. "held"
@@ -709,7 +709,12 @@ const make = Effect.gen(function* () {
     };
   }, Effect.mapError(failure));
   const continueWith = Effect.fn("continueWith")(
-    function* (threadId: ThreadId, messageId: MessageId, text: string) {
+    function* (
+      threadId: ThreadId,
+      messageId: MessageId,
+      text: string,
+      modelSelection?: ModelSelection,
+    ) {
       const thread = yield* threads.getThreadShell(threadId);
       if (thread === null || thread.archivedAt !== null) return "gone" as const;
       if (paused.has(threadId)) return "held" as const;
@@ -721,6 +726,7 @@ const make = Effect.gen(function* () {
         messageId,
         text,
         attachments: [],
+        ...(modelSelection === undefined ? {} : { modelSelection }),
         mode: "auto",
         createdBy: "agent",
         creationSource: "server",
@@ -834,14 +840,15 @@ const make = Effect.gen(function* () {
     resume,
     discard,
     continueAfterLimit: Effect.fn("AgentMessaging.continueAfterLimit")(
-      (threadId, messageId, reason) =>
+      (threadId, messageId, reason, modelSelection) =>
         continueWith(
           threadId,
           messageId,
           reason === "usage" ? USAGE_RESET_CONTINUE_PROMPT : AGENT_CONTINUE_PROMPT,
+          modelSelection,
         ).pipe(Effect.map((status) => (status === "held" ? "paused" : status))),
     ),
-    wake: continueWith,
+    wake: (threadId, messageId, text) => continueWith(threadId, messageId, text),
     setUsageResume: Effect.fn("AgentMessaging.setUsageResume")(function* (threadId, state) {
       if (state === null) usage.delete(threadId);
       else usage.set(threadId, state);

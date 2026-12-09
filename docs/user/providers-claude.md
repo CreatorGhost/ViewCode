@@ -26,6 +26,8 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 
 Add a second Claude instance in **Settings → Providers** (or **Add Claude account** on mobile) pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
+To have threads move between your accounts on their own, turn on **Settings → General → Usage limits → Switch accounts near the usage limit**. Once a thread's account has used the chosen share (90% by default) of its 5-hour or weekly limit, its next message goes to the account with the most usage left, carrying the conversation over. If the limit stops a turn first, the thread continues on that account at once instead of waiting for the reset. An account is only chosen when it offers the same model and has a recent usage reading. The same setting works for other providers you have more than one account for, such as Codex.
+
 - Existing threads can only switch between Claude instances sharing the same config directory. Separate account directories stay isolated, including their local conversation state; Claude does not have Codex's shared-home and shadow-home arrangement.
 - Put API keys and endpoint overrides in **Environment variables** (not **Launch arguments**).
 - Paths in `--settings` and `--append-system-prompt-file` expand `~` to the server's home directory; other relative paths resolve from the thread's workspace.
