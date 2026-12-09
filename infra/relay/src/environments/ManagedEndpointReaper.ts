@@ -41,16 +41,12 @@ export interface ManagedEndpointSweepResult {
   readonly wouldDeleteLegacy: number;
   readonly deletedLegacy: number;
   readonly skippedLegacy: number;
-  /** Legacy candidates, by days since they went down: over 7, 30, and 90. */
   readonly legacyOver7Days: number;
   readonly legacyOver30Days: number;
   readonly legacyOver90Days: number;
   readonly skippedOrphan: number;
-  /** The allocation row records a different tunnel under this name. */
   readonly skippedReplaced: number;
-  /** The allocation row has not recorded a tunnel yet. */
   readonly skippedUnrecorded: number;
-  /** Cloudflare's count of matching tunnels, before page limits. */
   readonly totalDown: number | null;
   readonly totalInactive: number | null;
   readonly failed: number;
@@ -97,7 +93,6 @@ function isExpiredManagedTunnel(input: {
   return Option.isSome(timestamp) && timestamp.value.epochMilliseconds <= cutoff.epochMilliseconds;
 }
 
-/** Days (fractional) since the tunnel went down, or was created if it never connected. */
 function inactiveDaysAt(
   tunnel: ManagedEndpointProvider.ManagedEndpointTunnel,
   status: "down" | "inactive",
@@ -295,16 +290,6 @@ const make = Effect.gen(function* () {
         continue;
       }
       const owner = allocation?.tunnelId === tunnel.id ? allocation : undefined;
-      if (owner !== undefined && !owner.recoveryEnabled) {
-        skippedLegacy += 1;
-        const inactiveDays = inactiveDaysAt(tunnel, status, now);
-        for (const days of MANAGED_ENDPOINT_LEGACY_AGE_BUCKET_DAYS) {
-          if (inactiveDays !== null && inactiveDays > days) {
-            legacyOverDays.set(days, (legacyOverDays.get(days) ?? 0) + 1);
-          }
-        }
-        continue;
-      }
       if (allocation !== undefined && owner === undefined) {
         skippedUnrecorded += 1;
         continue;

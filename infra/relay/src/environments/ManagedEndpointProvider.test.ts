@@ -874,8 +874,6 @@ describe("ManagedEndpointProvider", () => {
       const key = { userId: "user_ABC", environmentId: "env_ABC" } as const;
       const origin = { localHttpHost: "127.0.0.1", localHttpPort: 3773 } as const;
       const provisioned = yield* provider.provision({ ...key, origin });
-      // A shutdown release deletes the tunnel but keeps the recorded id; the
-      // host was killed before it dropped its stored config.
       expect(yield* provider.release(key)).toBe(true);
 
       expect(
