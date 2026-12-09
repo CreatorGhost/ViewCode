@@ -35,6 +35,12 @@ describe("ViewCode composer wiring", () => {
     expect(read("ChatComposer.tsx")).toContain("<ComposerUsageLimitsPopover");
   });
 
+  it("lets the limits card move the thread to another account in one tap", () => {
+    expect(read("ChatComposer.tsx")).toContain(
+      "onProviderModelSelect(instanceId, selectedModel, { focusComposer: true })",
+    );
+  });
+
   // c888518d9
   it("dictates into the composer", () => {
     const composer = read("ChatComposer.tsx");
