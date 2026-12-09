@@ -9,7 +9,7 @@ name: ViewCode dev builds
 
 on:
   push:
-    branches: [dev, viewcode/desktop-dev-builds]
+    branches: [dev]
     paths-ignore:
       - "docs/**"
       - "**/*.md"
