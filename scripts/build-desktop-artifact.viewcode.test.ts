@@ -5,6 +5,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as Layer from "effect/Layer";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -60,8 +61,12 @@ describe("desktop build (ViewCode)", () => {
         expect(mac.notarize).toBe(false);
         expect(mac).not.toHaveProperty("sign");
       }).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            NodeServices.layer,
+          ),
+        ),
       ),
   );
 
@@ -84,8 +89,12 @@ describe("desktop build (ViewCode)", () => {
         expect(mac).not.toHaveProperty("hardenedRuntime");
         expect(mac).not.toHaveProperty("notarize");
       }).pipe(
-        Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
-        Effect.provide(NodeServices.layer),
+        Effect.provide(
+          Layer.mergeAll(
+            ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
+            NodeServices.layer,
+          ),
+        ),
       ),
   );
 });
