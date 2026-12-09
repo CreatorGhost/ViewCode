@@ -8,7 +8,7 @@ import { freshUsageWindows } from "./usageResetTime.ts";
  * recent windows (5-hour, weekly) that apply to that model. Null when the
  * account has no recent reading, so an account is never chosen blind.
  */
-export function usedPercentFor(
+function usedPercentFor(
   provider: Pick<ServerProvider, "usageLimits">,
   model: string,
   nowMs: number,
