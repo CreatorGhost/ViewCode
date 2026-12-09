@@ -1964,13 +1964,8 @@ const CHAT_MARKDOWN_COMPONENTS = {
     );
   },
   pre: function MarkdownPre({ node, children, ...props }) {
-    const {
-      resolvedTheme,
-      diffThemeName,
-      isStreaming,
-      onRunShellCommand,
-      previewMarkdownFences,
-    } = use(ChatMarkdownRendererContext);
+    const { resolvedTheme, diffThemeName, isStreaming, onRunShellCommand, previewMarkdownFences } =
+      use(ChatMarkdownRendererContext);
     const text = use(ChatMarkdownTextContext);
     const codeBlock = extractCodeBlock(children);
     if (!codeBlock) {

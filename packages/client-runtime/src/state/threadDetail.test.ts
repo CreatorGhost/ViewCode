@@ -577,9 +577,12 @@ it("reads streamed ViewCode findings from v2 notices without duplicating visible
   };
   const projection = { ...v2Projection, turnItems: [notice], visibleTurnItems: [] };
   const source = Atom.make(
-    AsyncResult.success(
-      ({ ...EMPTY_ENVIRONMENT_THREAD_STATE, data: Option.some(projection), status: "live" as const, error: Option.none() }),
-    ),
+    AsyncResult.success({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.some(projection),
+      status: "live" as const,
+      error: Option.none(),
+    }),
   );
   const details = createEnvironmentThreadDetailAtoms(() => source);
   const registry = AtomRegistry.make();
@@ -588,28 +591,26 @@ it("reads streamed ViewCode findings from v2 notices without duplicating visible
   expect(before).toEqual([activity]);
   registry.set(
     source,
-    AsyncResult.success(
-      ({ ...EMPTY_ENVIRONMENT_THREAD_STATE,
-        data: Option.some({ ...projection, messages: [...projection.messages] }),
-        status: "live" as const,
-        error: Option.none(),
-      }),
-    ),
+    AsyncResult.success({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.some({ ...projection, messages: [...projection.messages] }),
+      status: "live" as const,
+      error: Option.none(),
+    }),
   );
   expect(registry.get(details.activitiesAtom(ref))).toBe(before);
   const completed = { ...activity, payload: { complete: true, findings: [] } };
   registry.set(
     source,
-    AsyncResult.success(
-      ({ ...EMPTY_ENVIRONMENT_THREAD_STATE,
-        data: Option.some({
-          ...projection,
-          turnItems: [{ ...notice, viewcodeActivity: completed }],
-        }),
-        status: "live" as const,
-        error: Option.none(),
+    AsyncResult.success({
+      ...EMPTY_ENVIRONMENT_THREAD_STATE,
+      data: Option.some({
+        ...projection,
+        turnItems: [{ ...notice, viewcodeActivity: completed }],
       }),
-    ),
+      status: "live" as const,
+      error: Option.none(),
+    }),
   );
   expect(registry.get(details.activitiesAtom(ref))).toEqual([completed]);
   dispose();

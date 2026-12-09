@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestInclude, cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
+import viewcodeLintBaseline from "./viewcode-lint-baseline.json" with { type: "json" };
 
 const TEST_EXCLUDE = [
   "**/.repos/**",
@@ -721,6 +722,12 @@ export default defineConfig({
           "t3code/no-mobile-uniwind-theme-escape-hatches": ["error", { allowUniwindTheme: true }],
         },
       },
+      // ViewCode: findings the upstream merge exposed in existing ViewCode files stay warnings;
+      // every other file is strict. Shrink it with `node scripts/viewcode-lint-baseline.ts --write`.
+      ...Object.entries(viewcodeLintBaseline).map(([rule, files]) => ({
+        files,
+        rules: { [rule]: "warn" as const },
+      })),
     ],
     options: {
       reportUnusedDisableDirectives: "error",

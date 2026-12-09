@@ -306,7 +306,6 @@ server, but the host's own site will not show them, and the count reads **viewed
 On mobile, open a changed file and mark it viewed from its header. Viewed files collapse,
 and their marks follow the same rules as on web and desktop.
 
-
 ## GitHub stacks
 
 The Pull requests page displays stack layer positions and navigation:

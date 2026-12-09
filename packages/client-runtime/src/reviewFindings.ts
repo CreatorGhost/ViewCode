@@ -32,10 +32,7 @@ import {
   REVIEW_FINDING_SEVERITIES,
   REVIEW_VERDICT_LABELS,
 } from "@t3tools/shared/reviewFindings";
-import {
-  threadPullRequestKeysEqual,
-  visibleThreadPullRequests,
-} from "./threadPullRequests.ts";
+import { threadPullRequestKeysEqual, visibleThreadPullRequests } from "./threadPullRequests.ts";
 
 /**
  * What every client does with an agent review's findings before drawing them: which set a thread

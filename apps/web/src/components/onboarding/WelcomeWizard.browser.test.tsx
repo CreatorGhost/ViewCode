@@ -1,7 +1,5 @@
 import { RegistryContext } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import {
   DEFAULT_SERVER_SETTINGS,
   EnvironmentId,
@@ -13,6 +11,8 @@ import {
   type ServerSettingsPatch,
 } from "@t3tools/contracts";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+import { act, render } from "../../../test/render";
 
 type WizardServerConfig = Pick<ServerConfig, "settings" | "adminBlockedProviderDrivers">;
 
@@ -37,7 +37,8 @@ const mocks = vi.hoisted(() => ({
   toast: vi.fn(),
   projects: [] as Array<{ id: string; environmentId: string; workspaceRoot: string }>,
 }));
-vi.mock("../../state/session", () => ({
+vi.mock("../../state/session", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   useEnvironmentScope: () => true,
   useEnvironmentsWithScope: (environments: Array<{ environmentId: string }>) =>
     new Set(environments.map((entry) => entry.environmentId)),
@@ -79,15 +80,20 @@ vi.mock("../../state/environments", () => {
     usePrimaryEnvironment: () => environment,
   };
 });
-vi.mock("../../state/server", () => ({
-  serverEnvironment: {
-    providersValueAtom: () => mocks.providersAtom,
-    configValueAtom: () => mocks.configAtom,
-    refreshProviders: "refresh",
-    detectProviders: "detect",
-    updateSettings: "update",
-  },
-}));
+vi.mock(import("../../state/server"), async (original) => {
+  const actual = await original();
+  return {
+    ...actual,
+    serverEnvironment: {
+      ...actual.serverEnvironment,
+      providersValueAtom: (() => mocks.providersAtom) as never,
+      configValueAtom: (() => mocks.configAtom) as never,
+      refreshProviders: "refresh" as never,
+      detectProviders: "detect" as never,
+      updateSettings: "update" as never,
+    },
+  };
+});
 vi.mock("../../onboarding/useProjectScans", () => ({
   useProjectScans: () => [
     {
@@ -114,7 +120,10 @@ vi.mock("../../onboarding/useProjectScans", () => ({
 vi.mock("../../connection/onboarding", () => ({ connectPairing: vi.fn() }));
 vi.mock("../../state/terminal", () => ({ terminalEnvironment: {} }));
 vi.mock("../clerk/useT3ConnectAuthPrompt", () => ({ useT3ConnectAuthPrompt: vi.fn() }));
-vi.mock("../../cloud/publicConfig", () => ({ hasCloudPublicConfig: () => false }));
+vi.mock(import("../../cloud/publicConfig"), async (original) => ({
+  ...(await original()),
+  hasCloudPublicConfig: () => false,
+}));
 vi.mock("../ThreadTerminalDrawer", () => ({ TerminalViewport: () => null }));
 vi.mock("../settings/ChatGptWelcomeCoordinator", () => ({ ChatGptWelcomeCoordinator: () => null }));
 vi.mock("../settings/CodexSetupSection", () => ({
@@ -130,9 +139,6 @@ vi.mock("../ui/toast", () => ({
 
 import { WelcomeWizard } from "./WelcomeWizard";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
-
-let root: Root;
-let container: HTMLDivElement;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -175,24 +181,17 @@ beforeEach(() => {
     _tag: "Success",
     value: { importedCount: 28, skippedCount: 1 },
   });
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  container = document.createElement("div");
-  document.body.append(container);
-  root = createRoot(container);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  container.remove();
+afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function renderWizard(onDone: Parameters<typeof WelcomeWizard>[0]["onDone"]) {
-  await act(async () =>
-    root.render(
-      <RegistryContext.Provider value={appAtomRegistry}>
-        <WelcomeWizard localAvailable onDone={onDone} />
-      </RegistryContext.Provider>,
-    ),
+function renderWizard(onDone: Parameters<typeof WelcomeWizard>[0]["onDone"]) {
+  return render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomeWizard localAvailable onDone={onDone} />
+    </RegistryContext.Provider>,
+    { router: false },
   );
 }
 
@@ -206,7 +205,7 @@ async function click(label: string) {
 
 it("adds a chosen project, offers its past sessions and lands in it", async () => {
   const onDone = vi.fn();
-  await renderWizard(onDone);
+  await using _screen = await renderWizard(onDone);
   await click("Continue");
   await click("Continue");
   await click("Select all");
@@ -224,7 +223,7 @@ it("adds a chosen project, offers its past sessions and lands in it", async () =
 
 it("starts fresh without adding a project", async () => {
   const onDone = vi.fn();
-  await renderWizard(onDone);
+  await using _screen = await renderWizard(onDone);
   await click("Continue");
   await click("Continue");
   await click("Start fresh");
@@ -236,7 +235,7 @@ it("starts fresh without adding a project", async () => {
 it("keeps setup open when saving completion fails and finishes on retry", async () => {
   mocks.complete.mockRejectedValueOnce(new Error("settings unavailable"));
   const onDone = vi.fn();
-  await renderWizard(onDone);
+  await using _screen = await renderWizard(onDone);
   await click("Continue");
   await click("Continue");
   await click("Start fresh");
@@ -287,7 +286,7 @@ it("shows the fresh-install AI picker and only permits provider refresh after Tu
     },
   });
   const onDone = vi.fn();
-  await renderWizard(onDone);
+  await using _screen = await renderWizard(onDone);
   expect(document.body.textContent).toContain("Set up ViewCode");
   expect(mocks.refresh).not.toHaveBeenCalled();
   expect(mocks.providerAction).not.toHaveBeenCalled();

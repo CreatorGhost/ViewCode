@@ -191,9 +191,7 @@ function EdgeDictationPill(props: {
             </Pressable>
             <Pressable
               accessibilityLabel={isError ? (presentation.statusLabel ?? label) : label}
-              accessibilityHint={
-                thread ? gt`Returns to the thread` : gt`Hides dictation controls`
-              }
+              accessibilityHint={thread ? gt`Returns to the thread` : gt`Hides dictation controls`}
               accessibilityRole="button"
               className="min-w-0 flex-1 flex-row items-center gap-1 self-stretch active:opacity-70"
               onPress={() => {

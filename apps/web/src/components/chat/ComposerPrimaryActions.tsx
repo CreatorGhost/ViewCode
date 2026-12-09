@@ -469,10 +469,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         else onSubmitMessage?.(event);
       }}
       disabled={
-        isBusyOrHeld ||
-        isSendDisabled ||
-        isUnavailable ||
-        (!hasSendableContent && !showResume)
+        isBusyOrHeld || isSendDisabled || isUnavailable || (!hasSendableContent && !showResume)
       }
       aria-label={submitStatus ?? submitLabel}
       aria-busy={isBusyOrHeld || undefined}

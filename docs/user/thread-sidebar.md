@@ -161,7 +161,6 @@ Under the search field, a row counts the threads and agents that **need you**, a
 **working**, or finished since you last opened them (**new**). Click one to show only those, with
 the threads they belong to, and **Clear** to show everything again.
 
-
 ## Link a pull request
 
 The server automatically links open PRs matching an unsettled thread's branch. On web/desktop, right-click any PR link in a thread and choose **Link to thread** or **Unlink from thread** to override it. Linked PRs participate in auto-settlement.
@@ -195,7 +194,6 @@ On web and desktop, subagents, side chats, and [threads on linked machines](./re
 - Change the default in **Settings → Chat → Open subagents and side chats in**.
 - From a right-panel tab, choose **Open in main view** to promote it.
 - On mobile, they open in the inspector where available, or full screen otherwise.
-
 
 ## Child agents
 

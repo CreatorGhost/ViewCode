@@ -2720,7 +2720,9 @@ export function deriveMessagesTimelineRows(
   ) {
     // Nothing is running between steps, so the model is thinking about the next one.
     const waitingOn =
-      unsettledRunId === null ? 0 : runningSubagentsAtRunTail(input.timelineEntries, unsettledRunId);
+      unsettledRunId === null
+        ? 0
+        : runningSubagentsAtRunTail(input.timelineEntries, unsettledRunId);
     nextRows.push({
       kind: "thinking",
       id: LIVE_ACTIVITY_ROW_ID,

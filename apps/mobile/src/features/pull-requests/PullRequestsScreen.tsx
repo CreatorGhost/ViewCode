@@ -296,8 +296,7 @@ export function PullRequestsScreen(
     onChange: (next) => {
       const update = applyPullRequestFilterChange(typedQuery, controls.filters, next.filters);
       listControls.setControls(environmentId, { ...next, filters: update.filters });
-      if (update.query !== typedQuery)
-        listState.dispatch({ type: "query", query: update.query });
+      if (update.query !== typedQuery) listState.dispatch({ type: "query", query: update.query });
       void listRef.current?.scrollToOffset({
         offset: -contentTopInset,
         animated: false,
@@ -428,9 +427,7 @@ export function PullRequestsScreen(
                   }}
                   onApply={async (view) => {
                     await listControls.applyView(view);
-                    listState.dispatch(
-                      view.query.trim() ? { type: "search" } : { type: "cancel" },
-                    );
+                    listState.dispatch(view.query.trim() ? { type: "search" } : { type: "cancel" });
                     listState.dispatch({ type: "query", query: view.query.trim() });
                     void listRef.current?.scrollToOffset({
                       offset: Platform.OS === "ios" ? -insets.top : 0,

@@ -305,7 +305,9 @@ describe("cloud link provisioning retry (ViewCode)", () => {
       });
       vi.stubGlobal("fetch", fetchMock);
       stubDesktopWindow();
-      yield* withServices(linkEnvironmentToCloud({ target: LINK_TARGET, clerkToken: "clerk-token" }));
+      yield* withServices(
+        linkEnvironmentToCloud({ target: LINK_TARGET, clerkToken: "clerk-token" }),
+      );
       expect(proofs).toEqual(["proof-for-challenge-1", "proof-for-challenge-2"]);
       expect(fetchMock).toHaveBeenCalledTimes(7);
     }),

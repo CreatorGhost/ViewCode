@@ -230,11 +230,7 @@ export const make = () => {
       const wildcardHost =
         host !== undefined && (host === "" || isWildcardHost(host)) ? host : undefined;
       if (preferred > 0) {
-        for (
-          let port = preferred;
-          port < preferred + PORT_SCAN_LENGTH && port <= 65_535;
-          port++
-        ) {
+        for (let port = preferred; port < preferred + PORT_SCAN_LENGTH && port <= 65_535; port++) {
           if (
             (yield* isPortAvailableForHost(port, host)) &&
             (wildcardHost === undefined || (yield* canListenOnHost(port, wildcardHost)))

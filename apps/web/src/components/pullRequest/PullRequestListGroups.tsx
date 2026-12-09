@@ -109,37 +109,36 @@ export function PullRequestListGroups({
       <div className={cn("space-y-3", sweepingKeys.size > 0 && "**:pointer-events-none")}>
         {shownGroups.map((group) => {
           const rows = group.entries.map((entry) => {
-              const entryKey = pullRequestEntryKey(entry);
-              const environmentLabel = environmentLabels?.get(entry.environmentId);
-              return (
-                <PullRequestRow
-                  key={entryKey}
-                  statsKey={entryKey}
-                  statsRef={statsRef}
-                  entry={entry}
-                  showProjectTitle={!(projectFolderByKey && showProjectHeaders)}
-                  showProvider={showProvider}
-                  {...(environmentLabel !== undefined ? { environmentLabel } : {})}
-                  matchedElsewhere={
-                    query.length > 0 &&
-                    scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
-                  }
-                  selected={
-                    selected?.environmentId === entry.environmentId &&
-                    selected.repository === entry.repository &&
-                    selected.host?.toLowerCase() === entry.host.toLowerCase() &&
-                    selected.number === entry.number
-                  }
-                  onSelect={onSelect}
-                  onIntent={onIntent}
-                  hostActions={hostActionsOf(entry)}
-                  onActed={onActed}
-                  closing={closingKeys.has(entryKey)}
-                  sweeping={sweepingKeys.has(entryKey)}
-                  onCloseSweepStart={onCloseSweepStart}
-                />
-              );
-            });
+            const entryKey = pullRequestEntryKey(entry);
+            const environmentLabel = environmentLabels?.get(entry.environmentId);
+            return (
+              <PullRequestRow
+                key={entryKey}
+                statsKey={entryKey}
+                statsRef={statsRef}
+                entry={entry}
+                showProjectTitle={!(projectFolderByKey && showProjectHeaders)}
+                showProvider={showProvider}
+                {...(environmentLabel !== undefined ? { environmentLabel } : {})}
+                matchedElsewhere={
+                  query.length > 0 && scorePullRequestMatch(entry, query) <= MATCHED_ELSEWHERE_SCORE
+                }
+                selected={
+                  selected?.environmentId === entry.environmentId &&
+                  selected.repository === entry.repository &&
+                  selected.host?.toLowerCase() === entry.host.toLowerCase() &&
+                  selected.number === entry.number
+                }
+                onSelect={onSelect}
+                onIntent={onIntent}
+                hostActions={hostActionsOf(entry)}
+                onActed={onActed}
+                closing={closingKeys.has(entryKey)}
+                sweeping={sweepingKeys.has(entryKey)}
+                onCloseSweepStart={onCloseSweepStart}
+              />
+            );
+          });
           return projectFolderByKey ? (
             <ViewCodePullRequestProjectGroup
               key={group.key}

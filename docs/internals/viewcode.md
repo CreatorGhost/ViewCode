@@ -51,6 +51,11 @@ Paths without a prefix above are under `apps/server/src/`. This is an integratio
 map, not a second implementation specification; behavior belongs in source and
 focused tests.
 
+Upstream's lint rules arrived in the 0.1.14 merge with thousands of findings in ViewCode
+files (mostly untranslated copy). `viewcode-lint-baseline.json` lists each rule and file that
+already broke it, and `vite.config.ts` reports only those as warnings, so new code is held to
+upstream's rules. Fix a file, then `vp run lint:baseline` drops it; never add entries by hand.
+
 ## Migration ledgers and old history
 
 Upstream owns `effect_sql_migrations`; fork schema belongs in

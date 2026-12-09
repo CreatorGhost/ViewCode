@@ -34,7 +34,7 @@ process with a synchronous write, so the last line before a kill survives.
 > **Q1. Inventory (read-only).** For each of `claude`, `cursor-agent`,
 > `codex`, `opencode`, `grok`, `cmd`, `gh`, `brew`: print `command -v <name>`,
 > the resolved real path, and `codesign -dv <realpath> 2>&1 | grep -E
-'Authority|Signature|TeamIdentifier'` (skip ones not found). Also print
+> 'Authority|Signature|TeamIdentifier'` (skip ones not found). Also print
 > `node -v`, `echo $SHELL`, and whether `~/.zshrc` runs nvm or starship.
 >
 > **Q2. Experiment ladder.** Run the three runs below, one at a time. For

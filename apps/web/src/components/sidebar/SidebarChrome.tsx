@@ -110,7 +110,6 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
       <T3Wordmark className="h-5 w-auto shrink-0" aria-hidden />
       {/* Center the visible capitals, without the font's ascender/descender space. */}
       <span className="truncate text-sm font-semibold tracking-tight [text-box:trim-both_cap_alphabetic]">
-        {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
         ViewCode
       </span>
     </Link>

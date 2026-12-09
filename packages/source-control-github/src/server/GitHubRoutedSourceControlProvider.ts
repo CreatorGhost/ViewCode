@@ -83,23 +83,35 @@ export const make = Effect.gen(function* () {
 
   return SourceControlProvider.SourceControlProvider.of({
     ...provider,
-    listChangeRequests: Effect.fn("GitHubRoutedSourceControlProvider.listChangeRequests")(function* (input) {
-      return yield* routed(input, "listChangeRequests", provider.listChangeRequests);
-    }),
-    getChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.getChangeRequest")(function* (input) {
-      return yield* routed(input, "getChangeRequest", provider.getChangeRequest);
-    }),
-    createChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.createChangeRequest")(function* (input) {
-      return yield* routed(input, "createChangeRequest", provider.createChangeRequest);
-    }),
-    getRepositoryCloneUrls: Effect.fn("GitHubRoutedSourceControlProvider.getRepositoryCloneUrls")(function* (input) {
-      return yield* routed(input, "getRepositoryCloneUrls", provider.getRepositoryCloneUrls);
-    }),
-    getDefaultBranch: Effect.fn("GitHubRoutedSourceControlProvider.getDefaultBranch")(function* (input) {
-      return yield* routed(input, "getDefaultBranch", provider.getDefaultBranch);
-    }),
-    checkoutChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.checkoutChangeRequest")(function* (input) {
-      return yield* routed(input, "checkoutChangeRequest", provider.checkoutChangeRequest);
-    }),
+    listChangeRequests: Effect.fn("GitHubRoutedSourceControlProvider.listChangeRequests")(
+      function* (input) {
+        return yield* routed(input, "listChangeRequests", provider.listChangeRequests);
+      },
+    ),
+    getChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.getChangeRequest")(
+      function* (input) {
+        return yield* routed(input, "getChangeRequest", provider.getChangeRequest);
+      },
+    ),
+    createChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.createChangeRequest")(
+      function* (input) {
+        return yield* routed(input, "createChangeRequest", provider.createChangeRequest);
+      },
+    ),
+    getRepositoryCloneUrls: Effect.fn("GitHubRoutedSourceControlProvider.getRepositoryCloneUrls")(
+      function* (input) {
+        return yield* routed(input, "getRepositoryCloneUrls", provider.getRepositoryCloneUrls);
+      },
+    ),
+    getDefaultBranch: Effect.fn("GitHubRoutedSourceControlProvider.getDefaultBranch")(
+      function* (input) {
+        return yield* routed(input, "getDefaultBranch", provider.getDefaultBranch);
+      },
+    ),
+    checkoutChangeRequest: Effect.fn("GitHubRoutedSourceControlProvider.checkoutChangeRequest")(
+      function* (input) {
+        return yield* routed(input, "checkoutChangeRequest", provider.checkoutChangeRequest);
+      },
+    ),
   });
 });

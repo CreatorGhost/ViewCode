@@ -1,9 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
-import {
-  type ResizableWidthHandlers,
-  useResizableWidth,
-} from "./useResizableWidth";
+import { type ResizableWidthHandlers, useResizableWidth } from "./useResizableWidth";
 import { observeResize } from "../lib/observeResize";
 
 export interface PreviewPanelInlineSize {

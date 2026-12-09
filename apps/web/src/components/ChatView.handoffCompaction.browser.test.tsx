@@ -96,10 +96,14 @@ it("sends a Codex follow-up on a cold Claude thread without compacting first", a
     router: false,
   });
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
+  // ViewCode compacts before a send only when the chip beside Send is pressed.
+  await page.getByRole("button", { name: /^Compact .* tokens of history before sending$/ }).click();
   const compactAndSend = page.getByRole("button", { name: "Compact and send" });
   await expect.element(compactAndSend).toBeVisible();
 
-  await page.getByRole("button", { name: "Claude Opus 4.6", exact: true }).click();
+  await page.getByRole("button", { name: "Opus 4.6", exact: true }).click();
+  // ViewCode's model chip opens on its effort view; the model list is one step in.
+  await page.getByRole("button", { name: "Change model (Opus 4.6)" }).click();
   // The picker lists only the active provider's models until you search.
   await userEvent.type(page.getByPlaceholder("Search models..."), "GPT-5.4");
   await page.getByRole("option", { name: "GPT-5.4", exact: false }).click();

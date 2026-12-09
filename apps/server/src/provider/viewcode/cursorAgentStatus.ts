@@ -187,7 +187,6 @@ export function parseCursorAgentAbout(result: CommandResult): CursorAgentAbout {
       // Fall through to the text form.
     }
   }
-  // eslint-disable-next-line no-control-regex -- strips ANSI colour codes from CLI output
   const plain = `${result.stdout}\n${result.stderr}`.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
   const field = (key: string) => new RegExp(`^${key}\\s{2,}(.+)$`, "mi").exec(plain)?.[1]?.trim();
   return fromEmail(field("CLI Version") ?? null, field("User Email"), undefined, result.code);

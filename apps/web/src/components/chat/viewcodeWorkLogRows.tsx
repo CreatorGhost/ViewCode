@@ -68,11 +68,7 @@ export function StackedWorkLogRail({
 }
 
 /** Messages this agent sent to others: started agents as rows, other messages as cards. */
-export function ViewCodeAgentWorkGroup({
-  entries,
-}: {
-  entries: ReadonlyArray<TimelineWorkEntry>;
-}) {
+export function ViewCodeAgentWorkGroup({ entries }: { entries: ReadonlyArray<TimelineWorkEntry> }) {
   const ctx = use(TimelineRowCtx);
   const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const context = {

@@ -1382,22 +1382,22 @@ export function PullRequestsPage() {
         <>
           <PullRequestListUnreadableNotice unavailableProjects={unavailableProjectReasons} />
           <PullRequestListGroups
-          groups={displayGroups}
-          projectFolderByKey={projectFolderByKey}
-          showProjectHeaders={showProjectGroupHeaders}
-          environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
-          query={typedParsed.text}
-          selected={selected}
-          showProvider={showProvider}
-          statsRef={registerStatsRow}
-          onSelect={selectEntry}
-          onIntent={prefetchEntry}
-          hostActionsOf={hostActionsOf}
-          onActed={onSpeedAction}
-          closingKeys={closingKeys}
-          sweepingKeys={closeSweepKeys}
-          onCloseSweepStart={startCloseSweep}
-        />
+            groups={displayGroups}
+            projectFolderByKey={projectFolderByKey}
+            showProjectHeaders={showProjectGroupHeaders}
+            environmentLabels={capableEnvironments.length > 1 ? environmentLabels : null}
+            query={typedParsed.text}
+            selected={selected}
+            showProvider={showProvider}
+            statsRef={registerStatsRow}
+            onSelect={selectEntry}
+            onIntent={prefetchEntry}
+            hostActionsOf={hostActionsOf}
+            onActed={onSpeedAction}
+            closingKeys={closingKeys}
+            sweepingKeys={closeSweepKeys}
+            onCloseSweepStart={startCloseSweep}
+          />
         </>
       )}
 

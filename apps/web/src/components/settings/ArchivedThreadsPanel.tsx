@@ -164,7 +164,13 @@ export function ArchivedThreadsPanel() {
           if (isRockBot(thread.source)) {
             const rockBot = groups.get("rockbot");
             if (rockBot) rockBot.threads.push(thread);
-            else groups.set("rockbot", { project, title: "RockBot", threads: [thread], rockBot: true });
+            else
+              groups.set("rockbot", {
+                project,
+                title: "RockBot",
+                threads: [thread],
+                rockBot: true,
+              });
             continue;
           }
           projectThreads.push(thread);
@@ -353,29 +359,30 @@ export function ArchivedThreadsPanel() {
       ) : (
         archivedGroups.map(
           ({ key, project, title, firstRow, threads: projectThreads, rockBot }, index) => (
-          <SettingsSection
-            key={key}
-            id={index === 0 ? searchableSetting("archive").id : undefined}
-            title={title}
-            icon={rockBot ? <BotIcon /> : <ProjectFavicon project={project} />}
-          >
-            {Array.from(
-              { length: Math.ceil(projectThreads.length / ARCHIVED_ROW_CHUNK_SIZE) },
-              (_, chunkIndex) => {
-                const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
-                const rows = projectThreads.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
-                return (
-                  <ArchivedThreadChunk
-                    key={chunkIndex}
-                    rowCount={rows.length}
-                    initiallyMounted={firstRow + start < ARCHIVED_ROW_CHUNK_SIZE}
-                    renderRows={() => rows.map(renderRow)}
-                  />
-                );
-              },
-            )}
-          </SettingsSection>
-        ))
+            <SettingsSection
+              key={key}
+              id={index === 0 ? searchableSetting("archive").id : undefined}
+              title={title}
+              icon={rockBot ? <BotIcon /> : <ProjectFavicon project={project} />}
+            >
+              {Array.from(
+                { length: Math.ceil(projectThreads.length / ARCHIVED_ROW_CHUNK_SIZE) },
+                (_, chunkIndex) => {
+                  const start = chunkIndex * ARCHIVED_ROW_CHUNK_SIZE;
+                  const rows = projectThreads.slice(start, start + ARCHIVED_ROW_CHUNK_SIZE);
+                  return (
+                    <ArchivedThreadChunk
+                      key={chunkIndex}
+                      rowCount={rows.length}
+                      initiallyMounted={firstRow + start < ARCHIVED_ROW_CHUNK_SIZE}
+                      renderRows={() => rows.map(renderRow)}
+                    />
+                  );
+                },
+              )}
+            </SettingsSection>
+          ),
+        )
       )}
     </SettingsPageContainer>
   );
