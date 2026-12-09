@@ -44,7 +44,7 @@ jobs:
   mirror:
     name: Mirror Kokoro-82M
     if: ${{ github.event_name == 'push' || inputs.models != 'dictation' }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
       TAG: voice-models-v1
@@ -125,7 +125,7 @@ jobs:
   mirror-dictation:
     name: Mirror Moonshine base
     if: ${{ github.event_name == 'push' || inputs.models != 'read-aloud' }}
-    runs-on: ubuntu-24.04
+    runs-on: blacksmith-4vcpu-ubuntu-2404
     timeout-minutes: 30
     env:
       TAG: dictation-models-v1
