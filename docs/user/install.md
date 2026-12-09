@@ -57,6 +57,12 @@ Use a ViewCode desktop release from the
 from its source. Upstream T3 Code installers and package-manager entries install
 a separate application.
 
+The newest build of the `dev` branch is always on the
+[ViewCode dev build](https://github.com/CreatorGhost/ViewCode/releases/tag/viewcode-dev)
+pre-release: a Mac DMG for Apple Silicon, a Windows installer and a Linux AppImage.
+These builds are unsigned and never update themselves, so download again for a
+newer one.
+
 A macOS build that is not notarized, including one you built yourself, may be
 blocked the first time. Right-click it in Applications and choose **Open**, or use
 **Open Anyway** in **System Settings → Privacy & Security**. For builds that cannot
