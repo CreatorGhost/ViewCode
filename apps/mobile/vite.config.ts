@@ -2,6 +2,7 @@
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeURL from "node:url";
+import { parse as parseJsonc } from "jsonc-parser";
 import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
@@ -63,17 +64,10 @@ const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", impor
 const require = NodeModule.createRequire(import.meta.url);
 // ViewCode: upstream mobile files ViewCode's shell does not use stay out of tsconfig.json, and
 // their tests stay out of the run, so one exclude list keeps both in step.
-// tsconfig.json allows comments, so TypeScript's own parser reads it.
-const typescript = require("typescript") as {
-  parseConfigFileTextToJson: (
-    fileName: string,
-    text: string,
-  ) => { config: { exclude: ReadonlyArray<string> } };
-};
-const dormantUpstreamFiles = typescript.parseConfigFileTextToJson(
-  "tsconfig.json",
+// tsconfig.json allows comments, so a JSONC parser reads it.
+const dormantUpstreamFiles: ReadonlyArray<string> = parseJsonc(
   NodeFS.readFileSync(new URL("./tsconfig.json", import.meta.url), "utf8"),
-).config.exclude;
+).exclude;
 
 const babel: {
   transformAsync: (

@@ -46,6 +46,9 @@ const DevicePanel = lazy(() =>
   import("../device/DevicePanel").then((module) => ({ default: module.DevicePanel })),
 );
 const FilePreviewPanel = lazy(() => import("../files/FilePreviewPanel"));
+const ReviewPanel = lazy(() =>
+  import("./ReviewPanel").then((module) => ({ default: module.ReviewPanel })),
+);
 const PullRequestDetailPanel = lazy(() => trackRequiredChunkLoad(loadPullRequestDetailPanel));
 const IssueDetailPanel = lazy(() => trackRequiredChunkLoad(loadIssueDetailPanel));
 const ThreadPullRequestsPanel = lazy(() => trackRequiredChunkLoad(loadThreadPullRequestsPanel));
@@ -247,6 +250,12 @@ export function RightPanelSurfaceContent(props: {
               });
             }}
           />
+        </Suspense>
+      );
+    case "review":
+      return (
+        <Suspense fallback={null}>
+          <ReviewPanel threadRef={threadRef} cwd={props.files.workspaceRoot} />
         </Suspense>
       );
     case "pull-requests":

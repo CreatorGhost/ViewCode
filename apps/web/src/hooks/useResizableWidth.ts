@@ -27,17 +27,6 @@ export interface ResizableWidthHandlers {
   readonly onLostPointerCapture: (event: ReactPointerEvent<HTMLElement>) => void;
 }
 
-/** The width the user last chose for `storageKey`, unclamped; `defaultWidth` when none is stored. */
-export function readStoredWidth(storageKey: string, defaultWidth: number): number {
-  if (typeof window === "undefined") return defaultWidth;
-  try {
-    return getLocalStorageItem(storageKey, WidthSchema) ?? defaultWidth;
-  } catch (error) {
-    console.error("Could not read persisted panel width.", error);
-    return defaultWidth;
-  }
-}
-
 /** Uses the current default until a width is chosen; persists on drag end, not every frame. */
 export function useResizableWidth(options: UseResizableWidthOptions): {
   readonly width: number;

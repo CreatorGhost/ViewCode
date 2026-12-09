@@ -639,9 +639,7 @@ do not loosen that to "any thread of the project", or any agent that reads a hos
 poison all later reviews. Clients ask for learning when a chat of the project opens (`auto`), and
 the server alone decides: never learned, nothing learning, a repository, a model, and
 `reviewSkillAutoLearn`. Learning spends the user's plan, so keep the decision on the server and
-the setting honoured. The review-skill RPCs are registered with the setup group
-(`server/wsSetupRpcTags.ts`): added to the core group they pushed its handler table past
-TypeScript's instantiation depth, which shows as `any` requirements across `ws.ts` and `server.ts`.
+the setting honoured.
 
 Posting findings requires the active user-authorized path; scheduled runs,
 agent-origin messages and review agents cannot silently post external comments.

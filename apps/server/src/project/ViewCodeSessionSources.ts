@@ -85,7 +85,7 @@ function userAuthoredText(text: string): string | null {
 }
 
 /** A title from what the person actually asked. */
-export function titleFromUserText(text: string): string | null {
+function titleFromUserText(text: string): string | null {
   const authored = userAuthoredText(text);
   if (authored === null) return null;
   return authored.split("\n")[0]?.slice(0, 100).trim() || null;
