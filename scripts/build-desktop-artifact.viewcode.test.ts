@@ -40,6 +40,22 @@ describe("desktop build (ViewCode)", () => {
     expect(server.dependencies["node-pty"]).toBe(patched);
   });
 
+  // ViewCode renamed the Linux executable; the launch check must start that file, not upstream's.
+  it("launch-checks the Linux AppImage by its ViewCode executable name", () => {
+    const builder = NodeFS.readFileSync(
+      NodePath.join(root, "scripts/build-desktop-artifact.ts"),
+      "utf8",
+    );
+    const linux = builder.slice(builder.indexOf("buildConfig.linux = {"));
+    const executable = /executableName: "([^"]+)"/.exec(linux)?.[1];
+    expect(executable).toBe("viewcode");
+    const workflow = NodeFS.readFileSync(
+      NodePath.join(root, ".github/workflows/release-desktop.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain(`"$RUNNER_TEMP/squashfs-root/${executable}"`);
+  });
+
   // Without a Developer ID the Mac app is signed ad-hoc, which Apple Silicon needs to launch it.
   effectIt.effect(
     "signs unsigned macOS builds ad-hoc without hardened runtime or notarization",
