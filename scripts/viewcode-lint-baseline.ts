@@ -1,3 +1,4 @@
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
 // ViewCode: lists the lint findings the upstream T3 Code merge exposed in ViewCode files, so
 // vite.config.ts reports them as warnings while every other file stays strict. Run with
 // `--write` after fixing files to shrink the list; it never adds a finding unless asked to.

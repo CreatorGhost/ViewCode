@@ -190,7 +190,9 @@ it.effect("agent context matches the committed budget", () =>
     const measured = {
       // ViewCode: the stack-diagram skill path holds the home folder, which differs per machine.
       claudeSystemAppendBytes: utf8Bytes(claudeSystemAppend().replaceAll(NodeOS.homedir(), "~")),
-      codexAdditionalContextBytes: utf8Bytes(codexAdditionalContext()),
+      codexAdditionalContextBytes: utf8Bytes(
+        codexAdditionalContext().replaceAll(NodeOS.homedir(), "~"),
+      ),
       // The model sees these fields. outputSchema and annotations are protocol metadata.
       mcpToolListJsonBytes: utf8Bytes(
         JSON.stringify(
