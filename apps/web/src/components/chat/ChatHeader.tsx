@@ -133,7 +133,7 @@ export const ChatHeader = memo(function ChatHeader({
       ? renaming.title
       : null;
   const renameCommittedRef = useRef(false);
-  const titleButtonRef = useRef<HTMLButtonElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
   const startRename = () => {
     if (
       !isServerThread ||
@@ -149,7 +149,9 @@ export const ChatHeader = memo(function ChatHeader({
   };
   const closeRename = () => {
     flushSync(() => setRenaming(null));
-    titleButtonRef.current?.focus({ preventScroll: true });
+    tabsRef.current
+      ?.querySelector<HTMLElement>('[data-thread-tab][data-active="true"]')
+      ?.focus({ preventScroll: true });
   };
   const commitRename = (title: string) => {
     setRenaming(null);
@@ -197,7 +199,6 @@ export const ChatHeader = memo(function ChatHeader({
       clearTimeout(titleMenuTimerRef.current);
       titleMenuTimerRef.current = null;
     },
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A pending title menu belongs to the thread that was clicked, so switching threads drops it.
     [activeThreadEnvironmentId, activeThreadId],
   );
   const openTitleMenuNow = () => {
@@ -322,7 +323,7 @@ export const ChatHeader = memo(function ChatHeader({
       }
       onContextMenu={handleHeaderContextMenu}
     >
-      <div className="min-w-0 flex-1" aria-label={gt`Thread`} role="group">
+      <div ref={tabsRef} className="min-w-0 flex-1" aria-label={gt`Thread`} role="group">
         <OpenThreadTabs
           activeRef={activeThreadRef}
           fallbackTitle={activeThreadTitle}

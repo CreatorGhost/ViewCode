@@ -4,6 +4,7 @@ import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
 import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  // oxlint-disable-next-line eslint/no-restricted-imports -- ViewCode list from before the LegendList rule; moving it needs a device check.
   FlatList,
   KeyboardAvoidingView,
   Modal,

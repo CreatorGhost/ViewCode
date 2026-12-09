@@ -204,8 +204,10 @@ describe("GuestPage", () => {
     await using screen = await render(<GuestPage />, { container });
 
     await expect.element(screen.getByText("All checks pass.")).toBeVisible();
-    // A finished turn folds its work, as it does for the owner; the command is inside.
-    await userEvent.click(screen.getByRole("button", { name: /Worked for/ }));
+    // ViewCode keeps the latest finished turn open under its "Worked for" header, as for the owner.
+    await expect
+      .element(screen.getByRole("button", { name: /Worked for/ }))
+      .toHaveAttribute("aria-expanded", "true");
     await expect.element(screen.getByText("vp run check:changed")).toBeVisible();
     // Expanding the command shows its output, read through the guest route.
     await userEvent.click(screen.getByText("vp run check:changed"));

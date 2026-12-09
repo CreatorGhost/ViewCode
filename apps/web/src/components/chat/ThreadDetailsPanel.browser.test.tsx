@@ -228,6 +228,8 @@ function setup(input: {
       )
     : null;
   useRightPanelStore.setState({ threadPanelVisibilityByThreadKey: {} });
+  // ViewCode shows the details card as a popover, never inline beside the chat.
+  useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", true);
   const anchor = document.createElement("div");
   document.body.append(anchor);
   return {

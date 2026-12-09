@@ -37,7 +37,8 @@ vi.mock("../hooks/useHandleNewThread", async (original) => {
     ...actual,
     useHandleNewThread: () => ({
       ...actual.useHandleNewThread(),
-      activeThread: entities.activeThread,
+      // The real hook returns null, not undefined, when no thread is open.
+      activeThread: entities.activeThread ?? null,
       handleNewThread: entities.handleNewThread,
     }),
   };

@@ -12,7 +12,8 @@ vi.mock("../../environments/primary", () => ({
   stripPairingTokenFromUrl: () => undefined,
   submitServerAuthCredential: () => Promise.resolve(),
 }));
-vi.mock("../../hostedPairing", () => ({
+vi.mock(import("../../hostedPairing"), async (importOriginal) => ({
+  ...(await importOriginal()),
   readHostedPairingRequest: () => ({ host: "backend.example.com", token: "one-time", label: "" }),
 }));
 

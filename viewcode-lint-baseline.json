@@ -1,15 +1,5 @@
 {
   "eslint/no-new": ["apps/server/src/agents/usageResetTime.ts"],
-  "eslint/no-restricted-imports": [
-    "apps/mobile/src/features/archive/ArchivedThreadsScreen.tsx",
-    "apps/mobile/src/features/files/FileTreeBrowser.tsx",
-    "apps/mobile/src/features/keyboard/CommandPalette.tsx",
-    "apps/mobile/src/features/review/ReviewSheet.tsx",
-    "apps/mobile/src/features/threads/ThreadArrangementSheet.tsx",
-    "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx",
-    "apps/mobile/src/features/threads/git/GitOverviewSheet.tsx",
-    "apps/mobile/src/features/usage/UsageRouteScreen.tsx"
-  ],
   "eslint/no-unused-vars": [
     "apps/mobile/src/features/pull-requests/usePullRequestThreads.ts",
     "apps/mobile/src/features/review/ReviewCommentCard.tsx",

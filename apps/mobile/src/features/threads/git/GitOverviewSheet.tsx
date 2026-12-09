@@ -14,7 +14,8 @@ import {
 } from "@react-navigation/native";
 import { SymbolView } from "../../../components/AppSymbol";
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Platform, Pressable, RefreshControl, ScrollView, View } from "react-native";
+import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { RefreshControl } from "../../../components/ui/RefreshControl";
 
 import { ScreenStack } from "react-native-screens";
 import { NativeHeader, NativeScreen } from "../../../native/ThemedScreenStack";
