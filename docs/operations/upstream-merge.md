@@ -17,7 +17,9 @@ git merge upstream/main
 ```
 
 Resolve conflicts as [Working on ViewCode](../NEXT_AGENT.md#staying-mergeable-with-upstream-t3-code)
-describes, then commit the merge.
+describes, then commit the merge. Set `VIEWCODE_UPSTREAM_T3CODE_VERSION`
+(`apps/server/src/provider/viewcode/upstreamVersion.ts`) to upstream's `apps/server/package.json`
+version: the model manifest's provider compatibility ranges are written in upstream versions.
 
 ## Check what the merge did to ViewCode
 
