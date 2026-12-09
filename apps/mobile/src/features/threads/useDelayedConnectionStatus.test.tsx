@@ -3,10 +3,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { useDelayedConnectionStatus } from "./useDelayedConnectionStatus";
-
-// client-runtime's delayed-status show delay, which it no longer exports.
-const STATUS_SHOW_DELAY_MS = 400;
+import {
+  CONNECTION_STATUS_SHOW_DELAY_MS as STATUS_SHOW_DELAY_MS,
+  useDelayedConnectionStatus,
+} from "./useDelayedConnectionStatus";
 
 interface Pill {
   readonly label: string;
@@ -35,6 +35,11 @@ describe("useDelayedConnectionStatus", () => {
   afterEach(() => {
     act(() => root.unmount());
     vi.useRealTimers();
+  });
+
+  // ViewCode guard: Quick connect resumes take up to about 1.5 s; a shorter delay flashed the pill.
+  it("waits at least 1.5 seconds before showing a reconnect", () => {
+    expect(STATUS_SHOW_DELAY_MS).toBeGreaterThanOrEqual(1_500);
   });
 
   it("never shows a reconnect that finishes before the show delay", () => {

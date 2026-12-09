@@ -17,10 +17,11 @@ import {
 } from "./workspace-connection-status";
 
 /**
- * Delay before a connection interruption surfaces in the title slot. Sub-second
- * blips (the common reconnect case) resolve without any UI at all.
+ * Delay before a connection interruption surfaces in the title slot. Blips (the common
+ * reconnect case) resolve without any UI at all.
  */
-const STATUS_SHOW_DELAY_MS = 800;
+// ViewCode: matches the chat pill's delay (useDelayedConnectionStatus.ts); 800 ms flashed it.
+const STATUS_SHOW_DELAY_MS = 1_500;
 const FADE_IN_MS = 250;
 
 /**

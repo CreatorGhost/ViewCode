@@ -41,8 +41,11 @@ export const MAX_BODY_CHUNK_BYTES = 256 * 1024;
  */
 export const STREAM_WINDOW_BYTES = 1024 * 1024;
 
-/** The host pings this often; the Worker answers without waking (auto response). */
-export const HOST_PING_INTERVAL_MS = 20_000;
+/**
+ * The host pings this often; the Worker answers without waking (auto response), so pings
+ * cost nothing and a link that died silently is noticed within about 30 seconds.
+ */
+export const HOST_PING_INTERVAL_MS = 10_000;
 /** Pings in a row without a pong before the host gives the socket up for dead. */
 export const HOST_MAX_MISSED_PONGS = 2;
 export const HOST_PING_TEXT = "__viewcode_ping__";
