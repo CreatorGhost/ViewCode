@@ -452,9 +452,6 @@
         "src/state/use-composer-attachment-actions.ts",
         "src/state/use-worktree-repository-choices.ts",
         "src/state/v2-item-support.ts",
-        // ViewCode: Android's live speech recognizer (native/androidSpeechRecorder.ts). The
-        // upstream merge took upstream's VoiceInputProvider, which no longer calls it.
-        "src/features/voice-input/useVoiceRecorder.ts",
       ],
     },
     "apps/mobile/modules/t3-highlights": {
