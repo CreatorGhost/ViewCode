@@ -1,5 +1,9 @@
 import { describe, expect, it } from "@effect/vitest";
-import { HOST_PING_TEXT, HOST_PONG_TEXT } from "@t3tools/shared/viewcodeRelayProtocol";
+import {
+  HOST_PING_INTERVAL_MS,
+  HOST_PING_TEXT,
+  HOST_PONG_TEXT,
+} from "@t3tools/shared/viewcodeRelayProtocol";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
@@ -311,19 +315,19 @@ describe("runRelaySession", () => {
       return { fiber, forwarder };
     });
 
-  it.effect("pings every 20s and ends after two pings go unanswered", () =>
+  it.effect("pings on its interval and ends after two pings go unanswered", () =>
     Effect.gen(function* () {
       const fake = yield* makeFakeLink;
       const { fiber, forwarder } = yield* start(fake);
-      yield* TestClock.adjust(Duration.seconds(20));
+      yield* TestClock.adjust(Duration.millis(HOST_PING_INTERVAL_MS));
       expect(fake.pings()).toBe(1);
       fake.emit(HOST_PONG_TEXT);
-      yield* TestClock.adjust(Duration.seconds(20));
+      yield* TestClock.adjust(Duration.millis(HOST_PING_INTERVAL_MS));
       expect(fake.pings()).toBe(2);
       // Unanswered: the next tick counts one missed pong and pings again, the one after gives up.
-      yield* TestClock.adjust(Duration.seconds(20));
+      yield* TestClock.adjust(Duration.millis(HOST_PING_INTERVAL_MS));
       expect(fake.pings()).toBe(3);
-      yield* TestClock.adjust(Duration.seconds(20));
+      yield* TestClock.adjust(Duration.millis(HOST_PING_INTERVAL_MS));
       expect(yield* Fiber.join(fiber)).toBe(RELAY_REASON.silent);
       expect(forwarder.closeAllCalls()).toBe(1);
       expect(fake.closedByUs()).toBe(true);
@@ -383,8 +387,8 @@ describe("runRelaySession probe and large messages", () => {
         }),
       );
       yield* Effect.yieldNow;
-      // The check starts at 10s and ends at 20s, the moment the regular ping is sent.
-      yield* TestClock.adjust(Duration.seconds(10));
+      // The 10s check is timed to end the moment the next regular ping is sent.
+      yield* TestClock.adjust(Duration.millis(HOST_PING_INTERVAL_MS - 10_000));
       yield* signals.send;
       yield* Effect.yieldNow;
       fake.emit(HOST_PONG_TEXT);

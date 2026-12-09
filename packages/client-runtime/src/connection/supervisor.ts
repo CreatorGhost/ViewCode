@@ -228,10 +228,25 @@ export interface EnvironmentSupervisorOptions {
   readonly followLabel?: (
     label: string,
   ) => Effect.Effect<Option.Option<ConnectionCatalogEntry>, ConnectionPersistenceError>;
+  /** ViewCode: see ConnectionRetryMaxDelay. */
+  readonly retryMaxDelayMs?: number;
 }
 
-function retryDelayMs(failureCount: number, random: number): number {
-  const ceiling = Math.min(RETRY_MAX_DELAY_MS, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
+/**
+ * ViewCode: the retry ladder's ceiling. Phones set it lower so a host that slept for minutes
+ * is found soon after it wakes, instead of up to five minutes later.
+ */
+export const ConnectionRetryMaxDelay = Context.Reference<number>(
+  "@t3tools/client-runtime/connection/supervisor/ConnectionRetryMaxDelay",
+  { defaultValue: () => RETRY_MAX_DELAY_MS },
+);
+
+function retryDelayMs(
+  failureCount: number,
+  random: number,
+  maxDelayMs: number = RETRY_MAX_DELAY_MS,
+): number {
+  const ceiling = Math.min(maxDelayMs, RETRY_BASE_DELAY_MS * 2 ** (failureCount + 1));
   return Math.round(ceiling / 2 + (ceiling / 2) * random);
 }
 
@@ -1785,9 +1800,9 @@ export const make = Effect.fn("EnvironmentSupervisor.make")(function* (
           : error.reason === "approval-pending"
             ? Math.max(
                 APPROVAL_PENDING_RETRY_DELAY_MS,
-                retryDelayMs(backoffFailures - 1, yield* Random.next),
+                retryDelayMs(backoffFailures - 1, yield* Random.next, options?.retryMaxDelayMs),
               )
-            : retryDelayMs(backoffFailures - 1, yield* Random.next);
+            : retryDelayMs(backoffFailures - 1, yield* Random.next, options?.retryMaxDelayMs);
       pendingRetry = Option.map(attemptSpan, (previousAttempt) => ({
         previousAttempt,
         failureCount,

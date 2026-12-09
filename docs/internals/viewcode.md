@@ -897,7 +897,10 @@ send as usual. There is no loop or queue behind it.
   route answers (`connectOverRoutes`, guard `driver.viewcode.test.ts`), and the chat's
   connection pill waits out the show delay (`useDelayedConnectionStatus`). Upstream
   replaces the session at once; a merge that restores that brings back "Reconnecting…"
-  on every return to the app. iOS has no native app, so those users run the web app in a
+  on every return to the app. The phone's route order and retry ceiling live in
+  `apps/mobile/src/connection/viewcodeConnectionOptions.ts`, not inline in `runtime.ts`:
+  upstream #46848 set Android to "saved" order in that call, and the merge kept it, so every
+  connect away from home waited 2.5 s on the LAN route again. iOS has no native app, so those users run the web app in a
   phone browser, which kills a hidden page's socket silently: there a return sends the
   phone app's wakeups (`apps/web/src/connection/visibilityWakeup.ts`) rather than the
   desktop one, whose 15-second probe waited on the dead socket.

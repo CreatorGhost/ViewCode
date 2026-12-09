@@ -5,7 +5,6 @@ import {
   BoundedThreadSnapshotLoader,
   ThreadHistoryController,
 } from "@t3tools/client-runtime/state/threads";
-import { Platform } from "react-native";
 import * as Layer from "effect/Layer";
 import { Atom } from "effect/reactivity";
 
@@ -15,6 +14,7 @@ import * as Runtime from "../lib/runtime";
 import { appAtomRegistry } from "../state/atom-registry";
 import * as BackgroundActivity from "./background-activity";
 import * as ConnectionPlatform from "./platform";
+import { VIEWCODE_MOBILE_CONNECTION_OPTIONS } from "./viewcodeConnectionOptions";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
@@ -38,7 +38,7 @@ type ConnectionLayerSource =
 const layerProvidedClientConnection = layerSnapshotLoader.pipe(
   Layer.provideMerge(
     Connection.layerWithOptions({
-      routeOrder: Platform.OS === "android" ? "saved" : "responsive",
+      ...VIEWCODE_MOBILE_CONNECTION_OPTIONS,
       omitKeybindings: true,
       sparseSettings: true,
       usageLimitSources: true,
