@@ -593,6 +593,21 @@ jobs:
           path: wsl-runtime
           github-token: ${{ github.token }}
 
+      # ViewCode: the Apple Speech helper (apps/desktop/scripts/build-apple-speech.mjs)
+      # needs Xcode 26 or later, which macOS 15 runners install but do not select.
+      - name: Select Xcode 26 or later
+        if: inputs.platform == 'mac'
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcode="$(ls -d /Applications/Xcode_2[6-9]*.app 2>/dev/null | grep -viE 'beta|release_candidate' | sort -V | head -n 1 || true)"
+          if [[ -z "$xcode" ]]; then
+            echo "::error::No Xcode 26 or later is installed on this runner."
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+          xcodebuild -version
+
       - name: Build desktop artifact
         shell: bash
         env:

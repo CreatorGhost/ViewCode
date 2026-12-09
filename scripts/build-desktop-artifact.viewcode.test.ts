@@ -56,6 +56,17 @@ describe("desktop build (ViewCode)", () => {
     expect(workflow).toContain(`"$RUNNER_TEMP/squashfs-root/${executable}"`);
   });
 
+  // macOS 15 runners default to an Xcode too old for the Apple Speech helper packaging requires.
+  it("selects Xcode 26 or later before packaging the Mac app", () => {
+    const workflow = NodeFS.readFileSync(
+      NodePath.join(root, ".github/workflows/release-desktop.yml"),
+      "utf8",
+    );
+    const select = workflow.indexOf("- name: Select Xcode 26 or later");
+    expect(select).toBeGreaterThan(-1);
+    expect(select).toBeLessThan(workflow.indexOf("- name: Build desktop artifact"));
+  });
+
   // Without a Developer ID the Mac app is signed ad-hoc, which Apple Silicon needs to launch it.
   effectIt.effect(
     "signs unsigned macOS builds ad-hoc without hardened runtime or notarization",
