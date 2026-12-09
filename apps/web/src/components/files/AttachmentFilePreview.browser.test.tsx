@@ -617,16 +617,27 @@ it("toggles a Mermaid attachment between diagram and source through the lazy pre
   );
   // ViewCode draws attachments with the chat's Mermaid renderer: the diagram is its expand button.
   const diagramPath = '[aria-label="Expand diagram"] svg path';
-  await vi.waitFor(() => expect(screen.container.querySelector(diagramPath)).not.toBeNull());
+  // Mermaid loads lazily and its first render can outlast waitFor's 1 s default on CI.
+  const mermaidRender = { timeout: 10_000 };
+  await vi.waitFor(
+    () => expect(screen.container.querySelector(diagramPath)).not.toBeNull(),
+    mermaidRender,
+  );
   await screen.getByRole("button", { name: "Expand diagram" }).click();
   const dialog = page.getByRole("dialog", { name: "Diagram" });
-  await vi.waitFor(() => expect(dialog.element().querySelector("svg path")).not.toBeNull());
+  await vi.waitFor(
+    () => expect(dialog.element().querySelector("svg path")).not.toBeNull(),
+    mermaidRender,
+  );
   await dialog.getByRole("button", { name: "Close" }).click();
   await expect.element(dialog).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "Show Mermaid source" }).click();
   await vi.waitFor(() => expect(screen.container.querySelector("pre")?.textContent).toBe(text));
   await screen.getByRole("button", { name: "Show rendered diagram" }).click();
-  await vi.waitFor(() => expect(screen.container.querySelector(diagramPath)).not.toBeNull());
+  await vi.waitFor(
+    () => expect(screen.container.querySelector(diagramPath)).not.toBeNull(),
+    mermaidRender,
+  );
   expect(screen.container.querySelector('[role="alert"]')).toBeNull();
 });
 
