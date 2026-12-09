@@ -83,6 +83,8 @@ export async function renderViewCodeIcons(
       BRAND_ASSET_PATHS.productionWebAppleTouchIconPng,
       await rasterize(withMobileMark(square), 180, true),
     ],
+    [BRAND_ASSET_PATHS.productionWebIcon192Png, await rasterize(withMobileMark(square), 192, true)],
+    [BRAND_ASSET_PATHS.productionWebIcon512Png, await rasterize(withMobileMark(square), 512, true)],
   ]);
   for (const directory of ["apps/web/public", "apps/marketing/public"]) {
     for (const override of resolveWebIconOverrides("production", directory)) {

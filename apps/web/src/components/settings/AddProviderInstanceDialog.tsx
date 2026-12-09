@@ -124,35 +124,35 @@ function ProviderOptionGrid({
       {options.map((option) => {
         const reason = unavailableReason?.(option.driverKind) ?? null;
         return (
-        <RadioPrimitive.Root
-          key={option.driverKind}
-          value={option.driverKind}
-          disabled={reason !== null}
-          className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
-        >
-          <ProviderInstanceIcon
-            driverKind={option.driverKind}
-            displayName={option.label}
-            iconClassName="size-4"
-          />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-            {option.label}
-            {reason ? (
-              <span className="block text-xs font-normal text-muted-foreground">{reason}</span>
-            ) : null}
-          </span>
-          <RadioPrimitive.Indicator
-            className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-            aria-hidden
+          <RadioPrimitive.Root
+            key={option.driverKind}
+            value={option.driverKind}
+            disabled={reason !== null}
+            className="relative flex cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-3 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
           >
-            <CheckIcon className="size-3.5 shrink-0" />
-          </RadioPrimitive.Indicator>
-          {option.badgeLabel ? (
-            <Badge variant="warning" size="sm">
-              {option.badgeLabel}
-            </Badge>
-          ) : null}
-        </RadioPrimitive.Root>
+            <ProviderInstanceIcon
+              driverKind={option.driverKind}
+              displayName={option.label}
+              iconClassName="size-4"
+            />
+            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
+              {option.label}
+              {reason ? (
+                <span className="block text-xs font-normal text-muted-foreground">{reason}</span>
+              ) : null}
+            </span>
+            <RadioPrimitive.Indicator
+              className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
+              aria-hidden
+            >
+              <CheckIcon className="size-3.5 shrink-0" />
+            </RadioPrimitive.Indicator>
+            {option.badgeLabel ? (
+              <Badge variant="warning" size="sm">
+                {option.badgeLabel}
+              </Badge>
+            ) : null}
+          </RadioPrimitive.Root>
         );
       })}
     </RadioGroup>

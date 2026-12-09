@@ -268,7 +268,14 @@ it.each(["new", "existing"] as const)(
     using _uploads = acceptAttachmentUploads();
     const editor = page.getByTestId("composer-editor");
     await expect.element(editor).toBeVisible();
-    await expect.element(page.getByText("render", { exact: true }).first()).toBeVisible();
+    // The project has loaded: a draft names it, and a thread shows its history.
+    await expect
+      .element(
+        kind === "new"
+          ? page.getByText("render", { exact: true }).first()
+          : page.getByText(`Answer 0 for ${thread.id}.`),
+      )
+      .toBeVisible();
 
     await userEvent.click(editor);
     const clipboardData = new DataTransfer();
@@ -341,7 +348,9 @@ it("a file picked after the phone composer collapses still attaches", async () =
   const editor = page.getByTestId("composer-editor");
   await expect.element(page.getByText(`Answer 0 for ${thread.id}.`)).toBeVisible();
   await userEvent.click(editor);
-  await expect.element(page.getByRole("button", { name: "Attach files" })).toBeVisible();
+  // ViewCode's composer attaches files from its "+" menu.
+  const addToMessage = page.getByRole("button", { name: "Add to message" });
+  await expect.element(addToMessage).toBeVisible();
   const input = document.querySelector<HTMLInputElement>(
     'form[data-chat-composer-form] input[type="file"]',
   );
@@ -349,7 +358,7 @@ it("a file picked after the phone composer collapses still attaches", async () =
 
   // Opening the native picker blurs the editor, which collapses the phone composer.
   (editor.element() as HTMLElement).blur();
-  await expect.element(page.getByRole("button", { name: "Attach files" })).not.toBeInTheDocument();
+  await expect.element(addToMessage).not.toBeInTheDocument();
   const files = new DataTransfer();
   files.items.add(new File([PNG], "picked.png", { type: "image/png" }));
   input!.files = files.files;
@@ -553,7 +562,10 @@ it("/side sends the draft's attachments and context, and keeps them when it does
     await expect.element(image).not.toBeInTheDocument();
   };
   // The tab opens once the start finished; until then `/side` refuses another side chat.
-  const sideChatTabs = page.getByRole("button", { name: "Side chat", exact: true });
+  // ViewCode's header toggle shares the name, but only a tab shows it as text.
+  const sideChatTabs = page
+    .getByRole("button", { name: "Side chat", exact: true })
+    .filter({ hasText: "Side chat" });
   const sentMessage = async (fields: Record<string, unknown>, openTabs: number) => {
     await vi.waitFor(() =>
       expect(dispatchedCommands()).toContainEqual(
@@ -674,7 +686,7 @@ it("shows and accepts a suggested prompt on touch-only iPad and collapsed phone 
   await expect.element(editor).toHaveTextContent("Check the touch composer tests");
 });
 
-it("pastes oversized local files as path chips in full access and keeps the limit error otherwise", async () => {
+it("pastes oversized local files as path chips, in full access and outside it", async () => {
   const thread = threadWithHistory("oversized-local-paste", 1);
   using _environment = installFakeEnvironment([thread], { acceptCommands: true });
   __setClientSettingsForTests({
@@ -746,6 +758,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   );
 
   // Mixed ordinary-file + oversized local paste mid-prompt keeps both chips together at the caret.
+  // ViewCode links any local file other than an image by its disk path instead of uploading it.
   const threadRef = scopeThreadRef(ENVIRONMENT_ID, thread.id);
   await userEvent.click(editor);
   await insertText("check this please");
@@ -764,7 +777,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
   }
   await vi.waitFor(() =>
     expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(t3-context:\/\/v1\/file\/[^)]+\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+      /^check this \[note\.txt\]\(\/tmp\/note\.txt\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
     ),
   );
   await act(() => {
@@ -799,7 +812,7 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       .toBeVisible();
   }
 
-  // Outside full access, the same local file still hits the attachment size limit error.
+  // ViewCode links a local file by its disk path outside full access too, so no upload limit applies.
   await act(() => {
     useComposerDraftStore.getState().clearComposerContent(threadRef);
     useComposerDraftStore.getState().setRuntimeMode(threadRef, "approval-required");
@@ -815,10 +828,10 @@ it("pastes oversized local files as path chips in full access and keeps the limi
       dispatchFilePaste([archive]);
     });
   }
-  await expect.element(page.getByText(/exceeds the .* attachment limit\./)).toBeVisible();
   await expect
     .element(page.getByRole("button", { name: "Preview /tmp/Fight Night Round 3 (USA).7z" }))
-    .not.toBeInTheDocument();
+    .toBeVisible();
+  expect(page.getByText(/exceeds the .* attachment limit\./).query()).toBeNull();
 });
 
 it("leaves a deleted thread's link when the environment has no other threads", async () => {

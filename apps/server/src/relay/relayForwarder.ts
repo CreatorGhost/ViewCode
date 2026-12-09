@@ -1,14 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off - Streaming HTTP and Unix-socket requests need node:http; Effect's client has no socketPath or upgrade-free streaming equivalent.
 /**
- * ViewCode Quick connect: serves the frames the relay Worker sends against
- * this server's own HTTP and WebSocket handling. The server is reached where
- * it listens: a TCP port, or the Unix socket of the desktop's no-port mode.
- * No route is added and no auth is bypassed; a forwarded request is an
- * ordinary request that arrives by another road, and ViewCode's pairing and
- * session checks decide what it may do.
- *
- * Plain callbacks rather than Effect: this is a byte pump between two
- * streaming APIs, and the connector wraps it.
+ * ViewCode Quick connect: replays the relay Worker's frames against this server's own HTTP and
+ * WebSocket handling, on its TCP port or the desktop's no-port Unix socket. No route is added and
+ * no auth is bypassed: pairing and session checks decide what a forwarded request may do.
+ * Plain callbacks rather than Effect: a byte pump between two streaming APIs the connector wraps.
  */
 import * as NodeHttp from "node:http";
 
@@ -109,13 +104,11 @@ function messageTag(
 }
 
 /**
- * An oversized `Exit` is the last message of its request, so that one request
- * can be failed in its place and the socket kept. Closing the socket for it
- * dropped every other request the phone or browser had open. Anything else
- * that is too big (a stream's chunk) still closes, because the server would go
- * on sending into a request the client no longer has.
+ * An oversized `Exit` ends its request, so only that request fails and the socket (with every
+ * other request the client has open) is kept. Anything else too big, such as a stream's chunk,
+ * still closes: the server would go on sending into a request the client no longer has.
  */
-export function oversizedReplyFailure(data: Uint8Array, tag: string | undefined): string | null {
+function oversizedReplyFailure(data: Uint8Array, tag: string | undefined): string | null {
   const start = new TextDecoder().decode(data.subarray(0, 256));
   if (!start.startsWith("{") || !/"_tag"\s*:\s*"Exit"/.test(start)) return null;
   const requestId = /"requestId"\s*:\s*("?)(\d{1,20})\1[,}]/.exec(start);
@@ -245,14 +238,9 @@ export function createRelayForwarder(options: {
           : { host: target.host, port: target.port }),
         method: head.method,
         path: head.path,
-        // The relay requests identity from the local server; compression is
-        // owned by the edge. The Cloudflare edge in front of the Worker
-        // re-negotiates `content-encoding` to the phone's Accept-Encoding
-        // without transcoding the body, so a compressed origin body would end
-        // up mislabelled (declared gzip/br/zstd, actually the origin's brotli).
-        // Forcing identity here makes the origin send uncompressed bytes with
-        // no `content-encoding`, and exactly one layer (the edge) compresses,
-        // so what the phone receives is always decodable.
+        // Identity only: the Cloudflare edge re-labels `content-encoding` to the phone's
+        // Accept-Encoding without transcoding the body, so a compressed origin body would arrive
+        // mislabelled. Uncompressed origin bytes leave the edge as the one layer that compresses.
         headers: {
           ...toNodeHeaders(head.headers),
           host: hostHeaderFor(head.headers),

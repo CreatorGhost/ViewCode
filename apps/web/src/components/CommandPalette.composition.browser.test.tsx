@@ -138,6 +138,8 @@ vi.mock("../state/entities", async (original) => ({
   ...(await original<typeof import("../state/entities")>()),
   useProjects: () => [],
   useThreadShells: () => [],
+  // ViewCode's read-aloud command reads the active thread; there is none here.
+  useThreadProjection: () => null,
   useVisibleThreadShells: () => [],
   useHiddenThreadKeys: () => new Set(),
   useAnyEnvironmentHiding: () => false,

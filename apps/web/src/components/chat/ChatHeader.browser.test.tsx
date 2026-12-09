@@ -48,7 +48,7 @@ it.each(["blur", "Enter"] as const)(
   async (finish) => {
     persisted.title = "New thread";
     await using screen = await render(header(persisted.title));
-    await screen.getByRole("button", { name: "Thread actions for New thread" }).dblClick();
+    await screen.getByRole("tab", { name: "New thread" }).dblClick();
     const input = screen.getByRole("textbox", { name: "Thread title" });
     await expect.element(input).toHaveValue("New thread");
 
@@ -62,16 +62,14 @@ it.each(["blur", "Enter"] as const)(
     await expect.element(input).not.toBeInTheDocument();
     await expect
       .element(
-        finish === "Enter"
-          ? screen.getByRole("button", { name: "Thread actions for Fix login redirect" })
-          : outside,
+        finish === "Enter" ? screen.getByRole("tab", { name: "Fix login redirect" }) : outside,
       )
       .toHaveFocus();
     expect(openMenu).not.toHaveBeenCalled();
     expect(persisted.title).toBe("Fix login redirect");
 
     await screen.rerender(header(persisted.title));
-    await screen.getByRole("button", { name: "Thread actions for Fix login redirect" }).dblClick();
+    await screen.getByRole("tab", { name: "Fix login redirect" }).dblClick();
     await screen.getByRole("textbox", { name: "Thread title" }).fill("My edited title");
     persisted.title = "Another concurrent title";
     await screen.rerender(header(persisted.title));
@@ -80,7 +78,7 @@ it.each(["blur", "Enter"] as const)(
       .element(screen.getByRole("textbox", { name: "Thread title" }))
       .not.toBeInTheDocument();
     await expect
-      .element(screen.getByRole("button", { name: "Thread actions for Another concurrent title" }))
+      .element(screen.getByRole("tab", { name: "Another concurrent title" }))
       .toHaveFocus();
     expect(persisted.title).toBe("My edited title");
   },

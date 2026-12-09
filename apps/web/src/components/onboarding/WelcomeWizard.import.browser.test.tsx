@@ -12,11 +12,10 @@ import {
   type AuthSessionState,
 } from "@t3tools/contracts";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";
+import { act, render } from "../../../test/render";
 
 type SessionResult = AsyncResult.AsyncResult<AuthSessionState, Error>;
 type Project = { id: ProjectId; environmentId: EnvironmentId; workspaceRoot: string };
@@ -133,7 +132,6 @@ import { WelcomeWizard } from "./WelcomeWizard";
 const primaryId = EnvironmentId.make("primary");
 const remoteId = EnvironmentId.make("remote");
 const permissionMessage = "This connection cannot import projects or thread history.";
-const roots: Root[] = [];
 
 function session(scopes: ReadonlyArray<AuthEnvironmentScope>): AuthSessionState {
   return {
@@ -210,24 +208,24 @@ async function click(label: string) {
 
 async function mountImport(remote = false) {
   state.selectedEnvironment = remote ? "remote" : "primary";
-  const container = document.createElement("div");
-  document.body.append(container);
-  const root = createRoot(container);
-  roots.push(root);
-  await act(async () =>
-    root.render(
-      <RegistryContext.Provider value={appAtomRegistry}>
-        <WelcomeWizard localAvailable={!remote} onDone={state.onDone} />
-      </RegistryContext.Provider>,
-    ),
+  const screen = await render(
+    <RegistryContext.Provider value={appAtomRegistry}>
+      <WelcomeWizard localAvailable={!remote} onDone={state.onDone} />
+    </RegistryContext.Provider>,
+    { router: false },
   );
-  await click("Continue");
-  await click("Continue");
-  expect(pageText()).toContain("Start fresh, or add projects");
+  try {
+    await click("Continue");
+    await click("Continue");
+    expect(pageText()).toContain("Start fresh, or add projects");
+  } catch (error) {
+    await screen[Symbol.asyncDispose]();
+    throw error;
+  }
+  return screen;
 }
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   for (const id of [primaryId, remoteId]) {
     state.sessions.set(
       id,
@@ -265,15 +263,13 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  for (const root of roots.splice(0)) await act(async () => root.unmount());
   document.body.replaceChildren();
   state.sessions.clear();
-  vi.unstubAllGlobals();
 });
 
 it("keeps scanning, choosing and starting fresh available to a paired read-only environment", async () => {
   setGrant(remoteId, false);
-  await mountImport(true);
+  await using _screen = await mountImport(true);
   expect(state.scan).toHaveBeenCalledWith(expect.objectContaining({ environmentId: remoteId }));
   expect(pageText()).toContain("/projects/first");
   await click("Select all");
@@ -286,7 +282,7 @@ it("keeps scanning, choosing and starting fresh available to a paired read-only 
 });
 
 it("selects nothing up front, so Start fresh adds no projects", async () => {
-  await mountImport();
+  await using _screen = await mountImport();
   expect(pageText()).toContain("0 of 2 selected");
   await click("Start fresh");
   expect(state.createProject).not.toHaveBeenCalled();
@@ -295,7 +291,7 @@ it("selects nothing up front, so Start fresh adds no projects", async () => {
 
 it("waits for the selected grant, adds the projects and leaves past sessions to the person", async () => {
   appAtomRegistry.set(sessionAtom(primaryId), AsyncResult.initial());
-  await mountImport();
+  await using _screen = await mountImport();
   await click("Select all");
   expect(button("Add 2 projects").disabled).toBe(true);
   await act(async () => setGrant(primaryId, true));
@@ -309,7 +305,7 @@ it("waits for the selected grant, adds the projects and leaves past sessions to 
 });
 
 it("denies a click that lands as the paired environment's grant is revoked", async () => {
-  await mountImport(true);
+  await using _screen = await mountImport(true);
   await click("Select all");
   const addButton = button("Add 2 projects");
   // The click reaches the still-enabled button before React re-renders the revocation.
@@ -337,7 +333,7 @@ it("rechecks before the next project write and retries without recreating the fi
     await creation.promise;
     return recordProject(input);
   });
-  await mountImport();
+  await using _screen = await mountImport();
   await click("Select all");
   await click("Add 2 projects");
   expect(state.createProject).toHaveBeenCalledOnce();
@@ -364,7 +360,7 @@ it("finishes setup when permission is revoked after the final project write", as
     await creation.promise;
     return recordProject(input);
   });
-  await mountImport();
+  await using _screen = await mountImport();
   await click("Select all");
   await click("Add 1 project");
   await act(async () => {

@@ -42,7 +42,6 @@ const WRAPPING_SHELL_DIRS = ["", "/bin/", "/usr/bin/"];
 
 /** Control characters (tab excepted), NUL, newlines and Unicode line breaks. */
 const hasControlCharacter = (value: string) =>
-  // oxlint-disable-next-line no-control-regex -- matching control characters is the point
   /[\u0000-\u0008\u000a-\u001f\u007f\u0085\u2028\u2029]/.test(value);
 
 /**

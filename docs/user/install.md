@@ -101,21 +101,21 @@ see the reason and to install or update in place. One-click install covers the
 providers that ship as npm packages (Claude, Codex, OpenCode, Pi and Command
 Code) and needs `npm` on that machine; the others show the command to run.
 
-| Provider     | Install and authenticate                                                                                                                                  |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex        | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`. |
-| Claude       | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                              |
+| Provider     | Install and authenticate                                                                                                                                              |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex        | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.             |
+| Claude       | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                                          |
 | Grok Build   | Enable Grok Build (Cursor) and sign in in Settings, or set `CURSOR_API_KEY`. For its CLI runtime, install [Cursor CLI](https://cursor.com/cli) and run `agent login`. |
-| Kiro         | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                |
-| fx           | Install [fx](https://fx.sh), then run `fx login`.                                                                                                         |
-| ACP Registry | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                                                               |
-| OpenCode     | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                  |
-| Antigravity  | Install and sign in with Google from ViewCode's provider settings.                                                                                        |
-| Command Code | Install [Command Code](https://commandcode.ai) (`npm i -g command-code`), then run `cmd login`.                                                           |
-| Droid        | Install [Droid](https://docs.factory.ai/cli/getting-started/quickstart), then run `droid` and log in, or set `FACTORY_API_KEY`.                           |
-| Devin        | Install the [Devin CLI](https://docs.devin.ai/cli), then run `devin auth login`, or set `WINDSURF_API_KEY`.                                               |
-| Muse Code    | Install [Muse Code](https://dev.meta.ai/docs/muse-code), then run `muse login`.                                                                           |
-| Pi           | Install [Pi](https://pi.dev) (`npm i -g @earendil-works/pi-coding-agent`), then run `pi` and use `/login`.                                                |
+| Kiro         | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                            |
+| fx           | Install [fx](https://fx.sh), then run `fx login`.                                                                                                                     |
+| ACP Registry | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                                                                           |
+| OpenCode     | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                              |
+| Antigravity  | Install and sign in with Google from ViewCode's provider settings.                                                                                                    |
+| Command Code | Install [Command Code](https://commandcode.ai) (`npm i -g command-code`), then run `cmd login`.                                                                       |
+| Droid        | Install [Droid](https://docs.factory.ai/cli/getting-started/quickstart), then run `droid` and log in, or set `FACTORY_API_KEY`.                                       |
+| Devin        | Install the [Devin CLI](https://docs.devin.ai/cli), then run `devin auth login`, or set `WINDSURF_API_KEY`.                                                           |
+| Muse Code    | Install [Muse Code](https://dev.meta.ai/docs/muse-code), then run `muse login`.                                                                                       |
+| Pi           | Install [Pi](https://pi.dev) (`npm i -g @earendil-works/pi-coding-agent`), then run `pi` and use `/login`.                                                            |
 
 Provider CLIs must be on the server's `PATH`. If ViewCode cannot find one, set its
 **Binary path** in provider settings, especially when using a version manager.

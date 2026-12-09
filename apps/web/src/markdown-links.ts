@@ -143,9 +143,3 @@ function resolveMarkdownFileLinkMetaUncached(
         : null,
   };
 }
-
-export {
-  extractMarkdownLinkHrefs,
-  isWindowsDrivePathHref,
-  normalizeMarkdownLinkDestination,
-} from "@t3tools/shared/markdownLinks";

@@ -1,13 +1,8 @@
 /**
- * Claude banked resets (the CLI's `cedar_ember` program). The CLI reads the
- * grants from the OAuth usage endpoint and claims one against the
- * organization; this module does the same with the credentials the CLI keeps
- * in its config directory. macOS keeps them in the Keychain, read only after
- * the user opts in (`claudeKeychainUsageEnabled`) because macOS may ask on the
- * server's screen. Otherwise only a fresh, account-matched Desktop cache may
- * supply a read-only count without prompting.
- *
- * @module provider/Layers/claudeResetCredits
+ * Claude banked resets (the CLI's `cedar_ember` program), read and claimed with the credentials the
+ * CLI keeps. macOS keeps them in the Keychain, read only after the user opts in
+ * (`claudeKeychainUsageEnabled`) because macOS may prompt on the server's screen; otherwise only a
+ * fresh, account-matched Desktop cache may supply a read-only count.
  */
 import * as NodeOS from "node:os";
 import type {
@@ -124,7 +119,7 @@ const isFutureTimestamp = (value: string, nowMs: number) => {
 };
 
 /** Banked grants count before a limit is reached; only the next usable grant may be redeemed. */
-export function claudeResetCreditsToContract(
+function claudeResetCreditsToContract(
   block: unknown,
   nowMs: number,
 ): ServerProviderResetCredits | undefined {

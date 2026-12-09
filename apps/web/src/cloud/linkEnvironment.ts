@@ -425,7 +425,9 @@ export const linkEnvironmentToCloud: (input: {
       .pipe(
         Effect.mapError(
           decodedRelayClientError(
-            m(msg`${{ url: `${configuredRelayUrl}/v1/client/environment-link-challenges` }} failed`),
+            m(
+              msg`${{ url: `${configuredRelayUrl}/v1/client/environment-link-challenges` }} failed`,
+            ),
           ),
         ),
       );

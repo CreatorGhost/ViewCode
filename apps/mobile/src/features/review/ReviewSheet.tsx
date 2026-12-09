@@ -18,15 +18,16 @@ import {
 } from "react";
 import {
   ActivityIndicator,
+  // oxlint-disable-next-line eslint/no-restricted-imports -- ViewCode list from before the LegendList rule; moving it needs a device check.
   FlatList,
   Platform,
   Pressable,
-  RefreshControl,
   ScrollView,
   type NativeSyntheticEvent,
   StyleSheet,
   View,
 } from "react-native";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AppText as Text } from "../../components/AppText";

@@ -104,7 +104,7 @@ settings and leaves the Worker on the account.
 - **Connect phone → Anywhere → Quick connect** shows the state: connecting,
   reconnecting (with the reason), blocked, auth failed, or connected with a code.
 - With the host disconnected, the Worker answers `503 ViewCode on your computer
-isn't connected right now.` to every request.
+  isn't connected right now.` to every request.
 - `curl -i https://<worker>/__viewcode/host` answers `401` (no secret) and never
   reveals anything else. `426` with the right bearer secret means the secret
   matches and only the WebSocket upgrade is missing.

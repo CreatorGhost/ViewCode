@@ -63,7 +63,6 @@ import {
   type MobileThemeRuntimeState,
 } from "../../../lib/mobileThemeRuntime";
 
-
 function storedPreferencesOf<E>(result: AsyncResult.AsyncResult<Preferences, E>) {
   return AsyncResult.isSuccess(result) ? result.value : null;
 }

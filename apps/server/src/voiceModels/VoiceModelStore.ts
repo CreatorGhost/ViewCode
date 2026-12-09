@@ -365,14 +365,19 @@ export const makeVoiceModelStore = Effect.fn("VoiceModelStore.make")(function* (
       const destination = modelDirectory(key);
       yield* fs.remove(destination, { recursive: true, force: true });
       yield* fs.rename(model, destination);
-      yield* updateModel(key, () => ({
-        phase: "ready",
-        downloadedBytes: totalBytes,
-        totalBytes,
-        message: null,
-      }));
+      return totalBytes;
     },
     Effect.scoped,
+    // ViewCode: report ready only once the scope has removed the staging folder.
+    (effect, key) =>
+      Effect.flatMap(effect, (totalBytes) =>
+        updateModel(key, () => ({
+          phase: "ready",
+          downloadedBytes: totalBytes,
+          totalBytes,
+          message: null,
+        })),
+      ),
     (effect, key) =>
       Effect.mapError(effect, (cause) =>
         isVoiceModelError(cause)

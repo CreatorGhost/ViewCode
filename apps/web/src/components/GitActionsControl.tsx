@@ -411,7 +411,10 @@ function GitActionProgressButtonContent({
         swapKey={progress.status}
         render={
           <p
-            className={cn("row-start-1 min-w-0 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}
+            className={cn(
+              "row-start-1 min-w-0 truncate text-left",
+              THREAD_DETAILS_PANEL_LABEL_CLASS,
+            )}
           />
         }
       >
@@ -1694,9 +1697,7 @@ function CheckoutGitActionsControl({
             <MenuItemLabel>{quickAction.label}</MenuItemLabel>
           </MenuItem>
           {quickActionDisabledReason ? (
-            <p className="max-w-64 px-2 py-1.5 text-xs text-warning">
-              {quickActionDisabledReason}
-            </p>
+            <p className="max-w-64 px-2 py-1.5 text-xs text-warning">{quickActionDisabledReason}</p>
           ) : null}
           <MenuSub
             onOpenChange={(open) => {

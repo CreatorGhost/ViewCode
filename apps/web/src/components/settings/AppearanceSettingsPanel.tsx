@@ -459,8 +459,7 @@ export function AppearanceSettingsPanel() {
               </div>
             }
             resetAction={
-              settings.panelAnimationMs !==
-              DEFAULT_UNIFIED_SETTINGS.panelAnimationMs ? (
+              settings.panelAnimationMs !== DEFAULT_UNIFIED_SETTINGS.panelAnimationMs ? (
                 <SettingResetButton
                   ariaLabel={gt`Reset panel animations to default`}
                   onClick={() =>

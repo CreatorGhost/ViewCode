@@ -46,9 +46,10 @@ vi.mock(import("~/state/server"), async (original) => {
 });
 
 it("keeps custom thread shortcuts working after the composer takes focus", async () => {
-  const first = threadWithHistory("thread-a", 1);
+  // Named in sidebar order: ViewCode lists these equally recent threads c, b, a.
+  const first = threadWithHistory("thread-c", 1);
   const second = threadWithHistory("thread-b", 1);
-  const third = threadWithHistory("thread-c", 1);
+  const third = threadWithHistory("thread-a", 1);
   const threads = [first, second, third];
   using _environment = installFakeEnvironment(threads);
   using _platform = vi.spyOn(navigator, "platform", "get").mockReturnValue("MacIntel");

@@ -159,7 +159,7 @@ function writeLocalEnvironmentScript() {
   );
 }
 
-export function writeLocalLauncherScript(targetBinaryPath, electronBinaryPath) {
+function writeLocalLauncherScript(targetBinaryPath, electronBinaryPath) {
   const script = makeLocalLauncherScript({
     electronBinaryPath,
     mainEntryPath: NodePath.join(desktopDir, "dist-electron", "main.cjs"),

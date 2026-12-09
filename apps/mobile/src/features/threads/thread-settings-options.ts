@@ -60,8 +60,7 @@ export function describeRuntimeMode(
 ): string | undefined {
   const choice = RUNTIME_MODE_CHOICES.find((candidate) => candidate.mode === mode);
   return (
-    providerRuntimeModeLimit(provider, mode) ??
-    (choice ? resolve(choice.description) : undefined)
+    providerRuntimeModeLimit(provider, mode) ?? (choice ? resolve(choice.description) : undefined)
   );
 }
 

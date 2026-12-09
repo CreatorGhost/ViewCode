@@ -410,6 +410,3 @@ export function isTerminalLinkActivation(
     ? event.metaKey && !event.ctrlKey
     : event.ctrlKey && !event.metaKey;
 }
-
-export { isAbsolutePath } from "@t3tools/shared/path";
-export { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";

@@ -157,6 +157,7 @@
     "babel-preset-expo": "~58.0.26",
     "gt": "3.0.0-samsara.16",
     "jsdom": "^30.0.1",
+    "jsonc-parser": "catalog:",
     "nitrogen": "0.37.2",
     "tailwindcss": "^4.0.0"
   },

@@ -53,9 +53,7 @@ export function useEnvironmentStageLabel(): string {
 export function resolveThemeEnvironmentIdentificationMode(
   mode: EnvironmentIdentificationMode,
 ): EnvironmentIdentificationMode {
-  return mode === "artwork" || mode === "nightly-artwork" || mode === "dev-artwork"
-    ? "pill"
-    : mode;
+  return mode === "artwork" || mode === "nightly-artwork" || mode === "dev-artwork" ? "pill" : mode;
 }
 
 export function useSidebarStageBackdropVariant(

@@ -631,6 +631,3 @@ export function readResponseSubagents(
       "Agent",
   }));
 }
-
-/** ViewCode's name for `useThreadError`. */
-export const useThreadSyncError = useThreadError;

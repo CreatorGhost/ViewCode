@@ -4,9 +4,8 @@ import {
   readThreadShell as readNativeThreadShell,
   useThreadShell as useNativeThreadShell,
   useThreadShells as useNativeThreadShells,
-  useThreadShellsForProjectRefs as useNativeProjectThreadShells,
 } from "./entities";
-import type { ScopedThreadRef, ScopedProjectRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 
 type LegacyShell = ReturnType<typeof scopeThreadShell>;
 export type ViewCodeSidebarThread = NativeThreadShell &
@@ -37,13 +36,6 @@ export function useViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeS
 export function readViewCodeThreadShell(ref: ScopedThreadRef): ViewCodeSidebarThread | null {
   const thread = readNativeThreadShell(ref);
   return thread === null ? null : present(thread);
-}
-
-export function useViewCodeThreadShellsForProjectRefs(
-  refs: ReadonlyArray<ScopedProjectRef>,
-): ReadonlyArray<ViewCodeSidebarThread> {
-  const threads = useNativeProjectThreadShells(refs);
-  return (() => threads.map(present))();
 }
 
 export function useViewCodeThreadShell(ref: ScopedThreadRef | null): ViewCodeSidebarThread | null {

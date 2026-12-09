@@ -19,8 +19,6 @@ export const WORKTREE_BRANCH_PREFIX = "vc";
  * first turn, and generated names are re-emitted under the current prefix.
  */
 const LEGACY_WORKTREE_BRANCH_PREFIXES = ["t3code", "t3"];
-/** Local branch a cross-repository pull request is checked out to: `<prefix><number>/<head>`. */
-export const PULL_REQUEST_WORKTREE_BRANCH_PREFIX = `${WORKTREE_BRANCH_PREFIX}/pr-`;
 
 export const KNOWN_WORKTREE_BRANCH_PREFIXES = [
   WORKTREE_BRANCH_PREFIX,

@@ -171,7 +171,9 @@ export function PullRequestListEmptyState({
         </EmptyHeader>
       ) : (
         <EmptyHeader>
-          <EmptyTitle>{filtered ? gt`Nothing under these filters` : gt`No pull requests`}</EmptyTitle>
+          <EmptyTitle>
+            {filtered ? gt`Nothing under these filters` : gt`No pull requests`}
+          </EmptyTitle>
           <EmptyDescription>
             {filtered
               ? gt`Widen the state, involvement or project filter to see more.`

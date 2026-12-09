@@ -2513,8 +2513,7 @@ describe("ViewCode live follow", () => {
       await act(async () => controls.update?.({ text: "Working.", status: false }));
     };
     const following = () =>
-      screen.container.querySelector("[data-following]")?.getAttribute("data-following") ===
-      "true";
+      screen.container.querySelector("[data-following]")?.getAttribute("data-following") === "true";
     return { screen, following, viewport, distanceFromEnd, stream, settle, lastRowHeight };
   }
 
