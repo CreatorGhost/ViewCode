@@ -848,7 +848,7 @@ const make = Effect.gen(function* () {
           modelSelection,
         ).pipe(Effect.map((status) => (status === "held" ? "paused" : status))),
     ),
-    wake: (threadId, messageId, text) => continueWith(threadId, messageId, text),
+    wake: continueWith,
     setUsageResume: Effect.fn("AgentMessaging.setUsageResume")(function* (threadId, state) {
       if (state === null) usage.delete(threadId);
       else usage.set(threadId, state);
