@@ -13,7 +13,9 @@ function usedPercentFor(
   model: string,
   nowMs: number,
 ): number | null {
-  const windows = freshUsageWindows(provider.usageLimits, nowMs).filter(
+  const usage = provider.usageLimits;
+  if (usage === undefined || freshUsageWindows(usage, nowMs).length === 0) return null;
+  const windows = usage.windows.filter(
     (window) => window.modelIds === undefined || window.modelIds.includes(model),
   );
   if (windows.length === 0) return null;

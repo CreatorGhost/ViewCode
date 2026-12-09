@@ -79,7 +79,7 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
   /** Identifies the thread the readings belong to, so a switch resets the card. */
   threadKey: string;
   /** ViewCode: the model the thread runs, so another account can take it over. */
-  selectedModel: string;
+  selectedModel?: string | undefined;
   /** ViewCode: moves the thread to another account of the same provider. */
   onUseAccount?: ((instanceId: ProviderInstanceId) => void) | undefined;
 }) {
@@ -155,7 +155,7 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
             environmentId={props.environmentId}
             leadEntry={leadEntry}
             accountChoices={
-              props.onUseAccount
+              props.onUseAccount && props.selectedModel
                 ? otherAccountChoices(props.instanceEntries, leadEntry, props.selectedModel)
                 : []
             }

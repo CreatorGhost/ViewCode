@@ -4,8 +4,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { pickAccountSwitch } from "./accountAutoSwitch.ts";
 
 const NOW = Date.parse("2026-12-09T12:00:00.000Z");
-const fresh = new Date(NOW - 60_000).toISOString();
-const stale = new Date(NOW - 60 * 60_000).toISOString();
+const fresh = "2026-12-09T11:59:00.000Z";
+const stale = "2026-12-09T11:00:00.000Z";
 
 function account(
   id: string,
