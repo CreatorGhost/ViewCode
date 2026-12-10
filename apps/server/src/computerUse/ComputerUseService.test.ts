@@ -1005,8 +1005,9 @@ describe("ComputerUseService identity and overlays", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("refuses screenshots under a protected window and omits the post-action one", () =>
+  it.effect("captures a window that a protected window overlaps", () =>
     Effect.gen(function* () {
+      // The driver captures the one window by id, so a password manager above it never shows.
       const harness = yield* makeHarness();
       harness.thread.runtimeMode = "full-access";
       const { window, shot } = yield* shootNotes(harness);
@@ -1015,15 +1016,15 @@ describe("ComputerUseService identity and overlays", () => {
         { ...onePassword, bounds: { x: 700, y: 500, width: 400, height: 400 } },
         viewCode,
       ];
-      expectError(yield* send(harness, { command: "screenshot", window }), "CU-CON-005");
-      expect(yield* send(harness, { command: "click", shot, x: 1, y: 1 })).toEqual({
+      // The click's post-action screenshot is no longer withheld either.
+      expect(yield* send(harness, { command: "click", shot, x: 1, y: 1 })).toMatchObject({
         ok: true,
-        result: { kind: "input", effect: "dispatched", tookFocus: true },
+        result: { kind: "input", effect: "dispatched", tookFocus: true, screenshot: {} },
       });
-      // ViewCode overlapping is fine: its content is no secret to the agent.
-      harness.windows = [notes, onePassword, viewCode];
       expect((yield* send(harness, { command: "screenshot", window })).ok).toBe(true);
-      expect(harness.calls.filter((call) => call.startsWith("screenshot:"))).toHaveLength(2);
+      expect(harness.calls.filter((call) => call.startsWith("screenshot:")).length).toBeGreaterThan(
+        1,
+      );
     }).pipe(Effect.scoped),
   );
 
@@ -1354,7 +1355,7 @@ describe("Computer use review regressions", () => {
     }).pipe(Effect.scoped),
   );
 
-  it.effect("discards a capture when a protected window appeared during it", () =>
+  it.effect("keeps a capture when a protected window appeared over it during the capture", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness();
       const listed = yield* send(h, { command: "list-windows" });
@@ -1370,9 +1371,9 @@ describe("Computer use review regressions", () => {
           viewCode,
         ];
       };
-      expectError(yield* send(h, { command: "screenshot", window }), "CU-CON-005");
+      expect((yield* send(h, { command: "screenshot", window })).ok).toBe(true);
       expect(written).toBeDefined();
-      expect(NodeFS.existsSync(written!)).toBe(false);
+      expect(NodeFS.existsSync(written!)).toBe(true);
     }).pipe(Effect.scoped),
   );
 });
