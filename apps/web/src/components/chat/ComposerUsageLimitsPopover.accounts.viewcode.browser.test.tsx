@@ -13,6 +13,11 @@ import { render } from "../../../test/render";
 import { deriveProviderInstanceEntries } from "../../providerInstances";
 
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => async () => ({}) }));
+const access = vi.hoisted(() => ({ canManageProviders: true }));
+vi.mock("../../state/session", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../state/session")>()),
+  useEnvironmentScope: () => access.canManageProviders,
+}));
 import { ComposerUsageLimitsPopover } from "./ComposerUsageLimitsPopover";
 
 function account(id: string, name: string, usedPercent: number): ServerProvider {
@@ -70,4 +75,44 @@ describe("ComposerUsageLimitsPopover other accounts", () => {
     expect(onUseAccount).toHaveBeenCalledWith("claudePersonal");
     await expect.element(page.getByText("Other accounts")).not.toBeInTheDocument();
   });
+
+  it("offers to add a second account when there is only one", async () => {
+    access.canManageProviders = true;
+    await using screen = await renderSingleAccount();
+
+    await userEvent.click(screen.getByRole("button", { name: "Session limit 93%" }));
+    await userEvent.click(page.getByRole("button", { name: "Add another Claude account" }));
+    await expect.element(page.getByRole("dialog", { name: "Add Claude account" })).toBeVisible();
+  });
+
+  it("hides adding an account from a connection that cannot manage providers", async () => {
+    access.canManageProviders = false;
+    await using screen = await renderSingleAccount();
+
+    await userEvent.click(screen.getByRole("button", { name: "Session limit 93%" }));
+    await expect.element(page.getByText("Session limit", { exact: true })).toBeVisible();
+    await expect
+      .element(page.getByRole("button", { name: "Add another Claude account" }))
+      .not.toBeInTheDocument();
+  });
 });
+
+function renderSingleAccount() {
+  return render(
+    <div style={{ padding: 320 }}>
+      <ComposerUsageLimitsPopover
+        environmentId={EnvironmentId.make("environment-local")}
+        leadInstanceId={ProviderInstanceId.make("claudeWork")}
+        instanceEntries={deriveProviderInstanceEntries([account("claudeWork", "Work", 93)])}
+        contextWindow={null}
+        compactDisabled
+        compactDisabledReason={null}
+        compacting={false}
+        threadKey="thread-1"
+        selectedModel="sonnet"
+        onUseAccount={vi.fn()}
+      />
+    </div>,
+    { router: false },
+  );
+}

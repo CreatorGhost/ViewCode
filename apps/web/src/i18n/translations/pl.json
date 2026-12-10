@@ -10897,9 +10897,25 @@
   "8255451194795cb6": "Open usage",
   "025c3fb7c13c35c3": "Banked reset credits",
   "2096e72fdfd7443f": "Other accounts",
+  "bad87d4199e3f774": [
+    "Add another ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " account to keep working when this one nears its limit."
+  ],
   "42fd85dc7900bb64": "Usage not reported",
   "73bcdc43b7e33b6f": "Use this account",
   "06c53d06650b196d": "Your next message runs on the account you pick, with this conversation carried over.",
+  "febdfac8a8394384": [
+    "Add another ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " account"
+  ],
   "afdcf9a76edcdcff": [["additions"], " dodanych, ", ["deletions"], " usuniętych"],
   "4c363d865e9f082e": "Wybierz projekt",
   "985e9f1dac7c604e": "Szukaj projektów",
