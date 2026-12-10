@@ -4,17 +4,17 @@
   "0d4569fb5cff90e0": "Checking for a newer version…",
   "be924a534cb8ecc5": ["Version ", ["version"], " is available. It can contain a fix."],
   "72dea87608e4858d": ["Update to ", ["version"]],
-  "f5d6ce2d99bfd656": [
+  "0662e3b8ed5dce75": [
     "Downloading ",
     ["version"],
-    ". T3 Code restarts when the download is done."
+    ". ViewCode restarts when the download is done."
   ],
-  "0bd4046617777107": [
+  "40f4e3f59c644bfd": [
     "Downloading ",
     ["version"],
     " (",
     ["percent"],
-    "%). T3 Code restarts when the download is done."
+    "%). ViewCode restarts when the download is done."
   ],
   "bf2b26aeee1552f1": [
     "Version ",
@@ -24,53 +24,53 @@
   "518893f91e445430": ["Download ", ["version"]],
   "60372d4553a730fd": "Get a different version from the releases page.",
   "c53bda742e62e95f": "Open releases",
-  "d9798df2bfdb7606": "Your organization's managed policy stopped T3 Code from starting. Send the details below to your IT administrator.",
-  "c92718b6fe31d19d": "T3 Code could not start",
+  "501807cc8fdbd8df": "Your organization's managed policy stopped ViewCode from starting. Send the details below to your IT administrator.",
+  "a77540966d097f69": "ViewCode could not start",
   "2a1bb6d6e945a5e9": "Copy details",
   "36376190a4b2e0fa": "Quit",
   "8ac85f6f6b935f15": "The server wrote no output.",
-  "c7854618856ecd2f": [
+  "bfbeb39975251df8": [
     "Version ",
     ["version"],
-    ". T3 Code tries again in the background. Logs: ",
+    ". ViewCode tries again in the background. Logs: ",
     ["logDir"]
   ],
   "4f12f349194f1c68": "WSL backend is still unavailable",
   "3dcde3ee9ec233b5": "ViewCode will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "WSL backend couldn't start",
   "3aea2560216f0844": "Falling back to the Windows backend so ViewCode can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "f2fcf18e12c0e62e": "Another T3 Code server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server.",
-  "f8a451b31416092a": [
-    "The T3 Code background service is using this T3 home (PID ",
+  "489c73657a58247e": "Another ViewCode server, such as the background service, is using this data directory, or an older background service is set up for it. Stop that server or try `t3 update`. If the older launcher cannot update, run `t3 service uninstall` and optionally reinstall with `t3 service install` from a current CLI. Use `npx t3@latest` if `t3` is missing or outdated, and pass `--base-dir` with the service's T3 home to each command. Then reopen ViewCode. You can also set a separate T3CODE_HOME and pair with the running server.",
+  "a37b75b744dff080": [
+    "The ViewCode background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen ViewCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "d330689bf4d09b3c": [
-    "The T3 Code background service is using this T3 home (PID ",
+  "ad7e343df31052fb": [
+    "The ViewCode background service is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). Stop it with `t3 service uninstall`, passing `--base-dir` with this T3 home, and reopen ViewCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "57a607f86f2e172e": [
-    "Another T3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "fadb5f5baacbcdb0": [
+    "Another ViewCode server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a ViewCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen ViewCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
-  "ced465c680b76749": [
-    "Another T3 Code server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
+  "6d1b43bdd4fe85bf": [
+    "Another ViewCode server (for example `t3 serve`, or one started over SSH) is using this T3 home (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). If a T3 Code app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen T3 Code. You can also set a separate T3CODE_HOME and pair with the running server."
+    "). If a ViewCode app on another machine started it over SSH, that app restarts it: remove or disconnect that SSH environment there, or quit that app. Then stop the server, and reopen ViewCode. You can also set a separate T3CODE_HOME and pair with the running server."
   ],
   "90ccaf218f2b1927": "Set up Screen Recording",
   "bec9cd92b8557fb9": "Set up Accessibility",
@@ -84,9 +84,9 @@
   "b5c3a0e2519a5be0": [["origin"], " wants to use your camera and microphone"],
   "b1ae3d5ae4066f18": [["origin"], " wants to use your microphone"],
   "fae6dfa023d0a4a4": [["origin"], " wants to use your camera"],
-  "30a8ef3bc97aaaae": "macOS blocked T3 Code from using your camera and microphone",
-  "124158efd50f261b": "macOS blocked T3 Code from using your microphone",
-  "f000bce73720651f": "macOS blocked T3 Code from using your camera",
+  "413983c679205498": "macOS blocked ViewCode from using your camera and microphone",
+  "dcf7c33315c9e1de": "macOS blocked ViewCode from using your microphone",
+  "538cca16e3e90ac0": "macOS blocked ViewCode from using your camera",
   "c345d00924a92be1": "Open",
   "744985ab3a0d1e4e": "Cancel",
   "7fbe6d61df6b59b8": ["Open this ", ["protocol"], " link?"],
@@ -99,13 +99,13 @@
   "b6885e2f5a4dda1a": ["Fingerprint: ", ["fingerprint"]],
   "adb80c5e0028772a": "Trust it only if you know this certificate belongs to the site. Clearing this browser profile's cookies forgets it.",
   "08b5d738539b7463": ["Could not trust the certificate for ", ["host"]],
-  "ee00a5e4bf95c9bf": "T3 Code could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
+  "c5bef33e0abcbdcb": "ViewCode could not save this approval, so the page stays blocked. Check that the disk is not full and its data folder is writable, then try again.",
   "68efd8afc5acda41": "Allow",
   "b99b41c2bbd45a69": "Block",
   "50f30c68d9047924": [["origin"], " wants to know your location"],
   "d2531b5fc19c58b3": [["origin"], " wants to see text and images copied to the clipboard"],
   "e65bbe9fcd576a10": "OK",
-  "3e5d36d1fd7f2bf4": "Allow T3 Code in System Settings › Privacy & Security, then restart T3 Code.",
+  "f4a7946146a7f429": "Allow ViewCode in System Settings › Privacy & Security, then restart ViewCode.",
   "2605288cfd106cc8": ["Preview · ", ["title"]],
   "5fc83e63e028cfed": "Browser preview",
   "9a977b37cce7d9ea": "Unnamed passkey",
