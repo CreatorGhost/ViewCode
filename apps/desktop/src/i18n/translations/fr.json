@@ -8,17 +8,17 @@
     " est disponible. Elle peut contenir un correctif."
   ],
   "72dea87608e4858d": ["Mettre à jour vers ", ["version"]],
-  "f5d6ce2d99bfd656": [
+  "0662e3b8ed5dce75": [
     "Téléchargement de ",
     ["version"],
-    ". T3 Code redémarrera une fois le téléchargement terminé."
+    ". ViewCode redémarrera une fois le téléchargement terminé."
   ],
-  "0bd4046617777107": [
+  "40f4e3f59c644bfd": [
     "Téléchargement de ",
     ["version"],
     " (",
     ["percent"],
-    " %). T3 Code redémarrera une fois le téléchargement terminé."
+    " %). ViewCode redémarrera une fois le téléchargement terminé."
   ],
   "bf2b26aeee1552f1": [
     "La version ",
@@ -28,53 +28,53 @@
   "518893f91e445430": ["Télécharger ", ["version"]],
   "60372d4553a730fd": "Obtenez une autre version depuis la page des versions.",
   "c53bda742e62e95f": "Ouvrir les versions",
-  "d9798df2bfdb7606": "La politique gérée de votre organisation a empêché T3 Code de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
-  "c92718b6fe31d19d": "T3 Code n’a pas pu démarrer",
+  "501807cc8fdbd8df": "La politique gérée de votre organisation a empêché ViewCode de démarrer. Envoyez les détails ci-dessous à votre administrateur informatique.",
+  "a77540966d097f69": "ViewCode n’a pas pu démarrer",
   "2a1bb6d6e945a5e9": "Copier les détails",
   "36376190a4b2e0fa": "Quitter",
   "8ac85f6f6b935f15": "Le serveur n’a écrit aucune sortie.",
-  "c7854618856ecd2f": [
+  "bfbeb39975251df8": [
     "Version ",
     ["version"],
-    ". T3 Code réessaie en arrière-plan. Journaux : ",
+    ". ViewCode réessaie en arrière-plan. Journaux : ",
     ["logDir"]
   ],
   "4f12f349194f1c68": "Le backend WSL est toujours indisponible",
   "3dcde3ee9ec233b5": "ViewCode will use the Windows backend for this launch and retry WSL the next time the app starts.",
   "1d2cdba7f33a334f": "Le backend WSL n’a pas pu démarrer",
   "3aea2560216f0844": "Falling back to the Windows backend so ViewCode can open. Re-enable the WSL backend from Settings > Sharing & access once the WSL distro is fixed.",
-  "f2fcf18e12c0e62e": "Un autre serveur T3 Code, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
-  "f8a451b31416092a": [
-    "Le service en arrière-plan de T3 Code utilise ce home T3 (PID ",
+  "489c73657a58247e": "Un autre serveur ViewCode, comme le service en arrière-plan, utilise ce répertoire de données, ou un ancien service en arrière-plan est configuré pour lui. Arrêtez ce serveur ou essayez `t3 update`. Si l’ancien lanceur ne peut pas se mettre à jour, exécutez `t3 service uninstall` puis, si besoin, réinstallez avec `t3 service install` depuis une CLI à jour. Utilisez `npx t3@latest` si `t3` est absent ou obsolète, et passez `--base-dir` avec le home T3 du service à chaque commande. Rouvrez ensuite ViewCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution.",
+  "a37b75b744dff080": [
+    "Le service en arrière-plan de ViewCode utilise ce home T3 (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez ViewCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "d330689bf4d09b3c": [
-    "Le service en arrière-plan de T3 Code utilise ce home T3 (PID ",
+  "ad7e343df31052fb": [
+    "Le service en arrière-plan de ViewCode utilise ce home T3 (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Arrêtez-le avec `t3 service uninstall` en passant `--base-dir` avec ce home T3, puis rouvrez ViewCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "57a607f86f2e172e": [
-    "Un autre serveur T3 Code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "fadb5f5baacbcdb0": [
+    "Un autre serveur ViewCode (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
     ["pid"],
     ", port ",
     ["port"],
     ", version ",
     ["version"],
-    "). Si une app T3 Code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Si une app ViewCode sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez ViewCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
-  "ced465c680b76749": [
-    "Un autre serveur T3 Code (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
+  "6d1b43bdd4fe85bf": [
+    "Un autre serveur ViewCode (par exemple `t3 serve`, ou un serveur démarré via SSH) utilise ce home T3 (PID ",
     ["pid"],
     ", port ",
     ["port"],
-    "). Si une app T3 Code sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez T3 Code. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
+    "). Si une app ViewCode sur une autre machine l’a démarré via SSH, cette app le redémarre : supprimez ou déconnectez-y cet environnement SSH, ou quittez cette app. Arrêtez ensuite le serveur et rouvrez ViewCode. Vous pouvez aussi définir un T3CODE_HOME distinct et vous appairer avec le serveur en cours d’exécution."
   ],
   "90ccaf218f2b1927": "Configurer l’enregistrement de l’écran",
   "bec9cd92b8557fb9": "Configurer l’accessibilité",
@@ -88,9 +88,9 @@
   "b5c3a0e2519a5be0": [["origin"], " veut utiliser votre caméra et votre micro"],
   "b1ae3d5ae4066f18": [["origin"], " veut utiliser votre micro"],
   "fae6dfa023d0a4a4": [["origin"], " veut utiliser votre caméra"],
-  "30a8ef3bc97aaaae": "macOS a empêché T3 Code d’utiliser votre caméra et votre micro",
-  "124158efd50f261b": "macOS a empêché T3 Code d’utiliser votre micro",
-  "f000bce73720651f": "macOS a empêché T3 Code d’utiliser votre caméra",
+  "413983c679205498": "macOS a empêché ViewCode d’utiliser votre caméra et votre micro",
+  "dcf7c33315c9e1de": "macOS a empêché ViewCode d’utiliser votre micro",
+  "538cca16e3e90ac0": "macOS a empêché ViewCode d’utiliser votre caméra",
   "c345d00924a92be1": "Ouvrir",
   "744985ab3a0d1e4e": "Annuler",
   "7fbe6d61df6b59b8": ["Ouvrir ce lien ", ["protocol"], " ?"],
@@ -103,7 +103,7 @@
   "b6885e2f5a4dda1a": ["Empreinte : ", ["fingerprint"]],
   "adb80c5e0028772a": "Faites-lui confiance uniquement si vous savez que ce certificat appartient au site. Effacer les cookies de ce profil de navigateur l’oublie.",
   "08b5d738539b7463": ["Impossible de faire confiance au certificat de ", ["host"]],
-  "ee00a5e4bf95c9bf": "T3 Code n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
+  "c5bef33e0abcbdcb": "ViewCode n’a pas pu enregistrer cette approbation, la page reste donc bloquée. Vérifiez que le disque n’est pas plein et que son dossier de données est accessible en écriture, puis réessayez.",
   "68efd8afc5acda41": "Autoriser",
   "b99b41c2bbd45a69": "Bloquer",
   "50f30c68d9047924": [["origin"], " souhaite connaître votre position"],
@@ -112,7 +112,7 @@
     " veut voir le texte et les images copiés dans le presse-papiers"
   ],
   "e65bbe9fcd576a10": "OK",
-  "3e5d36d1fd7f2bf4": "Autorisez T3 Code dans Réglages Système › Confidentialité et sécurité, puis redémarrez T3 Code.",
+  "f4a7946146a7f429": "Autorisez ViewCode dans Réglages Système › Confidentialité et sécurité, puis redémarrez ViewCode.",
   "2605288cfd106cc8": ["Aperçu · ", ["title"]],
   "5fc83e63e028cfed": "Aperçu du navigateur",
   "9a977b37cce7d9ea": "Clé d’accès sans nom",

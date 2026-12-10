@@ -342,3 +342,16 @@ describe("resolveDefaultProviderModelSelection", () => {
     ).toBeNull();
   });
 });
+
+describe("deriveProviderInstanceEntries accent colors", () => {
+  it("colors accounts that share a provider, keeping a color the user picked", () => {
+    const claude = ProviderDriverKind.make("claudeAgent");
+    const colors = deriveProviderInstanceEntries([
+      provider({ provider: claude, instanceId: "claudeAgent" }),
+      provider({ provider: claude, instanceId: "claudeAgent_personal" }),
+      provider({ provider: claude, instanceId: "claudeAgent_work", accentColor: "#123456" }),
+      provider({ provider: ProviderDriverKind.make("codex"), instanceId: "codex" }),
+    ]).map((entry) => entry.accentColor);
+    expect(colors).toEqual(["#d97757", "#4f8ff7", "#123456", undefined]);
+  });
+});

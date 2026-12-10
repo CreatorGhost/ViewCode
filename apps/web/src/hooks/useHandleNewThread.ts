@@ -159,7 +159,14 @@ export function createNewThreadHandler(router: AnyRouter) {
     const composerModelSelection = composerActiveProvider
       ? (carrySourceComposer?.modelSelectionByProvider[composerActiveProvider] ?? null)
       : null;
-    const carryModelSelection = composerModelSelection ?? carrySourceShell?.modelSelection ?? null;
+    const carriedSelection = composerModelSelection ?? carrySourceShell?.modelSelection ?? null;
+    // The account last picked in the model picker wins: opening an older thread on another
+    // account must not switch new threads to it.
+    const stickyProvider = useComposerDraftStore.getState().stickyActiveProvider;
+    const carryModelSelection =
+      carriedSelection && stickyProvider !== null && carriedSelection.instanceId !== stickyProvider
+        ? null
+        : carriedSelection;
     const carryInteractionMode =
       carrySourceComposer?.interactionMode ??
       carrySourceShell?.interactionMode ??

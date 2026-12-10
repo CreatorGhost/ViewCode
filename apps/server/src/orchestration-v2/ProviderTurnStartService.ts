@@ -2983,6 +2983,9 @@ export const layer: Layer.Layer<
           ) + 1,
         resume: manualResume && unsentResumeMessage === undefined,
         nativeThreadHasTurns:
+          // An imported thread's native session already has turns on disk; starting it
+          // with sessionId fails with "Session ID … is already in use", so resume it.
+          projection.thread.id.startsWith("import:") ||
           nativeInputRunIds.size > 0 ||
           (legacyInputRunIds.size > 0 &&
             sameNativeThread &&

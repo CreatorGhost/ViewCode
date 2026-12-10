@@ -89,7 +89,8 @@ const RECENT_THREAD_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
 // Screenshot-heavy transcripts can reach GiB; select fields while streaming to avoid allocating payloads.
 const MAX_IMPORTED_TRANSCRIPT_BYTES = 4 * 1024 * 1024 * 1024;
 const MAX_IMPORTED_MESSAGES = 200;
-const MAX_IMPORT_HISTORY_BYTES = 32 * 1024 * 1024;
+// Long agent sessions (tool output, images) reach ~100 MiB of history; 32 MiB dropped them from import.
+const MAX_IMPORT_HISTORY_BYTES = 256 * 1024 * 1024;
 const MAX_IMPORT_BYTES = 4 * 1024 * 1024 * 1024;
 const MAX_IMPORT_TRANSCRIPTS = 100;
 const MAX_IMPORT_RECORDS = 100_000;
@@ -1485,7 +1486,7 @@ export const make = Effect.gen(function* () {
               recordBytes += bytes;
               if (historyBytes + recordBytes > MAX_IMPORT_HISTORY_BYTES) {
                 throw new TranscriptJsonLimitError({
-                  message: "Transcript selected history exceeds the 32 MiB memory budget",
+                  message: "Transcript selected history exceeds the 256 MiB memory budget",
                 });
               }
             };

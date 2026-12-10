@@ -102,6 +102,14 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       } as CSSProperties)
     : undefined;
   const badgeContent = props.badgeContent ?? "initials";
+  // A bundled single-color logo takes the account's color instead of an initials badge.
+  const tintLogo =
+    props.showBadge === true &&
+    accentColor !== undefined &&
+    Icon !== null &&
+    !packageIcon &&
+    props.driverKind !== "acpRegistry" &&
+    props.driverKind !== "openaiCompatible";
   const iconClassName = cn(props.size === "compact" && "size-3.5", props.iconClassName);
   const isAcpRegistry = props.driverKind === "acpRegistry";
   // A custom OpenAI-compatible endpoint has no brand: show its name, marked with the protocol.
@@ -157,7 +165,14 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           aria-hidden
         />
       ) : Icon ? (
-        <Icon className={cn("size-5 shrink-0", iconClassName)} aria-hidden />
+        <Icon
+          className={cn(
+            "size-5 shrink-0",
+            tintLogo && "fill-(--provider-accent) text-(--provider-accent)",
+            iconClassName,
+          )}
+          aria-hidden
+        />
       ) : (
         <span
           className={cn(
@@ -168,7 +183,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {providerInstanceInitials(props.displayName)}
         </span>
       )}
-      {isCustomEndpoint ? null : props.showBadge ? (
+      {isCustomEndpoint || tintLogo ? null : props.showBadge ? (
         <span
           className={cn(
             "pointer-events-none absolute right-0 bottom-0 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border px-0.5 text-4xs font-semibold leading-none shadow-sm",
