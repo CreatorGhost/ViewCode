@@ -93,7 +93,7 @@ export const computerUseRouteLayer = Layer.unwrap(
             ok: false,
             error: computerUseError(
               "CU-CON-001",
-              "Computer use was not enabled when this agent session started. Ask the user to turn it on in ViewCode settings and restart the agent session.",
+              "Computer use is off for this turn. Ask the user to turn it on in ViewCode settings (Devices → Computer use); it applies from their next message, with no restart.",
             ),
           });
         }

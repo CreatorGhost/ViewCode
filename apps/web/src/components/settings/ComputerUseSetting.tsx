@@ -67,7 +67,14 @@ const SCREEN_SETTING_KEYS = ["computerUseScreen"] as const;
  * at any moment, and the answer is about the server's machine, not the
  * browser's.
  */
-function ComputerUseStatusLine({ environmentId }: { readonly environmentId: EnvironmentId }) {
+function ComputerUseStatusLine({
+  environmentId,
+  askForAccess = false,
+}: {
+  readonly environmentId: EnvironmentId;
+  /** Just switched on from Off: open macOS's permission flow at once if Accessibility is missing. */
+  readonly askForAccess?: boolean;
+}) {
   const getStatus = useAtomCommand(serverEnvironment.getComputerUseStatus, {
     reportFailure: false,
   });
@@ -119,14 +126,7 @@ function ComputerUseStatusLine({ environmentId }: { readonly environmentId: Envi
     setTrustedHere(trusted);
     return trusted;
   });
-  useEffect(() => {
-    void readTrustHere(grantsHere, bridge);
-    return () => {
-      latestTrustRequest.current++;
-    };
-  }, [bridge, grantsHere, readTrustHere]);
-
-  const allowAccess = async () => {
+  const allowAccess = useStableCallback(async () => {
     const opened = await bridge?.openSystemSettings?.("accessibility").catch(() => false);
     if (opened === false) {
       toastManager.add({
@@ -135,7 +135,15 @@ function ComputerUseStatusLine({ environmentId }: { readonly environmentId: Envi
         description: "Open Privacy & Security → Accessibility and turn on ViewCode.",
       });
     }
-  };
+  });
+  useEffect(() => {
+    void readTrustHere(grantsHere, bridge).then((trusted) => {
+      if (askForAccess && trusted === false) void allowAccess();
+    });
+    return () => {
+      latestTrustRequest.current++;
+    };
+  }, [bridge, grantsHere, readTrustHere, askForAccess, allowAccess]);
 
   const check = () => {
     const request = ++latestRequest.current;
@@ -433,6 +441,8 @@ export function ComputerUseSetting() {
   const mixed = useScopedSettingsMixed(SETTING_KEYS);
   const updateSettings = useUpdateScopedSettings();
   const defaultMode = DEFAULT_SERVER_SETTINGS.computerUse;
+  // Only a switch from Off asks macOS for access, not every visit to this page.
+  const [justTurnedOn, setJustTurnedOn] = useState(false);
 
   return (
     <>
@@ -455,6 +465,7 @@ export function ComputerUseSetting() {
             <ComputerUseStatusLine
               key={`${environment.environmentId}:${mode}`}
               environmentId={environment.environmentId}
+              askForAccess={justTurnedOn}
             />
           ) : null
         }
@@ -463,7 +474,9 @@ export function ComputerUseSetting() {
             value={mixed ? null : mode}
             onValueChange={(value) => {
               const next = COMPUTER_USE_MODES.find((candidate) => candidate === value);
-              if (next) updateSettings({ computerUse: next });
+              if (!next) return;
+              setJustTurnedOn(mode === "off" && next !== "off");
+              updateSettings({ computerUse: next });
             }}
           >
             <SelectTrigger size="sm" className="w-full sm:w-48" aria-label="Computer use">

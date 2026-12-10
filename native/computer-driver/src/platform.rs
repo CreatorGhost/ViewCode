@@ -219,7 +219,18 @@ mod mac {
             };
             self.adapter
                 .get_tree(window, &options, deadline(timeout_ms)?)
-                .map_err(failure)
+                .map_err(|error| match error.code {
+                    // Browsers and Electron apps can hide their controls from accessibility;
+                    // the generic "element" wording sent agents away from the way that works.
+                    ErrorCode::ActionNotSupported => Failure {
+                        unsupported: true,
+                        ..Failure::new(
+                            "failed",
+                            "This window does not expose its controls through accessibility. Take a screenshot and use coordinate input (click --shot) instead.",
+                        )
+                    },
+                    _ => failure(error),
+                })
         }
 
         fn refresh(&self, window: &WindowInfo) -> Result<WindowInfo, Failure> {

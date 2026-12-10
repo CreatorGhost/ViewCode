@@ -241,7 +241,7 @@ it.effect(
         id: providerThread.providerSessionId!,
         driver: providerThread.driver,
         providerInstanceId: providerThread.providerInstanceId,
-        status: "running" as "running" | "stopped",
+        status: "running" as "running" | "ready" | "starting" | "error" | "stopped",
         cwd: "/sandbox",
         model: "gpt-5",
         capabilities: CodexProviderCapabilitiesV2,
@@ -279,8 +279,13 @@ it.effect(
             providerInstanceId: ProviderInstanceId.make("another-account"),
           }),
         ).toBeUndefined();
-        session = { ...session, status: "stopped" };
-        expect(yield* state.running(caller)).toBeUndefined();
+        // A Claude session stays "ready" while its turn runs.
+        session = { ...session, status: "ready" };
+        expect((yield* state.running(caller))?.turnId).toBeDefined();
+        for (const status of ["starting", "error", "stopped"] as const) {
+          session = { ...session, status };
+          expect(yield* state.running(caller)).toBeUndefined();
+        }
         session = { ...session, status: "running" };
         currentThread = { ...currentThread, archivedAt: v2Now };
         expect(yield* state.running(caller)).toBeUndefined();

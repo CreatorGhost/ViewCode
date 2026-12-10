@@ -72,8 +72,6 @@ import {
   driverErrorToComputerUseError,
   inputNeedsApproval,
   isDenylistedApp,
-  isProtectedApp,
-  rectsIntersect,
   isDestructiveChord,
   isDestructiveTarget,
   isInputRequest,
@@ -695,22 +693,16 @@ const make = Effect.gen(function* () {
   );
 
   /**
-   * Whether a password manager or security window overlaps the target. A
-   * region capture shows whatever is on top, so it would leak that window.
-   * Unknown bounds count as overlapping.
+   * Whether the target window itself is one computer use never captures (a password manager,
+   * system settings, ViewCode). Other windows over it do not matter: the driver captures the one
+   * window by its id (`screencapture -l`), so nothing above it reaches the image, and a hidden or
+   * off-desktop password manager no longer blocks every screenshot.
    */
   const protectedOverlay = (window: WindowRecord) =>
     driver.listWindows().pipe(
       Effect.map((listed) => {
         const live = listed.find((entry) => entry.handle === window.handle);
-        if (live && isDenied(live)) return true;
-        const target = live?.bounds;
-        return listed.some(
-          (entry) =>
-            entry.handle !== window.handle &&
-            isProtectedApp(entry) &&
-            (!target || !entry.bounds || rectsIntersect(target, entry.bounds)),
-        );
+        return live !== undefined && isDenied(live);
       }),
     );
 
@@ -787,7 +779,7 @@ const make = Effect.gen(function* () {
       return refused(
         computerUseError(
           "CU-CON-005",
-          "A protected window overlaps this window; move it away and try again.",
+          "This window belongs to an app computer use never captures (password managers, system settings and ViewCode itself). Ask the user to do this step.",
         ),
       );
     }
