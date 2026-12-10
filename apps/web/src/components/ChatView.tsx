@@ -2487,7 +2487,10 @@ export default function ChatView(props: ChatViewProps) {
       }
     }
 
-    if (input.runtimeMode !== serverThread.runtimeMode) {
+    // While a turn runs, a mode change can restart the session and end its background agents,
+    // which the server refuses, so the message would never send. The change waits for the
+    // next send after the turn ends.
+    if (input.runtimeMode !== serverThread.runtimeMode && activeRunningTurnId === null) {
       result = mapAtomCommandResult(
         await setThreadRuntimeMode({
           environmentId,
