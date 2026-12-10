@@ -2983,9 +2983,10 @@ export const layer: Layer.Layer<
           ) + 1,
         resume: manualResume && unsentResumeMessage === undefined,
         nativeThreadHasTurns:
-          // An imported thread's native session already has turns on disk; starting it
-          // with sessionId fails with "Session ID … is already in use", so resume it.
-          projection.thread.id.startsWith("import:") ||
+          // An imported thread's own native session already has turns on disk; starting it
+          // with sessionId fails with "Session ID … is already in use", so resume it. A session
+          // started after a switch to another account is new and must not be resumed.
+          isImportedNativeSession(projection.thread.id, providerThread) ||
           nativeInputRunIds.size > 0 ||
           (legacyInputRunIds.size > 0 &&
             sameNativeThread &&
@@ -3150,3 +3151,21 @@ export const layer: Layer.Layer<
     });
   }),
 );
+
+/** True when this provider thread is the native session an imported thread was made from. */
+export function isImportedNativeSession(
+  threadId: string,
+  providerThread: {
+    readonly providerSessionId: string | null;
+    readonly nativeThreadRef: { readonly nativeId: string | null } | null;
+  },
+): boolean {
+  if (!threadId.startsWith("import:")) return false;
+  // The importer names threads `import:<instance>:<session>`.
+  const importedSessionId = threadId.slice(threadId.lastIndexOf(":") + 1);
+  return (
+    importedSessionId.length > 0 &&
+    (providerThread.nativeThreadRef?.nativeId === importedSessionId ||
+      providerThread.providerSessionId === importedSessionId)
+  );
+}
