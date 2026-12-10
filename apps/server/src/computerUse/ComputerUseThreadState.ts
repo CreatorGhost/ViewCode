@@ -16,6 +16,8 @@ export interface ComputerUseTurnContext {
   readonly provider: ProviderDriverKind;
   readonly fullAccess: boolean;
 }
+const LIVE_SESSION_STATUSES: ReadonlySet<string> = new Set(["ready", "running", "waiting"]);
+
 /** The computer gate reads current v2 ownership, never a provider's claimed thread or run. */
 export class ComputerUseThreadState extends Context.Service<
   ComputerUseThreadState,
@@ -55,7 +57,8 @@ export const layer = Layer.effect(
           if (
             session === undefined ||
             session.providerInstanceId !== caller.providerInstanceId ||
-            (session.status !== "running" && session.status !== "waiting")
+            // A Claude session stays "ready" while its turn runs; the run is what reports running.
+            !LIVE_SESSION_STATUSES.has(session.status)
           )
             return undefined;
           return {
