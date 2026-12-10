@@ -559,7 +559,7 @@ export const runComputerCli = async (io: ComputerCliIo): Promise<number> => {
     return fail({
       code: "CU-CON-001",
       message:
-        "The ViewCode server rejected this session's credential. Ask the user to restart the agent session.",
+        "The ViewCode server rejected this session's credential, which happens when computer use settings changed during the turn. Ask the user to send the next message; it starts with a fresh credential.",
     });
   }
   if (outcome.status === 404) {
