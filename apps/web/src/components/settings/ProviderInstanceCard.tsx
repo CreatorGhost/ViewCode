@@ -47,7 +47,11 @@ import {
 import { cn } from "../../lib/utils";
 import { useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { normalizeProviderAccentColor } from "../../providerInstances";
+import {
+  BRAND_LOGO_COLOR,
+  EXTRA_ACCOUNT_COLORS,
+  normalizeProviderAccentColor,
+} from "../../providerInstances";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
@@ -764,6 +768,8 @@ interface ProviderInstanceCardProps {
   readonly instance: ProviderInstanceConfig;
   readonly driverOption: ProviderClientDefinition | undefined;
   readonly liveProvider: ServerProvider | undefined;
+  /** The color the app gives this account when the user picked none. */
+  readonly autoAccentColor?: string | undefined;
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
@@ -838,6 +844,7 @@ export function ProviderInstanceCard({
   instance,
   driverOption,
   liveProvider,
+  autoAccentColor,
   mode,
   selected = false,
   onSelect,
@@ -960,6 +967,11 @@ export function ProviderInstanceCard({
   const displayName =
     instance.displayName?.trim() || driverOption?.label || String(instance.driver);
   const accentColor = normalizeProviderAccentColor(instance.accentColor);
+  const shownAccentColor = accentColor ?? autoAccentColor;
+  const brandColor = BRAND_LOGO_COLOR[instance.driver];
+  const logoColorChoices = brandColor
+    ? [brandColor, ...EXTRA_ACCOUNT_COLORS]
+    : EXTRA_ACCOUNT_COLORS;
   const managedPolicy = useManagedPolicy(environmentId);
   const instanceLocks = managedInstanceLocks(managedPolicy, instance.driver, m);
   const managedDriverReason = isManagedDriverAllowed(managedPolicy, instance.driver)
@@ -1104,7 +1116,7 @@ export function ProviderInstanceCard({
     <ProviderInstanceIcon
       driverKind={driverKind ?? instance.driver}
       displayName={displayName}
-      accentColor={accentColor}
+      accentColor={shownAccentColor}
       acpRegistryAgentId={
         readConfigString(instance.config, "source") === "local"
           ? undefined
@@ -1115,7 +1127,7 @@ export function ProviderInstanceCard({
           ? undefined
           : (readConfigString(instance.config, "registryIconUrl") ?? undefined)
       }
-      showBadge={Boolean(accentColor)}
+      showBadge={Boolean(shownAccentColor)}
       className="size-5"
       iconClassName="size-4 text-foreground/80"
       badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
@@ -1485,12 +1497,6 @@ export function ProviderInstanceCard({
                 readOnly && "opacity-50 select-none",
               )}
             >
-              <ProviderAccentColorPicker
-                layout="inline"
-                displayName={displayName}
-                value={accentColor}
-                onCommit={updateAccentColor}
-              />
               <DraftInput
                 id={`provider-instance-${instanceId}-display-name`}
                 size="sm"
@@ -1499,6 +1505,59 @@ export function ProviderInstanceCard({
                 onCommit={updateDisplayName}
                 placeholder={driverOption?.label ?? gt`Instance label`}
                 spellCheck={false}
+              />
+            </div>
+          }
+        />
+        <SettingsRow
+          title={gt`Logo color`}
+          description={gt`Shows this account apart in the model picker and sidebar.`}
+          control={
+            <div
+              inert={readOnly}
+              aria-disabled={readOnly || undefined}
+              role="radiogroup"
+              aria-label={gt`Logo color for ${{ provider: displayName }}`}
+              className={cn(
+                "flex flex-wrap items-center justify-end gap-1",
+                readOnly && "opacity-50 select-none",
+              )}
+            >
+              {logoColorChoices.map((color) => {
+                const checked = shownAccentColor?.toLowerCase() === color.toLowerCase();
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    role="radio"
+                    aria-checked={checked}
+                    aria-label={gt`Logo color ${{ color }}`}
+                    onClick={() => updateAccentColor(color)}
+                    className={cn(
+                      "flex size-8 cursor-pointer items-center justify-center rounded-md border transition-colors hover:bg-foreground/10 focus-visible:outline-2 focus-visible:outline-ring",
+                      checked ? "border-foreground/50 bg-foreground/10" : "border-transparent",
+                    )}
+                  >
+                    <ProviderInstanceIcon
+                      driverKind={driverKind ?? instance.driver}
+                      displayName={displayName}
+                      accentColor={color}
+                      showBadge
+                      iconClassName="size-4.5"
+                    />
+                  </button>
+                );
+              })}
+              <ProviderAccentColorPicker
+                layout="inline"
+                displayName={displayName}
+                value={
+                  accentColor &&
+                  !logoColorChoices.some((c) => c.toLowerCase() === accentColor.toLowerCase())
+                    ? accentColor
+                    : undefined
+                }
+                onCommit={updateAccentColor}
               />
             </div>
           }

@@ -87,13 +87,13 @@ export function isProviderInstancePickerVisible(entry: ProviderInstanceEntry): b
 
 // Accounts of one provider tell apart by logo color: the default keeps the brand color,
 // the others take these in order, unless the user picked a color in Settings.
-const BRAND_LOGO_COLOR: Partial<Record<string, string>> = {
+export const BRAND_LOGO_COLOR: Partial<Record<string, string>> = {
   claudeAgent: "#d97757",
   antigravity: "#5b87bf",
 };
-const EXTRA_ACCOUNT_COLORS = ["#4f8ff7", "#3fb27f", "#a070f0", "#e0609a", "#e5b33a"];
+export const EXTRA_ACCOUNT_COLORS = ["#4f8ff7", "#3fb27f", "#a070f0", "#e0609a", "#e5b33a"];
 
-function autoAccentColors(providers: ReadonlyArray<ServerProvider>): Map<string, string> {
+export function autoAccentColors(providers: ReadonlyArray<ServerProvider>): Map<string, string> {
   const colors = new Map<string, string>();
   const byDriver = new Map<string, ServerProvider[]>();
   for (const provider of providers) {
