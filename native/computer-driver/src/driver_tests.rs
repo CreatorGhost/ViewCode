@@ -25,6 +25,8 @@ struct FakeDesktop {
     click_fails: Cell<bool>,
     listed: Cell<bool>,
     focus_works: Cell<bool>,
+    /// On another desktop: raising the window works only once its app was activated.
+    off_space: Cell<bool>,
     image: Cell<(u32, u32)>,
     with_identity: Cell<bool>,
 }
@@ -41,6 +43,7 @@ impl FakeDesktop {
             click_fails: Cell::new(false),
             listed: Cell::new(true),
             focus_works: Cell::new(true),
+            off_space: Cell::new(false),
             image: Cell::new((800, 600)),
             with_identity: Cell::new(true),
         }
@@ -148,9 +151,14 @@ impl Desktop for &FakeDesktop {
     }
     fn focus_window(&self, _: &WindowInfo) -> Result<(), Failure> {
         self.log("focus_window");
-        if self.focus_works.get() {
+        if self.focus_works.get() && !self.off_space.get() {
             self.front.set(true);
         }
+        Ok(())
+    }
+    fn focus_app(&self, _: &WindowInfo) -> Result<(), Failure> {
+        self.log("focus_app");
+        self.off_space.set(false);
         Ok(())
     }
     fn idle_seconds(&self) -> Option<f64> {
@@ -619,7 +627,30 @@ fn a_window_that_will_not_come_forward_gets_no_input() {
         "Could not bring the target window to the front."
     );
     assert_eq!(server.phases(), vec!["prepare"]);
-    assert_eq!(*desktop.calls.borrow(), vec!["focus_window"]);
+    assert_eq!(
+        *desktop.calls.borrow(),
+        vec!["focus_window", "focus_app", "focus_window"]
+    );
+}
+
+#[test]
+fn a_window_on_another_desktop_comes_forward_through_its_app() {
+    let desktop = FakeDesktop::new();
+    desktop.off_space.set(true);
+    let mut driver = driver(&desktop);
+    let (window, _) = observed(&mut driver);
+    let mut server = Server::allowing();
+    let reply = send(
+        &mut driver,
+        &mut server,
+        3,
+        json!({ "op": "focus", "window": window }),
+    );
+    assert_eq!(reply["result"]["tookFocus"], true);
+    assert_eq!(
+        *desktop.calls.borrow(),
+        vec!["focus_window", "focus_app", "focus_window"]
+    );
 }
 
 #[test]
