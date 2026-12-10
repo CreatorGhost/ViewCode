@@ -89,7 +89,16 @@ function UsageRing({ ring }: { ring: RailUsageRing }) {
         ))}
       </svg>
       {Icon ? (
-        <Icon className={cn(box.icon, "shrink-0", ring.usageOff && "opacity-50")} aria-hidden />
+        <Icon
+          className={cn(box.icon, "shrink-0", ring.usageOff && "opacity-50")}
+          // Accounts of one provider tell apart by logo color, as in the model picker.
+          style={
+            ring.entry.accentColor
+              ? { fill: ring.entry.accentColor, color: ring.entry.accentColor }
+              : undefined
+          }
+          aria-hidden
+        />
       ) : null}
     </span>
   );
