@@ -260,6 +260,22 @@ mod mac {
             self.adapter.focus_window(window, &lease).map_err(failure)
         }
 
+        fn focus_app(&self, window: &WindowInfo) -> Result<(), Failure> {
+            let instance = window.process_instance.clone().ok_or_else(|| {
+                Failure::new(
+                    "stale",
+                    "The window has closed or can no longer be told apart.",
+                )
+            })?;
+            let lease = self.lease(QUICK_TIMEOUT_MS)?;
+            self.adapter
+                .focus_app(
+                    agent_desktop_core::ProcessIdentity::new(window.pid, instance),
+                    &lease,
+                )
+                .map_err(failure)
+        }
+
         fn idle_seconds(&self) -> Option<f64> {
             // SAFETY: a read of the HID event state; no pointers.
             let seconds = unsafe {
@@ -500,6 +516,9 @@ mod unsupported {
             false
         }
         fn focus_window(&self, _: &WindowInfo) -> Result<(), Failure> {
+            unavailable()
+        }
+        fn focus_app(&self, _: &WindowInfo) -> Result<(), Failure> {
             unavailable()
         }
         fn idle_seconds(&self) -> Option<f64> {

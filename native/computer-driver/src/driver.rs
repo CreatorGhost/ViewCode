@@ -28,7 +28,11 @@ use serde_json::{Value, json};
 use crate::observe;
 
 /// How long activation may take before input is refused.
-const ACTIVATION_TIMEOUT_MS: u64 = 3_000;
+const ACTIVATION_TIMEOUT_MS: u64 = 4_000;
+/// How long an exact-window raise gets before its app is activated instead.
+const APP_ACTIVATION_AFTER_MS: u64 = 800;
+/// The space-switch animation after activating an app on another desktop.
+const SPACE_SWITCH_MS: u64 = 900;
 const ACTIVATION_POLL_MS: u64 = 50;
 /// Input that takes the screen waits while the user touched the mouse or
 /// keyboard this recently.
@@ -61,6 +65,9 @@ pub trait Desktop {
     /// Whether this exact window is the one receiving keyboard input.
     fn is_front(&self, window: &WindowInfo) -> bool;
     fn focus_window(&self, window: &WindowInfo) -> Result<(), Failure>;
+    /// Activates the window's app. macOS then switches to the desktop (or full-screen space)
+    /// the app is on, where accessibility can see and raise the window.
+    fn focus_app(&self, window: &WindowInfo) -> Result<(), Failure>;
     /// Seconds since the last real mouse or keyboard event, when the OS can tell.
     fn idle_seconds(&self) -> Option<f64>;
     fn sleep(&self, milliseconds: u64);
@@ -880,6 +887,7 @@ impl<D: Desktop> Driver<D> {
         // The poll below decides; a refused raise is reported there.
         let _ = self.desktop.focus_window(&window);
         let mut waited = 0;
+        let mut app_activated = false;
         loop {
             if self.desktop.is_front(&window) {
                 self.last_input = Some(Instant::now());
@@ -889,6 +897,18 @@ impl<D: Desktop> Driver<D> {
                 return Err(Failure::failed(
                     "Could not bring the target window to the front.",
                 ));
+            }
+            // A window on another desktop or in full screen is invisible to accessibility, so
+            // raising it alone fails: activate its app, which switches to that space, then raise.
+            if !app_activated && waited >= APP_ACTIVATION_AFTER_MS {
+                app_activated = true;
+                let _ = self.desktop.focus_app(&window);
+                self.desktop.sleep(SPACE_SWITCH_MS);
+                waited += SPACE_SWITCH_MS;
+                if let Ok(current) = self.refresh(handle) {
+                    let _ = self.desktop.focus_window(&current);
+                }
+                continue;
             }
             self.desktop.sleep(ACTIVATION_POLL_MS);
             waited += ACTIVATION_POLL_MS;
