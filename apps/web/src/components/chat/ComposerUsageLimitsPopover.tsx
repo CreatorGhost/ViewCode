@@ -1,7 +1,7 @@
 import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { ArrowUpRightIcon, CheckIcon } from "lucide-react";
-import { T, useGT } from "gt-react";
+import { ArrowUpRightIcon, CheckIcon, PlusIcon } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
 import { memo, useState } from "react";
 
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -33,6 +33,7 @@ import {
 import { formatContextWindowCost } from "./ContextWindowMeter.logic";
 import { type AccountChoice, otherAccountChoices } from "./accountSwitchChoices";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
+import { useAddProviderAccount } from "../../viewcode/useAddProviderAccount";
 
 const RING_RADIUS = 9;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -87,6 +88,8 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
   const [open, setOpen] = useState(false);
   const leadEntry =
     props.instanceEntries.find((entry) => entry.instanceId === props.leadInstanceId) ?? null;
+  // ViewCode: a second account is added from here, not only from Settings → Providers.
+  const addAccount = useAddProviderAccount(props.environmentId, leadEntry?.driverKind ?? "");
   if (!leadEntry) return null;
   const planWindow = planUsageWindow(leadEntry.snapshot.usageLimits, leadEntry.driverKind);
   const ring = resolveUsageRing({
@@ -103,76 +106,87 @@ export const ComposerUsageLimitsPopover = memo(function ComposerUsageLimitsPopov
         : `${planWindow ? usageWindowTitle(planWindow) : "Plan usage"} ${formatUsedPercent(ring.percent)}`;
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <PopoverTrigger
-              render={<Button variant="ghost-muted" size="icon-sm" aria-label={label} />}
-            />
-          }
-        >
-          <svg viewBox="0 0 22 22" className="size-5.5" aria-hidden="true">
-            <circle
-              cx="11"
-              cy="11"
-              r={RING_RADIUS}
-              fill="none"
-              strokeWidth="2"
-              className="stroke-foreground/14"
-            />
-            {peak !== null && peak > 0 ? (
+    <>
+      <Popover open={open} onOpenChange={setOpen}>
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <PopoverTrigger
+                render={<Button variant="ghost-muted" size="icon-sm" aria-label={label} />}
+              />
+            }
+          >
+            <svg viewBox="0 0 22 22" className="size-5.5" aria-hidden="true">
               <circle
                 cx="11"
                 cy="11"
                 r={RING_RADIUS}
                 fill="none"
                 strokeWidth="2"
-                strokeLinecap="round"
-                strokeDasharray={`${(RING_CIRCUMFERENCE * Math.min(peak, 100)) / 100} ${RING_CIRCUMFERENCE}`}
-                transform="rotate(-90 11 11)"
-                className={cn(
-                  "transition-[stroke-dasharray,stroke] duration-500 ease-out motion-reduce:transition-none",
-                  toneStrokeClassName(tone ?? "normal"),
-                )}
+                className="stroke-foreground/14"
               />
-            ) : null}
-          </svg>
-        </TooltipTrigger>
-        <TooltipPopup side="top">{label}</TooltipPopup>
-      </Tooltip>
-      <PopoverPopup
-        {...composerFloatingLayerProps}
-        side="top"
-        align="center"
-        sideOffset={10}
-        padding="none"
-        variant="floating"
-      >
-        {open ? (
-          <UsageLimitsPanel
-            key={`${props.environmentId}:${leadEntry.instanceId}:${props.threadKey}`}
-            environmentId={props.environmentId}
-            leadEntry={leadEntry}
-            accountChoices={
-              props.onUseAccount && props.selectedModel
-                ? otherAccountChoices(props.instanceEntries, leadEntry, props.selectedModel)
-                : []
-            }
-            onUseAccount={(instanceId) => {
-              setOpen(false);
-              props.onUseAccount?.(instanceId);
-            }}
-            contextWindow={props.contextWindow}
-            onCompact={props.onCompact}
-            compactDisabled={props.compactDisabled}
-            compactDisabledReason={props.compactDisabledReason}
-            compacting={props.compacting}
-            onClose={() => setOpen(false)}
-          />
-        ) : null}
-      </PopoverPopup>
-    </Popover>
+              {peak !== null && peak > 0 ? (
+                <circle
+                  cx="11"
+                  cy="11"
+                  r={RING_RADIUS}
+                  fill="none"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeDasharray={`${(RING_CIRCUMFERENCE * Math.min(peak, 100)) / 100} ${RING_CIRCUMFERENCE}`}
+                  transform="rotate(-90 11 11)"
+                  className={cn(
+                    "transition-[stroke-dasharray,stroke] duration-500 ease-out motion-reduce:transition-none",
+                    toneStrokeClassName(tone ?? "normal"),
+                  )}
+                />
+              ) : null}
+            </svg>
+          </TooltipTrigger>
+          <TooltipPopup side="top">{label}</TooltipPopup>
+        </Tooltip>
+        <PopoverPopup
+          {...composerFloatingLayerProps}
+          side="top"
+          align="center"
+          sideOffset={10}
+          padding="none"
+          variant="floating"
+        >
+          {open ? (
+            <UsageLimitsPanel
+              key={`${props.environmentId}:${leadEntry.instanceId}:${props.threadKey}`}
+              environmentId={props.environmentId}
+              leadEntry={leadEntry}
+              accountChoices={
+                props.onUseAccount && props.selectedModel
+                  ? otherAccountChoices(props.instanceEntries, leadEntry, props.selectedModel)
+                  : []
+              }
+              onUseAccount={(instanceId) => {
+                setOpen(false);
+                props.onUseAccount?.(instanceId);
+              }}
+              onAddAccount={
+                addAccount.canAdd
+                  ? () => {
+                      setOpen(false);
+                      addAccount.start();
+                    }
+                  : undefined
+              }
+              contextWindow={props.contextWindow}
+              onCompact={props.onCompact}
+              compactDisabled={props.compactDisabled}
+              compactDisabledReason={props.compactDisabledReason}
+              compacting={props.compacting}
+              onClose={() => setOpen(false)}
+            />
+          ) : null}
+        </PopoverPopup>
+      </Popover>
+      {addAccount.dialogs}
+    </>
   );
 });
 
@@ -182,6 +196,7 @@ function UsageLimitsPanel(props: {
   leadEntry: ProviderInstanceEntry;
   accountChoices: ReadonlyArray<AccountChoice>;
   onUseAccount: (instanceId: ProviderInstanceId) => void;
+  onAddAccount: (() => void) | undefined;
   contextWindow: ContextWindowSnapshot | null;
   onCompact: (() => void) | undefined;
   compactDisabled: boolean;
@@ -351,13 +366,15 @@ function UsageLimitsPanel(props: {
         }}
         inUse={props.accountChoices.length > 0}
       />
-      {props.accountChoices.length > 0 ? (
+      {props.accountChoices.length > 0 || props.onAddAccount ? (
         <>
           <div className="border-border/70 border-t" />
           <OtherAccounts
             choices={props.accountChoices}
             refreshing={refreshing}
             onUse={props.onUseAccount}
+            providerName={leadEntry.driverKind === "codex" ? "Codex" : "Claude"}
+            onAdd={props.onAddAccount}
           />
         </>
       ) : null}
@@ -598,14 +615,25 @@ function OtherAccounts(props: {
   choices: ReadonlyArray<AccountChoice>;
   refreshing: ReadonlySet<ProviderInstanceId>;
   onUse: (instanceId: ProviderInstanceId) => void;
+  providerName: string;
+  onAdd: (() => void) | undefined;
 }) {
   const gt = useGT();
+  const hasChoices = props.choices.length > 0;
   return (
     <section className="flex flex-col gap-2.5 px-4 py-3" aria-label={gt`Other accounts`}>
       <span className="text-muted-foreground text-xs">
         <T>Other accounts</T>
       </span>
-      <ul className="flex flex-col gap-2.5">
+      {hasChoices ? null : (
+        <p className="text-muted-foreground text-2xs">
+          <T>
+            Add another <Var>{props.providerName}</Var> account to keep working when this one nears
+            its limit.
+          </T>
+        </p>
+      )}
+      <ul className={cn("flex flex-col gap-2.5", !hasChoices && "hidden")}>
         {props.choices.map(({ entry, usedPercent }) => (
           <li key={entry.instanceId} className="flex items-center gap-2.5">
             <ProviderInstanceIcon
@@ -650,9 +678,21 @@ function OtherAccounts(props: {
           </li>
         ))}
       </ul>
-      <p className="text-muted-foreground text-2xs">
-        <T>Your next message runs on the account you pick, with this conversation carried over.</T>
-      </p>
+      {hasChoices ? (
+        <p className="text-muted-foreground text-2xs">
+          <T>
+            Your next message runs on the account you pick, with this conversation carried over.
+          </T>
+        </p>
+      ) : null}
+      {props.onAdd ? (
+        <Button variant="outline" size="xs" className="self-start" onClick={props.onAdd}>
+          <PlusIcon aria-hidden="true" />
+          <T>
+            Add another <Var>{props.providerName}</Var> account
+          </T>
+        </Button>
+      ) : null}
     </section>
   );
 }

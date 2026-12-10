@@ -26,7 +26,7 @@ CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 
 Add a second Claude instance in **Settings → Providers** (or **Add Claude account** on mobile) pointing **CLAUDE_CONFIG_DIR path** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
-To move a chat yourself, open the usage ring beside **Send**. **Other accounts** lists your other accounts for that provider with how much of their limit they have used; **Use this account** moves the chat there for its next message, carrying the conversation over.
+To move a chat yourself, open the usage ring beside **Send**. **Other accounts** lists your other accounts for that provider with how much of their limit they have used; **Use this account** moves the chat there for its next message, carrying the conversation over. **Add another Claude account** in the same card adds and signs in a new account without going to Settings.
 
 To have threads move between your accounts on their own, turn on **Settings → General → Usage limits → Switch accounts near the usage limit**. Once a thread's account has used the chosen share (90% by default) of its 5-hour or weekly limit, its next message goes to the account with the most usage left, carrying the conversation over. If the limit stops a turn first, the thread continues on that account at once instead of waiting for the reset. An account is only chosen when it offers the same model and has a recent usage reading. The same setting works for other providers you have more than one account for, such as Codex.
 
