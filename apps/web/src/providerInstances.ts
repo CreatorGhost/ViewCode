@@ -85,9 +85,44 @@ export function isProviderInstancePickerVisible(entry: ProviderInstanceEntry): b
   return entry.enabled;
 }
 
+// Accounts of one provider tell apart by logo color: the default keeps the brand color,
+// the others take these in order, unless the user picked a color in Settings.
+const BRAND_LOGO_COLOR: Partial<Record<string, string>> = {
+  claudeAgent: "#d97757",
+  antigravity: "#5b87bf",
+};
+const EXTRA_ACCOUNT_COLORS = ["#4f8ff7", "#3fb27f", "#a070f0", "#e0609a", "#e5b33a"];
+
+function autoAccentColors(providers: ReadonlyArray<ServerProvider>): Map<string, string> {
+  const colors = new Map<string, string>();
+  const byDriver = new Map<string, ServerProvider[]>();
+  for (const provider of providers) {
+    const group = byDriver.get(provider.driver) ?? [];
+    group.push(provider);
+    byDriver.set(provider.driver, group);
+  }
+  for (const [driver, group] of byDriver) {
+    if (group.length < 2) continue;
+    let next = 0;
+    for (const provider of group) {
+      if (provider.instanceId === defaultInstanceIdForDriver(provider.driver)) {
+        const brand = BRAND_LOGO_COLOR[driver];
+        if (brand) colors.set(provider.instanceId, brand);
+      } else {
+        colors.set(
+          provider.instanceId,
+          EXTRA_ACCOUNT_COLORS[next++ % EXTRA_ACCOUNT_COLORS.length]!,
+        );
+      }
+    }
+  }
+  return colors;
+}
+
 export function deriveProviderInstanceEntries(
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<ProviderInstanceEntry> {
+  const autoColors = autoAccentColors(providers);
   return providers.map((snapshot) => {
     const instanceId = snapshot.instanceId;
     const driverKind = snapshot.driver;
@@ -97,7 +132,7 @@ export function deriveProviderInstanceEntries(
       instanceId,
       driverKind,
       displayName: resolveProviderInstanceDisplayName(snapshot),
-      accentColor: normalizeProviderAccentColor(snapshot.accentColor),
+      accentColor: normalizeProviderAccentColor(snapshot.accentColor) ?? autoColors.get(instanceId),
       ...(driverKind === "acpRegistry" && snapshot.iconUrl
         ? { acpRegistryIconUrl: snapshot.iconUrl }
         : {}),
