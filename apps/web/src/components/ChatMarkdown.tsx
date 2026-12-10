@@ -1,4 +1,5 @@
 import { m } from "../i18n/messages";
+import { linkSpacedPathText } from "./chat/spacedPathLinks";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { resolvePathLinkTarget } from "@t3tools/shared/fileLinks";
@@ -2144,7 +2145,10 @@ function markdownRenderer(markdown: WordsHastOptions) {
       markdown,
       components: CHAT_MARKDOWN_COMPONENTS,
       urlTransform: markdownUrlTransform,
-      transformTree: wrapHastCopySections,
+      transformTree: (tree) => {
+        linkSpacedPathText(tree);
+        wrapHastCopySections(tree);
+      },
     });
     markdownRenderers.set(markdown, renderer);
   }
