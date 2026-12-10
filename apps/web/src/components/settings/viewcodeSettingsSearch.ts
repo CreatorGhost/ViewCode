@@ -116,7 +116,7 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "computer-use",
     title: msg("Computer use"),
-    to: "/settings/browser",
+    to: "/settings/devices",
     searchTerms: [
       msg(
         "agent see operate control apps screen screenshot accessibility desktop mouse keyboard observe approval",
@@ -126,7 +126,7 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "computer-use-approvals",
     title: msg("Ask before computer input"),
-    to: "/settings/browser",
+    to: "/settings/devices",
     searchTerms: [
       msg("computer use approval ask permission risky never thread full access click type confirm"),
     ],
@@ -134,7 +134,7 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "computer-use-screen",
     title: msg("Show on screen"),
-    to: "/settings/browser",
+    to: "/settings/devices",
     searchTerms: [
       msg("computer use show on screen background front focus raise window ask once per task"),
     ],
@@ -142,14 +142,14 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "computer-use-activity",
     title: msg("Recent actions"),
-    to: "/settings/browser",
+    to: "/settings/devices",
     environmentOnly: true,
     searchTerms: [msg("computer use recent actions history log activity agent clicks")],
   },
   {
     id: "computer-use-getting-started",
     title: msg("Getting started"),
-    to: "/settings/browser",
+    to: "/settings/devices",
     searchTerms: [
       msg(
         "computer use getting started setup guide how accessibility screen recording permission macos",
