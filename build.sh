@@ -166,6 +166,12 @@ echo "Using Node.js $(node -v)"
 # Trust the OS certificate store too, so installs work behind corporate TLS
 # inspection (otherwise Node fails with SELF_SIGNED_CERT_IN_CHAIN).
 export NODE_OPTIONS="--use-system-ca${NODE_OPTIONS:+ $NODE_OPTIONS}"
+# A fixed signing identity keeps macOS Accessibility and Screen Recording grants across rebuilds.
+# Create it once with scripts/create-mac-local-signing-identity.sh.
+if [ "$(uname)" = Darwin ] && [ -z "${VIEWCODE_MAC_LOCAL_SIGN_IDENTITY:-}" ] &&
+  security find-certificate -c "ViewCode Local Signing" >/dev/null 2>&1; then
+  export VIEWCODE_MAC_LOCAL_SIGN_IDENTITY="ViewCode Local Signing"
+fi
 # pnpm comes from corepack in a private folder, so nothing global is changed.
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 shims="$tools_dir/bin"

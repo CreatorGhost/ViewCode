@@ -2894,8 +2894,21 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
   // MAC_SERVER_RUNTIME_EXTRA_RESOURCE.
   macServerRuntimeBundled = false,
 ) {
+  // A fixed self-signed identity keeps macOS permissions across local rebuilds (see build.sh).
+  const macLocalSignIdentity =
+    platform === "mac" && !signed
+      ? yield* Config.String("VIEWCODE_MAC_LOCAL_SIGN_IDENTITY").pipe(
+          Config.option,
+          Config.map(Option.filter((value) => value.trim().length > 0)),
+        )
+      : Option.none<string>();
   const buildConfig: Record<string, unknown> = {
-    afterPack: (yield* Path.Path).join(yield* RepoRoot, "scripts/prepare-server-compile-cache.cjs"),
+    afterPack: (yield* Path.Path).join(
+      yield* RepoRoot,
+      Option.isSome(macLocalSignIdentity)
+        ? "scripts/mac-local-sign-after-pack.ts"
+        : "scripts/prepare-server-compile-cache.cjs",
+    ),
     appId: DESKTOP_APP_ID,
     productName: resolveDesktopProductName(version),
     artifactName: "ViewCode-${version}-${arch}.${ext}",
@@ -2905,7 +2918,9 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     electronFuses: {
       enableNodeCliInspectArguments: false,
       // Nothing signs an unsigned macOS build after the flip, which voids its ad hoc signature.
-      resetAdHocDarwinSignature: platform === "mac" && !signed,
+      // A local identity signs in afterPack, after its own flip, so it must not be reset.
+      resetAdHocDarwinSignature:
+        platform === "mac" && !signed && Option.isNone(macLocalSignIdentity),
     },
     files: [
       ...DESKTOP_FILE_EXCLUSIONS,
@@ -3016,14 +3031,17 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
       ],
       ...(resolveMacSigningMode(signed) === "developer-id"
         ? { sign: path.join(repoRoot, "scripts/sign-macos.ts") }
-        : {
-            identity: "-",
-            // The hardened runtime's library validation rejects Electron's
-            // frameworks when they carry no Team ID, and notarization needs a
-            // Developer ID, so neither applies to an ad-hoc signature.
-            hardenedRuntime: false,
-            notarize: false,
-          }),
+        : Option.isSome(macLocalSignIdentity)
+          ? // scripts/mac-local-sign-after-pack.ts signs with this identity.
+            { identity: null, hardenedRuntime: false, notarize: false }
+          : {
+              identity: "-",
+              // The hardened runtime's library validation rejects Electron's
+              // frameworks when they carry no Team ID, and notarization needs a
+              // Developer ID, so neither applies to an ad-hoc signature.
+              hardenedRuntime: false,
+              notarize: false,
+            }),
       ...(macPasskeySigning
         ? {
             entitlements: macPasskeySigning.entitlementsPath,
@@ -4403,8 +4421,11 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
     `[desktop-artifact] Building ${options.platform}/${options.target} (arch=${options.arch}, version=${appVersion})...`,
   );
   if (options.platform === "mac" && resolveMacSigningMode(options.signed) === "ad-hoc") {
+    const localIdentity = buildEnv.VIEWCODE_MAC_LOCAL_SIGN_IDENTITY?.trim();
     yield* Effect.log(
-      "[desktop-artifact] Signing ad-hoc without notarization; pass --signed to use a Developer ID.",
+      localIdentity
+        ? `[desktop-artifact] Signing with the local identity "${localIdentity}" without notarization.`
+        : "[desktop-artifact] Signing ad-hoc without notarization; pass --signed to use a Developer ID.",
     );
   }
   const builderArgs = [
