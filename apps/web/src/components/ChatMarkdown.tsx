@@ -2206,10 +2206,14 @@ function markdownIslandOptions(state: ChatMarkdownComponentState): MarkdownIslan
         case "details":
         case "table":
           return true;
+        // ViewCode: every quote and copy section carries its own copy button (CopyableBlockquote).
         case "blockquote":
-          return GITHUB_ALERT_PRESENTATIONS[String(node.properties.dataAlert ?? "")] !== undefined;
+          return true;
         case "div":
-          return artifactTemplateFromHastProperties(node.properties) !== null;
+          return (
+            node.properties.dataCopySection !== undefined ||
+            artifactTemplateFromHastProperties(node.properties) !== null
+          );
         case "input":
           return node.properties.type === "checkbox" && onTaskListChange !== undefined;
         case "code": {
