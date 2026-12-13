@@ -1009,3 +1009,31 @@ describe("ChatMarkdown copy of line breaks", () => {
     },
   );
 });
+
+it("gives a quoted draft its own copy button with a format menu", async () => {
+  setup();
+  await using screen = await render(
+    <ChatMarkdown
+      cwd="/tmp/project"
+      text={"Here's the draft:\n\n> Hi Lawrence, it's ready.\n>\n> Thanks"}
+    />,
+  );
+  await expect.element(screen.getByText("Hi Lawrence, it's ready.")).toBeVisible();
+  const quote = screen.container.querySelector("[data-copyable-quote]");
+  expect(quote).not.toBeNull();
+  expect(quote!.querySelector('button[aria-label="Copy quote"]')).not.toBeNull();
+});
+
+it("gives a draft set apart by horizontal rules its own copy button", async () => {
+  setup();
+  await using screen = await render(
+    <ChatMarkdown
+      cwd="/tmp/project"
+      text={"Draft:\n\n---\n\nHi Lawrence\n\nThanks\n\n---\n\nDone."}
+    />,
+  );
+  await expect.element(screen.getByText("Hi Lawrence")).toBeVisible();
+  expect(
+    screen.container.querySelector('[data-copyable-quote] button[aria-label="Copy message"]'),
+  ).not.toBeNull();
+});
