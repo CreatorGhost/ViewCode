@@ -31,6 +31,8 @@ export interface ProviderInstanceEntry {
   readonly driverKind: ProviderDriverKind;
   readonly displayName: string;
   readonly accentColor?: string | undefined;
+  /** ViewCode: other accounts of this driver signed in to the same login (same usage). */
+  readonly sharesLoginWith?: ReadonlyArray<string> | undefined;
   readonly acpRegistryAgentId?: string | undefined;
   readonly acpRegistryIconUrl?: string | undefined;
   readonly continuationGroupKey?: string | undefined;
@@ -119,10 +121,38 @@ export function autoAccentColors(providers: ReadonlyArray<ServerProvider>): Map<
   return colors;
 }
 
+/**
+ * ViewCode: accounts of one driver signed in to the same login read the same usage, so each
+ * gets the display names of the others. Keyed by email and workspace, as the server reports them.
+ */
+export function sharedLoginNames(
+  providers: ReadonlyArray<ServerProvider>,
+): Map<string, ReadonlyArray<string>> {
+  const byLogin = new Map<string, ServerProvider[]>();
+  for (const provider of providers) {
+    const email = provider.auth.email?.trim().toLowerCase();
+    if (!provider.enabled || !email) continue;
+    const key = `${provider.driver}\u0000${email}\u0000${provider.auth.workspaceId ?? ""}`;
+    byLogin.set(key, [...(byLogin.get(key) ?? []), provider]);
+  }
+  const shared = new Map<string, ReadonlyArray<string>>();
+  for (const group of byLogin.values()) {
+    if (group.length < 2) continue;
+    for (const provider of group) {
+      shared.set(
+        provider.instanceId,
+        group.filter((other) => other !== provider).map(resolveProviderInstanceDisplayName),
+      );
+    }
+  }
+  return shared;
+}
+
 export function deriveProviderInstanceEntries(
   providers: ReadonlyArray<ServerProvider>,
 ): ReadonlyArray<ProviderInstanceEntry> {
   const autoColors = autoAccentColors(providers);
+  const sharedLogins = sharedLoginNames(providers);
   return providers.map((snapshot) => {
     const instanceId = snapshot.instanceId;
     const driverKind = snapshot.driver;
@@ -133,6 +163,7 @@ export function deriveProviderInstanceEntries(
       driverKind,
       displayName: resolveProviderInstanceDisplayName(snapshot),
       accentColor: normalizeProviderAccentColor(snapshot.accentColor) ?? autoColors.get(instanceId),
+      sharesLoginWith: sharedLogins.get(instanceId),
       ...(driverKind === "acpRegistry" && snapshot.iconUrl
         ? { acpRegistryIconUrl: snapshot.iconUrl }
         : {}),

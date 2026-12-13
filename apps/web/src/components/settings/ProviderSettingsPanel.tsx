@@ -1,5 +1,5 @@
 import { SettingsGroup } from "./SettingsGroup";
-import { autoAccentColors } from "../../providerInstances";
+import { autoAccentColors, sharedLoginNames } from "../../providerInstances";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
 import {
   AuthSettingsWriteScope,
@@ -999,6 +999,7 @@ export function EnvironmentProviderSettings({
 
   const representativeProjectId = projectIds[0];
   const autoColors = autoAccentColors(serverProviders);
+  const sharedLogins = sharedLoginNames(serverProviders);
   const renderProviderInstance = (row: InstanceRow, mode: "list" | "editor") => {
     const showProjectOverride =
       representativeProjectId !== undefined && supportsProjectProviderOverrides;
@@ -1018,6 +1019,7 @@ export function EnvironmentProviderSettings({
         canWriteSettings={canWriteSettings}
         liveProvider={serverProviders.find((candidate) => candidate.instanceId === row.instanceId)}
         autoAccentColor={autoColors.get(row.instanceId)}
+        sharesLoginWith={sharedLogins.get(row.instanceId)}
         isUpdateDispatching={updatingProviderInstanceIds.has(row.instanceId)}
         showProjectOverride={showProjectOverride}
         projectOverrideValue={
@@ -1316,6 +1318,7 @@ function ProviderInstanceRow({
   canWriteSettings,
   liveProvider,
   autoAccentColor,
+  sharesLoginWith,
   isUpdateDispatching,
   showProjectOverride,
   projectOverrideValue,
@@ -1337,6 +1340,7 @@ function ProviderInstanceRow({
   readonly canWriteSettings: boolean;
   readonly liveProvider: ServerProvider | undefined;
   readonly autoAccentColor: string | undefined;
+  readonly sharesLoginWith: ReadonlyArray<string> | undefined;
   readonly isUpdateDispatching: boolean;
   readonly showProjectOverride: boolean;
   readonly projectOverrideValue: boolean | undefined;
@@ -1401,6 +1405,7 @@ function ProviderInstanceRow({
       driverOption={driverOption}
       liveProvider={liveProvider}
       autoAccentColor={autoAccentColor}
+      sharesLoginWith={sharesLoginWith}
       mode={mode}
       selected={selected}
       onSelect={mode === "list" ? () => actions.selectInstance(instanceId) : undefined}

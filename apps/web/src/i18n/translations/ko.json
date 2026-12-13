@@ -7574,6 +7574,19 @@
   "0f653542ff9c0cae": [["serverLabel"], ": ", ["action"]],
   "f8725d62bc72896d": "정보 → 업데이트 트랙에서 트랙을 전환하세요",
   "048a22fa4de22f96": "이 서버를 업데이트하려면 해당 머신의 데스크톱 앱을 업데이트하세요.",
+  "45a1fb6b6fbf4129": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is signed in to the same account as",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", so they show the same usage. Sign one of them in with a different account in Settings → Providers."
+  ],
   "8df5e79b235d946a": ["다시 생성하는 중… (", ["count"], ")"],
   "d5c00487eb087c4c": ["제목 다시 생성(", ["count"], ")"],
   "b94750dcbef2bb4d": ["고정 해제(", ["count"], ")"],
