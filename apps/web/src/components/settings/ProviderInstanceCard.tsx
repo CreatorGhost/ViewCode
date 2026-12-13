@@ -53,6 +53,7 @@ import {
   normalizeProviderAccentColor,
 } from "../../providerInstances";
 import { Badge } from "../ui/badge";
+import { SharedLoginWarning } from "../SharedLoginWarning";
 import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { SecretSourceInput, type SecretSource } from "./SecretSourceInput";
@@ -770,6 +771,8 @@ interface ProviderInstanceCardProps {
   readonly liveProvider: ServerProvider | undefined;
   /** The color the app gives this account when the user picked none. */
   readonly autoAccentColor?: string | undefined;
+  /** ViewCode: other accounts signed in to the same login. */
+  readonly sharesLoginWith?: ReadonlyArray<string> | undefined;
   readonly mode: "list" | "editor";
   readonly selected?: boolean | undefined;
   readonly onSelect?: (() => void) | undefined;
@@ -845,6 +848,7 @@ export function ProviderInstanceCard({
   driverOption,
   liveProvider,
   autoAccentColor,
+  sharesLoginWith,
   mode,
   selected = false,
   onSelect,
@@ -1168,6 +1172,13 @@ export function ProviderInstanceCard({
           </T>
         </span>
         {authLabel ? <span>· {authLabel}</span> : null}
+        {enabled ? (
+          <SharedLoginWarning
+            displayName={displayName}
+            sharesLoginWith={sharesLoginWith}
+            className="basis-full"
+          />
+        ) : null}
         {inlineStatusDetail ? (
           <span className="min-w-0 [overflow-wrap:anywhere]">· {inlineStatusDetail}</span>
         ) : null}

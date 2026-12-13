@@ -7,6 +7,7 @@ import {
   isProviderInstancePickerReady,
   resolveDefaultProviderModelSelection,
   resolveSelectableProviderInstance,
+  sharedLoginNames,
 } from "./providerInstances";
 
 function provider(input: {
@@ -353,5 +354,33 @@ describe("deriveProviderInstanceEntries accent colors", () => {
       provider({ provider: ProviderDriverKind.make("codex"), instanceId: "codex" }),
     ]).map((entry) => entry.accentColor);
     expect(colors).toEqual(["#d97757", "#4f8ff7", "#123456", undefined]);
+  });
+});
+
+describe("sharedLoginNames", () => {
+  const claude = ProviderDriverKind.make("claudeAgent");
+  const signedIn = (instanceId: string, displayName: string, email?: string, enabled = true) => {
+    const base = provider({ provider: claude, instanceId, displayName, enabled });
+    return { ...base, auth: { ...base.auth, ...(email ? { email } : {}) } };
+  };
+
+  it("flags accounts of one driver signed in to the same email, ignoring case", () => {
+    const shared = sharedLoginNames([
+      signedIn("claudeAgent", "Claude", "me@example.com"),
+      signedIn("claudeAgent_personal", "Personal", "Me@Example.com"),
+      signedIn("claudeAgent_work", "Work", "work@example.com"),
+    ]);
+    expect(shared.get("claudeAgent")).toEqual(["Personal"]);
+    expect(shared.get("claudeAgent_personal")).toEqual(["Claude"]);
+    expect(shared.has("claudeAgent_work")).toBe(false);
+  });
+
+  it("ignores disabled accounts and accounts with no known email", () => {
+    const shared = sharedLoginNames([
+      signedIn("claudeAgent", "Claude", "me@example.com"),
+      signedIn("claudeAgent_personal", "Personal", "me@example.com", false),
+      signedIn("claudeAgent_other", "Other"),
+    ]);
+    expect(shared.size).toBe(0);
   });
 });

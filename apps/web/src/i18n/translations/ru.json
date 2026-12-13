@@ -8745,6 +8745,19 @@
   "0f653542ff9c0cae": [["action"], ": ", ["serverLabel"]],
   "f8725d62bc72896d": "Канал обновлений меняется в «О приложении → Канал обновлений»",
   "048a22fa4de22f96": "Обновите десктопное приложение на той машине, чтобы обновить этот сервер.",
+  "45a1fb6b6fbf4129": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is signed in to the same account as",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", so they show the same usage. Sign one of them in with a different account in Settings → Providers."
+  ],
   "8df5e79b235d946a": ["Генерация… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Сгенерировать названия заново (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Открепить (", ["count"], ")"],
