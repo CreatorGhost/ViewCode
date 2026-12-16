@@ -271,7 +271,8 @@ describe("summarizeToolGroup follow-on clauses", () => {
     }) satisfies WorkLogPresentationEntry;
   const german: Record<string, string> = {
     "Ran 1 command": "1 Befehl ausgeführt",
-    "Searched code 1 time": "Code 1-mal durchsucht",
+    // ViewCode's wording for one code search.
+    "Searched the codebase": "Code 1-mal durchsucht",
   };
   const resolve: M = (message, options) => {
     const english = mSource(message, options);
