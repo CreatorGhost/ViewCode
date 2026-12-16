@@ -161,13 +161,17 @@ it("widens the header icon buttons' touch targets without covering each other", 
   await using _touch = { [Symbol.asyncDispose]: () => touch(false) };
   const { app } = await openSearchApp();
   await using _app = app;
-  const projectsLocator = page.getByRole("combobox", { name: "Projects" });
+  // ViewCode: the project picker sits beside the New menu only on phones, where the rail is hidden.
+  await page.viewport(390, 844);
+  const toggle = page.getByRole("button", { name: "Toggle main sidebar" }).first();
+  const projectsLocator = page.getByRole("combobox", { name: /Filter threads by project/ });
+  if (!projectsLocator.query()) await toggle.click();
   await expect.element(projectsLocator).toBeVisible();
   const projects = projectsLocator.element();
-  const newThread = page.getByRole("button", { name: "New thread" }).element();
+  const newMenu = page.getByRole("button", { name: "New chat, folder or project" }).element();
   const hit = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("button");
-  const box = newThread.getBoundingClientRect();
-  expect(hit(box.left + box.width / 2, box.bottom + 8)).toBe(newThread);
-  const edge = projects.getBoundingClientRect();
-  expect(hit(edge.right - 2, edge.top + edge.height / 2)).toBe(projects);
+  const box = projects.getBoundingClientRect();
+  expect(hit(box.left + box.width / 2, box.bottom + 8)).toBe(projects);
+  const edge = newMenu.getBoundingClientRect();
+  expect(hit(edge.left + 2, edge.top + edge.height / 2)).toBe(newMenu);
 });

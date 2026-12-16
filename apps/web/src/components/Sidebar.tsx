@@ -128,7 +128,7 @@ import {
 } from "../keybindings";
 import { isInsideKeybindingCapture } from "../shortcuts/dispatcher";
 import { useSearchQueryHistoryStore } from "../searchQueryHistoryStore";
-import { isTerminalFocused } from "../lib/terminalFocus";
+import { isTerminalFocused, restoreFocusOnThreadReenter } from "../lib/terminalFocus";
 import { isModelPickerOpen } from "../modelPickerVisibility";
 import { deriveProjectIdentity } from "../projectIdentity";
 import { projectAccentClassName, projectIconColorClassName } from "../projectIconColors";
@@ -2915,6 +2915,26 @@ export default function Sidebar() {
       return;
     }
     navigateToThread(threadRef);
+    if (routeThreadKey !== threadKey) return;
+    const doc = event.currentTarget.ownerDocument;
+    restoreFocusOnThreadReenter(threadRef, doc);
+    if (renamingThreadKey === threadKey) return;
+    // Focus left the row, so its own F2 rename cannot see the key; honour F2 as the next key.
+    const disarm = () => {
+      doc.removeEventListener("keydown", onNextKey, true);
+      doc.removeEventListener("pointerdown", disarm, true);
+    };
+    const onNextKey = (keyEvent: KeyboardEvent) => {
+      disarm();
+      const thread = threadByKeyRef.current.get(threadKey);
+      if (keyEvent.key !== "F2" || keyEvent.defaultPrevented || !thread) return;
+      // Focus may be back in a terminal, which must not also send F2 to its program.
+      keyEvent.preventDefault();
+      keyEvent.stopPropagation();
+      startThreadRename(threadRef, thread.title);
+    };
+    doc.addEventListener("keydown", onNextKey, true);
+    doc.addEventListener("pointerdown", disarm, true);
   };
 
   const attemptPin = (threadRef: ScopedThreadRef) => {

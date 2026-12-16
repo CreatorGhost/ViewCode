@@ -231,7 +231,11 @@ import { matchInlineSkills } from "@t3tools/shared/inlineSkills";
 import { collectComposerModelMentions } from "@t3tools/client-runtime/composer-model-mentions";
 import { splitMarkdownBlocks } from "./chat/markdownStreamBlocks";
 import { MermaidCodeBlock } from "./chat/MermaidCodeBlock";
-import { CopyableBlockquote, CopyableSection } from "./chat/CopyableBlockquote";
+import {
+  CopyableBlockquote,
+  CopyableSection,
+  InsideCopyableQuote,
+} from "./chat/CopyableBlockquote";
 import { wrapHastCopySections } from "../markdown-copy-sections";
 import { MarkdownTable } from "./chat/MarkdownTable";
 import { MarkdownDetails } from "./chat/MarkdownDetails";
@@ -1404,7 +1408,7 @@ const CHAT_MARKDOWN_COMPONENTS = {
           <alert.Icon aria-hidden className="size-3.5 shrink-0" />
           {m(alert.label)}
         </p>
-        {children}
+        <InsideCopyableQuote>{children}</InsideCopyableQuote>
       </div>
     );
   },
