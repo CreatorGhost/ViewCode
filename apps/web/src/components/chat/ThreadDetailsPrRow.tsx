@@ -72,6 +72,7 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../ui/alert-dialog";
+import { BlurSwap } from "../ui/blur-swap";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
@@ -568,18 +569,31 @@ export function ThreadDetailsPrRow({
         />
       }
     >
-      {icon}
+      {/* ViewCode: the state icon and label soften in when the pull request changes state. */}
+      <BlurSwap
+        swapKey={statePresentation?.label ?? pr?.state}
+        render={<span className="flex shrink-0" />}
+      >
+        {icon}
+      </BlurSwap>
       {part === "heading" ? (
         <span className="flex min-w-0 items-center gap-1">
           <span className="shrink-0 tabular-nums">#{number}</span>
-          <span className="truncate" dir={textDirection(text)}>
+          <BlurSwap swapKey={text} render={<span className="truncate" dir={textDirection(text)} />}>
             {text}
-          </span>
+          </BlurSwap>
         </span>
       ) : (
-        <span className={cn("min-w-0 flex-1 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}>
+        <BlurSwap
+          swapKey={text}
+          render={
+            <span
+              className={cn("min-w-0 flex-1 truncate text-left", THREAD_DETAILS_PANEL_LABEL_CLASS)}
+            />
+          }
+        >
           {text}
-        </span>
+        </BlurSwap>
       )}
     </SharedTooltipTrigger>
   );
@@ -615,7 +629,13 @@ export function ThreadDetailsPrRow({
               }
               label={trailingAction.tooltip}
             >
-              {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+              <BlurSwap
+                swapKey={
+                  trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label
+                }
+              >
+                {trailingAction.pending ? trailingAction.pendingLabel : trailingAction.label}
+              </BlurSwap>
               {trailingAction.suffix}
             </SharedTooltipTrigger>
           ) : null}

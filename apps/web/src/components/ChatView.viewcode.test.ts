@@ -103,3 +103,15 @@ describe("speak mode entry points", () => {
     expect(palette).toContain("speakMode.setMode(mode)");
   });
 });
+
+// ViewCode softens state changes in the thread details panel; upstream's row rewrite dropped the
+// wrappers without a conflict in the 0.1.16 merge.
+describe("thread details motion", () => {
+  it("blurs a pull request row's state icon, label and action into their new value", () => {
+    const row = read("chat/ThreadDetailsPrRow.tsx");
+    expect(row).toContain("swapKey={statePresentation?.label ?? pr?.state}");
+    expect(row.match(/swapKey=\{text\}/g)).toHaveLength(2);
+    expect(row).toContain("trailingAction.pending ? trailingAction.pendingLabel");
+    expect(row).toMatch(/<BlurSwap\s+swapKey=\{\s+trailingAction\.pending/);
+  });
+});
