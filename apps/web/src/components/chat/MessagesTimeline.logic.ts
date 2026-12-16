@@ -2126,19 +2126,10 @@ export function deriveMessagesTimelineRows(
     const agents = { running: live };
     if (active) workingAgents = { ...agents, groupId, expanded: !collapsed };
     else agentsByRun.set(runId, agents);
-    const count = running.length + settled.length - INLINE_AGENT_LIMIT;
-    const listId = `agents:${runId}`;
-    const expanded = input.expandedWorkGroupIds?.has(listId) ?? false;
-    if (collapsed || (count > 0 && !expanded)) {
-      for (const id of [...running, ...settled].slice(collapsed ? 0 : INLINE_AGENT_LIMIT)) {
-        collapsedEntryIds.add(id);
-      }
-    }
-    if (!collapsed && count > 0) {
-      const last = agentIds.findLast(
-        (id) => !collapsedEntryIds.has(id) && !collapsedSupersededEntryIds.has(id),
-      );
-      if (last) agentDisclosures.set(last, { groupId: listId, count, expanded });
+    // ViewCode: SpawnedAgentLog pages a turn's agents itself ("+N more"), so the logic hides
+    // them only with the collapsed work group; past-the-limit agents would otherwise vanish.
+    if (collapsed) {
+      for (const id of [...running, ...settled]) collapsedEntryIds.add(id);
     }
     if (collapsed) {
       for (const entry of group.entries) {

@@ -736,24 +736,19 @@ describe("MessagesTimeline work rows", () => {
       />
     );
     await using screen = await renderElement(timeline(parent));
-    const work = screen.getByRole("button", { name: /Working/ });
-    await vi.waitFor(() => expect(screen.buttons("Open Subagent")).toHaveLength(3));
-    await screen.getByRole("button", { name: "Show 1 more" }).click();
+    // ViewCode: the turn's agents share SpawnedAgentLog's group row, which is the disclosure here,
+    // and it lists every agent (paging them itself past eight).
+    const work = screen.getByRole("button", { name: /^Spawned 4 agents/ });
     await vi.waitFor(() => expect(screen.buttons("Open Subagent")).toHaveLength(4));
-    await screen.getByRole("button", { name: "Show less" }).click();
-    await vi.waitFor(() => expect(screen.buttons("Open Subagent")).toHaveLength(3));
-    await work.click();
     await expect.element(work).toHaveAttribute("aria-expanded", "false");
-    await vi.waitFor(() => {
-      expect(screen.text()).toContain("4 active agents");
-      expect(screen.buttons("Open Subagent")).toHaveLength(0);
-    });
-
-    await screen.rerender(timeline(fork));
+    await work.click();
     await expect.element(work).toHaveAttribute("aria-expanded", "true");
 
-    await screen.rerender(timeline(parent));
+    await screen.rerender(timeline(fork));
     await expect.element(work).toHaveAttribute("aria-expanded", "false");
+
+    await screen.rerender(timeline(parent));
+    await expect.element(work).toHaveAttribute("aria-expanded", "true");
   });
 
   it("wraps fetched file reads and highlights more lines as they scroll into view", async () => {

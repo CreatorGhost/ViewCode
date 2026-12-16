@@ -96,9 +96,14 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
 }) {
   const ctx = use(TimelineRowCtx);
   const groupId = `subagent-group:${row.id}`;
-  const [expanded, setExpanded] = useState(() =>
-    ctx.workGroupViewState.expandedEntries.has(groupId),
-  );
+  // Each thread keeps its own view state; a fork sharing this row must not inherit the open group.
+  const viewState = ctx.workGroupViewState;
+  const [opened, setOpened] = useState(() => ({
+    viewState,
+    expanded: viewState.expandedEntries.has(groupId),
+  }));
+  const expanded =
+    opened.viewState === viewState ? opened.expanded : viewState.expandedEntries.has(groupId);
   const members = (row.subagents ?? [row.projectedItem]).flatMap(({ item }) =>
     item.type === "subagent" ? [item] : [],
   );
@@ -116,9 +121,9 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
   }));
   const toggleExpanded = (open: boolean) => {
     ctx.onToggleWorkEntry(row.id);
-    if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
-    else ctx.workGroupViewState.expandedEntries.delete(groupId);
-    setExpanded(open);
+    if (open) viewState.expandedEntries.add(groupId);
+    else viewState.expandedEntries.delete(groupId);
+    setOpened({ viewState, expanded: open });
   };
   const childRef = (threadId: ThreadId) => scopeThreadRef(ctx.activeThreadEnvironmentId, threadId);
   return (

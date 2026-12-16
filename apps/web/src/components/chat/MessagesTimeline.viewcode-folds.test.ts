@@ -72,3 +72,37 @@ describe("ViewCode finished-turn preference on v2 rows", () => {
     expect(active.some((row) => row.kind === "work")).toBe(true);
   });
 });
+
+describe("ViewCode spawned agents in the live turn", () => {
+  const liveRunId = RunId.make("live-run");
+  const spawned = (id: string): TimelineEntry =>
+    ({
+      id,
+      kind: "event",
+      createdAt: at(1),
+      projectedItem: { item: { id, type: "subagent", runId: liveRunId, status: "running" } },
+    }) as unknown as TimelineEntry;
+  const live = {
+    timelineEntries: ["a", "b", "c", "d"].map(spawned),
+    isWorking: true,
+    runningRunId: liveRunId,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+  };
+  const agentIds = (rows: ReturnType<typeof deriveMessagesTimelineRows>) =>
+    rows.flatMap((row) =>
+      row.kind === "event" ? (row.subagents ?? [row.projectedItem]).map(({ item }) => item.id) : [],
+    );
+
+  it("keeps every agent past upstream's inline limit, since SpawnedAgentLog pages them itself", () => {
+    expect(agentIds(deriveMessagesTimelineRows(live))).toEqual(["a", "b", "c", "d"]);
+  });
+
+  it("still hides them all when the live work group is collapsed", () => {
+    const collapsed = deriveMessagesTimelineRows({
+      ...live,
+      expandedWorkGroupIds: new Set([`collapsed-work:${liveRunId}`]),
+    });
+    expect(agentIds(collapsed)).toEqual([]);
+  });
+});
