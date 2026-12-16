@@ -322,6 +322,12 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
       ),
     );
 
+  const googleSignInRedirectKind = (url: string): "loopback" | "code" =>
+    URL.canParse(url) &&
+    new URL(url).searchParams.get("redirect_uri")?.startsWith("http://127.0.0.1:") === true
+      ? "loopback"
+      : "code";
+
   const publishStartingHint = (flow: AuthFlow, delayMs: number, message: string) =>
     Effect.sleep(delayMs).pipe(
       Effect.andThen(
@@ -342,12 +348,17 @@ export const makeAntigravityAuth = Effect.fn("makeAntigravityAuth")(function* <
         Effect.gen(function* () {
           const login = yield* (
             options.codeLogin?.({
-              onAuthorizationUrl: (url) => receiveAuthorizationUrl(flow, url, "code"),
+              // ViewCode: a Windows agy can fall back to its local-callback link during `--login`.
+              onAuthorizationUrl: (url) =>
+                receiveAuthorizationUrl(flow, url, googleSignInRedirectKind(url)),
             }) ?? Effect.undefined
           );
           if (login === undefined) return false;
           flow.submitCode = login.submit;
+          // ViewCode: the login CLI also unpacks itself first (about a minute on Windows).
+          const loginHint = yield* publishStartingHint(flow, STARTUP_HINT_MS, NOT_STARTED_MESSAGE);
           yield* login.completed;
+          yield* Fiber.interrupt(loginHint);
           return true;
         }),
       );

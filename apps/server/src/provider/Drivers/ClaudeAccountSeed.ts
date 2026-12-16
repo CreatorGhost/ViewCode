@@ -67,7 +67,7 @@ export const seedClaudeAccountHome = Effect.fn("seedClaudeAccountHome")(function
     // A file that exists but does not parse is being written or is the user's to fix: leave it.
     if (exists && target === undefined) return;
     const next = merge(target, source);
-    if (JSON.stringify(next) === JSON.stringify(target)) return;
+    if (encodeJsonFile(next) === encodeJsonFile(target)) return;
     yield* fileSystem.makeDirectory(path.dirname(to), { recursive: true });
     yield* fileSystem.writeFileString(to, encodeJsonFile(next));
   });

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 

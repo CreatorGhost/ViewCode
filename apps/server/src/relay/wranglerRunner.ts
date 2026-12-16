@@ -138,6 +138,15 @@ export function chooseNpx(input: {
   return { kind: "missing" };
 }
 
+/**
+ * An npx install that lost files (an interrupted first download, or antivirus locking files
+ * mid-write) fails every run with MODULE_NOT_FOUND from inside the npx cache: npx reuses a
+ * cached package without checking it is complete.
+ */
+export function isBrokenNpxInstall(output: string): boolean {
+  return /Cannot find module/u.test(output) && /[\\/]_npx[\\/]/u.test(output);
+}
+
 /** How each wrangler run starts. */
 export type NpxLaunch =
   | { readonly kind: "system" }
@@ -164,8 +173,20 @@ export function wranglerEnvironment(input: {
   readonly nodeVersion: readonly [number, number];
   readonly platform: NodeJS.Platform;
   readonly shimDir?: string | undefined;
+  /** ViewCode's own npm cache, so a broken npx install can be cleared without touching the user's. */
+  readonly npmCacheDir?: string | undefined;
 }): NodeJS.ProcessEnv {
-  const { env, shimDir } = input;
+  const { shimDir } = input;
+  // npm reads the variable in any letter case (Windows keeps one spelling), so ours replaces all.
+  const env =
+    input.npmCacheDir === undefined
+      ? input.env
+      : {
+          ...Object.fromEntries(
+            Object.entries(input.env).filter(([key]) => key.toLowerCase() !== "npm_config_cache"),
+          ),
+          npm_config_cache: input.npmCacheDir,
+        };
   // A Node before 22.15 rejects the flag in NODE_OPTIONS and would not start at
   // all; it runs with Node's bundled roots instead (a TLS-inspecting proxy may
   // then fail it, and the details show why).
@@ -357,17 +378,19 @@ export const prepareNodeWrangler =
         ),
       );
 
+      const npmCacheDir = path.join(input.cacheDir, "wrangler-npm");
       const wranglerEnv = wranglerEnvironment({
         env,
         nodeVersion: choice.nodeVersion,
         platform,
         shimDir,
+        npmCacheDir,
       });
       const session: WranglerSession = {
         configPath,
         run: (args, options) => {
           const command = wranglerCommand(launch, args);
-          return spawnAndCollect({
+          const runOnce = spawnAndCollect({
             command: command.command,
             args: command.args,
             cwd: tmp,
@@ -378,6 +401,16 @@ export const prepareNodeWrangler =
             stdin: options?.input,
             onOutput: options?.onOutput,
           });
+          // The cache is ViewCode's own, so clearing it costs only a fresh download.
+          return runOnce.pipe(
+            Effect.filterOrElse(
+              (result) => result.exitCode === 0 || !isBrokenNpxInstall(result.output),
+              () =>
+                fs
+                  .remove(path.join(npmCacheDir, "_npx"), { recursive: true, force: true })
+                  .pipe(Effect.ignore, Effect.andThen(runOnce)),
+            ),
+          );
         },
       };
       return session;

@@ -1,6 +1,11 @@
 import { describe, expect, it } from "@effect/vitest";
 
-import { chooseNpx, wranglerCommand, wranglerEnvironment } from "./wranglerRunner.ts";
+import {
+  chooseNpx,
+  isBrokenNpxInstall,
+  wranglerCommand,
+  wranglerEnvironment,
+} from "./wranglerRunner.ts";
 
 describe("chooseNpx", () => {
   it("keeps the system npx whenever its Node is recent enough, desktop or not", () => {
@@ -90,5 +95,36 @@ describe("wranglerEnvironment", () => {
     });
     expect(windows.Path).toBe("C:\\Temp\\viewcode-node-x;C:\\Windows\\system32");
     expect(windows.PATH).toBeUndefined();
+  });
+});
+
+describe("ViewCode's own npm cache for wrangler", () => {
+  it("points npm at ViewCode's cache, replacing any spelling the user set", () => {
+    const env = wranglerEnvironment({
+      env: { Path: "C:\\Windows", NPM_CONFIG_CACHE: "D:\\npm" },
+      nodeVersion: [22, 15],
+      platform: "win32",
+      npmCacheDir: "C:\\Users\\Dell\\.viewcode\\caches\\wrangler-npm",
+    });
+    expect(env.npm_config_cache).toBe("C:\\Users\\Dell\\.viewcode\\caches\\wrangler-npm");
+    expect(env.NPM_CONFIG_CACHE).toBeUndefined();
+    expect(env.Path).toBe("C:\\Windows");
+  });
+
+  it("recognizes an npx install that lost files, on Windows and elsewhere", () => {
+    // Seen on Windows after an interrupted first download: every run failed the same way.
+    const windows = [
+      "Error: Cannot find module './datasets/datasets.js'",
+      "Require stack:",
+      "- C:\\Users\\Dell\\AppData\\Local\\npm-cache\\_npx\\c943b712072b77c4\\node_modules\\cloudflare\\resources\\cloudforce-one\\threat-events\\threat-events.js",
+    ].join("\n");
+    expect(isBrokenNpxInstall(windows)).toBe(true);
+    expect(
+      isBrokenNpxInstall(
+        "Error: Cannot find module './x.js'\n- /home/me/.npm/_npx/abc/node_modules/wrangler/cli.js",
+      ),
+    ).toBe(true);
+    expect(isBrokenNpxInstall("✘ [ERROR] Not logged in.")).toBe(false);
+    expect(isBrokenNpxInstall("Error: Cannot find module 'left-pad' in /app/src")).toBe(false);
   });
 });

@@ -81,5 +81,7 @@ it("uses the session's Windows PATH separator even without a device grant", () =
       cliPathSeparator: ";",
     },
   );
-  expect(environment.PATH).toBe("C:\\ViewCode\\browser;C:\\Windows");
+  // Windows' own spelling: a second `PATH` beside `Path` leaves which one wins to chance.
+  expect(environment.Path).toBe("C:\\ViewCode\\browser;C:\\Windows");
+  expect(environment.PATH).toBeUndefined();
 });

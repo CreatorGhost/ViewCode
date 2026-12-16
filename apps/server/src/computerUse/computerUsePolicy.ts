@@ -16,7 +16,6 @@ import {
   type ComputerUseEffect,
   type ComputerUseError,
   type ComputerUseErrorCode,
-  type ComputerUseRect,
 } from "@t3tools/contracts";
 import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
@@ -243,7 +242,7 @@ function appMatches(
 }
 
 /** Password managers and system security UI. */
-export function isProtectedApp(window: Pick<DriverWindow, "app" | "appIdentifier">): boolean {
+function isProtectedApp(window: Pick<DriverWindow, "app" | "appIdentifier">): boolean {
   return appMatches(window, PROTECTED_APP_NAMES, PROTECTED_EXECUTABLES);
 }
 
@@ -296,16 +295,6 @@ export function isDenylistedApp(
     isProtectedApp(window) ||
     appMatches(window, VIEWCODE_APP_NAMES, VIEWCODE_EXECUTABLES) ||
     isViewCodeBrowserWindow(window)
-  );
-}
-
-/** Whether two screen rects share any area. */
-export function rectsIntersect(left: ComputerUseRect, right: ComputerUseRect): boolean {
-  return (
-    left.x < right.x + right.width &&
-    right.x < left.x + left.width &&
-    left.y < right.y + right.height &&
-    right.y < left.y + left.height
   );
 }
 
