@@ -19,6 +19,7 @@ import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 
 import { CodexProviderCapabilities } from "../../src/orchestration-v2/Adapters/CodexAdapterSupport.ts";
+import { withoutViewCodeTurnGuidance } from "../ViewCodeReplayGuidance.ts";
 import type { Calls } from "./Calls.ts";
 
 export interface StoryProviderConfig {
@@ -222,7 +223,8 @@ export const make = (input: {
             threadId: turn.threadId,
             runId: turn.runId,
             messageId: turn.message.messageId,
-            text: turn.message.text,
+            // ViewCode: stories match the user's text; `raw` keeps the guided turn.
+            text: withoutViewCodeTurnGuidance(turn.message.text),
             model: turn.modelSelection.model,
             cwd: turn.runtimePolicy.cwd,
             providerThreadId: turn.providerThread.id,
@@ -236,7 +238,7 @@ export const make = (input: {
             ...base,
             threadId: turn.threadId,
             runId: turn.runId,
-            text: turn.message.text,
+            text: withoutViewCodeTurnGuidance(turn.message.text),
             providerThreadId: turn.providerThread.id,
           });
           rememberTurn(turn, startedAt);

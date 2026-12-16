@@ -223,3 +223,13 @@ export function materializeViewCodeReplayGuidance(
     }),
   };
 }
+
+/**
+ * The user's text of a turn, without the guidance ViewCode adds before it (after it for a
+ * Cursor `$skill` turn), so upstream's stories can match a turn by what the user sent.
+ */
+export function withoutViewCodeTurnGuidance(text: string): string {
+  return text
+    .replace(/^(?:<(viewcode_[a-z_]+)>\n[\s\S]*?\n<\/\1>(?:\n\n|$))+/u, "")
+    .replace(/(?:\n\n<(viewcode_[a-z_]+)>\n[\s\S]*?\n<\/\1>)+$/u, "");
+}
