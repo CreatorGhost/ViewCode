@@ -177,7 +177,7 @@ function makeSubcommandEntries(
     },
     {
       name: "start",
-      description: "Same as `t3`.",
+      description: "Same as `viewcode`.",
       unlisted: true,
       load: () => import("./cli/serverCommand.ts").then((m) => m.startCommand),
     },

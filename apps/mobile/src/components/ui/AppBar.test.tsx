@@ -50,7 +50,8 @@ vi.mock("../../features/layout/native-mail-search-toolbar", () => ({
   createNativeMailSearchToolbarItem: () => null,
   NATIVE_MAIL_SEARCH_TOOLBAR_SUPPORTED: false,
 }));
-vi.mock("../../features/settings/appearance/AppearancePreferencesProvider", () => ({
+// ViewCode reads appearance preferences from its own context module.
+vi.mock("../../lib/appearancePreferencesContext", () => ({
   useAppearancePreferences: () => ({ themeVariables: {} }),
 }));
 

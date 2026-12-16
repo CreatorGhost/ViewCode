@@ -44,7 +44,8 @@ it.effect("makeCli eagerly loads real subcommands for --wizard=true", () =>
       group.commands.map((command) => command.name),
     );
     assert.include(nestedNames, "status");
-    assert.include(nestedNames, "install");
+    // ViewCode ships no managed CLI runtime, so `service install` stays hidden.
+    assert.notInclude(nestedNames, "install");
   }),
 );
 

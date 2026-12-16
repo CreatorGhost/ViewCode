@@ -858,8 +858,10 @@ describe("DesktopBackendManager", () => {
         if (retry) assert.equal(failure.reason, `The server could not start (code=${code}).`);
         assert.equal(failure.kind, kind);
         const snapshot = yield* instance.snapshot;
-        assert.equal(snapshot.desiredRunning, retry);
-        assert.equal(snapshot.restartScheduled, retry);
+        // ViewCode: these exits come within a minute, so the abrupt-exit cap
+        // (backendRestartCap.ts) has stopped restarting where upstream keeps retrying.
+        assert.isFalse(snapshot.desiredRunning);
+        assert.isFalse(snapshot.restartScheduled);
         if (!retry) assert.equal(exitCount, 1);
         assert.isTrue(failure.output.endsWith(message));
         assert.isTrue(failure.output.isWellFormed());

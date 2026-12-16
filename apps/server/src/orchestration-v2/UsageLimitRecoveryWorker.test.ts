@@ -45,6 +45,7 @@ import {
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import { limitRecoveryCommand } from "./usageLimitRecovery.ts";
+import { ViewCodeUsageResumeEnabled } from "../agents/UsageResumePolicy.ts";
 
 it.effect("idle sweeps skip SQL until the next wake time or a relevant event", () =>
   Effect.gen(function* () {
@@ -402,7 +403,11 @@ describe("limitRecoveryCommand arming", () => {
             ),
             resumed ? ["Review the change", "Continue where you left off."] : ["Review the change"],
           );
-        }).pipe(Effect.provide(layerTest));
+        }).pipe(
+          Effect.provide(layerTest),
+          // ViewCode's own scheduler normally resumes limited threads; this covers the native worker.
+          Effect.provideService(ViewCodeUsageResumeEnabled, false),
+        );
       }),
   );
 });
