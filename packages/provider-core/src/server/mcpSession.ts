@@ -138,7 +138,9 @@ export function withAgentDeviceEnvironment(
   )
     return base;
   const separator = extra.PATH_SEPARATOR ?? config?.cliPathSeparator ?? ":";
-  const basePath = base.PATH ?? base.Path;
+  // Windows spells it `Path`; a second `PATH` beside it leaves which one wins to chance.
+  const pathKey = Object.keys(base).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+  const basePath = base[pathKey];
   const { PATH: deviceShimDir, PATH_SEPARATOR: _separator, ...rest } = extra;
   const shimDir = [
     deviceShimDir,
@@ -152,6 +154,6 @@ export function withAgentDeviceEnvironment(
     ...rest,
     ...review,
     ...browser,
-    ...(shimDir ? { PATH: basePath ? `${shimDir}${separator}${basePath}` : shimDir } : {}),
+    ...(shimDir ? { [pathKey]: basePath ? `${shimDir}${separator}${basePath}` : shimDir } : {}),
   };
 }

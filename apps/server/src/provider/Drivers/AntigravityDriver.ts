@@ -365,6 +365,11 @@ function refreshFailureDetail(cause: unknown) {
     : REFRESH_FAILED;
 }
 
+/** ViewCode: a Google sign-in link printed by agy or by T3's browser helper (JSON-quoted). */
+export function googleSignInUrlInLine(line: string): string | null {
+  return /https:\/\/accounts\.google\.com\/[^\s"']+/u.exec(line)?.[0] ?? null;
+}
+
 /**
  * ViewCode: the agent's environment. `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so
  * thread variables and the session's device, review and browser CLIs (with their shim PATH) only
@@ -879,18 +884,17 @@ export const AntigravityDriver: ProviderDriver<
         Effect.ignore,
         Effect.forkScoped,
       );
-      const output = yield* child.stdout.pipe(
-        Stream.decodeText(),
-        Stream.splitLines,
-        Stream.map((line) => line.trim()),
-        Stream.runForEach((line) =>
-          line.startsWith("https://accounts.google.com/")
-            ? input.onAuthorizationUrl(line)
-            : Effect.void,
-        ),
+      // ViewCode: on Windows agy may open the link through T3's browser helper, which writes it to
+      // stderr behind a marker, so both streams are read and the link is found anywhere in a line.
+      const lines = (stream: typeof child.stdout) =>
+        stream.pipe(Stream.decodeText(), Stream.splitLines);
+      const output = yield* Stream.merge(lines(child.stdout), lines(child.stderr)).pipe(
+        Stream.runForEach((line) => {
+          const url = googleSignInUrlInLine(line);
+          return url === null ? Effect.void : input.onAuthorizationUrl(url);
+        }),
         Effect.forkScoped,
       );
-      yield* Stream.runDrain(child.stderr).pipe(Effect.ignore, Effect.forkScoped);
       return {
         submit: (response: string) => Deferred.succeed(code, response).pipe(Effect.asVoid),
         completed: Effect.gen(function* () {
@@ -1222,7 +1226,9 @@ export const AntigravityDriver: ProviderDriver<
       },
       Effect.scoped,
       Effect.timeoutOrElse({
-        duration: "90 seconds",
+        // ViewCode: agy unpacks itself on every Windows launch (about a minute), and each refresh
+        // starts a fresh process, so 90 s timed out every retry there.
+        duration: hostPlatform === "win32" ? "180 seconds" : "90 seconds",
         orElse: () =>
           Effect.fail(
             new ProviderDriverError({

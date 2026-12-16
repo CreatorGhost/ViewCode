@@ -15,6 +15,18 @@ function isInsideRoot(path: Path.Path, root: string, candidate: string): boolean
   );
 }
 
+/**
+ * ViewCode: ACP agents may name a file by `file:` URI, and on Windows as `/C:/...`; both resolved
+ * against the workspace and came back missing or outside it.
+ */
+export function normalizeClientRequestPath(requestPath: string, windows: boolean): string {
+  let value = requestPath;
+  if (/^file:\/\//iu.test(value) && URL.canParse(value)) {
+    value = decodeURIComponent(new URL(value).pathname);
+  }
+  return windows && /^\/[A-Za-z]:[\\/]/u.test(value) ? value.slice(1) : value;
+}
+
 /** Resolve all symlinks, including the final component, before checking workspace containment. */
 const resolveClientFilePath = Effect.fn("AntigravityClientFiles.resolveClientFilePath")(
   function* (input: {
@@ -28,11 +40,12 @@ const resolveClientFilePath = Effect.fn("AntigravityClientFiles.resolveClientFil
     const outside = EffectAcpErrors.AcpRequestError.invalidParams(
       `Path '${input.requestPath}' is outside the session workspace.`,
     );
+    const requestPath = normalizeClientRequestPath(input.requestPath, path.sep === "\\");
     let resolved: string;
-    if (path.isAbsolute(input.requestPath)) {
-      resolved = path.resolve(input.requestPath);
+    if (path.isAbsolute(requestPath)) {
+      resolved = path.resolve(requestPath);
     } else if (input.cwd !== null && input.cwd !== undefined) {
-      resolved = path.resolve(input.cwd, input.requestPath);
+      resolved = path.resolve(input.cwd, requestPath);
     } else {
       return yield* outside;
     }
