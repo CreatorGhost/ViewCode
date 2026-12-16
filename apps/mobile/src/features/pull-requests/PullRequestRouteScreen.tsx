@@ -3,6 +3,7 @@ import {
   withFileDiffFold,
   type FileDiffFoldChoices,
 } from "@t3tools/client-runtime/pull-request-diff-fold";
+import { openSettingsPage } from "../settings/viewcodeSettingsNavigation";
 import {
   parsePullRequestAnchor,
   pullRequestAnchorMatchesUrl,
@@ -11,7 +12,7 @@ import {
   resolvePullRequestAnchorRange,
   resolvePullRequestReviewAnchor,
 } from "@t3tools/shared/pullRequestAnchor";
-import { T, useGT, useMessages, Var, plural, part, select } from "gt-react-native";
+import { T, useGT, useMessages, useLocale, Var, plural, part, select } from "gt-react-native";
 import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { Chip } from "../../components/ui/Chip";
 import { pullRequestTabOffset } from "./pullRequestTabScroll";
@@ -62,6 +63,8 @@ import {
   pullRequestReviewKey,
   reviewDraftReplacement,
 } from "@t3tools/client-runtime/pull-request-review-drafts";
+import { pullRequestReferenceHostTarget } from "@t3tools/client-runtime/change-request-links";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   EnvironmentId,
   ProjectId,
@@ -96,6 +99,7 @@ import { usePullRequestLiveChecks } from "./usePullRequestLiveChecks";
 import { pullRequestLabelColor } from "./pullRequestList";
 import { PullRequestReactions } from "./PullRequestReactions";
 import { composerPullRequests } from "../../state/pull-requests";
+import { useProject } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { SourceControlAppAccessNotice } from "./SourceControlAppAccessNotice";
 import { usePullToRefresh } from "../../state/use-pull-to-refresh";
@@ -147,7 +151,10 @@ import { PullRequestStackCard } from "./PullRequestStackCard";
 import { usePullRequestStack, type PullRequestStackState } from "./usePullRequestStack";
 import { usePullRequestEnvironmentFallback } from "./usePullRequestEnvironmentFallback";
 import { subscribePullRequestFileJump } from "./pullRequestFileJump";
-import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
+import {
+  pullRequestAuthenticationSettingsProvider,
+  sourceControlClients,
+} from "@t3tools/client-runtime/source-control-clients";
 import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { WorkflowRunsAbout } from "../workflows/WorkflowRunsAbout";
 
@@ -398,7 +405,6 @@ function PullRequestOverview(props: {
         />
       </Animated.View>
       <WorkflowRunsAbout
-        environmentId={EnvironmentId.make(props.params.environmentId)}
         item={{
           subject: pr.url,
           pullRequest: {
@@ -507,12 +513,10 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
     } else if (target?.kind === "commits") {
       selectSection("activity");
       activity.showCommits();
-    } else if (target?.kind === "checks") {
+    } else if (target?.kind === "checks" || target?.kind === "summary") {
       selectSection("overview");
-      // Checks head Overview, which a reused screen may have scrolled past.
+      // Checks and the description head Overview, which a reused screen may have scrolled past.
       scrollViews.current.overview?.scrollToOffset({ offset: -contentTopInset, animated: false });
-    } else if (target?.kind === "summary") {
-      selectSection("overview");
     }
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a link selects its native PR section or diff even when the route is reused
@@ -567,12 +571,27 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
   const pendingFilesJump = useRef(false);
   const detailAtom = composerPullRequests.detail(requestTarget(params));
   const result = useEnvironmentQuery(detailAtom);
+  const settingsProvider = pullRequestAuthenticationSettingsProvider(result.failure);
   const pullRefresh = usePullToRefresh(detailAtom);
   // ViewCode: no refresh on focus. The detail atom revalidates stale reads and mutations
   // invalidate it, so returning to this screen must not restart a load already in flight.
   const pr = usePullRequestLiveChecks(params, result.data);
   const summary = params.initialSummary;
   const identity = pr ?? summary;
+  const project = useProject(
+    scopeProjectRef(EnvironmentId.make(params.environmentId), ProjectId.make(params.projectId)),
+  );
+  // A PR opened from a link has no summary, so a failed load would leave nothing to link to.
+  const routeLink = pullRequestReferenceHostTarget(params, project?.repositoryIdentity);
+  const link =
+    identity ??
+    (routeLink.provider && routeLink.url
+      ? {
+          provider: routeLink.provider,
+          url: routeLink.url,
+          title: `${params.repository}#${params.number}`,
+        }
+      : null);
   const terminology = sourceControlClients.get(identity?.provider).changeRequest;
   const permissions = usePullRequestPermissions(params, pr);
   const description = usePullRequestDescription(params, pr, permissions.canEditChangeRequest);
@@ -702,25 +721,25 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
             },
           ]
         : []),
-      ...(identity
+      ...(link
         ? [
             {
               id: "open-on-provider",
-              title: openOnProviderLabel(identity.provider, messages),
+              title: openOnProviderLabel(link.provider, messages),
               icon: "arrow.up.right",
-              onPress: () => void tryOpenExternalUrl(identity.url, "pull-request"),
+              onPress: () => void tryOpenExternalUrl(link.url, "pull-request"),
             },
             {
               id: "copy-link",
               title: gt`Copy link`,
               icon: "link",
-              onPress: () => copyPullRequestLink(identity),
+              onPress: () => copyPullRequestLink(link),
             },
             {
               id: "share",
               title: gt`Share…`,
               icon: "square.and.arrow.up",
-              onPress: () => sharePullRequestLink(identity),
+              onPress: () => sharePullRequestLink(link),
             },
           ]
         : []),
@@ -959,6 +978,15 @@ export function PullRequestRouteScreen({ route }: StaticScreenProps<PullRequestP
                         pending={result.isPending && !identity}
                         error={result.error}
                         terminology={terminology}
+                        {...(settingsProvider === undefined
+                          ? {}
+                          : {
+                              onOpenSettings: () =>
+                                openSettingsPage(navigation, "SettingsSourceControlProvider", {
+                                  environmentId: requestTarget(params).environmentId,
+                                  kind: settingsProvider,
+                                }),
+                            })}
                       />
                       {identity ? (
                         <View
@@ -1096,7 +1124,11 @@ function PullRequestFileRouteContent({ route }: PullRequestFileRouteProps) {
     !result.withheldRefetching &&
     !result.error;
   const activity = useEnvironmentQuery(composerPullRequests.activity(requestTarget(route.params)));
-  const baseData = useMemo(() => getCachedNativeReviewDiffData({ parsedDiff: parsed }), [parsed]);
+  const locale = useLocale();
+  const baseData = useMemo(
+    () => getCachedNativeReviewDiffData({ parsedDiff: parsed, locale, resolve: messages }),
+    [parsed, locale, messages],
+  );
   const highlightFiles = usePullRequestDiffHighlightFiles(route.params, parsed, baseData.files);
   const data = useMemo(
     () =>

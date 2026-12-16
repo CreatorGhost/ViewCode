@@ -118,6 +118,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { isElectron } from "../env";
+import { m } from "../i18n/messages";
 import {
   resolveShortcutCommand,
   shortcutLabelForCommand,
@@ -2780,7 +2781,7 @@ export default function Sidebar() {
   const queuePendingFileDrop = useSidebarPendingFileDropStore((s) => s.queuePendingFileDrop);
   const clearPendingFileDrop = useSidebarPendingFileDropStore((s) => s.clearPendingFileDrop);
   const handleThreadFileDrop = async (threadRef: ScopedThreadRef, files: File[]) => {
-    const dropId = queuePendingFileDrop({ threadRef, files });
+    const dropId = queuePendingFileDrop({ target: threadRef, files });
     // Key match alone is not "already there": during draft promotion the
     // resolved route key is the server thread while the URL is still the
     // draft route, and its composer would swallow the drop then discard it.
@@ -3109,19 +3110,23 @@ export default function Sidebar() {
     const regeneratableTitleThreads = titleRegenerationThreads.filter(
       (thread) => thread.titleRegeneration == null,
     );
-    const titleRegenerationMenuItem = buildBulkTitleRegenerationContextMenuItem({
-      supportedCount: titleRegenerationThreads.length,
-      actionableCount: regeneratableTitleThreads.length,
-    });
+    const titleRegenerationMenuItem = buildBulkTitleRegenerationContextMenuItem(
+      {
+        supportedCount: titleRegenerationThreads.length,
+        actionableCount: regeneratableTitleThreads.length,
+      },
+      m,
+    );
     // Unpin (k) counts only the pinned rows in pin-capable environments.
     const pinnedSelectedThreads = selectedThreads.filter(
       (thread) =>
         serverConfigs.get(thread.environmentId)?.environment.capabilities.threadPinning === true &&
         thread.pinnedAt != null,
     );
-    const unpinMenuItem = buildBulkUnpinContextMenuItem({
-      pinnedCount: pinnedSelectedThreads.length,
-    });
+    const unpinMenuItem = buildBulkUnpinContextMenuItem(
+      { pinnedCount: pinnedSelectedThreads.length },
+      m,
+    );
     const hasRunningThread = selectedThreads.some(
       (thread) => thread.session?.status === "running" && thread.session.activeTurnId != null,
     );
@@ -3284,15 +3289,22 @@ export default function Sidebar() {
         api.contextMenu.show(
           [
             { id: "open-in-split" as const, label: "Open in split", icon: "columns-2" },
+            // Upstream trimmed this from the shared thread menu; ViewCode's folder sidebar keeps it.
+            ...(threadProjectGroup
+              ? [
+                  {
+                    id: "filter-by-project" as const,
+                    label:
+                      projectScopeKey === threadProjectGroup.projectKey
+                        ? "Show all projects"
+                        : `Filter by ${threadProjectGroup.displayName}`,
+                    icon: "folder-tree",
+                  },
+                ]
+              : []),
             ...buildThreadActionMenuItems({
               canOperate: readEnvironmentScope(thread.environmentId, AuthOrchestrationOperateScope),
               branch: thread.branch ?? null,
-              projectFilter: threadProjectGroup
-                ? {
-                    label: threadProjectGroup.displayName,
-                    isActive: projectScopeKey === threadProjectGroup.projectKey,
-                  }
-                : null,
               isPinned: thread.pinnedAt != null,
               isSettled: settledThreadKeysRef.current.has(threadKey),
               autoSettleEnabled: thread.autoSettleDisabledAt == null,
@@ -4316,7 +4328,7 @@ export default function Sidebar() {
           ) : null}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarChromeFooter />
+      <SidebarChromeFooter isElectron={isElectron} />
       {iconPickerGroup ? (
         <Suspense fallback={null}>
           <ProjectIconPickerDialog

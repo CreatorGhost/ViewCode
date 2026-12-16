@@ -6,6 +6,7 @@ import { cn } from "~/lib/utils";
 import { Input } from "~/components/ui/input";
 import { ScrollArea } from "~/components/ui/scroll-area";
 import { OpenPopupRegistration, PopupActionsProvider, usePopupActionsRef } from "./open-popups";
+import { usePortalContainer } from "./portal-container";
 
 const ComboboxContext = React.createContext<{
   chipsRef: React.RefObject<Element | null> | null;
@@ -117,6 +118,8 @@ function ComboboxSearchInput(props: React.ComponentProps<typeof ComboboxInput>) 
           className="pointer-events-none absolute top-1.5 left-0 size-4 shrink-0 text-muted-foreground/55"
         />
         <ComboboxInput
+          // The wrapping label has no text, so without this the field has no accessible name.
+          aria-label={props.placeholder}
           {...props}
           className="flex w-full [&_input]:h-6.5 [&_input]:ps-5 [&_input]:font-sans [&_input]:leading-6.5"
           showTrigger={false}
@@ -158,7 +161,7 @@ function ComboboxPopup({
   const anchor = anchorProp ?? (multiple ? chipsRef : undefined);
 
   return (
-    <ComboboxPrimitive.Portal>
+    <ComboboxPrimitive.Portal container={usePortalContainer()}>
       <OpenPopupRegistration />
       <ComboboxPrimitive.Positioner
         align={align}
@@ -211,6 +214,7 @@ function ComboboxItem({
         selectedFill && "data-selected:bg-foreground/[0.06]",
         variant === "card" && "h-13 rounded-xl px-2.5 py-0 sm:min-h-0",
         className,
+        "forced-colors:data-highlighted:bg-[Highlight]! forced-colors:data-highlighted:text-[HighlightText]! forced-colors:data-highlighted:forced-color-adjust-none forced-colors:data-highlighted:[&_*]:text-[HighlightText]! forced-colors:data-highlighted:[&_*]:bg-transparent! forced-colors:data-highlighted:[&_*]:border-[ButtonText]!",
       )}
       data-slot="combobox-item"
       data-variant={variant}
@@ -262,10 +266,17 @@ function ComboboxList({
 }
 
 /** Omits ScrollArea when an external virtualizer owns scrolling. */
-function ComboboxListVirtualized({ className, ...props }: ComboboxPrimitive.List.Props) {
+function ComboboxListVirtualized({
+  className,
+  flush = false,
+  ...props
+}: ComboboxPrimitive.List.Props & {
+  /** Lets the inner virtualizer own list padding and scrollbar gutters directly. */
+  flush?: boolean;
+}) {
   return (
     <ComboboxPrimitive.List
-      className={cn("size-full min-w-0 not-empty:px-1 not-empty:py-1", className)}
+      className={cn("size-full min-w-0", !flush && "not-empty:px-1 not-empty:py-1", className)}
       data-slot="combobox-list"
       {...props}
     />

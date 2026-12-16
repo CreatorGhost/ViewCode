@@ -29,7 +29,7 @@ import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
-import { makeAcpAdapterV2, type AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import { makeAcpAdapter, type AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import { makeAcpNativeLoggerFactory } from "@t3tools/provider-acp/server/nativeLogging";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
@@ -90,9 +90,7 @@ export type CursorAgentDriverEnv =
  * Full access launches with `--force` only when no explicit approval or sandbox
  * override asks for prompts, as Grok does with its always-approve flag.
  */
-function cursorAgentLaunchRuntimeMode(
-  runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy,
-) {
+function cursorAgentLaunchRuntimeMode(runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy) {
   return runtimePolicy.approvalPolicy === undefined && runtimePolicy.sandboxPolicy === undefined
     ? runtimePolicy.runtimeMode
     : "approval-required";
@@ -147,7 +145,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
             Effect.as(true),
           )
         : recheckAfterAuthProblem(cause);
-    const flavor: AcpAdapterV2Flavor = {
+    const flavor: AcpAdapterFlavor = {
       driver: DRIVER_KIND,
       runtimeHarness: "Cursor CLI",
       capabilities: {
@@ -177,7 +175,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
           hostWakes: hostWakes(hostPowerMonitor),
         }),
     };
-    const orchestrationAdapter = yield* makeAcpAdapterV2({
+    const orchestrationAdapter = yield* makeAcpAdapter({
       instanceId: input.instanceId,
       flavor,
       selfInvocation,

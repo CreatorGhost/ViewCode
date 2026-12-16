@@ -239,6 +239,9 @@ const sharingPlugin: NonNullable<ExpoConfig["plugins"]>[number] = [
 
 // Match iOS PostScript names on Android so RN and the native composer share fonts before runtime loading.
 
+const microphonePermission =
+  "Allow ViewCode to use your microphone for voice input and video recording.";
+
 const config: ExpoConfig = {
   name: variant.appName,
   slug: "viewcode",
@@ -403,7 +406,7 @@ const config: ExpoConfig = {
     [
       "expo-audio",
       {
-        microphonePermission: "Allow ViewCode to use your microphone for voice input.",
+        microphonePermission,
         recordAudioAndroid: true,
         enableBackgroundPlayback: true,
         enableBackgroundRecording: false,
@@ -422,10 +425,10 @@ const config: ExpoConfig = {
       "expo-camera",
       {
         cameraPermission:
-          "Allow ViewCode to use your camera to scan pairing QR codes and take photos to attach.",
-        microphonePermission: false,
+          "Allow ViewCode to use your camera to scan pairing QR codes and capture photos and videos to attach.",
+        microphonePermission,
         barcodeScannerEnabled: true,
-        recordAudioAndroid: false,
+        recordAudioAndroid: true,
       },
     ],
     // microphonePermission: false would add RECORD_AUDIO to blockedPermissions,
@@ -434,7 +437,8 @@ const config: ExpoConfig = {
       "expo-image-picker",
       {
         photosPermission: false,
-        microphonePermission: "Allow ViewCode to use your microphone for voice input.",
+        // `false` makes this plugin add RECORD_AUDIO to blockedPermissions, breaking Android dictation.
+        microphonePermission,
       },
     ],
     [

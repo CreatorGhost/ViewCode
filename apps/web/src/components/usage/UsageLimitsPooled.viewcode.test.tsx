@@ -20,7 +20,7 @@ vi.mock("gt-react", async (importOriginal) => {
     T: ({ children }: { children: ReactNode }) => children,
     Var: ({ children }: { children: ReactNode }) => children,
     Num: ({ children }: { children: ReactNode }) => children,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     useGT:
       () =>
       (strings: TemplateStringsArray | string, ...values: unknown[]) =>

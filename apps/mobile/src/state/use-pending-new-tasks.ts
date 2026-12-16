@@ -39,6 +39,7 @@ const threadOutboxSendGateAtom = Atom.make((get): ThreadOutboxSendGate => {
     ),
     shellStatuses: get(threadOutboxShellStatusesAtom),
     retryingMessageIds: NO_RETRYING_MESSAGES,
+    heldMessageIds: {},
   };
 }).pipe(Atom.withLabel("mobile:pending-new-tasks:send-gate"));
 

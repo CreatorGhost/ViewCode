@@ -40,7 +40,7 @@ import type * as EffectAcpSchema from "effect-acp/compat";
 
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import type { AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import { acpProviderOptionDescriptors } from "@t3tools/provider-acp/server/sessionConfig";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import { cursorAgentCommand } from "./cursorRuntime.ts";
@@ -326,7 +326,7 @@ export const configureCursorAgentMode = (input: {
     AcpSessionRuntime.AcpSessionRuntime["Service"],
     "getModeState" | "setMode"
   >;
-  readonly runtimePolicy: Pick<ProviderAdapter.ProviderAdapterV2RuntimePolicy, "interactionMode">;
+  readonly runtimePolicy: Pick<ProviderAdapter.ProviderAdapterRuntimePolicy, "interactionMode">;
 }): Effect.Effect<void, EffectAcpErrors.AcpError> =>
   Effect.gen(function* () {
     if (input.runtimePolicy.interactionMode === "plan") return;
@@ -360,7 +360,7 @@ const CursorCreatePlanRequest = Schema.Struct({
 });
 
 /** `cursor/ask_question` asks the user; `cursor/create_plan` becomes the proposed-plan card. */
-export const registerCursorAgentExtensions: NonNullable<AcpAdapterV2Flavor["registerExtensions"]> =
+export const registerCursorAgentExtensions: NonNullable<AcpAdapterFlavor["registerExtensions"]> =
   Effect.fn("registerCursorAgentExtensions")(function* ({
     runtime,
     requestUserInput,

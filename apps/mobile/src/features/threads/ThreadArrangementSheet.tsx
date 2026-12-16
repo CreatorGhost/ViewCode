@@ -29,7 +29,7 @@ import {
   threadDragAction,
   type ThreadMoveDestination,
 } from "./threadOrder";
-import { getThreadListV2OrderedSection } from "./threadListV2";
+import { getThreadListOrderedSection } from "./threadList";
 
 const ROW_HEIGHT = 56;
 const HEADER_HEIGHT = 48;
@@ -190,8 +190,8 @@ export function ThreadArrangementSheet(props: { onClose: () => void }) {
         ),
       ),
     };
-    const pinned = getThreadListV2OrderedSection({ ...shared, section: "pinned" });
-    const active = getThreadListV2OrderedSection({ ...shared, section: "active" });
+    const pinned = getThreadListOrderedSection({ ...shared, section: "pinned" });
+    const active = getThreadListOrderedSection({ ...shared, section: "active" });
     const visible = new Set([...pinned, ...active].map(keyOf));
     const parked = threads.filter(
       (thread) => thread.archivedAt === null && !visible.has(keyOf(thread)),

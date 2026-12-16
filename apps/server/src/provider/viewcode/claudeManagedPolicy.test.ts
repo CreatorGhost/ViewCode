@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ClaudeAgentSdkQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+import type { ClaudeAgentSdkQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import {
   claudeEnterpriseMcpRefusal,
   claudeManagedQueryOptions,

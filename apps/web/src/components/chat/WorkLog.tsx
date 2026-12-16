@@ -86,7 +86,7 @@ export function WorkLogBlock({
 export function WorkLogList({ children }: { children: ReactNode }) {
   return (
     <GroupedRows value>
-      <div className="flex min-w-0 flex-col">{children}</div>
+      <div className="flex min-w-0 flex-col ps-4">{children}</div>
     </GroupedRows>
   );
 }
@@ -293,7 +293,7 @@ function WorkLogLine({
           className={cn(
             "min-w-0 flex-1 py-px",
             LABEL_TONE_CLASS[branch && tone === "done" ? "dim" : tone],
-            !wrapLabel && "truncate [&_*]:whitespace-nowrap",
+            wrapLabel ? "wrap-anywhere" : "truncate [&_*]:whitespace-nowrap",
           )}
           data-work-label-settle={settles > 0 ? "" : undefined}
         >

@@ -30,7 +30,7 @@ import {
   createThreadMovePlanner,
   threadDropLifecycle,
 } from "../threads/threadOrder";
-import { getThreadListV2OrderedSection } from "../threads/threadListV2";
+import { getThreadListOrderedSection } from "../threads/threadList";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
 
 /** Version skew: never send settle/unsettle to a server that predates them
@@ -632,7 +632,7 @@ export function useThreadListActions(): {
         );
         return false;
       }
-      const ordered = getThreadListV2OrderedSection({
+      const ordered = getThreadListOrderedSection({
         threads: shells,
         section,
         now: new Date().toISOString(),

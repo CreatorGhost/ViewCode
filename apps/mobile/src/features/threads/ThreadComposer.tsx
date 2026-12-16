@@ -141,9 +141,9 @@ import {
   ComposerDictationError,
   ComposerDictationStatus,
   ComposerDictationToolbar,
-} from "../voice-input/ComposerDictationControl";
+} from "../voice-input/viewcodeDictationControls";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { resolveVoiceComposerPresentation } from "../voice-input/viewcodeVoicePresentation";
 import {
   type ExistingThreadSettingsRouteSession,
   useExistingThreadSettingsRoutePresentation,
@@ -669,7 +669,6 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
   const voiceInput = useVoiceInputController({
     ownerKey: composerOwnerKey,
     label: props.selectedThread.title || "Untitled thread",
-    thread: { environmentId: props.environmentId, threadId: props.selectedThread.id },
     readDraftMessage: () => getComposerDraftSnapshot(composerOwnerKey).text,
     selection: composerMenu.selection,
     onChangeDraftMessage: (text) => setComposerDraftText(composerOwnerKey, text),

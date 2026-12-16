@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
@@ -46,11 +47,10 @@ const runtimePolicy = {
   interactionMode: "default",
 } as const;
 const layer = Layer.mergeAll(
-  NodeServices.layer,
   IdAllocator.layer,
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
-);
+).pipe(Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layerSecureRandom)));
 
 const makeHarness = Effect.gen(function* () {
   const processes: Array<{
@@ -134,7 +134,7 @@ const makeHarness = Effect.gen(function* () {
     modelSelection,
     runtimePolicy,
   });
-  const emitted = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const emitted = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
   yield* runtime.events.pipe(
     Stream.runForEach((event) => Queue.offer(emitted, event)),
     Effect.forkScoped,
@@ -196,7 +196,7 @@ const makeHarness = Effect.gen(function* () {
       );
       yield* Queue.end(process.stdout);
       yield* Deferred.succeed(process.exit, ChildProcessSpawner.ExitCode(code));
-      const result: Array<ProviderAdapter.ProviderAdapterV2Event> = [];
+      const result: Array<ProviderAdapter.ProviderAdapterEvent> = [];
       while (true) {
         const event = yield* Queue.take(emitted);
         result.push(event);
@@ -412,7 +412,7 @@ describe("Command Code v2 adapter", () => {
         providerTurnId: started.providerTurn.id,
       });
       assert.isTrue(process.killed);
-      let terminal: ProviderAdapter.ProviderAdapterV2Event;
+      let terminal: ProviderAdapter.ProviderAdapterEvent;
       do {
         terminal = yield* Queue.take(h.emitted);
       } while (terminal.type !== "turn.terminal");

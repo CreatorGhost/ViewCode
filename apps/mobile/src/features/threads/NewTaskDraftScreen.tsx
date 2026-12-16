@@ -76,9 +76,9 @@ import {
   ComposerDictationError,
   ComposerDictationStatus,
   ComposerDictationToolbar,
-} from "../voice-input/ComposerDictationControl";
+} from "../voice-input/viewcodeDictationControls";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
-import { resolveVoiceComposerPresentation } from "../voice-input/voiceInputPresentation";
+import { resolveVoiceComposerPresentation } from "../voice-input/viewcodeVoicePresentation";
 import {
   useThreadSettingsSheetPresentation,
   type NavigationWithFinishTransitioning,
@@ -132,6 +132,7 @@ import { selectIncomingShareAttachmentsForServer } from "../sharing/incoming-sha
 import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { fileRoutePathSegments } from "../files/filePath";
+import { m } from "../../i18n/messages";
 
 function NewTaskWorkspaceIcon(props: {
   readonly workspaceMode: "local" | "worktree";
@@ -1257,6 +1258,7 @@ export function NewTaskDraftScreen(props: {
         selectedEnvironmentServerConfig,
         modelSelection,
         selectedProject?.id ?? null,
+        m,
       );
       Alert.alert(title, detail);
       return;
@@ -1286,7 +1288,7 @@ export function NewTaskDraftScreen(props: {
       return;
     }
 
-    const contextBlockReason = composerContextSendBlockReason(draft.context);
+    const contextBlockReason = composerContextSendBlockReason(draft.context, m);
     if (contextBlockReason) {
       Alert.alert("Too much context", contextBlockReason);
       return;

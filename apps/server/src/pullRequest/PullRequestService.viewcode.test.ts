@@ -221,7 +221,9 @@ it.effect("reads an Enterprise checkout's pull requests from its remote's own ho
         ),
       ),
     );
-    const service = yield* Effect.provideContext(PullRequestService.make, context);
+    const service = yield* PullRequestService.PullRequestService.pipe(
+      Effect.provide(PullRequestService.layer.pipe(Layer.provide(Layer.succeedContext(context)))),
+    );
 
     const result = yield* service.list({ state: "open" });
     assert.deepStrictEqual(result.errors, []);

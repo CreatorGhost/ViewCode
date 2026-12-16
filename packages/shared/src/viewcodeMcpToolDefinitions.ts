@@ -19,7 +19,7 @@ function tool(
   return { displayName: `${labels[0]} ${labels[3]}`, labels, summaryAction, icon };
 }
 
-export const VIEWCODE_MCP_TOOL_DEFINITIONS: Readonly<Record<string, T3McpToolDefinition>> = {
+export const VIEWCODE_MCP_TOOL_DEFINITIONS = {
   review_pull_request: tool(
     ["Start", "Starting", "Started", "a pull request review"],
     "review-start",
@@ -65,4 +65,13 @@ export const VIEWCODE_MCP_TOOL_DEFINITIONS: Readonly<Record<string, T3McpToolDef
     ["Update", "Updating", "Updated", "thread debug mode"],
     "debug-update",
   ),
-};
+  viewcode_scan_importable_projects: tool(
+    ["Find", "Finding", "Found", "projects with past sessions"],
+    "project-list",
+  ),
+  viewcode_list_importable_sessions: tool(
+    ["List", "Listing", "Listed", "importable sessions"],
+    "thread-list",
+  ),
+  viewcode_import_sessions: tool(["Import", "Importing", "Imported", "sessions"], "thread-create"),
+} satisfies Record<string, T3McpToolDefinition>;

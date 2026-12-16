@@ -18,9 +18,9 @@ import * as Schema from "effect/Schema";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import {
-  AcpProviderCapabilitiesV2,
-  makeAcpAdapterV2,
-  type AcpAdapterV2Flavor,
+  AcpProviderCapabilities,
+  makeAcpAdapter,
+  type AcpAdapterFlavor,
 } from "@t3tools/provider-acp/server/adapter";
 import { makeAcpNativeLoggerFactory } from "@t3tools/provider-acp/server/nativeLogging";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
@@ -57,9 +57,9 @@ export type ViewCodeAcpDriverEnv =
   | ProviderEventLoggers.ProviderEventLoggers;
 
 export const ViewCodeAcpCapabilities = {
-  ...AcpProviderCapabilitiesV2,
-  sessions: { ...AcpProviderCapabilitiesV2.sessions, supportsModelSwitchInSession: true },
-  tools: { ...AcpProviderCapabilitiesV2.tools, supportsMcpTools: true },
+  ...AcpProviderCapabilities,
+  sessions: { ...AcpProviderCapabilities.sessions, supportsModelSwitchInSession: true },
+  tools: { ...AcpProviderCapabilities.tools, supportsMcpTools: true },
 } satisfies OrchestrationV2ProviderCapabilities;
 
 const decodeDroidSettings = Schema.decodeSync(DroidSettings);
@@ -91,7 +91,7 @@ export const DroidDriver: ProviderDriver<DroidSettings, ViewCodeAcpDriverEnv> = 
       const selfInvocation = yield* resolveSelfInvocation();
       const loggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       const nativeLogger = yield* makeAcpNativeLoggerFactory();
-      const flavor: AcpAdapterV2Flavor = {
+      const flavor: AcpAdapterFlavor = {
         driver,
         capabilities: ViewCodeAcpCapabilities,
         preferResumeSession: true,
@@ -121,7 +121,7 @@ export const DroidDriver: ProviderDriver<DroidSettings, ViewCodeAcpDriverEnv> = 
             options: undefined,
           }),
       };
-      const orchestrationAdapter = yield* makeAcpAdapterV2({
+      const orchestrationAdapter = yield* makeAcpAdapter({
         instanceId: input.instanceId,
         flavor,
         selfInvocation,
@@ -210,7 +210,7 @@ export const DevinDriver: ProviderDriver<DevinSettings, ViewCodeAcpDriverEnv> = 
       const selfInvocation = yield* resolveSelfInvocation();
       const loggers = yield* ProviderEventLoggers.ProviderEventLoggers;
       const nativeLogger = yield* makeAcpNativeLoggerFactory();
-      const flavor: AcpAdapterV2Flavor = {
+      const flavor: AcpAdapterFlavor = {
         driver,
         capabilities: {
           ...ViewCodeAcpCapabilities,
@@ -248,7 +248,7 @@ export const DevinDriver: ProviderDriver<DevinSettings, ViewCodeAcpDriverEnv> = 
         configureRuntimePolicy: ({ runtime, runtimePolicy }) =>
           runtime.setMode(devinModeId(runtimePolicy)).pipe(Effect.asVoid),
       };
-      const orchestrationAdapter = yield* makeAcpAdapterV2({
+      const orchestrationAdapter = yield* makeAcpAdapter({
         instanceId: input.instanceId,
         flavor,
         selfInvocation,

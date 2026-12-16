@@ -1,5 +1,5 @@
-import type { ClaudeAgentSdkQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
-import type { ProviderAdapterV2RuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ClaudeAgentSdkQueryOptions } from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
+import type { ProviderAdapterRuntimePolicy } from "@t3tools/provider-core/server/ProviderAdapter";
 
 export const CLAUDE_MANAGED_MCP_NOTICE =
   "Your organization manages Claude Code MCP servers. ViewCode tools are unavailable in this session. Do not claim to call them.";
@@ -31,9 +31,9 @@ export function claudeEnterpriseMcpRefusal(cause: unknown): boolean {
 }
 
 export function claudeManagedRuntimePolicy(
-  policy: ProviderAdapterV2RuntimePolicy,
+  policy: ProviderAdapterRuntimePolicy,
   bypassDisabled: boolean,
-): ProviderAdapterV2RuntimePolicy {
+): ProviderAdapterRuntimePolicy {
   if (!bypassDisabled) return policy;
   // An explicit wire-level approval override cannot weaken the administrator's setting.
   return {

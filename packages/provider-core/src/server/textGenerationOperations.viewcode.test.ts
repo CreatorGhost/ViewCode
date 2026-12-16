@@ -1,8 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 
 import { SPOKEN_SUMMARY_MAX_WORDS, sanitizeSpokenSummary } from "./spokenSummary.ts";
+import { makeLazyProviderTextGeneration } from "./lazyAdapter.ts";
 import { fromRunner, type Runner } from "./textGenerationOperations.ts";
 
 const words = (text: string) => text.split(/\s+/).filter(Boolean).length;
@@ -89,4 +90,27 @@ describe("sanitizeSpokenSummary", () => {
   it("returns nothing when the model wrote only code", () => {
     assert.equal(sanitizeSpokenSummary("```\nnpm test\n```"), "");
   });
+});
+
+// ViewCode guard (0.1.16 merge): upstream's lazy provider loader lists every text generation
+// operation; spoken summaries must pass through it like the rest.
+describe("lazy text generation (ViewCode)", () => {
+  it.effect("forwards spoken summaries to the loaded provider", () =>
+    Effect.gen(function* () {
+      const loaded = fromRunner("Test", (() => Effect.succeed({ summary: "Done." })) as Runner);
+      const lazy = yield* makeLazyProviderTextGeneration({
+        driver: ProviderDriverKind.make("test"),
+        load: Effect.succeed(loaded),
+      });
+      const { summary } = yield* lazy.generateSpokenSummary({
+        cwd: "/repo",
+        message: "A long reply.",
+        modelSelection: {
+          instanceId: ProviderInstanceId.make("claude"),
+          model: "claude-haiku-5-5",
+        },
+      });
+      assert.strictEqual(summary, "Done.");
+    }).pipe(Effect.scoped),
+  );
 });

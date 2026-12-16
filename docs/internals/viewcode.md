@@ -55,6 +55,9 @@ Upstream's lint rules arrived in the 0.1.14 merge with thousands of findings in 
 files (mostly untranslated copy). `viewcode-lint-baseline.json` lists each rule and file that
 already broke it, and `vite.config.ts` reports only those as warnings, so new code is held to
 upstream's rules. Fix a file, then `vp run lint:baseline` drops it; never add entries by hand.
+Upstream mobile files that ViewCode does not ship stay in the tree so merges apply, listed in
+`apps/mobile/tsconfig.json`'s `exclude`; lint skips the same list, since type-aware lint would
+only report them against ViewCode's diverged code.
 
 ## Migration ledgers and old history
 
@@ -345,7 +348,7 @@ closes any left from a restart.
   not automatically approve ambiguous patterns: its request carries only per-command patterns with redirections dropped, so it cannot be
   proven plain. Claude under a managed policy that narrows Full access is the exception: the
   thread (and so the gate) is still full access, which would wave the action through unasked,
-  so the adapter asks instead (the effective mode from enterprise policy in `ClaudeAdapterV2`).
+  so the adapter asks instead (the effective mode from enterprise policy in `ClaudeAdapter`).
 - The credential is the MCP session credential with a `computer` capability, issued even when the
   provider never loads MCP; the thread always comes from the credential. The CLI's env
   (`VIEWCODE_COMPUTER_ENDPOINT`, `VIEWCODE_COMPUTER_AUTH`, PATH shim) rides the agent-device env
@@ -578,7 +581,7 @@ closes any left from a restart.
   `provider/viewcode/claudeEnterprisePolicy.ts`) rejects client-supplied MCP servers.
   The managed config is the organization's security control: ViewCode **respects it
   and never routes around it** (no project `.mcp.json`, settings files, env vars or
-  edits to the managed file). `ClaudeAdapterV2` omits dynamic MCP when policy or
+  edits to the managed file). `ClaudeAdapter` omits dynamic MCP when policy or
   `runWithoutViewCodeTools` requires it, preserving chat rather than killing every
   turn. Native notices and available capabilities explain missing tools. The supported
   fix is IT adding ViewCode's server to the managed config, not a hidden fallback.
@@ -621,11 +624,11 @@ connection) instead of a bare "could not be read".
 
 Enterprise Server has no pull request stacks, and it validates every field
 against its schema before `@include` is applied, so `stack @include(if: false)`
-still fails ("Field 'stack' doesn't exist on type 'PullRequest'"). Hosts other
-than github.com get the stack-free `Enterprise*` documents in
-`pullRequestEnterprise.graphql` and report `stacks`/`stackActions` false through
-`capabilitiesForHost` (`GitHubPullRequestApi.enterprise.viewcode.test.ts`). A new
-read that names a github.com-only field needs an Enterprise variant the same way.
+still fails ("Field 'stack' doesn't exist on type 'PullRequest'"). Upstream now
+keeps such fields in separate github.com-only documents (`*WithStacks`), so hosts
+other than github.com get stack-free documents and report `stacks`/`stackActions`
+false through `capabilitiesForHost` (`GitHubPullRequestApi.enterprise.viewcode.test.ts`).
+ViewCode's own `pullRequestEnterprise.graphql` was retired for that in the 0.1.16 merge.
 
 A fork's repository identity is its upstream (upstream's rule, `docs/internals/05_remote.md`), so the
 Pull requests list reads the fork's `origin` beside it and flags the upstream rows (`upstream` on
@@ -1350,7 +1353,7 @@ rail, markers and chips.
 - A Claude subagent that ends with SubagentHandback (`handback: "send"`) leaves
   only a pointer in its `task_notification` summary and Agent tool result ("This
   agent's report was delivered to you as a message from …"). The report rides
-  beside it (`handback_report` / `handbackReport`); `ClaudeAdapterV2` takes the
+  beside it (`handback_report` / `handbackReport`); `ClaudeAdapter` takes the
   result from there, so no client has to recognise the pointer.
 
 ## Multi-surface and product policy
@@ -1359,7 +1362,13 @@ All clients share protocol 2. Web and desktop use the same native client state;
 mobile keeps ViewCode's shell: its screens, navigation and thread model
 (`viewcodeThread`/`viewcodeThreadAtoms`), adapting contracts and commands.
 Upstream mobile modules that do not depend on that model (voice input session,
-i18n, theme helpers, `components/ui` previews) are taken as they are. The
+i18n, theme helpers, `components/ui` previews) are taken as they are. ViewCode's
+composers keep the dictation toolbar upstream replaced, as
+`voice-input/viewcodeDictationControls.tsx` over upstream's voice session; the
+edge pill returns to the dictating thread through upstream's target `open`, and
+shows a still mic instead of the live waveform so it does not repaint each
+frame. Upstream removed the module-level `m` from `i18n/messages.ts` on web and
+mobile; ViewCode re-exports gt-i18n's `m` there for code outside React. The
 upstream mobile navigation redesign, iPad columns, tab bar, Enriched Markdown,
 native segmented controls and offline PR redesign are intentionally excluded.
 The mobile React Compiler remains off through `upstreamMobileCompiler`; the

@@ -4,7 +4,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { msg, useMessages } from "gt-react-native";
 import { use, useCallback, useEffect } from "react";
 
-import { m, type MessageResolver } from "../i18n/messages";
+import type { MessageResolver } from "../i18n/messages";
 
 const EMPTY_ASYNC_RESULT_ATOM = Atom.make(AsyncResult.initial<never, never>(false)).pipe(
   Atom.withLabel("mobile-environment-query:empty"),
@@ -31,7 +31,7 @@ export const ENVIRONMENT_REQUEST_INTERRUPTED = msg("The connection dropped befor
 
 export function formatEnvironmentQueryError(
   cause: Cause.Cause<unknown>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver,
 ): string {
   if (Cause.hasInterruptsOnly(cause)) return resolve(ENVIRONMENT_REQUEST_INTERRUPTED);
   const error = Cause.squash(cause);

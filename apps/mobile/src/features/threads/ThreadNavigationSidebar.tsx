@@ -31,7 +31,7 @@ import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { useThreadSearch } from "../../state/queries";
-import { useThreadListV2ShelfPreferences } from "./use-thread-list-v2-shelf-preferences";
+import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { usePendingThreadOrder } from "../../state/thread-order";
 import { environmentServerConfigsAtom } from "../../state/server";
 import { usePendingNewTasks } from "../../state/use-pending-new-tasks";
@@ -58,24 +58,24 @@ import { SidebarFilterButton } from "./sidebar-filter-button";
 import { createSidebarHeaderItems } from "./sidebar-native-header-items";
 import { SidebarNavigationShell } from "./sidebar-navigation-shell";
 import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  ThreadListV2SettledShelfHeader,
-  ThreadListV2ShowMoreRow,
-  ThreadListV2SnoozedShelfHeader,
-} from "./thread-list-v2-items";
+  ThreadListPendingRow,
+  ThreadListRow,
+  ThreadListSettledShelfHeader,
+  ThreadListShowMoreRow,
+  ThreadListSnoozedShelfHeader,
+} from "./thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
 import {
-  buildThreadListV2Items,
-  getThreadListV2OrderedSection,
+  buildThreadListItems,
+  getThreadListOrderedSection,
   buildThreadListV2ListItems,
   isThreadListV2ListItem,
   threadListV2ListItemsAreEqual,
-  THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_V2_SETTLED_PAGE_COUNT,
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
   type ThreadListV2ListItem,
-} from "./threadListV2";
+} from "./threadList";
 
 /** The sidebar list: flat v2 rows with queued tasks spliced in, plus a
     settled "Show more" pager row. */
@@ -285,17 +285,15 @@ function ThreadNavigationSidebarPane(
   // (HomeScreen.tsx): flat creation-order card block + settled recency tail.
   // The settled tail renders in pages; expansion resets when the filter
   // context changes so environment/search flips never inherit a deep page.
-  const [settledVisibleCount, setSettledVisibleCount] = useState(
-    THREAD_LIST_V2_SETTLED_INITIAL_COUNT,
-  );
+  const [settledVisibleCount, setSettledVisibleCount] = useState(THREAD_LIST_SETTLED_INITIAL_COUNT);
   const settledResetKey = `${options.selectedEnvironmentId ?? "all"}:${selectedProjectKey ?? "all"}:${props.searchQuery.trim()}`;
   const lastSettledResetKeyRef = useRef(settledResetKey);
   if (lastSettledResetKeyRef.current !== settledResetKey) {
     lastSettledResetKeyRef.current = settledResetKey;
-    setSettledVisibleCount(THREAD_LIST_V2_SETTLED_INITIAL_COUNT);
+    setSettledVisibleCount(THREAD_LIST_SETTLED_INITIAL_COUNT);
   }
   const showMoreSettled = useCallback(
-    () => setSettledVisibleCount((count) => count + THREAD_LIST_V2_SETTLED_PAGE_COUNT),
+    () => setSettledVisibleCount((count) => count + THREAD_LIST_SETTLED_PAGE_COUNT),
     [],
   );
   const {
@@ -304,7 +302,7 @@ function ThreadNavigationSidebarPane(
     snoozedShelfExpanded,
     toggleSettledShelf,
     toggleSnoozedShelf,
-  } = useThreadListV2ShelfPreferences();
+  } = useThreadListShelfPreferences();
   // The queued-start and snooze helpers need a clock while the pane stays open.
   const [nowMinute, setNowMinute] = useState(() => new Date().toISOString().slice(0, 16));
   // Snooze wake times are second-precise; a counter bumped exactly at the
@@ -415,7 +413,7 @@ function ThreadNavigationSidebarPane(
               : [],
           ),
         ),
-        ordered: getThreadListV2OrderedSection({
+        ordered: getThreadListOrderedSection({
           threads,
           section,
           pendingOrder,
@@ -436,8 +434,8 @@ function ThreadNavigationSidebarPane(
     nowMinute,
     snoozeWakeTick,
   ]);
-  const threadListV2Layout = useMemo(() => {
-    return buildThreadListV2Items({
+  const threadListLayout = useMemo(() => {
+    return buildThreadListItems({
       pendingOrder,
       threads: threads.filter((thread) => thread.archivedAt === null),
       environmentId: options.selectedEnvironmentId,
@@ -472,7 +470,7 @@ function ThreadNavigationSidebarPane(
   ]);
   // Re-partition the moment the earliest snooze expires (clamped to the
   // signed-32-bit setTimeout range; far-future wakes re-arm at the clamp).
-  const nextSnoozeWakeAt = threadListV2Layout.nextSnoozeWakeAt;
+  const nextSnoozeWakeAt = threadListLayout.nextSnoozeWakeAt;
   useEffect(() => {
     if (nextSnoozeWakeAt === null) return;
     const wakeAtMs = Date.parse(nextSnoozeWakeAt);
@@ -503,25 +501,25 @@ function ThreadNavigationSidebarPane(
           pendingTask.title.toLocaleLowerCase().includes(v2SearchQuery)),
     );
     const items: SidebarListItem[] = buildThreadListV2ListItems({
-      items: threadListV2Layout.items,
+      items: threadListLayout.items,
       pendingTasks: v2PendingTasks,
-      snoozedCount: threadListV2Layout.snoozedCount,
+      snoozedCount: threadListLayout.snoozedCount,
       snoozedShelfExpanded,
-      snoozedShelfHeaderIndex: threadListV2Layout.snoozedShelfHeaderIndex,
-      settledCount: threadListV2Layout.settledCount,
+      snoozedShelfHeaderIndex: threadListLayout.snoozedShelfHeaderIndex,
+      settledCount: threadListLayout.settledCount,
       settledShelfExpanded,
-      settledShelfHeaderIndex: threadListV2Layout.settledShelfHeaderIndex,
+      settledShelfHeaderIndex: threadListLayout.settledShelfHeaderIndex,
       snoozeLabelNow: `${nowMinute}:00.000Z`,
       snoozeEnvironmentIds,
       queuedThreadKeys,
       moveAvailability: threadMoveAvailability,
       shelfPreferencesLoading: !shelfPreferencesLoaded,
     });
-    if (settledShelfExpanded && threadListV2Layout.hiddenSettledCount > 0) {
+    if (settledShelfExpanded && threadListLayout.hiddenSettledCount > 0) {
       items.push({
         type: "v2-show-more",
         key: "v2-show-more",
-        hiddenCount: threadListV2Layout.hiddenSettledCount,
+        hiddenCount: threadListLayout.hiddenSettledCount,
       });
     }
     return items;
@@ -537,7 +535,7 @@ function ThreadNavigationSidebarPane(
     shelfPreferencesLoaded,
     snoozedShelfExpanded,
     snoozeEnvironmentIds,
-    threadListV2Layout,
+    threadListLayout,
   ]);
   const listMenuActions = useMemo<MenuAction[]>(
     () => [
@@ -725,7 +723,7 @@ function ThreadNavigationSidebarPane(
             item.pendingTask.projectId,
           );
           return (
-            <ThreadListV2PendingRow
+            <ThreadListPendingRow
               pendingTask={item.pendingTask}
               project={projectByKey.get(pendingScopeKey) ?? null}
               projectTitle={projectTitleByProjectKey.get(pendingScopeKey)}
@@ -754,7 +752,7 @@ function ThreadNavigationSidebarPane(
           // only cost is the occasional divider-only equality invalidation,
           // which re-renders identically.
           return (
-            <ThreadListV2Row
+            <ThreadListRow
               onNewThreadOnBranch={props.onNewThreadOnBranch}
               thread={thread}
               variant={item.item.variant}
@@ -819,7 +817,7 @@ function ThreadNavigationSidebarPane(
         }
         case "v2-snoozed-shelf":
           return (
-            <ThreadListV2SnoozedShelfHeader
+            <ThreadListSnoozedShelfHeader
               count={item.count}
               disabled={item.disabled}
               expanded={item.expanded}
@@ -829,7 +827,7 @@ function ThreadNavigationSidebarPane(
           );
         case "v2-settled-shelf":
           return (
-            <ThreadListV2SettledShelfHeader
+            <ThreadListSettledShelfHeader
               count={item.count}
               disabled={item.disabled}
               expanded={item.expanded}
@@ -839,7 +837,7 @@ function ThreadNavigationSidebarPane(
           );
         case "v2-show-more":
           return (
-            <ThreadListV2ShowMoreRow
+            <ThreadListShowMoreRow
               pane="sidebar"
               hiddenCount={item.hiddenCount}
               onPress={showMoreSettled}

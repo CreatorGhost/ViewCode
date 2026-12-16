@@ -42,15 +42,15 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import {
-  ThreadListV2PendingRow,
-  ThreadListV2Row,
-  ThreadListV2SnoozedShelfHeader,
-} from "../threads/thread-list-v2-items";
+  ThreadListPendingRow,
+  ThreadListRow,
+  ThreadListSnoozedShelfHeader,
+} from "../threads/thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
-import { getThreadListV2OrderedSection } from "../threads/threadListV2";
-import { useThreadListV2ShelfPreferences } from "../threads/use-thread-list-v2-shelf-preferences";
+import { getThreadListOrderedSection } from "../threads/threadList";
+import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
 import type { FolderSortOrder } from "@t3tools/client-runtime/state/thread-arrangement";
 import {
@@ -156,7 +156,7 @@ const ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT = 72;
 // Rows away from the viewport are cheap dormant frames (see
 // swipe-row-activation), so render further ahead: a fast fling then reaches
 // rows that are already built instead of rows still being rebuilt.
-const THREAD_LIST_V2_DRAW_DISTANCE = 1_000;
+const THREAD_LIST_DRAW_DISTANCE = 1_000;
 const PRE_LIQUID_GLASS_BOTTOM_TOOLBAR_HEIGHT = 44;
 /**
  * Top spacing between the list and the Android custom header. The Android
@@ -527,7 +527,7 @@ export function HomeScreen(props: HomeScreenProps) {
     loaded: shelfPreferencesLoaded,
     snoozedShelfExpanded,
     toggleSnoozedShelf,
-  } = useThreadListV2ShelfPreferences();
+  } = useThreadListShelfPreferences();
   // The queued-start and snooze helpers need a clock while the list stays open.
   const [nowMinute, setNowMinute] = useState(() => new Date().toISOString().slice(0, 16));
   // Snooze wake times are second-precise; a counter bumped exactly at the
@@ -658,7 +658,7 @@ export function HomeScreen(props: HomeScreenProps) {
               : [],
           ),
         ),
-        ordered: getThreadListV2OrderedSection({
+        ordered: getThreadListOrderedSection({
           threads: props.threads,
           section,
           pendingOrder,
@@ -791,7 +791,7 @@ export function HomeScreen(props: HomeScreenProps) {
     if (swipeEnabled) activateVisibleRows(folderItems);
   }, [activateVisibleRows, folderItems, swipeEnabled]);
 
-  const renderV2Item = useCallback(
+  const renderItem = useCallback(
     ({ item: listItem }: { readonly item: HomeFolderListItem }) => {
       switch (listItem.type) {
         case "folder-header":
@@ -882,7 +882,7 @@ export function HomeScreen(props: HomeScreenProps) {
         );
         return (
           <HomeFolderCardSlice edge={item.folderEdge}>
-            <ThreadListV2PendingRow
+            <ThreadListPendingRow
               inFolderCard={item.folderEdge != null}
               pendingTask={item.pendingTask}
               project={projectByKey.get(pendingScopeKey) ?? null}
@@ -904,7 +904,7 @@ export function HomeScreen(props: HomeScreenProps) {
       }
       if (item.type === "v2-snoozed-shelf") {
         return (
-          <ThreadListV2SnoozedShelfHeader
+          <ThreadListSnoozedShelfHeader
             count={item.count}
             disabled={item.disabled}
             expanded={item.expanded}
@@ -916,7 +916,7 @@ export function HomeScreen(props: HomeScreenProps) {
       const folderEdge = listItem.type === "folder-lead" ? listItem.folderEdge : null;
       return (
         <HomeFolderCardSlice edge={folderEdge}>
-          <ThreadListV2Row
+          <ThreadListRow
             onOpenThreadPullRequests={handleOpenThreadPullRequests}
             inFolderCard={folderEdge != null}
             foldedAgentCount={listItem.type === "folder-lead" ? listItem.foldedAgentCount : 0}
@@ -1230,12 +1230,12 @@ export function HomeScreen(props: HomeScreenProps) {
             onTouchEnd={(event) => trackListTouches(event, false)}
             onTouchCancel={(event) => trackListTouches(event, false)}
             data={folderItems}
-            renderItem={renderV2Item}
+            renderItem={renderItem}
             keyExtractor={v2KeyExtractor}
             getItemType={(item) => item.type}
             itemsAreEqual={homeFolderListItemsAreEqual}
             estimatedItemSize={ESTIMATED_THREAD_LIST_V2_ROW_HEIGHT}
-            drawDistance={THREAD_LIST_V2_DRAW_DISTANCE}
+            drawDistance={THREAD_LIST_DRAW_DISTANCE}
             recycleItems
             extraData={v2ExtraData}
             ListHeaderComponent={v2ListHeader}

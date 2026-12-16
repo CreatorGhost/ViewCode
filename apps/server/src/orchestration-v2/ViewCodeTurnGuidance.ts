@@ -1,7 +1,7 @@
 import type { OrchestrationV2AppThread } from "@t3tools/contracts";
 import type {
-  ProviderAdapterV2SessionRuntime,
-  ProviderAdapterV2TurnInput,
+  ProviderAdapterSessionRuntime,
+  ProviderAdapterTurnInput,
 } from "@t3tools/provider-core/server/ProviderAdapter";
 
 import { DEBUG_MODE_NOTE } from "../review/DebugPlaybook.ts";
@@ -30,7 +30,7 @@ const escapeText = (value: string) =>
 function viewCodeTurnContext(
   thread: Pick<OrchestrationV2AppThread, "viewcodeGoal" | "debugMode" | "kind">,
   playbookPath: string | null,
-): NonNullable<ProviderAdapterV2TurnInput["appContext"]> {
+): NonNullable<ProviderAdapterTurnInput["appContext"]> {
   const goal = thread.viewcodeGoal;
   return [
     {
@@ -62,7 +62,7 @@ export function withViewCodeTurnGuidance<
   Input extends {
     readonly appThread: Pick<OrchestrationV2AppThread, "viewcodeGoal" | "debugMode" | "kind">;
     readonly message: { readonly text: string };
-    readonly appContext?: ProviderAdapterV2TurnInput["appContext"];
+    readonly appContext?: ProviderAdapterTurnInput["appContext"];
   },
 >(
   input: Input,
@@ -117,12 +117,12 @@ export function withViewCodeTurnGuidance<
 
 /** Keep long-lived session handlers outside startup's history-bearing lexical scope. */
 export function makeViewCodeGuidedSession(
-  session: ProviderAdapterV2SessionRuntime,
+  session: ProviderAdapterSessionRuntime,
   options: {
     readonly playbookPath: string | null;
     readonly computerUseText: string | null;
   },
-): ProviderAdapterV2SessionRuntime {
+): ProviderAdapterSessionRuntime {
   return {
     ...session,
     startTurn: (input) =>
@@ -135,7 +135,7 @@ export function makeViewCodeGuidedSession(
     ...(session.compactThread === undefined
       ? {}
       : {
-          compactThread: (input: ProviderAdapterV2TurnInput) =>
+          compactThread: (input: ProviderAdapterTurnInput) =>
             session.compactThread!(
               withViewCodeTurnGuidance(input, {
                 driver: session.driver,

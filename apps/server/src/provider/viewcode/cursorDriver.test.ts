@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- fixture paths are built with node:path.
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -181,7 +181,12 @@ describe("Cursor CLI sign-in", () => {
       const input = yield* Deferred.await(launched);
       assert.equal(input.shell, "/opt/cursor/cursor-agent");
       assert.deepEqual(input.args, ["login"]);
-    }).pipe(Effect.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)), Effect.scoped),
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
+      ),
+      Effect.scoped,
+    ),
   );
 });
 
@@ -240,11 +245,11 @@ const makeRecordingSpawner = (live: ChildProcessSpawner.ChildProcessSpawner["Ser
 const turnInput = (input: {
   readonly threadId: ThreadId;
   readonly instanceId: ProviderInstanceId;
-  readonly providerThread: ProviderAdapter.ProviderAdapterV2TurnInput["providerThread"];
-  readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  readonly providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
+  readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   readonly modelSelection: ModelSelection;
   readonly now: DateTime.Utc;
-}): ProviderAdapter.ProviderAdapterV2TurnInput => ({
+}): ProviderAdapter.ProviderAdapterTurnInput => ({
   appThread: {
     createdBy: "user",
     creationSource: "web",
@@ -290,7 +295,9 @@ const layerTest = ProviderHostLive.layer.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
   Layer.provideMerge(
     ServerConfig.layerTest(process.cwd(), { prefix: "t3-cursor-agent-driver-" }).pipe(
-      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
+      ),
       Layer.provideMerge(
         Layer.succeed(
           HttpClient.HttpClient,
@@ -323,6 +330,7 @@ const layerTest = ProviderHostLive.layer.pipe(
       ),
     ),
   ),
+  Layer.provideMerge(NodeCrypto.layerSecureRandom),
 );
 
 it.layer(layerTest)("ViewCode Cursor driver", (it) => {
@@ -387,7 +395,7 @@ it.layer(layerTest)("ViewCode Cursor driver", (it) => {
 
         const adapter = instance.orchestrationAdapter;
         const threadId = ThreadId.make("thread-cursor-cli-runtime");
-        const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+        const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
           runtimeMode: "full-access",
           interactionMode: "default",
           cwd: process.cwd(),

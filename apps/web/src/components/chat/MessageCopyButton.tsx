@@ -1,5 +1,5 @@
 import * as Schema from "effect/Schema";
-import { useGT } from "gt-react";
+import { useMessages, useGT } from "gt-react";
 import { memo, useRef } from "react";
 import { CheckIcon, CopyIcon, type LucideIcon } from "lucide-react";
 import { Button } from "../ui/button";
@@ -35,11 +35,12 @@ export const MessageCopyButton = memo(function MessageCopyButton({
   variant?: "outline" | "ghost";
   className?: string;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const label = labelProp ?? gt`Copy message`;
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error),
+    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
     ...(extraFlavors ? { extraFlavors } : {}),
   });
@@ -85,6 +86,7 @@ export function ReplyCopyButton({
   markdown: string;
   target: () => Element | null;
 }) {
+  const m = useMessages();
   const [format, setFormat] = useLocalStorage(
     MESSAGE_COPY_FORMAT_STORAGE_KEY,
     "markdown",
@@ -92,7 +94,7 @@ export function ReplyCopyButton({
   );
   const ref = useRef<HTMLButtonElement>(null);
   const { copyToClipboard, isCopied } = useCopyToClipboard<void>({
-    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error),
+    onError: (error: Error) => showAnchoredCopyErrorToast(ref, error, m),
     timeout: ANCHORED_COPY_TOAST_TIMEOUT_MS,
   });
 
@@ -100,7 +102,7 @@ export function ReplyCopyButton({
     if (as === "markdown") return copyToClipboard(markdown);
     const root = target();
     if (!root) {
-      showAnchoredCopyErrorToast(ref, new Error("Scroll to the reply, then copy it again."));
+      showAnchoredCopyErrorToast(ref, new Error("Scroll to the reply, then copy it again."), m);
       return;
     }
     copyToClipboard(formatRenderedMessage(root, as));

@@ -28,7 +28,7 @@ import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ServerSettings from "../serverSettings.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EffectWorker from "../orchestration-v2/EffectWorker.ts";
 import * as Orchestrator from "../orchestration-v2/Orchestrator.ts";
@@ -36,7 +36,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
 import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProviderRegistry from "../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderHarness from "../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderHarness from "../../testkit/ProviderReplayHarness.ts";
 import { SHARED_WORKSPACE_RESTORE_MESSAGE } from "../orchestration-v2/CheckpointRestoreSafety.ts";
 import * as ReviewActivities from "./ReviewActivityStoreV2.ts";
 import * as ReviewFix from "./ReviewFixThread.ts";
@@ -80,10 +80,10 @@ it.effect.each(["root", "shared", "archived-shared", "exclusive"] as const)(
       yield* git(cwd, ["commit", "-m", "controlled review fix"]);
       yield* git(cwd, ["update-ref", postRef, "HEAD"]);
       let providerRollbacks = 0;
-      const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+      const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
         driver,
         instanceId,
-        getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+        getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
         planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
         openSession: (input) =>
           Effect.gen(function* () {
@@ -100,7 +100,7 @@ it.effect.each(["root", "shared", "archived-shared", "exclusive"] as const)(
                 status: "ready",
                 cwd,
                 model: modelSelection.model,
-                capabilities: CodexProviderCapabilitiesV2,
+                capabilities: CodexProviderCapabilities,
                 createdAt: now,
                 updatedAt: now,
                 lastError: null,
@@ -120,7 +120,7 @@ it.effect.each(["root", "shared", "archived-shared", "exclusive"] as const)(
                   providerRollbacks++;
                   return { providerThread, providerTurns: [], messages: [], runtimeRequests: [] };
                 }),
-            } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+            } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
           }),
       };
       const layer = ProviderHarness.layerWithRegistry(

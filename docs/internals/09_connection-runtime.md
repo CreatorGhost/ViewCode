@@ -13,11 +13,11 @@ consume the runtime. Keeping retry and session ownership here prevents competing
 - Foregrounding, network changes, explicit retries, offline reports, and a request the socket
   leaves unanswered probe the established session rather than blindly reconnecting (OS offline
   reports are often wrong, especially for loopback). Only a failed probe replaces the socket, with
-  one exception: a socket that died while a phone was suspended gives no close event, so a mobile
-  resume connects a replacement beside a probe that is slow to answer, and whichever answers first
-  wins. On mobile, a passed probe also keeps
-  shell and thread subscriptions as they are: a socket that answers it has delivered every earlier
-  update.
+  one exception: a socket that died during suspension can give no close event. On mobile resume
+  or desktop system wake, a slow probe races a replacement connection. A successful probe keeps
+  the existing subscriptions because the socket has delivered all earlier updates. Desktop uses
+  Electron's resume event because the window can stay visible across sleep. Ordinary visibility
+  changes still give a busy host time to answer.
 - An environment with several routes checks them all at once and tries the best one that answers.
   A better route still silent shortly after a lower one has answered counts as unreachable, so a
   saved LAN address does not add its whole check timeout to every connect away from home. The

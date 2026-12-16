@@ -30,7 +30,7 @@ import {
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import { summarizeNativeProtocolPayload } from "@t3tools/provider-core/server/nativeProtocolLogging";
-import { AcpProviderCapabilitiesV2 } from "@t3tools/provider-acp/server/adapter";
+import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/adapter";
 import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
 import { turnScopedSelectionTransition } from "@t3tools/provider-core/server/selectionTransition";
 import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/server/attachmentPrompt";
@@ -47,34 +47,34 @@ import {
 
 export const COMMAND_CODE_DRIVER = ProviderDriverKind.make("commandCode");
 const CommandCodeCapabilitiesV2 = {
-  ...AcpProviderCapabilitiesV2,
+  ...AcpProviderCapabilities,
   runtimePolicy: { enforcement: "native" },
-  sessions: { ...AcpProviderCapabilitiesV2.sessions, supportsModelSwitchInSession: true },
-  threads: { ...AcpProviderCapabilitiesV2.threads, canRollbackThread: false },
+  sessions: { ...AcpProviderCapabilities.sessions, supportsModelSwitchInSession: true },
+  threads: { ...AcpProviderCapabilities.threads, canRollbackThread: false },
   // The CLI closes stdin after the prompt, so a steer cannot reach a running turn. It is
   // delivered by stopping the turn and starting one that resumes the same session, which
   // `run_start` names before any work is done. Follow-ups still queue unless steered.
   turns: {
-    ...AcpProviderCapabilitiesV2.turns,
+    ...AcpProviderCapabilities.turns,
     supportsActiveSteering: false,
     supportsSteeringByInterruptRestart: true,
     supportsQueuedMessages: true,
   },
   approvals: {
-    ...AcpProviderCapabilitiesV2.approvals,
+    ...AcpProviderCapabilities.approvals,
     supportsCommandApproval: false,
     supportsFileReadApproval: false,
     supportsFileChangeApproval: false,
     approvalCallbacksAreLiveOnly: false,
   },
   planning: {
-    ...AcpProviderCapabilitiesV2.planning,
+    ...AcpProviderCapabilities.planning,
     emitsPlanUpdated: false,
     emitsTodoList: false,
     supportsStructuredQuestions: false,
   },
   checkpointing: {
-    ...AcpProviderCapabilitiesV2.checkpointing,
+    ...AcpProviderCapabilities.checkpointing,
     providerCanRollbackConversation: false,
     providerRollbackReturnsSnapshot: false,
   },
@@ -112,16 +112,16 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
   const loggers = yield* Effect.serviceOption(ProviderEventLoggers.ProviderEventLoggers);
   const nativeLogger = Option.isSome(loggers) ? loggers.value.native : undefined;
   const providerMcpSessions = yield* Effect.serviceOption(McpProviderSessions.McpProviderSessions);
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver,
-    getCapabilities: Effect.fn("ProviderAdapter.ProviderAdapterV2.getCapabilities")(() =>
+    getCapabilities: Effect.fn("ProviderAdapter.ProviderAdapter.getCapabilities")(() =>
       Effect.succeed(CommandCodeCapabilitiesV2),
     ),
-    planSelectionTransition: Effect.fn("ProviderAdapter.ProviderAdapterV2.planSelectionTransition")(
+    planSelectionTransition: Effect.fn("ProviderAdapter.ProviderAdapter.planSelectionTransition")(
       () => Effect.succeed(turnScopedSelectionTransition()),
     ),
-    openSession: Effect.fn("ProviderAdapter.ProviderAdapterV2.openSession")(function* (open) {
+    openSession: Effect.fn("ProviderAdapter.ProviderAdapter.openSession")(function* (open) {
       const scope = yield* Effect.scope;
       const now = yield* DateTime.now;
       const session: OrchestrationV2ProviderSession = {
@@ -136,8 +136,8 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
         updatedAt: now,
         lastError: null,
       };
-      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
-      const emit = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+      const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
+      const emit = (event: ProviderAdapter.ProviderAdapterEvent) =>
         Queue.offer(events, event).pipe(Effect.asVoid);
       let active:
         | {
@@ -146,7 +146,7 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
             readonly done: Deferred.Deferred<void>;
           }
         | undefined;
-      const histories = new Map<string, ProviderAdapter.ProviderAdapterV2HistoricalContext>();
+      const histories = new Map<string, ProviderAdapter.ProviderAdapterHistoricalContext>();
       const nativeSessions = new Map<string, string>();
       const unsupported = (detail: string) =>
         Effect.fail(new ProviderAdapter.ProviderAdapterProtocolError({ driver, detail }));
@@ -734,7 +734,7 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
           unsupported("Command Code does not expose conversation snapshots."),
         rollbackThread: () => unsupported("Command Code cannot roll back its native conversation."),
         forkThread: () => unsupported("Command Code requires portable context for a fork."),
-      } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
     }),
   });
 });

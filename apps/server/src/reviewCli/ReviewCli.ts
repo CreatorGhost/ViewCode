@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off - a plain-Node CLI that must start fast; it never loads the server bundle or Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- a plain-Node CLI that must start fast; it never loads the server bundle or Effect.
 /**
  * `viewcode-review`: hands ViewCode a review's findings from the reviewer's
  * shell, for sessions that cannot load ViewCode's MCP server (an organization
@@ -96,7 +96,7 @@ type Endpoint =
   | { readonly socketPath: string }
   | { readonly hostname: string; readonly port: number; readonly path: string };
 
-export const parseReviewEndpoint = (raw: string): Endpoint | undefined => {
+const parseReviewEndpoint = (raw: string): Endpoint | undefined => {
   if (raw.startsWith("unix:")) {
     const socketPath = raw.slice("unix:".length);
     return socketPath.length > 0 ? { socketPath } : undefined;

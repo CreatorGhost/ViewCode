@@ -92,6 +92,7 @@ import {
   providerSectionIsCollapsed,
   toggleModelFavorite,
 } from "./thread-settings-sheet-state";
+import { m } from "../../i18n/messages";
 
 /**
  * Everyday harnesses start expanded; every other provider (OpenRouter catalogs
@@ -844,7 +845,7 @@ function ThreadSettingsMainContent(props: {
     setIsRefreshingProviders(true);
     void refreshProviderCatalog(session.environmentId).then((result) => {
       setIsRefreshingProviders(false);
-      const error = providerCatalogRefreshError(result);
+      const error = providerCatalogRefreshError(result, m);
       if (error) Alert.alert("Could not refresh models", error);
     });
   }, [isRefreshingProviders, refreshProviderCatalog, session.environmentId]);

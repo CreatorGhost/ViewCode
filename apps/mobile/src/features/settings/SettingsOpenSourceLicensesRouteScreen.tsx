@@ -25,13 +25,14 @@ import { getMobileThirdPartyLicenses } from "./mobileThirdPartyLicenses";
 import { openSettingsPage } from "./viewcodeSettingsNavigation";
 
 function useMobileThirdPartyLicenses() {
+  const m = useMessages();
   return useMemo(() => {
     try {
-      return getMobileThirdPartyLicenses();
+      return getMobileThirdPartyLicenses(m);
     } catch {
       return null;
     }
-  }, []);
+  }, [m]);
 }
 
 function LicenseRow(props: {

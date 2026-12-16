@@ -173,7 +173,7 @@ const make = Effect.gen(function* () {
               maxBytes: ANSWER_MAX_OUTPUT_BYTES,
             });
             const meta = { status: response.status, headers: response.headers };
-            if (GitHubRequestPolicy.isRateLimited({ ...meta, body: body.text }))
+            if (GitHubRequestPolicy.rateLimitTag({ ...meta, body: body.text }) !== undefined)
               return { ...meta, _tag: "RateLimited" as const };
             if (response.status === 401) return { ...meta, _tag: "Unauthorized" as const };
             if (response.status === 404) return { ...meta, _tag: "NotFound" as const };

@@ -83,6 +83,8 @@ function harness(options: { readonly limited?: boolean; readonly writeStatus?: n
                 },
               }),
             );
+          // `gh config get user`: the login gh uses when none is asked for.
+          if (input.args[0] === "config") return TestSourceControlHost.processOutput(active);
           const account = input.args.includes("--user")
             ? input.args[input.args.indexOf("--user") + 1]
             : active;

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off preferSchemaOverJson:off - a plain-Node CLI that must start fast; it never loads the server bundle or Effect.
+// oxlint-disable effecttsgo/node-builtin-import -- a plain-Node CLI that must start fast; it never loads the server bundle or Effect.
 /**
  * `viewcode-computer`: the agent-facing computer-use CLI. An agent runs it
  * through its own shell tool; it turns argv into one `ComputerUseRequest`,
@@ -12,10 +12,10 @@
  */
 import * as NodeHttp from "node:http";
 
-export const COMPUTER_ENDPOINT_ENV = "VIEWCODE_COMPUTER_ENDPOINT";
-export const COMPUTER_AUTH_ENV = "VIEWCODE_COMPUTER_AUTH";
+const COMPUTER_ENDPOINT_ENV = "VIEWCODE_COMPUTER_ENDPOINT";
+const COMPUTER_AUTH_ENV = "VIEWCODE_COMPUTER_AUTH";
 /** Absolute path of this session's `viewcode-computer` launcher, set by the server. */
-export const COMPUTER_CLI_PATH_ENV = "VIEWCODE_COMPUTER_CLI";
+const COMPUTER_CLI_PATH_ENV = "VIEWCODE_COMPUTER_CLI";
 
 const PLAIN_SHELL_WORD = /^[A-Za-z0-9_./+:@%=,-]+$/;
 
@@ -25,7 +25,7 @@ const PLAIN_SHELL_WORD = /^[A-Za-z0-9_./+:@%=,-]+$/;
  * double quotes. These are the forms providers' prompts are auto-approved in
  * (`computerUseCommand.ts`), so instructions and the manual use exactly this.
  */
-export const shellCommandWord = (path: string): string =>
+const shellCommandWord = (path: string): string =>
   PLAIN_SHELL_WORD.test(path)
     ? path
     : !path.includes("'")
@@ -452,7 +452,7 @@ type Endpoint =
   | { readonly socketPath: string }
   | { readonly hostname: string; readonly port: number; readonly path: string };
 
-export const parseEndpoint = (raw: string): Endpoint | undefined => {
+const parseEndpoint = (raw: string): Endpoint | undefined => {
   if (raw.startsWith("unix:")) {
     const socketPath = raw.slice("unix:".length);
     return socketPath.length > 0 ? { socketPath } : undefined;
@@ -582,7 +582,7 @@ export const runComputerCli = async (io: ComputerCliIo): Promise<number> => {
   return (response as Json).ok === true ? 0 : 1;
 };
 
-export const readAllStdin = async (): Promise<string> => {
+const readAllStdin = async (): Promise<string> => {
   const chunks: Buffer[] = [];
   for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks).toString("utf8");
@@ -603,7 +603,7 @@ export const runComputerCliMain = (argv: ReadonlyArray<string>): Promise<number>
  * approved without a provider prompt, since a bare name resolves through a
  * PATH the workspace may influence.
  */
-export const computerCliManual = (cliPath?: string): string =>
+const computerCliManual = (cliPath?: string): string =>
   cliPath
     ? COMPUTER_CLI_MANUAL.replace(MANUAL_PATH_ANCHOR, manualPathSection(cliPath))
     : COMPUTER_CLI_MANUAL;

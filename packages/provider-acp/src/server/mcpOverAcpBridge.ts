@@ -1,4 +1,4 @@
-// @effect-diagnostics globalJsonInEffect:off
+// oxlint-disable effecttsgo/global-json-in-effect -- serializes an opaque MCP message for the HTTP body; no schema describes it
 import { fetchMcpEndpoint } from "@t3tools/shared/socketFetch";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
