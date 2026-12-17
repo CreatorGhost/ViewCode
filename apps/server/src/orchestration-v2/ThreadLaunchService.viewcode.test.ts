@@ -345,7 +345,8 @@ it.live.each([
           const prepared = yield* threads.getThreadProjection(childThreadId);
           assert.equal(prepared.checkpointScopes[0]?.cwd, child.thread.worktreePath);
           if (runEffectWorker) {
-            yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain(10);
+            // Drain every queued effect: a capped drain could stop short of the open-session effect.
+            yield* (yield* EffectWorker.OrchestrationEffectWorkerV2).drain();
             assert.isTrue(yield* Deferred.isDone(childOpened));
             assert.equal((yield* Deferred.await(childOpened)).threadId, childThreadId);
           }
