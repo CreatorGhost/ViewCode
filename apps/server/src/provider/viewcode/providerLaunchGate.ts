@@ -8,7 +8,7 @@ import {
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { ProviderAdapterProtocolError } from "@t3tools/provider-core/server/ProviderAdapter";
-import type { ProviderAdapterV2SessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapterSessionRuntime } from "@t3tools/provider-core/server/ProviderAdapter";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import { ProviderDriverError } from "@t3tools/provider-core/server/errors";
 import { makeManualOnlyProviderMaintenanceCapabilities } from "@t3tools/provider-core/server/maintenanceResolver";
@@ -101,8 +101,8 @@ export function guardProviderInstance(
         }
       : snapshot;
   const guardedRuntime = (
-    runtime: ProviderAdapterV2SessionRuntime,
-  ): ProviderAdapterV2SessionRuntime => ({
+    runtime: ProviderAdapterSessionRuntime,
+  ): ProviderAdapterSessionRuntime => ({
     ...runtime,
     ensureThread: (input) => adapterGuard(runtime.ensureThread(input)),
     resumeThread: (input) => adapterGuard(runtime.resumeThread(input)),

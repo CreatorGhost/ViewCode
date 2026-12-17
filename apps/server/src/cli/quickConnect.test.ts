@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The command is run against a real local HTTP server.
+// oxlint-disable effecttsgo/node-builtin-import -- the command is run against a real local HTTP server.
 import * as NodeHttp from "node:http";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -8,15 +8,15 @@ import type { ViewCodeRelaySetupState } from "@t3tools/contracts";
 import * as NetService from "@t3tools/shared/Net";
 import { RELAY_HOST_SECRET_NAME } from "@t3tools/shared/viewcodeRelayProtocol";
 import * as Effect from "effect/Effect";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
 import * as TestConsole from "effect/testing/TestConsole";
-import { Command } from "effect/cli";
 
-import { cli } from "../binCli.ts";
+import { runCliWith } from "../binCli.ts";
 import {
   makePersistedServerRuntimeState,
   persistServerRuntimeState,
@@ -298,7 +298,7 @@ describe("followRelaySetup", () => {
 describe("viewcode quick-connect", () => {
   const runQuickConnect = (baseDir: string) =>
     Effect.gen(function* () {
-      yield* Command.runWith(cli, { version: "0.0.0" })(["quick-connect", "--base-dir", baseDir]);
+      yield* runCliWith(["quick-connect", "--base-dir", baseDir], { version: "0.0.0" });
       return (yield* TestConsole.logLines)
         .filter((line): line is string => typeof line === "string")
         .join("\n");
@@ -308,6 +308,7 @@ describe("viewcode quick-connect", () => {
           Layer.merge(NodeServices.layer, NodeCrypto.layer),
           NetService.layer,
           TestConsole.layer,
+          FetchHttpClient.layer,
         ),
       ),
     );

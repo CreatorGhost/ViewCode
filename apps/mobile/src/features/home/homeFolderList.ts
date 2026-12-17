@@ -38,13 +38,13 @@ import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
   buildThreadListV2ListItems,
-  getThreadListV2OrderedSection,
-  type ThreadListV2Item,
-  type ThreadListV2PendingListItem,
-  type ThreadListV2SnoozedShelfListItem,
+  getThreadListOrderedSection,
+  type ThreadListItem,
+  type ThreadListPendingListItem,
+  type ThreadListSnoozedShelfListItem,
   type ThreadListV2ThreadListItem,
   threadListV2ListItemsAreEqual,
-} from "../threads/threadListV2";
+} from "../threads/threadList";
 import type { ThreadMoveAvailability } from "../threads/threadOrder";
 import {
   applyPendingThreadOrder,
@@ -280,7 +280,7 @@ export interface HomeFolderEdge {
 }
 
 /** A draft or queued task; inside a folder it draws its slice of the card. */
-export type HomeFolderPendingItem = ThreadListV2PendingListItem & {
+export type HomeFolderPendingItem = ThreadListPendingListItem & {
   readonly folderEdge?: HomeFolderEdge | null;
 };
 
@@ -293,7 +293,7 @@ export type HomeFolderListItem =
   | HomeFolderAgentsDoneItem
   | HomeFolderSettledItem
   | HomeFolderPendingItem
-  | ThreadListV2SnoozedShelfListItem;
+  | ThreadListSnoozedShelfListItem;
 
 export interface HomeFolderList {
   readonly items: HomeFolderListItem[];
@@ -458,7 +458,7 @@ export function buildHomeFolderList(input: {
       ? null
       : reconcilePendingThreadOrder(
           input.pendingOrder,
-          getThreadListV2OrderedSection({
+          getThreadListOrderedSection({
             threads: input.threads,
             section: input.pendingOrder.section,
             pendingOrder: null,
@@ -526,7 +526,7 @@ export function buildHomeFolderList(input: {
 
   // Lead rows are decorated by the flat list's builder so they carry the same
   // time labels, snooze clocks and move availability.
-  const leadVariants: ThreadListV2Item[] = [];
+  const leadVariants: ThreadListItem[] = [];
   const addLead = (node: SidebarThreadTreeNode<EnvironmentThreadShell>, bucket: Bucket) => {
     leadVariants.push({
       thread: node.thread,

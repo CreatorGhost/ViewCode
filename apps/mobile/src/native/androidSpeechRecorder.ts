@@ -131,16 +131,19 @@ export class AndroidSpeechRecorder implements NativeVoiceRecorder<RecordingStatu
     this.level = undefined;
   }
 
-  record(options: { readonly forDuration: number }): void {
+  // Upstream's recorders no longer take a length limit; a caller may still pass one.
+  record(options?: { readonly forDuration: number }): void {
     this.listen();
     this.active = true;
     this.stopping = false;
     this.startedAt = Date.now();
-    this.limitTimer = setTimeout(() => {
-      // The limit ends a recording the same way the file recorder's does.
-      this.stopping = false;
-      ExpoSpeechRecognitionModule.stop();
-    }, options.forDuration * 1_000);
+    if (options !== undefined) {
+      this.limitTimer = setTimeout(() => {
+        // The limit ends a recording the same way the file recorder's does.
+        this.stopping = false;
+        ExpoSpeechRecognitionModule.stop();
+      }, options.forDuration * 1_000);
+    }
     ExpoSpeechRecognitionModule.start({
       lang: androidSpeechLocale(),
       interimResults: true,

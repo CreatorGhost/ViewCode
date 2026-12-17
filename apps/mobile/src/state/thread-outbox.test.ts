@@ -1249,20 +1249,22 @@ describe("thread outbox", () => {
   });
 
   it("gates a sending file message on the server's file support and limit", () => {
-    expect(
-      resolveThreadOutboxDispatchStep({
-        deliveryAction: "send",
-        fileAttachments: [{ name: "report.pdf", sizeBytes: 42 }],
-        serverConfig: { maxFileUploadBytes: undefined },
-      }),
-    ).toEqual({ step: "restore", reason: "This server does not support file attachments." });
-    expect(
-      resolveThreadOutboxDispatchStep({
-        deliveryAction: "send",
-        fileAttachments: [{ name: "big.zip", sizeBytes: 2 * 1024 * 1024 }],
-        serverConfig: { maxFileUploadBytes: 1024 * 1024 },
-      }),
-    ).toEqual({ step: "restore", reason: "'big.zip' exceeds the 1 MB attachment limit." });
+    const unsupported = resolveThreadOutboxDispatchStep({
+      deliveryAction: "send",
+      fileAttachments: [{ name: "report.pdf", sizeBytes: 42 }],
+      serverConfig: { maxFileUploadBytes: undefined },
+    });
+    expect(unsupported.step === "restore" && unsupported.reason).toBe(
+      "This server does not support file attachments.",
+    );
+    const oversized = resolveThreadOutboxDispatchStep({
+      deliveryAction: "send",
+      fileAttachments: [{ name: "big.zip", sizeBytes: 2 * 1024 * 1024 }],
+      serverConfig: { maxFileUploadBytes: 1024 * 1024 },
+    });
+    expect(oversized.step === "restore" && oversized.reason).toBe(
+      "'big.zip' exceeds the 1 MB attachment limit.",
+    );
     expect(
       resolveThreadOutboxDispatchStep({
         deliveryAction: "send",
@@ -1480,6 +1482,21 @@ describe("thread outbox", () => {
     ).toBe(false);
   });
 
+  it("does not resend a settings change the server already rejected", () => {
+    // A rejected command ID is answered from its receipt forever, so retrying it never succeeds.
+    const rejected = new OrchestrationDispatchCommandError({
+      message:
+        "Command message-1:runtime-mode was previously rejected: Failed to dispatch orchestration command thread.runtime-mode.set (message-1:runtime-mode).",
+    });
+    expect(
+      resolveThreadOutboxFailureAction({
+        stage: "settings-sync",
+        error: rejected,
+        interrupted: false,
+      }),
+    ).toBe("restore");
+  });
+
   // A pending task created offline drains the moment the phone reconnects,
   // which is exactly when the socket is most likely to drop again. Every way a
   // request can fail in flight must retry; a restore turns the pending task
@@ -1521,24 +1538,5 @@ describe("thread outbox", () => {
         new EnvironmentNotRegisteredError({ environmentId: EnvironmentId.make("environment-1") }),
       ),
     ).toBe(true);
-  });
-
-  it("retains queued messages when settings synchronization fails before startTurn", () => {
-    const deterministicFailure = new Error("Thread no longer exists");
-
-    expect(
-      resolveThreadOutboxFailureAction({
-        stage: "settings-sync",
-        error: deterministicFailure,
-        interrupted: false,
-      }),
-    ).toBe("retry");
-    expect(
-      resolveThreadOutboxFailureAction({
-        stage: "start-turn",
-        error: deterministicFailure,
-        interrupted: false,
-      }),
-    ).toBe("restore");
   });
 });

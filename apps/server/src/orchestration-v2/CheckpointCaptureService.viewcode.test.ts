@@ -352,7 +352,7 @@ const runScenario = (scenario: Scenario) =>
         requests: yield* Ref.get(requests),
         summaryEffects: yield* outbox.listByCommandId(summaryCommandId),
       };
-    }).pipe(Effect.provide(layer));
+    }).pipe(Effect.provide(layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom))));
   });
 
 it.effect(

@@ -24,7 +24,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   return {
     ...gt,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     useGT:
       () =>
       (strings: TemplateStringsArray | string, ...values: unknown[]) =>

@@ -23,10 +23,19 @@ const known = new Set(
   Object.entries(previous).flatMap(([rule, files]) => files.map((file) => `${rule}\0${file}`)),
 );
 
-const result = NodeChildProcess.spawnSync("vp", ["lint", "--format", "json"], {
-  encoding: "utf8",
-  maxBuffer: 256 * 1024 * 1024,
-});
+const root = NodePath.join(import.meta.dirname, "..");
+// The config loads the effecttsgo plugin, which only the Effect build of Oxlint provides.
+const result = NodeChildProcess.spawnSync(
+  process.execPath,
+  [
+    NodePath.join(root, "node_modules/@effect/tsgo/dist/effect-tsgo.cjs"),
+    "vp",
+    "lint",
+    "--format",
+    "json",
+  ],
+  { cwd: root, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+);
 const { diagnostics } = JSON.parse(result.stdout) as { diagnostics: ReadonlyArray<Diagnostic> };
 
 const addNew = process.argv.includes("--add");

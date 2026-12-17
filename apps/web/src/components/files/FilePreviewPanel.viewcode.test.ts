@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a read of this folder's own files, no Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- a read of this folder's own files, no Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -22,9 +22,10 @@ function component(name: string): string {
 // does. Rendering the panel needs the whole app, so this checks the wiring itself.
 describe("file preview of an image outside the project (ViewCode)", () => {
   it("asks for an image outside the workspace through the media route", () => {
-    // Upstream now picks the route the same way, from whether the path is under the root.
-    expect(component("WorkspaceImagePreview")).toMatch(
-      /kind:\s*mediaFileReference\(props\.absolutePath, props\.workspaceRoot\)\.relativePath !== undefined\s*\?\s*"workspace-file"\s*:\s*"media-file"/,
-    );
+    // Upstream now asks for every workspace image through the media route, held to the host
+    // only when the path is under the root, so an image outside the project still loads.
+    const preview = component("WorkspaceImagePreview");
+    expect(preview).toMatch(/workspaceAssetResource\(\{\s*kind:\s*"media-file"/);
+    expect(preview).not.toContain('"workspace-file"');
   });
 });

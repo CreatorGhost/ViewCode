@@ -30,10 +30,10 @@ import {
 } from "./claudeEnterprisePolicy.ts";
 import { CLAUDE_TOOLS_OFF_NOTICE } from "./claudeManagedPolicy.ts";
 import {
-  makeClaudeAdapterV2,
+  makeClaudeAdapter,
   ClaudeAgentSdkQueryRunnerError,
   type ClaudeAgentSdkQueryOptions,
-} from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
+} from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 
 const decodeSettings = Schema.decodeEffect(ClaudeSettings);
 const instanceId = ProviderInstanceId.make("claudeAgent");
@@ -44,10 +44,10 @@ const runtimePolicy = {
   runtimeMode: "full-access",
   interactionMode: "default",
 } as const;
-const layer = Layer.mergeAll(
-  Layer.merge(NodeServices.layer, NodeCrypto.layer),
-  IdAllocator.layer,
-  McpProviderSessions.layer,
+const layer = Layer.mergeAll(IdAllocator.layer, McpProviderSessions.layer).pipe(
+  Layer.provideMerge(
+    Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
+  ),
 );
 
 const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeTools = false) =>
@@ -80,7 +80,7 @@ const exercise = (firstFailure?: string, computer = false, runWithoutViewCodeToo
       launchArgs: "--permission-mode bypassPermissions --dangerously-skip-permissions",
       runWithoutViewCodeTools,
     });
-    const adapter = yield* makeClaudeAdapterV2({
+    const adapter = yield* makeClaudeAdapter({
       instanceId,
       settings,
       environment: {},

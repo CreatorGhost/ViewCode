@@ -54,7 +54,6 @@
         "viewcode-relay.ts",
         "diagnostics/spawn-trace.cjs",
       ],
-      "ignoreDependencies": ["esbuild"],
       // The `t3` npm package's files: copied into the package, never imported.
       "ignore": ["npm-launcher/**"],
     },
@@ -88,6 +87,8 @@
         "koffi",
         "speech-rule-engine",
         "transcribe-cpp",
+        // Required by name inside the cleanup tagger's inline worker.
+        "onnxruntime-node",
       ],
       "ignoreIssues": {
         // The generated operations export every selection's class.
@@ -169,6 +170,12 @@
         "src/components/ThreadStatusIndicators.tsx": ["exports"],
         "src/state/use-orchestration-command.ts": ["exports"],
         "src/components/connectPhone/ConnectPhoneDialog.tsx": ["exports"],
+        // ViewCode: upstream's sidebar and timeline use these (thread groups, re-entry focus,
+        // workspace moves); ViewCode's sidebar and timeline replaced them.
+        "src/components/chat/TimelineWorkGroupRows.tsx": ["exports"],
+        "src/lib/terminalFocus.ts": ["exports"],
+        "src/projectIconColors.ts": ["exports"],
+        "src/state/threadWorkspace.ts": ["exports"],
       },
       // ViewCode: upstream modules ViewCode's own sidebar and settings replaced.
       // Kept so upstream merges apply; anything else unused is still reported.
@@ -183,14 +190,15 @@
         "src/hooks/useNowSecond.ts",
         "src/hooks/useThreadVisitedMigration.ts",
         "src/searchQueryHistoryStore.ts",
+        "src/components/sidebar/SidebarProjectScopeMenu.tsx",
       ],
       // ViewCode: upstream's Mermaid renderer uses pele; ViewCode's (chat/MermaidDiagram.tsx)
       // uses mermaid. Kept so upstream merges apply.
       "ignoreDependencies": ["pele"],
     },
     "apps/docs": {
-      // The blume CLI loads its config by file name.
-      "entry": ["blume.config.ts!"],
+      // The blume CLI loads its config and component overrides by file name.
+      "entry": ["blume.config.ts!", "components.ts!"],
     },
     "apps/marketing": {
       // `astro check` runs from the typecheck task in vite.config.ts, which knip does not read.
@@ -199,7 +207,8 @@
     },
     "apps/mobile-nitro": {
       // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx"],
+      // Nitro UI loads the bundler plugin by its path in app.json.
+      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
     },
     "apps/mobile": {
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
@@ -221,6 +230,10 @@
       // navigation, thread view and settings replaced. Kept so upstream merges
       // apply; anything else unused is still reported.
       "ignoreFiles": [
+        "src/components/ui/TreeRow.tsx",
+        "src/features/threads/agentThreadRowLayout.ts",
+        "src/features/threads/useSubagentStop.ts",
+        "src/features/voice-input/rawAudio.ts",
         "src/components/brandAssets.ts",
         "src/components/ComposerModelControl.tsx",
         "src/components/NewThreadButton.tsx",
@@ -496,6 +509,7 @@
     "infra/relay": {
       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
       "entry": ["alchemy.run.ts!", "src/persistence/schema.ts!", "src/worker.ts!"],
+      "vitest": { "entry": ["{src,stories}/**/*.{test,story}.ts"] },
     },
     "packages/*": {
       // These workspace packages are private to this monorepo.
@@ -511,7 +525,7 @@
         "src/connection/routes.ts": ["exports"],
         "src/state/homeProjectScopes.ts": ["exports"],
         "src/state/threadInbox.ts": ["exports"],
-        "src/state/threadListV2.ts": ["exports"],
+        "src/state/threadList.ts": ["exports"],
         "src/state/threadOrder.ts": ["exports"],
         "src/state/threadSelection.ts": ["exports"],
         "src/state/threadShell.ts": ["exports"],
@@ -522,14 +536,23 @@
         // ViewCode: upstream merges dropped the only callers (lost wiring, not dead code).
         "src/state/assets.ts": ["exports"],
         "src/operations/projects.ts": ["exports"],
+        // ViewCode: upstream's sidebar, thread list and Welcome screen use these; ViewCode's
+        // replaced them.
+        "src/state/projectGrouping.ts": ["exports"],
+        "src/state/threadListLayout.ts": ["exports"],
+        "src/welcomeMotion.ts": ["exports"],
       },
     },
     "packages/shared": {
       "includeEntryExports": true,
+      // The HTML render generator bundles these entries by path.
+      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
       // ViewCode: upstream's mobile theme picker uses these; ViewCode's picker replaced that one.
       "ignoreIssues": {
         "src/mobileTheme.ts": ["exports"],
         "src/themePreview.ts": ["exports"],
+        // ViewCode: upstream's mobile outbox uses this; ViewCode's outbox replaced it.
+        "src/model.ts": ["exports"],
       },
     },
     "packages/effect-acp": {

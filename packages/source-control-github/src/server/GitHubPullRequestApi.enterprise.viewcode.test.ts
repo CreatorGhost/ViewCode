@@ -50,6 +50,7 @@ beforeEach(() => {
 });
 
 const row = (number: number) => ({
+  id: `PR_${number}`,
   number,
   title: `Pull request ${number}`,
   url: `https://${ENTERPRISE}/acme/web/pull/${number}`,
@@ -80,13 +81,16 @@ const summary = (number: number) => ({
 
 /** Answers each operation as GitHub would, and records what was sent where. */
 function answer(query: string): unknown {
-  if (/^query (Enterprise)?PullRequestSearch\(/.test(query)) return { search: page };
-  if (/^query (Enterprise)?PullRequestList\(/.test(query)) {
-    return { repository: { pullRequests: page } };
+  // github.com reads name the stack a pull request belongs to; an Enterprise read never asks.
+  const stacked = /\bstack\b/.test(query) ? { stack: null, stackEntry: null } : {};
+  const answeredPage = { ...page, nodes: page.nodes.map((node) => ({ ...node, ...stacked })) };
+  if (/^query \w*PullRequestSearch\w*\(/.test(query)) return { search: answeredPage };
+  if (/^query \w*PullRequestList\w*\(/.test(query)) {
+    return { repository: { pullRequests: answeredPage } };
   }
   if (query.startsWith("query PullRequestStackMembership(")) return {};
   // An aliased summary batch of one.
-  return { _0_repository: { pullRequest: summary(209) } };
+  return { _0_repository: { pullRequest: { ...summary(209), ...stacked } } };
 }
 
 const http = Layer.succeed(
@@ -222,8 +226,14 @@ layer("GitHub Enterprise pull request reads (ViewCode)", (it) => {
       yield* Fiber.join(read);
 
       const queries = everyRead("github.com").map((call) => call.query);
-      expect(queries.some((query) => query.startsWith("query PullRequestSearch("))).toBe(true);
-      expect(queries.every((query) => /\bstack\b/.test(query))).toBe(true);
+      expect(queries.some((query) => /^query \w*PullRequestSearch\w*\(/.test(query))).toBe(true);
+      // Upstream lists github.com rows without stacks, then reads membership in one more query.
+      expect(queries.some((query) => query.startsWith("query PullRequestStackMembership("))).toBe(
+        true,
+      );
+      expect(queries.some((query) => query.startsWith("query PullRequestSummaryWithStacks("))).toBe(
+        true,
+      );
     }),
   );
 

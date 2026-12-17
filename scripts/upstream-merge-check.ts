@@ -11,7 +11,8 @@
  *
  * M defaults to HEAD. P (ViewCode before the merge) defaults to M's first parent
  * when M is a merge, else M. U defaults to M's second parent, else upstream/main.
- * Exits 1 when the merge deleted a ViewCode test file.
+ * Exits 1 when the merge deleted a ViewCode test file that ALLOWED_DELETIONS at M does not
+ * list with a reason (a rename or a port whose cases live on elsewhere).
  */
 import * as NodeChildProcess from "node:child_process";
 
@@ -20,6 +21,8 @@ const VIEWCODE_OWNED = [/viewcode/i, /^apps\/server\/src\/relay\//];
 const GUARD_TEST = /\.viewcode\.test\.[cm]?[jt]sx?$/;
 const TEST_FILE = /\.(test|spec)\.[cm]?[jt]sx?$/;
 const IGNORED = /^\.repos\//;
+/** `<path> <reason>` per line, read from the merge's own tree so the PR's list is the one used. */
+export const ALLOWED_DELETIONS = "scripts/upstream-merge-allowed-deletions.txt";
 /** Shorter added lines (braces, `return;`, imports of one name) say nothing about what was lost. */
 const MIN_SIGNIFICANT_LINE = 12;
 
@@ -34,6 +37,8 @@ export interface ChangedFile {
 export interface DeletedTest {
   readonly path: string;
   readonly viewcode: boolean;
+  /** Why the deletion is accepted, from ALLOWED_DELETIONS. */
+  readonly allowedBecause?: string;
 }
 
 export interface UpstreamMergeReport {
@@ -79,6 +84,26 @@ function addedLinesByFile(diff: string): Map<string, Array<string>> {
 }
 
 /** Each path's text at `rev`, read through one `git cat-file --batch`. */
+/** Each line is a path and the reason it may go; a line without a reason is refused. */
+export function parseAllowedDeletions(text: string): ReadonlyMap<string, string> {
+  const allowed = new Map<string, string>();
+  for (const raw of text.split("\n")) {
+    const line = raw.trim();
+    if (!line || line.startsWith("#")) continue;
+    const match = /^(\S+)\s+(.*\S)$/.exec(line);
+    if (!match) throw new Error(`${ALLOWED_DELETIONS}: "${line}" needs a reason after the path.`);
+    allowed.set(match[1]!, match[2]!);
+  }
+  return allowed;
+}
+
+function readAllowedDeletions(cwd: string, rev: string): ReadonlyMap<string, string> {
+  const exists = git(cwd, ["ls-tree", "--name-only", rev, "--", ALLOWED_DELETIONS]).trim();
+  return exists
+    ? parseAllowedDeletions(git(cwd, ["show", `${rev}:${ALLOWED_DELETIONS}`]))
+    : new Map();
+}
+
 function readFiles(cwd: string, rev: string, paths: ReadonlyArray<string>): Map<string, string> {
   const files = new Map<string, string>();
   if (paths.length === 0) return files;
@@ -135,6 +160,7 @@ export function checkUpstreamMerge(options: {
     })
     .filter(({ path }) => !IGNORED.test(path));
 
+  const allowedDeletions = readAllowedDeletions(cwd, merge);
   const touchedPaths = changed.filter(({ path }) => touched.has(path));
   const added =
     touchedPaths.length === 0
@@ -181,7 +207,13 @@ export function checkUpstreamMerge(options: {
     touchedChanged,
     deletedTests: changed
       .filter(({ status, path }) => status === "deleted" && TEST_FILE.test(path))
-      .map(({ path }) => ({ path, viewcode: touched.has(path) || isViewCodeOwned(path) })),
+      .map(({ path }): DeletedTest => {
+        const viewcode = touched.has(path) || isViewCodeOwned(path);
+        const allowedBecause = viewcode ? allowedDeletions.get(path) : undefined;
+        return allowedBecause === undefined
+          ? { path, viewcode }
+          : { path, viewcode, allowedBecause };
+      }),
     guardTestsChanged: changed.filter(({ path }) => GUARD_TEST.test(path)).map(({ path }) => path),
     ownedChanged: changed.filter(({ path }) => isViewCodeOwned(path)).map(({ path }) => path),
   };
@@ -196,7 +228,10 @@ export function formatUpstreamMergeReport(report: UpstreamMergeReport): string {
     "",
     section(
       "Test files the merge deleted ([viewcode] = ViewCode wrote or changed it)",
-      report.deletedTests.map((test) => `  ${test.viewcode ? "[viewcode] " : ""}${test.path}`),
+      report.deletedTests.map(
+        (test) =>
+          `  ${test.viewcode ? "[viewcode] " : ""}${test.path}${test.allowedBecause ? `  (allowed: ${test.allowedBecause})` : ""}`,
+      ),
     ),
     "",
     section(
@@ -238,9 +273,9 @@ if (import.meta.main) {
     upstream: readFlag(argv, "--upstream"),
   });
   console.log(formatUpstreamMergeReport(report));
-  if (report.deletedTests.some((test) => test.viewcode)) {
+  if (report.deletedTests.some((test) => test.viewcode && test.allowedBecause === undefined)) {
     console.error(
-      "\nThe merge deleted ViewCode test files. Restore them or justify each in the PR.",
+      `\nThe merge deleted ViewCode test files. Restore each one, or list it with the reason in ${ALLOWED_DELETIONS}.`,
     );
     process.exitCode = 1;
   }

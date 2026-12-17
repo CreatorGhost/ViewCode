@@ -32,9 +32,7 @@ export function turnStateAfterCheckpoint(
 }
 
 /** A checkpoint's own status as a turn state. A missing git ref is not a failure. */
-export function checkpointStatusToTurnState(
-  status: "ready" | "missing" | "error",
-): "completed" | "error" {
+function checkpointStatusToTurnState(status: "ready" | "missing" | "error"): "completed" | "error" {
   switch (status) {
     case "error":
       return "error";

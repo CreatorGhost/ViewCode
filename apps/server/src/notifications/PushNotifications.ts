@@ -233,7 +233,8 @@ export function pushJobForEvent(event: OrchestrationV2DomainEvent): Job | null {
         : null;
     }
   }
-  return shouldPublishAgentAwarenessEvent(event)
+  // A phone is never the foreground client, but only waits on the user are worth a push.
+  return shouldPublishAgentAwarenessEvent(event, true)
     ? { kind: "thread", threadId: event.threadId }
     : null;
 }

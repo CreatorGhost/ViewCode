@@ -30,7 +30,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as ThreadCommandExecutor from "../orchestration-v2/ThreadCommandExecutor.ts";
 import * as Bridge from "./ComputerUseV2Bridge.ts";
 import * as ThreadState from "./ComputerUseThreadState.ts";
-import { CodexProviderCapabilitiesV2 } from "../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as ComputerUse from "./ComputerUseService.ts";
 import {
   v2Now,
@@ -244,7 +244,7 @@ it.effect(
         status: "running" as "running" | "ready" | "starting" | "error" | "stopped",
         cwd: "/sandbox",
         model: "gpt-5",
-        capabilities: CodexProviderCapabilitiesV2,
+        capabilities: CodexProviderCapabilities,
         createdAt: v2Now,
         updatedAt: v2Now,
         lastError: null,

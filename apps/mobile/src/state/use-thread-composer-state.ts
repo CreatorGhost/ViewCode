@@ -94,7 +94,9 @@ export function appendReviewCommentToDraft(
     // Upstream's review comment sheet builds the structured context itself.
     | { readonly draft: ReturnType<typeof upgradeLegacyContextMessage> }
   ),
-): void {
+  // Upstream's callers pass their message resolver; ViewCode's alerts here are English.
+  _resolve?: unknown,
+): boolean {
   const threadKey = scopedThreadKey(input.environmentId, input.threadId);
   const upgraded = "draft" in input ? input.draft : upgradeLegacyContextMessage(input.text);
   if (
@@ -104,7 +106,7 @@ export function appendReviewCommentToDraft(
     )
   ) {
     Alert.alert("Too many context items", "Remove some context from the draft and try again.");
-    return;
+    return false;
   }
   if (input.attachments && input.attachments.length > 0) {
     // Capped: a review comment is new content, not a send-failure restore, so
@@ -118,6 +120,7 @@ export function appendReviewCommentToDraft(
       );
     }
   }
+  return true;
 }
 
 export function useThreadDraftForThread(input: {

@@ -18,9 +18,9 @@ import * as ServerSettings from "../serverSettings.ts";
 import * as Receipts from "./CommandReceiptStore.ts";
 import * as ThreadManagement from "./ThreadManagementService.ts";
 import * as ProviderAdapterRegistry from "./ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "./testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../testkit/ProviderReplayHarness.ts";
 import * as EffectWorker from "./EffectWorker.ts";
-import { CodexProviderCapabilitiesV2 } from "./Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./Adapters/CodexAdapterSupport.ts";
 
 it.effect(
   "persists an explicit empty panel thread with a disabled provider, without messages/runs/provider opens; actual send stays blocked",
@@ -31,10 +31,10 @@ it.effect(
     const openSession = vi.fn(() =>
       Effect.die("record-only panel creation must not open a provider"),
     );
-    const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+    const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
       instanceId,
       driver: ProviderDriverKind.make("codex"),
-      getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+      getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
       planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
       openSession,
     };

@@ -53,17 +53,12 @@ import {
   attachRootNavigation,
   flushRootNavigationQueue,
   linkToRootPath,
-  rootNavigationRef,
 } from "./lib/rootNavigation";
 import { useMobileNavigationTheme } from "./lib/useMobileNavigationTheme";
 import { installUiRuntimeMemoryWarningGc } from "./lib/useUiRuntimeMemoryWarningGc";
 import { SubscriptionUsageCoordinator } from "./widgets/SubscriptionUsageCoordinator";
 import { installSubscriptionUsageRefresh } from "./widgets/useSubscriptionUsage";
 import { GlobalVoiceInputControl } from "./features/voice-input/GlobalVoiceInputControl";
-import {
-  resolveVoiceInputThreadReturn,
-  type VoiceInputThread,
-} from "./features/voice-input/voiceInputReturn";
 import { NativeLayoutMetricsProvider } from "./native/native-layout-metrics";
 import { ProjectChipIconRasterizer } from "./native/ProjectChipIconImages";
 
@@ -110,13 +105,6 @@ function linkToAppPath(href: string): void {
     if (!state) throw new Error(`Failed to parse the href to a navigation state (${path}).`);
     return getActionFromState(state, linkingConfig) ?? CommonActions.reset(state);
   });
-}
-
-// The dictation edge pill returns to the thread that is listening, wherever the user went since.
-function openDictationThread(thread: VoiceInputThread): void {
-  if (!rootNavigationRef.isReady()) return;
-  const action = resolveVoiceInputThreadReturn(rootNavigationRef.getRootState(), thread);
-  if (action) rootNavigationRef.dispatch(action);
 }
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
@@ -208,7 +196,7 @@ function AppContent() {
               this, React Navigation defaults to its light theme and every native
               header (glass buttons, title, materials) is forced light even when
               the system is in dark mode. */}
-            <GlobalVoiceInputControl onOpenThread={openDictationThread}>
+            <GlobalVoiceInputControl>
               <NativeLayoutMetricsProvider>
                 <IncomingShareProvider>
                   <Navigation

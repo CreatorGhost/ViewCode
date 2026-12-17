@@ -1,7 +1,7 @@
-import { EnvironmentId, ThreadId, TurnItemId } from "@t3tools/contracts";
+import { EnvironmentId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { beforeEach, describe, expect, it } from "vite-plus/test";
+import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import {
   resolveToolCallDiffTarget,
@@ -12,9 +12,13 @@ import {
 } from "./diffPanelStore";
 
 describe("diffPanelStore", () => {
+  const previousTurnId = RunId.make("previous");
+  const latestTurnId = RunId.make("latest");
+
   beforeEach(() => {
     useDiffPanelStore.setState({
       byThreadKey: {},
+      defaultScope: "branch",
       branchBaseRefByThreadKey: {},
       gitRepositoryPathByThreadKey: {},
     });
@@ -43,6 +47,25 @@ describe("diffPanelStore", () => {
       kind: "branch",
       baseRef: null,
     });
+  });
+
+  it("persists only when reconciliation replaces a missing turn", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const store = useDiffPanelStore.getState();
+    store.selectTurn(ref, previousTurnId, "src/app.ts");
+    const { storage } = useDiffPanelStore.persist.getOptions();
+    using persistWrite = vi.spyOn(storage!, "setItem");
+
+    store.reconcileTurnSelection(ref, [latestTurnId, previousTurnId]);
+    expect(persistWrite).not.toHaveBeenCalled();
+
+    store.reconcileTurnSelection(ref, [latestTurnId]);
+    expect(useDiffPanelStore.getState().byThreadKey[scopedThreadKey(ref)]).toMatchObject({
+      kind: "turn",
+      turnId: latestTurnId,
+      filePath: "src/app.ts",
+    });
+    expect(persistWrite).toHaveBeenCalledOnce();
   });
 
   it("refreshes a live tool-call target when its source item completes", () => {
@@ -148,17 +171,28 @@ describe("diffPanelStore", () => {
     expect(repository(other)).toBeNull();
   });
 
-  it("opens working tree changes at a file, re-revealing it on repeat", () => {
-    const THREAD_REF = {
-      environmentId: EnvironmentId.make("env"),
-      threadId: ThreadId.make("thread"),
-    };
+  it("opens threads on the scope picked last and keeps a thread's base ref", () => {
+    const ref = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("thread") };
+    const other = { environmentId: EnvironmentId.make("env"), threadId: ThreadId.make("other") };
+    const selection = (threadRef: typeof ref) =>
+      selectThreadDiffPanelSelection(useDiffPanelStore.getState(), threadRef);
     const store = useDiffPanelStore.getState();
-    store.selectWorkingTreeFile(THREAD_REF, "src/app.ts");
-    store.selectWorkingTreeFile(THREAD_REF, "src/app.ts");
+    expect(selection(other)).toEqual({ kind: "branch", baseRef: null });
 
-    expect(
-      selectThreadDiffPanelSelection(useDiffPanelStore.getState().byThreadKey, THREAD_REF),
-    ).toEqual({ kind: "unstaged", filePath: "src/app.ts", revealRequestId: 2 });
+    store.selectBranchBaseRef(ref, "origin/dev");
+    store.setDefaultScope("latest-turn");
+    expect(selection(other)).toEqual({ kind: "latest-turn" });
+    store.selectDefaultScope(ref);
+    expect(selection(ref)).toEqual({ kind: "latest-turn" });
+
+    store.setDefaultScope("unstaged");
+    store.selectGitScope(other, "branch");
+    expect(selection(other)).toEqual({ kind: "branch", baseRef: null });
+    store.selectDefaultScope(other);
+    expect(selection(other)).toEqual({ kind: "unstaged" });
+
+    store.setDefaultScope("branch");
+    store.selectDefaultScope(ref);
+    expect(selection(ref)).toEqual({ kind: "branch", baseRef: "origin/dev" });
   });
 });

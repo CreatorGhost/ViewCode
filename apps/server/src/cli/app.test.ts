@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The integration fixture binds the same platform socket or named pipe as the CLI.
+// oxlint-disable effecttsgo/node-builtin-import -- The integration fixture binds the same platform socket or named pipe as the CLI.
 import * as NodeFSP from "node:fs/promises";
 import * as NodeNet from "node:net";
 import * as NodeOS from "node:os";
@@ -15,10 +15,10 @@ import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Console from "effect/Console";
 import * as Layer from "effect/Layer";
-import { Command } from "effect/cli";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import { describe, expect } from "vite-plus/test";
 
-import { makeCli } from "../binCli.ts";
+import { runCliWith } from "../binCli.ts";
 
 // Node reads this variable itself, so the test must set the real process environment.
 const setProcessEnv = (name: string, value: string) => {
@@ -31,12 +31,13 @@ const setProcessEnv = (name: string, value: string) => {
 };
 
 const runCli = (args: ReadonlyArray<string>, env: Record<string, string> = {}) =>
-  Command.runWith(makeCli(), { version: "0.0.0" })(args).pipe(
+  runCliWith(args, { version: "0.0.0" }).pipe(
     Effect.provide(
       Layer.mergeAll(
         NodeServices.layer,
         NodeCrypto.layer,
         NetService.layer,
+        FetchHttpClient.layer,
         ConfigProvider.layer(ConfigProvider.fromEnv({ env })),
       ),
     ),
@@ -165,7 +166,8 @@ describe("t3 server command safety", () => {
       withTempDirectory("viewcode-cli-policy-", (root) =>
         Effect.gen(function* () {
           const baseDir = NodePath.join(root, "home");
-          const command = Command.runWith(makeCli({ cloudEnabled: true }), { version: "0.0.0" });
+          const command = (args: ReadonlyArray<string>) =>
+            runCliWith(args, { version: "0.0.0", cloudEnabled: true });
           const doctor = yield* command(["doctor", "--base-dir", baseDir]).pipe(Effect.flip);
           expect(String(doctor)).toContain('Unknown command "doctor"');
           const triage = yield* command(["triage", "--base-dir", baseDir]).pipe(Effect.flip);
@@ -183,7 +185,7 @@ describe("t3 server command safety", () => {
           yield* command(["--help"]).pipe(Effect.provideService(Console.Console, capture));
           const rootHelp = output.join("\n");
           expect(rootHelp).not.toMatch(/\b(?:uninstall|triage|doctor)\b/);
-          expect(rootHelp).toContain("Manage ViewCode's headless browser");
+          expect(rootHelp).toContain("Open pages in ViewCode's browser");
           for (const action of ["status", "restart", "uninstall"]) {
             output.length = 0;
             // Help only: never execute a restart or uninstall during verification.
@@ -203,7 +205,14 @@ describe("t3 server command safety", () => {
           expect(String(connect)).not.toContain("T3 Connect");
           expect(yield* pathExists(baseDir)).toBe(false);
         }).pipe(
-          Effect.provide(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NetService.layer)),
+          Effect.provide(
+            Layer.mergeAll(
+              NodeServices.layer,
+              NodeCrypto.layer,
+              NetService.layer,
+              FetchHttpClient.layer,
+            ),
+          ),
         ),
       ),
   );

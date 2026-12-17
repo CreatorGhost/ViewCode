@@ -27,6 +27,8 @@ theme. With **All projects**, or a project without a colour, they use the theme'
 **Settings → Appearance → Project colour**, turn off **Colour the app with the active project**
 to keep the theme accent everywhere, or **Composer glow** to drop the glow.
 
+To replace the desktop interface with your own build or try live edits, see [Custom frontends on desktop](./custom-frontends.md).
+
 ## Composer context
 
 Git-backed projects show branch and worktree controls below the composer before the first message. Turn on **Settings → Appearance → Composer context** (web and desktop) to keep those controls visible after the thread starts.
@@ -85,6 +87,10 @@ Speech runs on your device; your replies are never sent anywhere. Natural voices
 macOS, download more system voices in **System Settings → Accessibility → Spoken Content → System
 voice → Manage Voices**.
 
+In the desktop app, the marks along the left edge of chat follow system audio by default. The minimap appears after your second message. It needs room beside the conversation to animate. Hover over a mark to pause the animation and preview a message. Click to jump to it.
+
+System audio includes calls and alerts. Audio stays on your device and is never saved. Starting sync requires screen access. Video stops immediately. Turn off **Settings → Appearance → Sync minimap to system audio** to stop capture, or turn it back on to retry after granting access.
+
 ## Custom themes
 
 On web and desktop, choose **Create theme** in **Settings → Appearance** to edit a palette, import a T3 Code or VS Code theme, or export your theme as JSON. An imported VS Code theme also colors code with its syntax colors.
@@ -100,7 +106,7 @@ Open **Custom CSS** in the theme editor for styling beyond palette colors. Custo
 
 ### Ask an agent
 
-An agent running on the same machine as the server in **Full access** mode can restyle ViewCode for you (for example, "give ViewCode a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo.
+An agent running on the same machine as the server in **Full access** mode can restyle ViewCode for you (for example, "give ViewCode a solarized theme"). It publishes an [environment theme](#environment-themes) and switches connected web and desktop clients to it. Ask the agent to switch back to a built-in theme to undo. It can also arrange thread rows in the sidebar and the mobile thread list (for example, "put the branch on the top line and hide the project name"). Each device applies the layout once; your own later edits in **Settings → Appearance** (mobile: **Settings → Thread rows**) win.
 
 ## Environment themes
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a read of this folder's own files, no Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import -- a read of this folder's own files, no Effect runtime.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
@@ -25,7 +25,7 @@ describe("a busy port", () => {
   });
 
   it("stays wired into the server command and the default-port pick", () => {
-    const server = read("server.ts");
+    const server = read("serverCommand.ts");
     expect(server).toMatch(
       /Effect\.catchIf\(\s*\(error\) => config\.listenPath === undefined && isAddressInUse\(error\)/,
     );

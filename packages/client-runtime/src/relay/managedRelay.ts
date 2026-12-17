@@ -28,6 +28,7 @@ import {
   RelayAgentActivitySnapshotEndpoint,
   RelayRegisterLiveActivityEndpoint,
   RelayProtectedError,
+  RelayMobileDeviceNotRegisteredError,
   type RelayProtectedError as RelayProtectedErrorType,
   RelayUnregisterDeviceEndpoint,
   type RelayHostRequest,
@@ -366,6 +367,7 @@ export function isRetryableEnvironmentLinkFailure(error: unknown): boolean {
 
 type RelayHttpRequestError =
   | RelayProtectedErrorType
+  | RelayMobileDeviceNotRegisteredError
   | HttpClientError.HttpClientError
   | Schema.SchemaError;
 
@@ -379,7 +381,7 @@ export class ManagedRelayDpopSigner extends Context.Service<
   }
 >()("@t3tools/client-runtime/relay/managedRelay/ManagedRelayDpopSigner") {}
 
-export const MANAGED_RELAY_REQUEST_TIMEOUT_MS = 10_000;
+const MANAGED_RELAY_REQUEST_TIMEOUT_MS = 10_000;
 // Creating a tunnel can involve several Cloudflare requests. Match the server's
 // provisioning budget; ordinary relay reads should still fail promptly.
 const MANAGED_RELAY_PROVISION_TIMEOUT_MS = 120_000;
@@ -488,6 +490,12 @@ export class ManagedRelayClient extends Context.Service<
 >()("@t3tools/client-runtime/relay/managedRelay/ManagedRelayClient") {}
 
 const isRelayProtectedError = Schema.is(RelayProtectedError);
+const isRequestFailure = Schema.is(ManagedRelayRequestFailedError);
+const isMissingDevice = Schema.is(RelayMobileDeviceNotRegisteredError);
+
+export function isDeviceNotRegisteredError(error: unknown): boolean {
+  return isRequestFailure(error) && isMissingDevice(error.cause);
+}
 
 const TRACEPARENT_TRACE_ID = /^[\da-f]{2}-([\da-f]{32})-[\da-f]{16}-[\da-f]{2}$/i;
 

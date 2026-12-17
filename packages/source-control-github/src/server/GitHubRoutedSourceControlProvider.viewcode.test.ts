@@ -148,6 +148,10 @@ function harness(options: { readonly sshHostname?: string } = {}) {
               ),
             );
           }
+          if (input.args[0] === "config" && input.args[1] === "get" && input.args[2] === "user") {
+            const host = input.args[input.args.indexOf("--host") + 1];
+            return Effect.succeed(TestSourceControlHost.processOutput(host === HOST ? "me" : ""));
+          }
           return Effect.die(`Unexpected ${input.command} ${input.args.join(" ")}`);
         }),
     },

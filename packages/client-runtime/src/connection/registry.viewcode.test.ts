@@ -86,6 +86,7 @@ const makeHarness = Effect.gen(function* () {
           listDisabled: Effect.succeed([]),
           listRemoved: Effect.succeed([]),
           listPinned: Effect.succeed([]),
+          listLastConnectedRoutes: Effect.succeed(new Map()),
         }),
         Layer.succeed(Persistence.ConnectionRegistrationStore, {
           register: (registration, routes) =>
@@ -111,6 +112,7 @@ const makeHarness = Effect.gen(function* () {
           setEnabled: () => Effect.void,
           forgetRemoved: Effect.void,
           setPinned: () => Effect.void,
+          setLastConnectedRoute: () => Effect.void,
         }),
         Layer.succeed(Persistence.EnvironmentCacheStore, {
           loadShell: () => Effect.succeedNone,

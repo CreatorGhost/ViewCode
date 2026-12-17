@@ -17,12 +17,16 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
 import { HttpServer } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import * as DeviceService from "./device/DeviceService.ts";
+import * as DirectEndpoints from "./environment/DirectEndpoints.ts";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as EnvironmentAuth from "./auth/EnvironmentAuth.ts";
 import * as ServerSecretStore from "./auth/ServerSecretStore.ts";
 import * as BackgroundPolicy from "./background/BackgroundPolicy.ts";
-import { layerNoTaskFolders } from "./orchestration-v2/ProviderTurnStartService.testkit.ts";
+import { layerNoTaskFolders } from "../testkit/ProviderTurnStartFixtures.ts";
 import * as ManagedPolicy from "./policy/ManagedPolicy.ts";
 import * as ModelManifest from "./provider/ModelManifest.ts";
 import * as CheckpointStore from "./checkpointing/CheckpointStore.ts";
@@ -32,7 +36,7 @@ import * as ServerEnvironment from "./environment/ServerEnvironment.ts";
 import * as GitWorkflow from "./git/GitWorkflowService.ts";
 import * as Keybindings from "./keybindings.ts";
 import * as McpSessionRegistryTestkit from "./mcp/McpSessionRegistry.testkit.ts";
-import { CodexProviderCapabilitiesV2 } from "./orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "./orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as CommandReceiptStore from "./orchestration-v2/CommandReceiptStore.ts";
 import * as ProjectStore from "./orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "./orchestration-v2/ProjectionStore.ts";
@@ -115,7 +119,7 @@ const runStartup = (scenario: Scenario) =>
         orchestrationAdapter: {
           instanceId,
           driver: ProviderDriverKind.make("codex"),
-          getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+          getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
           planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" as const }),
           openSession: () =>
             Effect.sync(() => {
@@ -206,6 +210,16 @@ const runStartup = (scenario: Scenario) =>
         Layer.provideMerge(database),
         Layer.provideMerge(config),
         Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+        Layer.provideMerge(
+          Layer.succeed(
+            HttpClient.HttpClient,
+            HttpClient.make((request) =>
+              Effect.succeed(
+                HttpClientResponse.fromWeb(request, new Response(null, { status: 404 })),
+              ),
+            ),
+          ),
+        ),
       );
       const context = yield* Layer.build(dependencies);
       const configValue = Context.get(context, ServerConfig.ServerConfig);
@@ -325,6 +339,16 @@ const runStartup = (scenario: Scenario) =>
         Layer.succeed(ThreadLaunch.ThreadLaunchService, wrappedLaunch),
         Layer.mock(Keybindings.Keybindings)({ start: Effect.void }),
         Layer.mock(AgentAwarenessRelay.AgentAwarenessRelay)({ start: () => Effect.void }),
+        Layer.effect(DeviceService.DeviceService, DeviceService.makeWithHosts(new Map())).pipe(
+          Layer.provide(Layer.succeedContext(context)),
+        ),
+        Layer.succeed(
+          DirectEndpoints.DirectEndpoints,
+          DirectEndpoints.DirectEndpoints.of({
+            resolve: () => Effect.succeed([]),
+            resolveAvailable: () => Effect.succeed([]),
+          }),
+        ),
         Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({
           publish: (event) =>
             Effect.sync(() => {

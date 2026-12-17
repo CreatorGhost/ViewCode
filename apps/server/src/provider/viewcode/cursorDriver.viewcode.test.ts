@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off
+// oxlint-disable effecttsgo/node-builtin-import -- fixture paths are built with node:path.
 import * as NodePath from "node:path";
 
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -73,11 +73,11 @@ const turnInput = (input: {
   readonly ordinal: number;
   readonly threadId: ThreadId;
   readonly instanceId: ProviderInstanceId;
-  readonly providerThread: ProviderAdapter.ProviderAdapterV2TurnInput["providerThread"];
-  readonly runtimePolicy: ProviderAdapter.ProviderAdapterV2RuntimePolicy;
+  readonly providerThread: ProviderAdapter.ProviderAdapterTurnInput["providerThread"];
+  readonly runtimePolicy: ProviderAdapter.ProviderAdapterRuntimePolicy;
   readonly modelSelection: ModelSelection;
   readonly now: DateTime.Utc;
-}): ProviderAdapter.ProviderAdapterV2TurnInput => {
+}): ProviderAdapter.ProviderAdapterTurnInput => {
   const suffix = `${input.threadId}:${input.ordinal}`;
   return {
     appThread: {
@@ -153,7 +153,9 @@ const layerTest = ProviderHostLive.layer.pipe(
   Layer.provideMerge(ServerSecretStore.layer),
   Layer.provideMerge(
     ServerConfig.layerTest(process.cwd(), { prefix: "t3-cursor-agent-sleep-" }).pipe(
-      Layer.provideMerge(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      Layer.provideMerge(
+        Layer.mergeAll(NodeServices.layer, NodeCrypto.layer, NodeCrypto.layerSecureRandom),
+      ),
       Layer.provideMerge(
         Layer.succeed(
           HttpClient.HttpClient,
@@ -192,6 +194,7 @@ const layerTest = ProviderHostLive.layer.pipe(
       ),
     ),
   ),
+  Layer.provideMerge(NodeCrypto.layerSecureRandom),
 );
 
 /**
@@ -246,7 +249,7 @@ const openCursorCliThread = (
   name: string,
   options: {
     readonly beforeSession: () => void;
-    readonly onEvent?: (event: ProviderAdapter.ProviderAdapterV2Event) => Effect.Effect<void>;
+    readonly onEvent?: (event: ProviderAdapter.ProviderAdapterEvent) => Effect.Effect<void>;
   },
 ) =>
   Effect.gen(function* () {
@@ -274,7 +277,7 @@ const openCursorCliThread = (
     options.beforeSession();
 
     const threadId = ThreadId.make(`thread-cursor-cli-${name}`);
-    const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+    const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
       runtimeMode: "full-access",
       interactionMode: "default",
       cwd: process.cwd(),

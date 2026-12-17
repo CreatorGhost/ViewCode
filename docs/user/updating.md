@@ -72,6 +72,8 @@ their current CLI until they end; new sessions and model catalogs refresh
 automatically. Install and update providers on the machine running the selected
 environment. An IT administrator's policy continues to apply.
 
+Turn on **Automatically update provider CLIs** in **Settings → Providers → Advanced** to install compatible updates per environment when no agent is working or waiting for your approval. A new release is installed once it has been out for a day, and a failed update is retried once a day later (requires provider update checks).
+
 ## Mobile updates
 
 Install a matching ViewCode mobile build. Updating an environment from your phone

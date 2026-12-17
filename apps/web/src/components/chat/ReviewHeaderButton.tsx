@@ -33,7 +33,8 @@ export function ReviewHeaderButton(props: {
           onClick={() => {
             if (props.disabled) return;
             if (props.onToggle) props.onToggle();
-            else useRightPanelStore.getState().toggle(threadRef, "review");
+            else if (open) useRightPanelStore.getState().close(threadRef);
+            else useRightPanelStore.getState().open(threadRef, "review");
           }}
         >
           <ListChecksIcon />

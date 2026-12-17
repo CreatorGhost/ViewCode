@@ -1,6 +1,14 @@
 import * as Schema from "effect/Schema";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { type ComponentProps, createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 
 import { namedClipboardTarget, writeTextToClipboard } from "../../hooks/useCopyToClipboard";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -82,6 +90,11 @@ function CopyOverlay(props: { readonly target: () => HTMLElement | null; readonl
       />
     </div>
   );
+}
+
+/** A callout's body: quotes inside it copy with the callout, so they get no button of their own. */
+export function InsideCopyableQuote({ children }: { readonly children: ReactNode }) {
+  return <InsideQuoteContext.Provider value>{children}</InsideQuoteContext.Provider>;
 }
 
 /**

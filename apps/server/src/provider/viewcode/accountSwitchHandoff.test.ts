@@ -9,14 +9,14 @@ import {
   ThreadId,
   type OrchestrationV2ThreadProjection,
 } from "@t3tools/contracts";
-import type { ProviderAdapterV2 } from "@t3tools/provider-core/server/ProviderAdapter";
+import type { ProviderAdapter } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { resolveCodexHomeLayout } from "../Drivers/CodexHomeLayout.ts";
 import { makeClaudeContinuationGroupKey } from "../Drivers/ClaudeHome.ts";
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderSwitch from "../../orchestration-v2/ProviderSwitchService.ts";
 
@@ -40,7 +40,7 @@ const projection = {
       providerInstanceId: primary,
       status: "ready",
       cwd: "/workspace",
-      capabilities: CodexProviderCapabilitiesV2,
+      capabilities: CodexProviderCapabilities,
       updatedAt: now,
     },
   ],
@@ -49,10 +49,10 @@ const projection = {
 
 const switchPlan = (driverName: string, currentKey: string, targetKey: string) => {
   const driver = ProviderDriverKind.make(driverName);
-  const adapter = (instanceId: ProviderInstanceId): ProviderAdapterV2["Service"] => ({
+  const adapter = (instanceId: ProviderInstanceId): ProviderAdapter["Service"] => ({
     instanceId,
     driver,
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: () => Effect.die("The planning service must not start a provider."),
   });
@@ -73,7 +73,7 @@ const switchPlan = (driverName: string, currentKey: string, targetKey: string) =
                 driver,
                 enabled: true,
                 continuationKey: id === primary ? currentKey : targetKey,
-                capabilities: CodexProviderCapabilitiesV2,
+                capabilities: CodexProviderCapabilities,
               }),
           }),
         ),

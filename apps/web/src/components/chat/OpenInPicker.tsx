@@ -159,6 +159,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       input: {
         cwd: openInCwd,
         editor,
+        position: {},
         ...(fileManagerAction === "reveal" && editor === "file-manager" ? { reveal: true } : {}),
       },
     });
@@ -301,7 +302,7 @@ export const OpenInPicker = memo(function OpenInPicker({
       {...(enableShortcut && !backgroundThread ? { [OPEN_FAVORITE_EDITOR_ATTRIBUTE]: "" } : {})}
       onClick={() => {
         if (!preferredEditor) return;
-        const label = editorLabelForPlatform(preferredEditor, navigator.platform);
+        const label = editorLabelForPlatform(preferredEditor, navigator.platform, messages);
         void openInEditor(preferredEditor).then((opened) => {
           if (opened) announce(gt`Opened in ${{ editor: label }}`);
         });
@@ -316,12 +317,12 @@ export const OpenInPicker = memo(function OpenInPicker({
             compact ? "text-foreground opacity-100" : getOpenInIconClass(primaryOption.kind),
           )}
         />
-      ) : isPanel || compact ? (
+      ) : (
         <SquareArrowOutUpRightIcon
           aria-hidden="true"
-          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : undefined}
+          className={isPanel ? THREAD_DETAILS_PANEL_ICON_CLASS : "size-3.5"}
         />
-      ) : null}
+      )}
       <span
         className={cn(
           compact

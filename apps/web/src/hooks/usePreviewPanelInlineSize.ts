@@ -52,8 +52,10 @@ export function usePreviewPanelInlineSize(
   }, [size.desiredWidth]);
   const observeRow = (host: HTMLElement) => {
     const row = container ?? (enabled ? host.parentElement : null) ?? null;
+    // The panel's own window: a thread pop-out has its own width.
+    const view = host.ownerDocument.defaultView ?? window;
     rowRef.current = row;
-    const cap = () => getPreviewPanelMaxWidth(window.innerWidth, row?.clientWidth);
+    const cap = () => getPreviewPanelMaxWidth(view.innerWidth, row?.clientWidth);
     // The row resizes every frame of a sidebar slide, and so does the cap once the row is the
     // binding limit. The cap only matters when it clamps the panel's stored width, so a move
     // that leaves that width unclamped either way is not stored: storing it re-rendered the
@@ -78,10 +80,10 @@ export function usePreviewPanelInlineSize(
         measure();
       });
     };
-    window.addEventListener("resize", onResize);
+    view.addEventListener("resize", onResize);
     const stopObserving = row ? observeResize(row, measure) : undefined;
     return () => {
-      window.removeEventListener("resize", onResize);
+      view.removeEventListener("resize", onResize);
       if (frame !== 0) window.cancelAnimationFrame(frame);
       stopObserving?.();
       if (rowRef.current === row) rowRef.current = null;

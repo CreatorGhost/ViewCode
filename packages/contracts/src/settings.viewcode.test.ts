@@ -1,15 +1,14 @@
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import {
-  ClientSettingsPatch,
-  ClientSettingsSchema,
-  ServerSettings,
-  ServerSettingsPatch,
-} from "./settings.ts";
+import { ClientSettingsSchema, ServerSettings, ServerSettingsPatch } from "./settings.ts";
 
 const decodeClientSettings = Schema.decodeUnknownSync(ClientSettingsSchema);
-const decodeClientSettingsPatch = Schema.decodeUnknownSync(ClientSettingsPatch);
+// Client settings patches are partial settings; decoding the full schema validates each field.
+const decodeClientSettingsPatch = (input: Readonly<Record<string, unknown>>) => {
+  const decoded: Readonly<Record<string, unknown>> = decodeClientSettings(input);
+  return Object.fromEntries(Object.keys(input).map((key) => [key, decoded[key]]));
+};
 const decodeServerSettings = Schema.decodeUnknownSync(ServerSettings);
 const decodeServerSettingsPatch = Schema.decodeUnknownSync(ServerSettingsPatch);
 
