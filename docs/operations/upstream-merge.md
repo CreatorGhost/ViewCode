@@ -30,15 +30,19 @@ vp run upstream-merge-check            # HEAD is the merge; or --merge <M> --vie
 It lists test files the merge deleted, `*.viewcode.test.*` guards and ViewCode-owned
 paths it touched, and every file ViewCode had changed that the merge changed, with
 how many of ViewCode's lines are gone. It exits 1 when a ViewCode test file was
-deleted.
+deleted and `scripts/upstream-merge-allowed-deletions.txt` does not list it with a reason.
 
 CI runs the same check on every pull request that merges upstream: one of its merge
 commits has a second parent on upstream's `main` that the base branch lacks. It compares
 the whole PR with its base, so a test restored in a later commit counts, and fails the
 `Upstream merge check` job while a ViewCode test file is still deleted.
 
-- Restore every deleted ViewCode test, or say in the PR why its behaviour is gone on
-  purpose.
+- Restore every deleted ViewCode test, or list it in
+  `scripts/upstream-merge-allowed-deletions.txt` with the reason: renamed to which file,
+  ported to which guard, or upstream deleted it with no ViewCode lines left. Check by test
+  name that its ViewCode cases still exist before listing it. The check reads the list from
+  the merge's own tree, so the PR's list is the one CI uses. Empty the list at the start of
+  each upstream merge so an old entry never excuses a new deletion.
 - Review each listed file against `git diff <base> <P> -- <file>`, starting from the
   top of the list. Treat a large missing count on a file upstream rewrote as a lost
   fix until shown otherwise.

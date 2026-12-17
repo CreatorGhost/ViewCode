@@ -5,7 +5,11 @@ import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 import { afterEach, expect, it } from "vite-plus/test";
 
-import { checkUpstreamMerge } from "./upstream-merge-check.ts";
+import {
+  ALLOWED_DELETIONS,
+  checkUpstreamMerge,
+  parseAllowedDeletions,
+} from "./upstream-merge-check.ts";
 
 const repos: Array<string> = [];
 
@@ -84,4 +88,33 @@ it("flags a ViewCode fix and its tests that a clean-looking merge dropped", () =
     viewcodeLines: 1,
     viewcodeLinesMissing: 1,
   });
+});
+
+it("accepts a deleted ViewCode test only when the merge lists it with a reason", () => {
+  const { cwd, git, write, commit } = makeRepo();
+  write("src/a.test.ts", 'it("a", () => {});\n');
+  write("src/b.test.ts", 'it("b", () => {});\n');
+  commit("upstream base");
+
+  git("switch", "-q", "-c", "viewcode");
+  write("src/a.test.ts", 'it("a, the ViewCode way", () => {});\n');
+  write("src/b.test.ts", 'it("b, the ViewCode way", () => {});\n');
+  commit("viewcode tests");
+
+  git("switch", "-q", "main");
+  NodeFS.rmSync(NodePath.join(cwd, "src/a.test.ts"));
+  NodeFS.rmSync(NodePath.join(cwd, "src/b.test.ts"));
+  commit("upstream deletes both");
+
+  git("switch", "-q", "viewcode");
+  git("merge", "-q", "-s", "ours", "--no-commit", "main");
+  git("rm", "-q", "src/a.test.ts", "src/b.test.ts");
+  write(ALLOWED_DELETIONS, "# comment\nsrc/a.test.ts moved to a.viewcode.test.ts\n");
+  commit("merge upstream");
+
+  expect(checkUpstreamMerge({ cwd }).deletedTests).toEqual([
+    { path: "src/a.test.ts", viewcode: true, allowedBecause: "moved to a.viewcode.test.ts" },
+    { path: "src/b.test.ts", viewcode: true },
+  ]);
+  expect(() => parseAllowedDeletions("src/a.test.ts\n")).toThrow("needs a reason");
 });
