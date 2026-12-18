@@ -2,6 +2,7 @@ import { onLocaleChange, setLocale } from "gt-react";
 
 import { getClientSettings, subscribeClientSettings } from "../hooks/useSettings";
 import { DEFAULT_LOCALE, resolveWebLocaleSelection } from "./locales";
+import { refreshMessages } from "./messages";
 
 const listeners = new Set<() => void>();
 let formattingLocale: string | undefined;
@@ -21,6 +22,8 @@ async function activate(selection: ReturnType<typeof resolveWebLocaleSelection>)
     await setLocale(DEFAULT_LOCALE);
     next = undefined;
   }
+  if (requested !== selection) return;
+  await refreshMessages().catch((error: unknown) => console.warn("Could not load messages", error));
   if (requested !== selection) return;
   started = true;
   applyFormatting(next);

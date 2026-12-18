@@ -17,6 +17,11 @@ describe("ViewCode's message resolver (web)", () => {
     expect(m(msg("Try again."))).toBe("Try again.");
   });
 
+  it("does not read gt-i18n's I18nCache, which a production browser build never creates", () => {
+    // The packaged app showed "Try again" on /usage: every m() call threw there.
+    expect(read("i18n/messages.ts")).not.toMatch(/export \{ m \} from "gt-i18n"/);
+  });
+
   it("keeps the hooks and exports ViewCode's own code reads", () => {
     expect(read("state/entities.ts")).toContain("export function useThreadShells(");
     expect(read("components/chat/V2LifecycleRow.tsx")).toContain(
