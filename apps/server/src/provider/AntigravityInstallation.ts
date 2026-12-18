@@ -793,6 +793,20 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       Effect.provideService(Path.Path, path),
     );
 
+  // ViewCode: where Google's standalone installer puts agy. An app started from the Start menu or
+  // Dock can carry a PATH from before agy was installed, so these are searched after PATH.
+  const standaloneAgyDirectories = (processEnvironment: NodeJS.ProcessEnv) => {
+    if (platform !== "win32") return [path.join(homeDirectory, ".local", "bin")];
+    const localAppData = Object.entries(processEnvironment)
+      .findLast(([key]) => key.toUpperCase() === "LOCALAPPDATA")?.[1]
+      ?.trim();
+    return [
+      ...(localAppData ? [path.join(localAppData, "agy", "bin")] : []),
+      path.join(homeDirectory, "AppData", "Local", "agy", "bin"),
+      path.join(homeDirectory, ".local", "bin"),
+    ];
+  };
+
   // Resolve per PATH entry so a candidate that is not the CLI falls through to later entries.
   const commandCandidates = Effect.fn("AntigravityInstallation.commandCandidates")(function* (
     command: string,
@@ -816,10 +830,14 @@ export const makeAntigravityInstallation = Effect.fn("AntigravityInstallation.ma
       pathValue = processEnvironment.PATH;
     }
     const candidates: string[] = [];
-    for (const entry of (pathValue ?? "").split(platform === "win32" ? ";" : ":")) {
+    const entries = [
+      ...(pathValue ?? "").split(platform === "win32" ? ";" : ":"),
+      ...(command === "agy" ? standaloneAgyDirectories(processEnvironment) : []),
+    ];
+    for (const entry of entries) {
       if (entry.length === 0) continue;
       const resolved = yield* commandPath(command, { ...searchEnvironment, PATH: entry });
-      if (resolved !== null) candidates.push(resolved);
+      if (resolved !== null && !candidates.includes(resolved)) candidates.push(resolved);
     }
     return candidates;
   });
