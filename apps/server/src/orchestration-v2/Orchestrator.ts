@@ -5636,13 +5636,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       for (const session of liveSessions) {
         if (yield* sessionHasBackgroundWork(session, providerThreads)) {
           // ViewCode: an access mode change never refuses an idle thread. A Claude session the
-          // thread handed off from stays open: Claude compares its mode with the thread's before
-          // its next turn. Any other busy session ends here, and the next turn resumes it.
+          // thread handed off from stays open unless the new mode is stricter than its own: Claude
+          // compares modes before its next turn. Any other busy session ends, and the next turn
+          // resumes it.
           if (command.type === "thread.runtime-mode.set" && !hasActiveRun) {
             if (
               session.driver === "claudeAgent" &&
               activeSessionId != null &&
-              session.id !== activeSessionId
+              session.id !== activeSessionId &&
+              !isRuntimeModeAbove(thread.runtimeMode, command.runtimeMode)
             ) {
               liveSessions = liveSessions.filter((candidate) => candidate.id !== session.id);
             }

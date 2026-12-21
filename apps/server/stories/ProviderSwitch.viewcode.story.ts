@@ -32,26 +32,36 @@ describe("ViewCode: access mode after a handoff", () => {
     /still running background agents or commands/,
   );
 
-  it.effect("a Claude session left busy by a handoff does not refuse the mode change", () => {
-    const t = Thread.ref("mode-after-handoff");
-    return story(
-      Story.runningTurn(t, "watch the deploy"),
-      // A queued handoff keeps the busy session open.
-      Story.when(Thread.queue(t, "carry on", { modelSelection: antigravityModel })),
-      Story.emit(Provider.turnCompleted(t)),
-      Story.turnStarts(t, /carry on/, { provider: antigravity }),
-      Story.emit(Provider.turnCompleted(t)),
-      Story.when(Thread.setRuntimeMode(t, "approval-required")),
-      Story.projection(t, (p) => {
-        assert.equal(p.thread.runtimeMode, "approval-required");
-        const claude = p.providerSessions.find(({ driver }) => driver === "claudeAgent");
-        assert.equal(claude?.status, "ready");
-      }),
-      Story.when(Thread.send(t, "next")),
-      Story.turnStarts(t, "next", { provider: antigravity }),
-      Story.emit(Provider.turnCompleted(t)),
-    );
-  });
+  it.effect.each([
+    { from: "auto", to: "full-access", claudeStays: true },
+    { from: "auto", to: "approval-required", claudeStays: false },
+  ] as const)(
+    "a busy Claude session left by a handoff never refuses $from to $to (stays open: $claudeStays)",
+    ({ from, to, claudeStays }) => {
+      const t = Thread.ref(`mode-after-handoff-${to}`);
+      return story(
+        Story.when(Thread.create(t, { runtimeMode: from })),
+        Story.when(Thread.send(t, "watch the deploy")),
+        Story.turnStarts(t, "watch the deploy", { provider: claude }),
+        // A queued handoff keeps the busy session open.
+        Story.when(Thread.queue(t, "carry on", { modelSelection: antigravityModel })),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.turnStarts(t, /carry on/, { provider: antigravity }),
+        Story.emit(Provider.turnCompleted(t)),
+        Story.when(Thread.setRuntimeMode(t, to)),
+        Story.projection(t, (p) => {
+          assert.equal(p.thread.runtimeMode, to);
+          const open = p.providerSessions.some(
+            ({ driver, status }) => driver === "claudeAgent" && status !== "stopped",
+          );
+          assert.equal(open, claudeStays);
+        }),
+        Story.when(Thread.send(t, "next")),
+        Story.turnStarts(t, "next", { provider: antigravity }),
+        Story.emit(Provider.turnCompleted(t)),
+      );
+    },
+  );
 
   it.effect("the Claude session in use restarts instead of refusing the mode change", () => {
     const t = Thread.ref("mode-while-busy");

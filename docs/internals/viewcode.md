@@ -136,9 +136,10 @@ of the old database only after a verified upgrade and separate backup.
 
 **An access mode change never refuses a message.** Upstream refuses it while a session runs background
 work, so after a handoff a leftover Claude session blocked the provider in use. On an idle thread the
-session in use now restarts, which ends its background work, and a leftover Claude session stays open:
-Claude compares modes before its next turn and restarts then. A change during a turn is still refused;
-the web client holds it until the turn ends. Model and tool changes keep upstream's refusal.
+session in use now restarts, which ends its background work. A leftover Claude session stays open only
+if the new mode is not stricter, so nothing keeps running with more access than the thread allows; it
+restarts if the thread returns to it. A change during a turn is still refused; the web client holds it
+until the turn ends. Model and tool changes keep upstream's refusal.
 
 ## Agent-to-agent messaging
 
