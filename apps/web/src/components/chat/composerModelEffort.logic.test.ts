@@ -74,6 +74,9 @@ describe("findEffortDescriptor", () => {
     expect(findEffortDescriptor([{ ...EFFORT, id: "reasoningEffort" }])?.id).toBe(
       "reasoningEffort",
     );
+    expect(findEffortDescriptor([{ ...EFFORT, id: "thought_level" }])?.id).toBe("thought_level");
+    const custom = { ...EFFORT, id: "agent_depth", role: "reasoning" } as const;
+    expect(findEffortDescriptor([CONTEXT_WINDOW, custom])?.id).toBe("agent_depth");
   });
 
   it("ignores unrelated selects so a context window never becomes the slider", () => {

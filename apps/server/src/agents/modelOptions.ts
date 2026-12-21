@@ -16,7 +16,14 @@ import {
  */
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 
-const EFFORT_DESCRIPTOR_IDS = ["effort", "reasoningEffort", "reasoning", "variant"] as const;
+const EFFORT_DESCRIPTOR_IDS = [
+  "effort",
+  "reasoningEffort",
+  "reasoning",
+  "variant",
+  "thinking_level",
+  "thought_level",
+] as const;
 const CODEX_STANDARD_SERVICE_TIER_ID = "default";
 // Ultracode is a separate switch in the picker, not an effort level.
 const ULTRACODE_EFFORT = "ultracode";
@@ -40,7 +47,14 @@ const findEffort = (descriptors: ReadonlyArray<ProviderOptionDescriptor>) => {
     );
     if (found) return found;
   }
-  return null;
+  return (
+    descriptors.find(
+      (candidate): candidate is SelectDescriptor =>
+        candidate.type === "select" &&
+        candidate.role === "reasoning" &&
+        candidate.options.length > 0,
+    ) ?? null
+  );
 };
 
 const effortLevels = (descriptor: SelectDescriptor): ReadonlyArray<EffortLevel> => {
