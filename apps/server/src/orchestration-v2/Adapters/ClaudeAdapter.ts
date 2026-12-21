@@ -15416,19 +15416,21 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
           }
 
-          // ViewCode: a changed access mode ends the background work instead of refusing the message.
-          const accessModeEndsWork =
-            existing?.lastTurn != null &&
-            existing.lastTurn.input.runtimePolicy.runtimeMode !==
-              turnInput.runtimePolicy.runtimeMode &&
-            (yield* liveProcessRunsBackgroundWork(existing));
-          // Replacing this thread's process kills its background work, even with a new native identity.
-          if (
-            !accessModeEndsWork &&
+          // ViewCode: a new process for a changed mode, model or setting ends this thread's
+          // background work instead of refusing the message, so a setting change never blocks a send.
+          const replacementEndsWork =
             existing !== null &&
             (yield* Ref.get(queryContext)) === existing &&
-            (existing.nativeThreadId === nativeThreadId ||
-              existing.lastTurn?.input.threadId === turnInput.threadId) &&
+            existing.nativeThreadId === nativeThreadId &&
+            !existing.stopping &&
+            (yield* liveProcessRunsBackgroundWork(existing));
+          // A new conversation is not a setting change: replacing this thread's process for one
+          // still kills its background work, so that stays refused.
+          if (
+            !replacementEndsWork &&
+            existing !== null &&
+            (yield* Ref.get(queryContext)) === existing &&
+            existing.lastTurn?.input.threadId === turnInput.threadId &&
             !existing.stopping &&
             (yield* liveProcessRunsBackgroundWork(existing))
           ) {
@@ -15489,7 +15491,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   status: "idle",
                 },
               );
-            } else if (accessModeEndsWork) {
+            } else if (replacementEndsWork) {
               yield* clearWakeStateForNativeThread(nativeThreadId);
               yield* resetBackgroundTaskStateForNativeThreadProcess(nativeThreadId);
             }

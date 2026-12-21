@@ -3890,7 +3890,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
   );
 
   it.effect(
-    "applies live model/effort/fast changes beside a background shell, but refuses thinking or cleared effort",
+    "applies live model/effort/fast changes beside a background shell, and restarts for thinking or cleared effort",
     () =>
       Effect.gen(function* () {
         const h = yield* makeClaudeHarness();
@@ -3934,23 +3934,10 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
         assert.strictEqual(h.claude.latestOptions(), originalOpts);
         assert.lengthOf(h.claude.offers(), 4);
 
-        for (const selection of [
-          CLAUDE_TEST_RESTART_MODEL_SELECTION,
-          { ...opus, model: "claude-haiku-4-5-20251001" },
-        ]) {
-          const res = yield* h
-            .startTurn("Refused", { modelSelection: selection })
-            .pipe(Effect.result);
-          assert.equal(res._tag, "Failure");
-          if (res._tag === "Failure") {
-            assert.instanceOf(
-              res.failure.cause,
-              ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError,
-            );
-          }
-        }
-        assert.strictEqual(h.claude.latestOptions(), originalOpts);
-        assert.isTrue(yield* h.hasPendingBackgroundWork);
+        // ViewCode: a change that needs a new process restarts it and ends the background work.
+        yield* h.startTurn("Restarted", { modelSelection: CLAUDE_TEST_RESTART_MODEL_SELECTION });
+        assert.notStrictEqual(h.claude.latestOptions(), originalOpts);
+        assert.isFalse(yield* h.hasPendingBackgroundWork);
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
@@ -9434,69 +9421,53 @@ describe("ClaudeAdapter subagents, workflows & native goals", () => {
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
-  it.effect(
-    "refuses a thinking change that would kill a running background subagent, and allows it after Stop",
-    () =>
-      Effect.gen(function* () {
-        const h = yield* makeClaudeHarness();
-        yield* h.startTurn("Spawn a background subagent and stop.");
-        yield* h.claude.emitAll([
-          subagentStarted({
-            taskId: "task-model-change-running-subagent",
-            toolUseId: "toolu-model-change-running-subagent",
-            description: "Background research",
-          }),
-          F.result({ result: "Spawned the subagent in the background." }),
-        ]);
-        const settledTurn = yield* h.awaitTerminal(1);
+  it.effect("restarts for a thinking change while a background subagent runs", () =>
+    Effect.gen(function* () {
+      const h = yield* makeClaudeHarness();
+      yield* h.startTurn("Spawn a background subagent and stop.");
+      yield* h.claude.emitAll([
+        subagentStarted({
+          taskId: "task-model-change-running-subagent",
+          toolUseId: "toolu-model-change-running-subagent",
+          description: "Background research",
+        }),
+        F.result({ result: "Spawned the subagent in the background." }),
+      ]);
+      yield* h.awaitTerminal(1);
 
-        assert.isFalse(yield* h.runtime.hasPendingBackgroundWorkForThread!(h.providerThread));
-        assert.isTrue(
-          yield* h.runtime.hasPendingBackgroundWorkForThread!(h.providerThread, {
-            includeSubagents: true,
-          }),
-        );
-        assert.isFalse(
-          yield* h.runtime.hasPendingBackgroundWorkForThread!(
-            {
-              ...h.providerThread,
-              nativeThreadRef: {
-                ...h.providerThread.nativeThreadRef!,
-                nativeId: "sibling-native-session",
-              },
+      assert.isFalse(yield* h.runtime.hasPendingBackgroundWorkForThread!(h.providerThread));
+      assert.isTrue(
+        yield* h.runtime.hasPendingBackgroundWorkForThread!(h.providerThread, {
+          includeSubagents: true,
+        }),
+      );
+      assert.isFalse(
+        yield* h.runtime.hasPendingBackgroundWorkForThread!(
+          {
+            ...h.providerThread,
+            nativeThreadRef: {
+              ...h.providerThread.nativeThreadRef!,
+              nativeId: "sibling-native-session",
             },
-            { includeSubagents: true },
-          ),
-        );
+          },
+          { includeSubagents: true },
+        ),
+      );
 
-        const switchTurn = (
-          ordinal: number,
-          modelSelection = CLAUDE_TEST_RESTART_MODEL_SELECTION,
-        ) =>
-          h.startTurn("Switch model.", {
-            providerThread: { ...h.providerThread, status: "active" },
-            providerTurnOrdinal: ordinal,
-            modelSelection,
-          });
-        const refused = yield* switchTurn(2).pipe(Effect.flip);
-        assert.equal(
-          makeProviderFailure({ cause: refused, class: "provider_error" }).message,
-          new ClaudeAdapter.ClaudeBackgroundWorkBlocksQueryReplacementError().message,
-        );
-        assert.equal(h.claude.processCount(), 1);
-
-        yield* h.runtime.interruptTurn({
-          providerThread: h.providerThread,
-          providerTurnId: settledTurn.providerTurnId,
-          requestRuntimeRestart: true,
+      const switchTurn = (ordinal: number, modelSelection = CLAUDE_TEST_RESTART_MODEL_SELECTION) =>
+        h.startTurn("Switch model.", {
+          providerThread: { ...h.providerThread, status: "active" },
+          providerTurnOrdinal: ordinal,
+          modelSelection,
         });
-        yield* switchTurn(2);
-        assert.equal(h.claude.processCount(), 2);
-        yield* h.claude.emitTo(1, F.result({ result: "Switched model." }));
-        yield* h.awaitTerminal(2);
-        yield* switchTurn(3, CLAUDE_TEST_MODEL_SELECTION);
-        assert.equal(h.claude.processCount(), 3);
-      }).pipe(Effect.provide(layerAdapterTest)),
+      // ViewCode: the change restarts Claude, ending the subagent, instead of refusing.
+      yield* switchTurn(2);
+      assert.equal(h.claude.processCount(), 2);
+      yield* h.claude.emitTo(1, F.result({ result: "Switched model." }));
+      yield* h.awaitTerminal(2);
+      yield* switchTurn(3, CLAUDE_TEST_MODEL_SELECTION);
+      assert.equal(h.claude.processCount(), 3);
+    }).pipe(Effect.provide(layerAdapterTest)),
   );
 
   // Workflows & member transcript streaming

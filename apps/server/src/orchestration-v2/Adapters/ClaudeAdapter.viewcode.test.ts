@@ -171,9 +171,10 @@ const startClaudeTurn = Effect.gen(function* () {
     offer: (frame: unknown) => Queue.offer(frames, frame as SDKMessage),
     turnEnded: Queue.take(turnsEnded),
     hasPendingBackgroundWork: runtime.hasPendingBackgroundWork ?? Effect.succeed(false),
-    startSecondTurn: (runtimeMode: "full-access" | "auto") =>
+    startSecondTurn: (runtimeMode: "full-access" | "auto", model = modelSelection.model) =>
       runtime.startTurn({
         ...firstTurn,
+        modelSelection: { ...modelSelection, model },
         runtimePolicy: { ...runtimePolicy, runtimeMode },
         runId: RunId.make("viewcode-guard-run-2"),
         runOrdinal: 2,
@@ -207,8 +208,16 @@ describe("ClaudeAdapter (ViewCode)", () => {
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
-  // Switching between Auto and Full access refused every message until the work ended.
-  it.effect("restarts for a new access mode while a background command runs", () =>
+  // Switching mode or model refused every message until the background work ended.
+  it.effect.each([
+    { change: "access mode", mode: "auto", model: "claude-sonnet-4-6", permission: "auto" },
+    {
+      change: "model",
+      mode: "full-access",
+      model: "claude-haiku-4-5-20251001",
+      permission: "bypassPermissions",
+    },
+  ] as const)("restarts for a new $change while a background command runs", (input) =>
     Effect.gen(function* () {
       const claude = yield* startClaudeTurn;
       yield* claude.offer(
@@ -224,10 +233,10 @@ describe("ClaudeAdapter (ViewCode)", () => {
       yield* claude.turnEnded;
       assert.isTrue(yield* claude.hasPendingBackgroundWork);
 
-      yield* claude.startSecondTurn("auto");
+      yield* claude.startSecondTurn(input.mode, input.model);
       assert.deepEqual(
         claude.opened.map(({ permissionMode }) => permissionMode),
-        ["bypassPermissions", "auto"],
+        ["bypassPermissions", input.permission],
       );
       assert.equal(claude.opened[1]?.resume, NATIVE_SESSION);
       assert.isFalse(yield* claude.hasPendingBackgroundWork);

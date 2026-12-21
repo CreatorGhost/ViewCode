@@ -5625,8 +5625,13 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           omitSettledSubagentRecords: true,
         })
         .pipe(mapDispatchError(command));
+      // ViewCode: setting changes on an idle thread restart the session instead of refusing.
+      const restartsSessions =
+        command.type === "thread.runtime-mode.set" ||
+        command.type === "thread.model-selection.set" ||
+        command.type === "provider.switch";
       const hasActiveRun =
-        command.type === "thread.runtime-mode.set" &&
+        restartsSessions &&
         (yield* loadProjectionForCommand(command, ["runs"], { turnItemTypes: [] })).runs.some(
           isActiveRun,
         );
@@ -5635,12 +5640,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       )?.providerSessionId;
       for (const session of liveSessions) {
         if (yield* sessionHasBackgroundWork(session, providerThreads)) {
-          // ViewCode: an access mode change never refuses an idle thread. A Claude session the
-          // thread handed off from stays open unless the new mode is stricter than its own: Claude
-          // compares modes before its next turn. Any other busy session ends, and the next turn
-          // resumes it.
-          if (command.type === "thread.runtime-mode.set" && !hasActiveRun) {
+          // A Claude session the thread handed off from stays open through a mode change that is
+          // not stricter: Claude compares modes before its next turn. Any other busy session ends,
+          // and the next turn resumes it.
+          if (restartsSessions && !hasActiveRun) {
             if (
+              command.type === "thread.runtime-mode.set" &&
               session.driver === "claudeAgent" &&
               activeSessionId != null &&
               session.id !== activeSessionId &&
