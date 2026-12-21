@@ -19,6 +19,7 @@ import { ResetCreditDialog, useResetCredit } from "../usage/UsageLimits";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type RailRingTone, type RailUsageRing } from "./appRail.logic";
+import { SharedLoginWarning } from "../SharedLoginWarning";
 import {
   buildRailUsageCardRows,
   railPlanLabel,
@@ -97,6 +98,13 @@ function UsageRing({ ring }: { ring: RailUsageRing }) {
               ? { fill: ring.entry.accentColor, color: ring.entry.accentColor }
               : undefined
           }
+          aria-hidden
+        />
+      ) : null}
+      {ring.entry.sharesLoginWith?.length ? (
+        // Same login as another account: both rings read the same usage.
+        <span
+          className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-warning ring-2 ring-sidebar"
           aria-hidden
         />
       ) : null}
@@ -192,6 +200,11 @@ function UsageCardBody({
           <span className="shrink-0 whitespace-nowrap text-muted-foreground">{plan}</span>
         ) : null}
       </div>
+      <SharedLoginWarning
+        displayName={ring.entry.displayName}
+        sharesLoginWith={ring.entry.sharesLoginWith}
+        className="rounded-md bg-warning/10 px-2 py-1.5"
+      />
       {ring.tracks.length > 1 ? (
         <div className="flex items-center gap-3 text-muted-foreground">
           {ring.tracks.map((track, index) => (
