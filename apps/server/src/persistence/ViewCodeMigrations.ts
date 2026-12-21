@@ -34,6 +34,10 @@ const ensureLedger = Effect.gen(function* () {
   `;
 });
 
+/** A fork entry an older build recorded at an upstream id, which the repair below moves out. */
+export const isLegacyViewCodeLedgerRow = (row: { readonly id: number; readonly name: string }) =>
+  entries.some(([id, name]) => row.id === id + 54 && row.name === name);
+
 /** Move only the six released fork entries. Upstream and unknown names stay intact. */
 export const repairViewCodeMigrationLedger = Effect.fn("repairViewCodeMigrationLedger")(
   function* () {

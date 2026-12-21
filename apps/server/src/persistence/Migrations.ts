@@ -2,7 +2,11 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Migrator from "effect/sql/Migrator";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
-import { repairViewCodeMigrationLedger, runViewCodeMigrations } from "./ViewCodeMigrations.ts";
+import {
+  isLegacyViewCodeLedgerRow,
+  repairViewCodeMigrationLedger,
+  runViewCodeMigrations,
+} from "./ViewCodeMigrations.ts";
 import * as SqlError from "effect/sql/SqlError";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
@@ -506,9 +510,11 @@ export const checkMigrations = Effect.fn("checkMigrations")(function* (throughId
     SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'effect_sql_migrations'
   `;
   if (tables.length === 0) return { latest: 0, preview: false };
-  const recorded = yield* sql<MigrationRow>`
+  const ledger = yield* sql<MigrationRow>`
     SELECT migration_id AS id, name FROM effect_sql_migrations ORDER BY migration_id
   `;
+  // ViewCode: startup checks before runMigrations repairs, so judge the ledger as repaired.
+  const recorded = ledger.filter((row) => !isLegacyViewCodeLedgerRow(row));
   const result = checkMigrationHistory(recorded, throughId);
   if (result.reason !== undefined) {
     return yield* new Migrator.MigrationError({ kind: "BadState", message: result.reason });
