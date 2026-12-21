@@ -1,6 +1,6 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { AuthProvidersManageScope, type EnvironmentId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
-import { useMessages } from "gt-react";
+import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
 import { useState } from "react";
 
@@ -14,9 +14,11 @@ import { TokenRows, TONE_FILL, UsagePaceLine, UsageTrack } from "../usage/UsageW
 import { PreviewCard, PreviewCardPopup, PreviewCardTrigger } from "../ui/preview-card";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { formatDuration, NO_USAGE_RECORDED_NOTICE } from "@t3tools/shared/usageLimits";
-import { resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import { limitsNotice, resetCreditChoices } from "@t3tools/shared/usageLimitsCopy";
+import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { ResetCreditDialog, useResetCredit } from "../usage/UsageLimits";
 import { serverEnvironment } from "../../state/server";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type RailRingTone, type RailUsageRing } from "./appRail.logic";
 import { SharedLoginWarning } from "../SharedLoginWarning";
@@ -113,7 +115,7 @@ function UsageRing({ ring }: { ring: RailUsageRing }) {
 }
 
 /** The Mac Keychain opt-in from Settings, offered where the missing Cursor ring is noticed. */
-function UsageOffCardBody({
+function KeychainOffCardBody({
   ring,
   environmentId,
 }: {
@@ -157,6 +159,32 @@ function UsageOffCardBody({
           {pending ? "Enabling…" : "Enable"}
         </Button>
       </div>
+    </div>
+  );
+}
+
+/** Why the account shows no usage, with the way to allow it when permission is what is missing. */
+function UsageNoticeCardBody({
+  ring,
+  onAllow,
+}: {
+  ring: RailUsageRing;
+  onAllow: (() => void) | undefined;
+}) {
+  const gt = useGT();
+  const m = useMessages();
+  const limits = ring.entry.snapshot.usageLimits;
+  return (
+    <div data-rail-usage-card="" className="flex w-76 flex-col gap-3 rounded-[inherit] p-4 text-xs">
+      <span className="min-w-0 truncate font-semibold text-sm">{ring.entry.displayName}</span>
+      {limits ? <span className="text-muted-foreground">{limitsNotice(limits, m)}</span> : null}
+      {onAllow ? (
+        <div>
+          <Button size="xs" variant="outline" onClick={onAllow}>
+            {gt({ context: "allow reading an agent's usage limits" })`Set up`}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -325,6 +353,9 @@ function UsageRingWithCard({
 }) {
   const navigate = useNavigate();
   const reset = useResetCredit(environmentId);
+  // Lives here, like the reset dialog: it must outlive the card.
+  const [askingAccess, setAskingAccess] = useState(false);
+  const canAllow = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   return (
     <>
       <PreviewCard>
@@ -358,7 +389,7 @@ function UsageRingWithCard({
               ring.window === null ? "text-muted-foreground" : "text-sidebar-foreground",
             )}
           >
-            {ring.usageOff
+            {ring.usageOff && ring.usageOff !== "unavailable"
               ? "Off"
               : ring.window === null
                 ? "–"
@@ -366,8 +397,15 @@ function UsageRingWithCard({
           </span>
         </PreviewCardTrigger>
         <PreviewCardPopup side="right" align="end" sideOffset={10}>
-          {ring.usageOff ? (
-            <UsageOffCardBody ring={ring} environmentId={environmentId} />
+          {ring.usageOff === "keychain" ? (
+            <KeychainOffCardBody ring={ring} environmentId={environmentId} />
+          ) : ring.usageOff ? (
+            <UsageNoticeCardBody
+              ring={ring}
+              onAllow={
+                ring.usageOff === "access" && canAllow ? () => setAskingAccess(true) : undefined
+              }
+            />
           ) : (
             <UsageCardBody ring={ring} environmentId={environmentId} reset={reset} />
           )}
@@ -379,6 +417,19 @@ function UsageRingWithCard({
         choice={reset.choice}
         onConfirm={() => void reset.redeem()}
       />
+      {askingAccess ? (
+        <UsageAccessDialog
+          prompts={[
+            {
+              environmentId,
+              environmentLabel: "",
+              instanceId: ring.entry.instanceId,
+              driver: ring.entry.driverKind,
+            },
+          ]}
+          onOpenChange={setAskingAccess}
+        />
+      ) : null}
     </>
   );
 }
