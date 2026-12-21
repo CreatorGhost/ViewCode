@@ -11,6 +11,7 @@ describe("selectedEffort", () => {
         { id: "effort", value: "max" },
       ]),
     ).toBe("max");
+    expect(selectedEffort([{ id: "thought_level", value: "high" }])).toBe("high");
   });
 
   it("is undefined when the agent runs at the model default", () => {

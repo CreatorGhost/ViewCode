@@ -10,9 +10,17 @@ type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
 /**
  * Descriptor ids that carry a model's reasoning effort, in the order we prefer
  * them. Claude calls it `effort`, Codex and Grok `reasoningEffort`, Cursor
- * `reasoning` and OpenCode `variant`.
+ * `reasoning`, OpenCode `variant` and Antigravity `thought_level`. An agent with an id of its
+ * own is found by the `reasoning` role instead.
  */
-const EFFORT_DESCRIPTOR_IDS = ["effort", "reasoningEffort", "reasoning", "variant"] as const;
+const EFFORT_DESCRIPTOR_IDS = [
+  "effort",
+  "reasoningEffort",
+  "reasoning",
+  "variant",
+  "thinking_level",
+  "thought_level",
+] as const;
 
 /** Codex exposes fast mode as this service tier instead of a boolean. */
 const CODEX_STANDARD_SERVICE_TIER_ID = "default";
@@ -27,7 +35,14 @@ export function findEffortDescriptor(
     );
     if (descriptor) return descriptor;
   }
-  return null;
+  return (
+    descriptors.find(
+      (candidate): candidate is SelectDescriptor =>
+        candidate.type === "select" &&
+        candidate.role === "reasoning" &&
+        candidate.options.length > 0,
+    ) ?? null
+  );
 }
 
 export type EffortStop = { id: string; label: string };
