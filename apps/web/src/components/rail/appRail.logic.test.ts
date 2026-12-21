@@ -130,9 +130,28 @@ describe("buildRailUsageRings", () => {
       } as unknown as Partial<ProviderInstanceEntry>),
     ]);
     expect(rings.map((ring) => [ring.entry.instanceId, ring.usageOff])).toEqual([
-      ["cursor-off", true],
+      ["cursor-off", "keychain"],
     ]);
     expect(rings[0]?.window).toBeNull();
+  });
+
+  it("keeps an account's logo when usage access is missing or Antigravity cannot read limits", () => {
+    const checkedAt = new Date(0).toISOString();
+    const message = "Sign in with Google to see Antigravity limits.";
+    const off = (id: string, driver: string, usageLimits: object) =>
+      entry(id, driver, [], {
+        snapshot: { usageLimits: { checkedAt, windows: [], ...usageLimits } },
+      } as unknown as Partial<ProviderInstanceEntry>);
+    const rings = buildRailUsageRings([
+      off("claude", "claudeAgent", { needsUsageAccess: true }),
+      off("agy", "antigravity", { unavailable: { reason: "unsupported", message } }),
+      // An API-key sign-in has no quota to show.
+      off("agy-key", "antigravity", { unavailable: { reason: "unsupported" } }),
+    ]);
+    expect(rings.map((ring) => [ring.entry.instanceId, ring.usageOff])).toEqual([
+      ["claude", "access"],
+      ["agy", "unavailable"],
+    ]);
   });
 });
 

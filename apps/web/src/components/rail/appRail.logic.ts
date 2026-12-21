@@ -28,8 +28,11 @@ export type RailUsageRing = {
   tone: RailRingTone;
   /** What the ring draws, outermost first: weekly outside, the session window inside (as Synara does). Empty when idle. */
   tracks: ReadonlyArray<RailRingTrack>;
-  /** A Mac's Cursor account whose usage waits for the Keychain opt-in: a dimmed ring offering Enable. */
-  usageOff?: true;
+  /**
+   * Why usage is not read, drawn as a dimmed ring: a Mac's Cursor account waiting for the Keychain
+   * opt-in, an account whose usage access is not allowed, or an Antigravity read that gave a reason.
+   */
+  usageOff?: "keychain" | "access" | "unavailable";
 };
 
 /** The window closest to exhaustion; the ring warns about whichever limit hits first. */
@@ -47,12 +50,20 @@ function mostConstrainedWindow(entry: ProviderInstanceEntry): ServerProviderUsag
   );
 }
 
+function usageOffReason(entry: ProviderInstanceEntry): RailUsageRing["usageOff"] {
+  const limits = entry.snapshot.usageLimits;
+  if (limits?.needsUsageAccess) return "access";
+  const message = limits?.unavailable?.message;
+  if (message === CURSOR_KEYCHAIN_USAGE_OFF_MESSAGE) return "keychain";
+  return message && entry.driverKind === "antigravity" ? "unavailable" : undefined;
+}
+
 /**
  * One ring per enabled, reachable account that reports usage limits. An account whose
  * limits read fine but have no window yet gets an idle ring, so the rail is not blank
- * until the first message. A Mac's Cursor account waiting for the Keychain opt-in gets
- * an "off" ring, so it does not vanish unexplained. No subscription limits, a failed
- * probe, or a provider that reports none gets no ring.
+ * until the first message. An account `usageOffReason` explains gets an "off" ring, so it does
+ * not vanish unexplained. No subscription limits, any other failed probe, or a provider that
+ * reports none gets no ring.
  */
 export function buildRailUsageRings(
   entries: ReadonlyArray<ProviderInstanceEntry>,
@@ -63,7 +74,8 @@ export function buildRailUsageRings(
       const window = mostConstrainedWindow(entry);
       if (!window) {
         const limits = entry.snapshot.usageLimits;
-        if (limits?.unavailable?.message === CURSOR_KEYCHAIN_USAGE_OFF_MESSAGE) {
+        const usageOff = usageOffReason(entry);
+        if (usageOff) {
           return [
             {
               entry,
@@ -71,7 +83,7 @@ export function buildRailUsageRings(
               remainingPercent: 0,
               tone: "healthy",
               tracks: [],
-              usageOff: true,
+              usageOff,
             },
           ];
         }

@@ -7752,6 +7752,19 @@
   "0f653542ff9c0cae": [["action"], " para ", ["serverLabel"]],
   "f8725d62bc72896d": "Cambia de canal en Acerca de → Canal de actualizaciones",
   "048a22fa4de22f96": "Actualiza la app de escritorio en esa máquina para actualizar este servidor.",
+  "45a1fb6b6fbf4129": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " is signed in to the same account as",
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", so they show the same usage. Sign one of them in with a different account in Settings → Providers."
+  ],
   "8df5e79b235d946a": ["Regenerando… (", ["count"], ")"],
   "d5c00487eb087c4c": ["Regenerar títulos (", ["count"], ")"],
   "b94750dcbef2bb4d": ["Desfijar (", ["count"], ")"],
