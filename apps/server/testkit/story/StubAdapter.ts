@@ -36,6 +36,8 @@ export interface StoryProviderConfig {
   readonly scriptResumeThread?: boolean;
   readonly supportsResumeTurn?: boolean;
   readonly backgroundTasksEndWithProcess?: true;
+  /** ViewCode: every session of this provider reports background work still running. */
+  readonly hasPendingBackgroundWork?: true;
   readonly continuationKey?: string;
   readonly planSelectionTransition?: ProviderAdapter.ProviderAdapter["Service"]["planSelectionTransition"];
   readonly needsOwnTurn?: ProviderAdapter.ProviderAdapter["Service"]["needsOwnTurn"];
@@ -188,6 +190,9 @@ export const make = (input: {
         supportsRestartSteerReceipts: () => driver === "codex",
         ...(input.config.backgroundTasksEndWithProcess === true
           ? { backgroundTasksEndWithProcess: true as const }
+          : {}),
+        ...(input.config.hasPendingBackgroundWork === true
+          ? { hasPendingBackgroundWork: Effect.succeed(true) }
           : {}),
         events: Stream.fromQueue(events),
         ensureThread: Effect.fn("Story.StubAdapter.ensureThread")(function* ({ threadId }) {

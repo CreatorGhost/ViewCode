@@ -5591,7 +5591,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ? (providerContext?.providerSessions ?? []).map((session) => session.id)
               : (providerSwitchPlan?.releaseProviderSessionIds ?? []),
     );
-    const liveSessions = (providerContext?.providerSessions ?? []).filter(
+    let liveSessions = (providerContext?.providerSessions ?? []).filter(
       (session) =>
         detachSessionIds.has(session.id) &&
         session.status !== "stopped" &&
@@ -5625,8 +5625,36 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           omitSettledSubagentRecords: true,
         })
         .pipe(mapDispatchError(command));
+      // ViewCode: setting changes on an idle thread restart the session instead of refusing.
+      const restartsSessions =
+        command.type === "thread.runtime-mode.set" ||
+        command.type === "thread.model-selection.set" ||
+        command.type === "provider.switch";
+      const hasActiveRun =
+        restartsSessions &&
+        (yield* loadProjectionForCommand(command, ["runs"], { turnItemTypes: [] })).runs.some(
+          isActiveRun,
+        );
+      const activeSessionId = providerThreads.find(
+        (providerThread) => providerThread.id === thread.activeProviderThreadId,
+      )?.providerSessionId;
       for (const session of liveSessions) {
         if (yield* sessionHasBackgroundWork(session, providerThreads)) {
+          // A Claude session the thread handed off from stays open through a mode change that is
+          // not stricter: Claude compares modes before its next turn. Any other busy session ends,
+          // and the next turn resumes it.
+          if (restartsSessions && !hasActiveRun) {
+            if (
+              command.type === "thread.runtime-mode.set" &&
+              session.driver === "claudeAgent" &&
+              activeSessionId != null &&
+              session.id !== activeSessionId &&
+              !isRuntimeModeAbove(thread.runtimeMode, command.runtimeMode)
+            ) {
+              liveSessions = liveSessions.filter((candidate) => candidate.id !== session.id);
+            }
+            continue;
+          }
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
