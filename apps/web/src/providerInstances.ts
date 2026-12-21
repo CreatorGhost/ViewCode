@@ -131,7 +131,7 @@ export function sharedLoginNames(
 ): Map<string, ReadonlyArray<string>> {
   const byLogin = new Map<string, ServerProvider[]>();
   for (const provider of providers) {
-    const email = provider.auth.email?.trim().toLowerCase();
+    const email = provider.auth?.email?.trim().toLowerCase();
     if (!provider.enabled || !email) continue;
     const key = `${provider.driver}\u0000${email}\u0000${provider.auth.workspaceId ?? ""}`;
     byLogin.set(key, [...(byLogin.get(key) ?? []), provider]);
