@@ -134,6 +134,12 @@ of the old database only after a verified upgrade and separate backup.
   transport are no longer the runtime. History retrieval uses native thread/MCP
   services and includes omitted text without depending on a v1 transcript file.
 
+**An access mode change never refuses a message.** Upstream refuses it while a session runs background
+work, so after a handoff a leftover Claude session blocked the provider in use. On an idle thread the
+session in use now restarts, which ends its background work, and a leftover Claude session stays open:
+Claude compares modes before its next turn and restarts then. A change during a turn is still refused;
+the web client holds it until the turn ends. Model and tool changes keep upstream's refusal.
+
 ## Agent-to-agent messaging
 
 - Every agents-toolkit tool carries the `viewcode_` prefix (as Traycer prefixes

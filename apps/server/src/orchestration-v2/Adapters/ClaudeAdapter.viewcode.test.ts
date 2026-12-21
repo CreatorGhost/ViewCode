@@ -32,6 +32,7 @@ import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 
 import { makeClaudeAdapter, type ClaudeAgentSdkQueryOptions } from "./ClaudeAdapter.ts";
+import { ClaudeSdkFrames as F } from "./ClaudeQueryFake.ts";
 
 // ViewCode guards for ClaudeAdapter, driven through the adapter itself so a merge that
 // drops a call site fails here, not only one that drops a helper.
@@ -101,9 +102,14 @@ const startClaudeTurn = Effect.gen(function* () {
   });
   const providerThread = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
   const subagentUpdates = yield* Queue.unbounded<SubagentUpdated>();
+  const turnsEnded = yield* Queue.unbounded<void>();
   yield* runtime.events.pipe(
     Stream.runForEach((event) =>
-      event.type === "subagent.updated" ? Queue.offer(subagentUpdates, event) : Effect.void,
+      event.type === "subagent.updated"
+        ? Queue.offer(subagentUpdates, event)
+        : event.type === "turn.terminal"
+          ? Queue.offer(turnsEnded, undefined)
+          : Effect.void,
     ),
     Effect.forkScoped,
   );
@@ -131,7 +137,7 @@ const startClaudeTurn = Effect.gen(function* () {
     lastVisitedAt: null,
     deletedAt: null,
   };
-  yield* runtime.startTurn({
+  const firstTurn: ProviderAdapter.ProviderAdapterTurnInput = {
     appThread,
     threadId,
     providerThread,
@@ -149,7 +155,8 @@ const startClaudeTurn = Effect.gen(function* () {
       createdBy: "user",
       creationSource: "web",
     },
-  });
+  };
+  yield* runtime.startTurn(firstTurn);
   /** The next subagent update that matches, skipping earlier ones. */
   const nextSubagentUpdate = (predicate: (event: SubagentUpdated) => boolean) =>
     Effect.gen(function* () {
@@ -162,6 +169,19 @@ const startClaudeTurn = Effect.gen(function* () {
     opened,
     nextSubagentUpdate,
     offer: (frame: unknown) => Queue.offer(frames, frame as SDKMessage),
+    turnEnded: Queue.take(turnsEnded),
+    hasPendingBackgroundWork: runtime.hasPendingBackgroundWork ?? Effect.succeed(false),
+    startSecondTurn: (runtimeMode: "full-access" | "auto") =>
+      runtime.startTurn({
+        ...firstTurn,
+        runtimePolicy: { ...runtimePolicy, runtimeMode },
+        runId: RunId.make("viewcode-guard-run-2"),
+        runOrdinal: 2,
+        providerTurnOrdinal: 2,
+        attemptId: RunAttemptId.make("viewcode-guard-attempt-2"),
+        rootNodeId: NodeId.make("viewcode-guard-root-2"),
+        message: { ...firstTurn.message, messageId: MessageId.make("viewcode-guard-message-2") },
+      }),
   };
 });
 
@@ -184,6 +204,33 @@ describe("ClaudeAdapter (ViewCode)", () => {
           : "";
       assert.include(append, VIEWCODE_DIAGRAMS_GUIDANCE);
       assert.include(append, VIEWCODE_DRAFTS_GUIDANCE);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  // Switching between Auto and Full access refused every message until the work ended.
+  it.effect("restarts for a new access mode while a background command runs", () =>
+    Effect.gen(function* () {
+      const claude = yield* startClaudeTurn;
+      yield* claude.offer(
+        F.taskStarted({
+          taskId: "watch",
+          toolUseId: "toolu_watch",
+          description: "Watch the deploy",
+          isBackgrounded: true,
+          taskType: "local_bash",
+        }),
+      );
+      yield* claude.offer(F.result({ result: "Watching." }));
+      yield* claude.turnEnded;
+      assert.isTrue(yield* claude.hasPendingBackgroundWork);
+
+      yield* claude.startSecondTurn("auto");
+      assert.deepEqual(
+        claude.opened.map(({ permissionMode }) => permissionMode),
+        ["bypassPermissions", "auto"],
+      );
+      assert.equal(claude.opened[1]?.resume, NATIVE_SESSION);
+      assert.isFalse(yield* claude.hasPendingBackgroundWork);
     }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 

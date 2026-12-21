@@ -15416,8 +15416,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             }
           }
 
+          // ViewCode: a changed access mode ends the background work instead of refusing the message.
+          const accessModeEndsWork =
+            existing?.lastTurn != null &&
+            existing.lastTurn.input.runtimePolicy.runtimeMode !==
+              turnInput.runtimePolicy.runtimeMode &&
+            (yield* liveProcessRunsBackgroundWork(existing));
           // Replacing this thread's process kills its background work, even with a new native identity.
           if (
+            !accessModeEndsWork &&
             existing !== null &&
             (yield* Ref.get(queryContext)) === existing &&
             (existing.nativeThreadId === nativeThreadId ||
@@ -15482,6 +15489,9 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   status: "idle",
                 },
               );
+            } else if (accessModeEndsWork) {
+              yield* clearWakeStateForNativeThread(nativeThreadId);
+              yield* resetBackgroundTaskStateForNativeThreadProcess(nativeThreadId);
             }
           }
 

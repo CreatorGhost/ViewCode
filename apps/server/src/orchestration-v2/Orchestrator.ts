@@ -5591,7 +5591,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
               ? (providerContext?.providerSessions ?? []).map((session) => session.id)
               : (providerSwitchPlan?.releaseProviderSessionIds ?? []),
     );
-    const liveSessions = (providerContext?.providerSessions ?? []).filter(
+    let liveSessions = (providerContext?.providerSessions ?? []).filter(
       (session) =>
         detachSessionIds.has(session.id) &&
         session.status !== "stopped" &&
@@ -5625,8 +5625,29 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           omitSettledSubagentRecords: true,
         })
         .pipe(mapDispatchError(command));
+      const hasActiveRun =
+        command.type === "thread.runtime-mode.set" &&
+        (yield* loadProjectionForCommand(command, ["runs"], { turnItemTypes: [] })).runs.some(
+          isActiveRun,
+        );
+      const activeSessionId = providerThreads.find(
+        (providerThread) => providerThread.id === thread.activeProviderThreadId,
+      )?.providerSessionId;
       for (const session of liveSessions) {
         if (yield* sessionHasBackgroundWork(session, providerThreads)) {
+          // ViewCode: an access mode change never refuses an idle thread. A Claude session the
+          // thread handed off from stays open: Claude compares its mode with the thread's before
+          // its next turn. Any other busy session ends here, and the next turn resumes it.
+          if (command.type === "thread.runtime-mode.set" && !hasActiveRun) {
+            if (
+              session.driver === "claudeAgent" &&
+              activeSessionId != null &&
+              session.id !== activeSessionId
+            ) {
+              liveSessions = liveSessions.filter((candidate) => candidate.id !== session.id);
+            }
+            continue;
+          }
           return yield* new OrchestratorDispatchError({
             commandId: command.commandId,
             commandType: command.type,
