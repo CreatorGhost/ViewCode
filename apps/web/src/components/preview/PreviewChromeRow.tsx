@@ -6,6 +6,7 @@ import {
   ExternalLink,
   MousePointerClick,
   PictureInPicture2,
+  Presentation,
 } from "lucide-react";
 import {
   type FormEvent,
@@ -46,6 +47,8 @@ interface Props {
   pictureInPictureDisabled?: boolean | undefined;
   onPickElement?: ((showAndTell: boolean) => void) | undefined;
   pickActive?: boolean | undefined;
+  /** The running annotation is Show and tell, which has its own button. */
+  showAndTellActive?: boolean | undefined;
   pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
   trailingActions?: ReactNode;
@@ -75,7 +78,8 @@ export function PreviewChromeRow({
   pictureInPicture,
   pictureInPictureDisabled,
   onPickElement,
-  pickActive,
+  pickActive: annotating,
+  showAndTellActive,
   pickDisabled,
   pickDisabledReason,
   trailingActions,
@@ -84,6 +88,7 @@ export function PreviewChromeRow({
   const gt = useGT();
   const [draft, setDraft] = useState(url);
   const [inputFocused, setInputFocused] = useState(false);
+  const pickActive = annotating && !showAndTellActive;
 
   const submit = (event?: FormEvent | KeyboardEvent) => {
     event?.preventDefault();
@@ -252,6 +257,35 @@ export function PreviewChromeRow({
             }
           >
             <MousePointerClick className={cn(pickActive && "text-primary")} />
+          </SharedTooltipTrigger>
+        ) : null}
+        {onPickElement ? (
+          <SharedTooltipTrigger
+            render={
+              <Button
+                variant={showAndTellActive ? "secondary" : "ghost"}
+                size="icon-xs"
+                onClick={pickDisabled ? undefined : () => onPickElement(true)}
+                aria-disabled={pickDisabled || undefined}
+                aria-description={
+                  pickDisabled && pickDisabledReason ? pickDisabledReason : undefined
+                }
+                aria-label={
+                  showAndTellActive ? gt`Stop show and tell` : gt`Show and tell: point and talk`
+                }
+                aria-pressed={showAndTellActive ? "true" : "false"}
+                type="button"
+              />
+            }
+            label={
+              pickDisabled && pickDisabledReason
+                ? pickDisabledReason
+                : showAndTellActive
+                  ? gt`Stop show and tell (Esc)`
+                  : gt`Show and tell: point and talk`
+            }
+          >
+            <Presentation className={cn(showAndTellActive && "text-primary")} />
           </SharedTooltipTrigger>
         ) : null}
         {onCapture ? (

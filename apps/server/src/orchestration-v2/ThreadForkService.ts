@@ -49,6 +49,68 @@ export function forkableSourceRunStatusError(
   return `Fork source run ${run.id} is ${run.status}; in-progress and rolled-back runs cannot be forked.`;
 }
 
+/** Upstream marks a side chat in `lineage`, ViewCode in `kind`; a thread can carry either. */
+export const isSideChatThread = (
+  thread: Pick<OrchestrationV2AppThread, "kind" | "lineage">,
+): boolean => thread.kind === "sidechat" || thread.lineage.sideChat === true;
+
+/** A side question is not the parent's goal run or debug session. */
+export const withoutParentGoal = <T extends OrchestrationV2AppThread>(thread: T): T =>
+  isSideChatThread(thread) ? { ...thread, viewcodeGoal: null, debugMode: false } : thread;
+
+/**
+ * What no fork takes from its source. ViewCode's message fork and side-chat bootstrap build their
+ * threads from this too, so the three lists cannot drift (a copied `guestShare` let the source's
+ * invite open the fork).
+ */
+export function forkInheritedThread(source: OrchestrationV2AppThread) {
+  // The remote parent delegated the source thread, and an agent launched it, not its forks.
+  // Nor is a fork a step of the run its source was one of, or part of its move.
+  const {
+    delegatedFrom: _delegatedFrom,
+    launchedFrom: _launchedFrom,
+    workflowRun: _workflowRun,
+    handoff: _handoff,
+    viewcodeMessageFork: _viewcodeMessageFork,
+    movedFrom: _movedFrom,
+    settleOnMerge: _settleOnMerge,
+    movedSubagentBranches: _movedSubagentBranches,
+    // The source's rewind is not the fork's to wait on.
+    rollbackRequestId: _rollbackRequestId,
+    // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
+    group: _group,
+    kind,
+    ...inherited
+  } = source;
+  return {
+    ...inherited,
+    // A fork of a ViewCode side chat is an ordinary chat unless the command makes a side chat.
+    ...(kind === undefined || kind === "sidechat" ? {} : { kind }),
+    archivedAt: null,
+    settledOverride: null,
+    settledAt: null,
+    unsettledAt: null,
+    snoozedUntil: null,
+    snoozedAt: null,
+    lastSnoozeWakeAt: null,
+    limitRecovery: null,
+    rollbackFailure: null,
+    rollbackUnrestored: null,
+    pinnedAt: null,
+    pinOrderKey: null,
+    activeOrderKey: null,
+    activeOrderAt: null,
+    autoSettleDisabledAt: null,
+    // A guest link belongs to the thread it was made for.
+    guestShare: null,
+    lastResultAt: null,
+    lastVisitedAt: null,
+    // A fork is a new thread; it does not inherit how often the source was opened.
+    opens: null,
+    deletedAt: null,
+  };
+}
+
 export interface ThreadForkServiceV2Shape {
   readonly plan: (input: {
     readonly sourceProjection: Pick<OrchestrationV2ThreadProjection, "thread">;
@@ -102,23 +164,7 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
           cause: forkableSourceRunStatusError(sourceRun),
         });
       }
-      // The remote parent delegated the source thread, and an agent launched it, not its forks.
-      // Nor is a fork a step of the run its source was one of, or part of its move.
-      const {
-        delegatedFrom: _delegatedFrom,
-        launchedFrom: _launchedFrom,
-        workflowRun: _workflowRun,
-        handoff: _handoff,
-        viewcodeMessageFork: _viewcodeMessageFork,
-        movedFrom: _movedFrom,
-        settleOnMerge: _settleOnMerge,
-        movedSubagentBranches: _movedSubagentBranches,
-        // The source's rewind is not the fork's to wait on.
-        rollbackRequestId: _rollbackRequestId,
-        // A side chat or a hidden fork joins no group, and no fork does while Thread groups is off.
-        group: _group,
-        ...inherited
-      } = input.sourceProjection.thread;
+      const inherited = forkInheritedThread(input.sourceProjection.thread);
       const contextThreadId = input.sideChat ? null : sideChatContextThreadId(sourceLineage);
       const targetThread: OrchestrationV2AppThread = {
         ...inherited,
@@ -151,28 +197,6 @@ export const layer: Layer.Layer<ThreadForkServiceV2> = Layer.succeed(
             : { type: "run", threadId: input.sourceProjection.thread.id, runId: sourceRun.id },
         createdAt: input.createdAt,
         updatedAt: input.createdAt,
-        archivedAt: null,
-        settledOverride: null,
-        settledAt: null,
-        unsettledAt: null,
-        snoozedUntil: null,
-        snoozedAt: null,
-        lastSnoozeWakeAt: null,
-        limitRecovery: null,
-        rollbackFailure: null,
-        rollbackUnrestored: null,
-        pinnedAt: null,
-        pinOrderKey: null,
-        activeOrderKey: null,
-        activeOrderAt: null,
-        autoSettleDisabledAt: null,
-        // A guest link belongs to the thread it was made for.
-        guestShare: null,
-        lastResultAt: null,
-        lastVisitedAt: null,
-        // A fork is a new thread; it does not inherit how often the source was opened.
-        opens: null,
-        deletedAt: null,
       };
       const transfer: OrchestrationV2ContextTransfer = {
         id: input.transferId,

@@ -6,7 +6,7 @@ Web and mobile stream tabs from the [host](./remote-access.md#browser-host-setup
 
 ## Show and tell
 
-In the desktop app, Shift-click the annotate button (or run **Show and tell in browser** from the command palette) to point at a page while you talk. Voice input starts at once; click elements, drag regions or draw as you speak. Each mark gets a number that shows in the screenshot, and the agent gets the same numbers with what you were saying at each one (when your voice provider shows live text). Press Enter to attach, or Cmd/Ctrl+Enter to send. Without voice input set up, it opens the same annotation tools with the comment box ready.
+In the desktop app, click the **Show and tell** button next to the annotate button in the Browser toolbar (or Shift-click the annotate button, or run **Show and tell in browser** from the command palette) to point at a page while you talk. Voice input starts at once, with whichever microphone you chose in **Settings → Voice** (built-in dictation by default); click elements, drag regions or draw as you speak. Click the button again or press Esc to stop. Each mark gets a number that shows in the screenshot, and the agent gets the same numbers with what you were saying at each one (when your voice provider shows live text). Press Enter to attach, or Cmd/Ctrl+Enter to send. Without voice input set up, it says so and opens the same annotation tools with the comment box ready.
 
 ## Agent browser access
 

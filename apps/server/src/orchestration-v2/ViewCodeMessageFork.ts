@@ -10,7 +10,12 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { ThreadForkPlanError, isForkableSourceRunStatus } from "./ThreadForkService.ts";
+import {
+  ThreadForkPlanError,
+  forkInheritedThread,
+  isForkableSourceRunStatus,
+  withoutParentGoal,
+} from "./ThreadForkService.ts";
 
 export const hasRunlessConversationPrefix = (thread: OrchestrationV2AppThread) =>
   thread.historyOrigin === "v1_import" || thread.viewcodeMessageFork !== undefined;
@@ -66,8 +71,16 @@ export const plan = Effect.fn("plan")(function* (input: {
     messageId: selected.messageId,
     turnItemId: selected.id,
   };
-  const targetThread: OrchestrationV2AppThread = {
-    ...source.thread,
+  const targetThread: OrchestrationV2AppThread = withoutParentGoal({
+    ...forkInheritedThread(source.thread),
+    // A message fork is a thread the user sees, so it stays with its source's group.
+    ...(source.thread.group == null || command.kind === "sidechat"
+      ? {}
+      : { group: source.thread.group }),
+    titleRegeneration: null,
+    lastTitleRegeneration: null,
+    // As for a run fork: the source's rename stays with the source, an agent's title is chosen.
+    titleRenamed: command.createdBy === "agent" && command.title !== undefined,
     id: command.targetThreadId,
     title: command.title ?? `${source.thread.title} fork`,
     createdBy: command.createdBy,
@@ -94,7 +107,7 @@ export const plan = Effect.fn("plan")(function* (input: {
     snoozedAt: null,
     snoozedUntil: null,
     lastVisitedAt: null,
-  };
+  });
   const transfer: OrchestrationV2ContextTransfer = {
     id: input.transferId,
     type: "fork",

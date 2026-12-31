@@ -17,6 +17,7 @@ import {
   providerGoalControls,
   type RunStopPresentation,
 } from "@t3tools/client-runtime/state/thread-execution";
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import { childThreadInputsTitle } from "@t3tools/client-runtime/state/threads";
 import { commandDisplayText } from "@t3tools/client-runtime/work-log/command-label";
 import * as DateTime from "effect/DateTime";
@@ -81,7 +82,7 @@ export function childInputNowItem(
       <MessageCircleIcon className="text-info-foreground" />
     ),
     title: childThreadInputsTitle(childThreadInputs, resolve),
-    waitingLabel: childThreadInputs.every((child) => child.lineage.sideChat === true)
+    waitingLabel: childThreadInputs.every(isSideChatThread)
       ? resolve(msg("Side chat waiting"))
       : resolve(msg("Subagent waiting")),
     description: childThreadInputs.map((child, index) => (

@@ -32,6 +32,7 @@ import {
   gitManagerTestLayer,
   pullRequestServiceTestLayer,
 } from "../../testkit/PullRequestFixtures.ts";
+import * as AgentPause from "../agents/AgentPause.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ServerSettings from "../serverSettings.ts";
@@ -472,6 +473,7 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
     };
     const dependencies = Layer.mergeAll(
       PendingSettleScripts.layer,
+      AgentPause.layer,
       pullRequestServiceTestLayer(),
       gitManagerTestLayer({
         branchPullRequest: () =>

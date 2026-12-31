@@ -30,6 +30,19 @@ export interface ComposerScheduleSource {
   readonly runtimeMode: RuntimeMode;
   /** The composer is set to start its thread in a new worktree. */
   readonly worktree: boolean;
+  /** The worktree the composer's chat already runs in, which the task then runs in too. */
+  readonly worktreePath?: string | null;
+}
+
+/**
+ * Whether the clock can schedule what the composer holds. A task carries text only, so with
+ * files attached the clock is left out instead of saving the text without them.
+ */
+export function composerScheduleAvailable(input: {
+  readonly prompt: string;
+  readonly attachmentCount: number;
+}): boolean {
+  return input.prompt.trim() !== "" && input.attachmentCount === 0;
 }
 
 /** The choice as the task form's draft fields, so both save through the same conversion. */
@@ -57,7 +70,9 @@ export function composerScheduleTemplate(
     projectId: source.projectId,
     modelSelection: source.modelSelection,
     runtimeMode: source.runtimeMode,
-    workspaceMode: source.worktree ? "worktree" : "root",
+    ...(source.worktreePath
+      ? { workspaceMode: "existing_worktree", existingWorktreePath: source.worktreePath }
+      : { workspaceMode: source.worktree ? "worktree" : "root" }),
     ...(choice === null ? {} : composerScheduleDraft(choice)),
   };
 }
@@ -86,9 +101,11 @@ export function composerScheduleInput(
     projectId: source.projectId,
     threadId: null,
     ...(options.sendThreadMode ? { threadMode: "new_thread" as const } : {}),
-    workspaceStrategy: source.worktree
-      ? { type: "worktree", baseRef: options.worktreeBaseRef, startFromOrigin: true }
-      : { type: "root" },
+    workspaceStrategy: source.worktreePath
+      ? { type: "existing_worktree", worktreePath: source.worktreePath }
+      : source.worktree
+        ? { type: "worktree", baseRef: options.worktreeBaseRef, startFromOrigin: true }
+        : { type: "root" },
     modelSelection: source.modelSelection,
     runtimeMode: source.runtimeMode,
     interactionMode: "default",

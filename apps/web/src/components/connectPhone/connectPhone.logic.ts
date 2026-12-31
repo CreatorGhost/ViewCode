@@ -464,3 +464,20 @@ export function describeLanReachability(
       return null;
   }
 }
+
+/**
+ * Where a finished Connect reports. Back or closing the dialog removes the form while the other
+ * computer is still answering: a failure then has no form to show in, and a success must not
+ * close whichever view is open by then.
+ */
+export function resolveJoinResult(input: {
+  /** The form that started the connect is still on screen. */
+  readonly formShown: boolean;
+  /** Null when the computer connected. */
+  readonly error: string | null;
+}): { readonly closeDialog: boolean; readonly errorPlace: "form" | "toast" | null } {
+  if (input.error !== null) {
+    return { closeDialog: false, errorPlace: input.formShown ? "form" : "toast" };
+  }
+  return { closeDialog: input.formShown, errorPlace: null };
+}

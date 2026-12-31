@@ -8,19 +8,22 @@ import type {
   DesktopPreviewAnnotationVoiceEvent,
 } from "@t3tools/contracts/ipc";
 import { useNavigate } from "@tanstack/react-router";
-import { useGT, useMessages } from "gt-react";
-import { useEffect, useRef } from "react";
+import { msg, useGT, useMessages } from "gt-react";
+import { useEffect, useRef, useState } from "react";
 
 import { resolveSpeechPresentation } from "~/components/chat/ComposerSpeechButton";
 import { VoiceInputSetup } from "~/components/chat/VoiceInputSetup";
 import { toastManager } from "~/components/ui/toast";
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { useClientSettings } from "~/hooks/useSettings";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { shortcutLabelForCommand } from "~/keybindings";
 import { useDictationShortcut, type DictationKeyHandlers } from "~/speech/useDictationShortcut";
 import { useEnvironmentSpeechInput } from "~/speech/useEnvironmentSpeechInput";
 import { useProject } from "~/state/entities";
 import { environmentThreadShells } from "~/state/threads";
 import { previewBridge } from "./previewBridge";
+import { builtInDictationChosen, useBuiltInAnnotationSpeech } from "./useBuiltInAnnotationSpeech";
 
 /**
  * The annotation editor lives inside the preview guest, which only forwards trusted gestures
@@ -61,11 +64,23 @@ export function PreviewAnnotationSpeech({
       window.removeEventListener("focusin", onFocus);
     };
   }, []);
-  const speech = useEnvironmentSpeechInput({
+  const ownerKey = JSON.stringify(["preview-annotation", threadRef, tabId, config.sessionId]);
+  // Whichever microphone the person set up: built-in dictation while it is on, else voice input.
+  const usesBuiltIn = useClientSettings(builtInDictationChosen);
+  const builtIn = useBuiltInAnnotationSpeech({
+    ownerKey,
+    enabled: usesBuiltIn,
+    readDraft: () => draft.current,
+    commitDraft: (text, cursor) => {
+      draft.current = { text, cursor, selectionEnd: cursor };
+      void publish(current.current.voiceState, { text, cursor });
+    },
+  });
+  const environmentSpeech = useEnvironmentSpeechInput({
     environmentId: threadRef.environmentId,
     projectId,
     projectName: project?.title,
-    ownerKey: JSON.stringify(["preview-annotation", threadRef, tabId, config.sessionId]),
+    ownerKey,
     offerSetup: false,
     readsLevel: true,
     readDraft: () => ({
@@ -83,33 +98,50 @@ export function PreviewAnnotationSpeech({
       keys.current = null;
     };
   });
-  const shortcutLabel = useDictationShortcut({
+  const environmentShortcutLabel = useDictationShortcut({
     keybindings,
-    speech,
-    disabled: false,
+    speech: environmentSpeech,
+    disabled: usesBuiltIn,
     terminalOpen: false,
     previewFocus: true,
     ownsFocus: () => guestFocused.current,
     subscribeKeys,
   });
+  const speech = usesBuiltIn ? builtIn : environmentSpeech;
+  const shortcutLabel = usesBuiltIn
+    ? shortcutLabelForCommand(keybindings, "composer.dictate", {
+        context: { terminalFocus: false, terminalOpen: false },
+      })
+    : environmentShortcutLabel;
   const { available, state, preview, freezesEditor, blocksSubmission, level } = speech;
+  // Voice input finds its destination a moment after mounting; only then is "none" an answer.
+  const [settled, setSettled] = useState(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer that lets voice input resolve before Show and tell reports there is none
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(true), 1_500);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const noVoice = config.showAndTell === true && !available && state.phase === "idle" && settled;
   const voiceState = {
     tabId,
     sessionId: config.sessionId,
     available,
     phase: state.phase,
     errorAction: state.errorAction,
-    status: resolveSpeechPresentation(state, null, messages).status,
+    // Show and tell says so rather than opening silent when nothing can hear.
+    status: noVoice
+      ? messages(msg("Voice input is not available"))
+      : resolveSpeechPresentation(state, usesBuiltIn ? builtIn.progress : null, messages).status,
     preview: preview ? preview.committed + preview.tentative : null,
     level,
     shortcutLabel,
     freezesEditor,
     blocksSubmission,
   };
-  const current = useRef({ speech, voiceState });
+  const current = useRef({ speech, voiceState, usesBuiltIn });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publishes committed speech actions and state to the desktop IPC listener
   useEffect(() => {
-    current.current = { speech, voiceState };
+    current.current = { speech, voiceState, usesBuiltIn };
   });
   const publish = useStableCallback(
     async (voice: typeof voiceState, nextDraft: { text: string; cursor: number } | null) => {
@@ -170,6 +202,14 @@ export function PreviewAnnotationSpeech({
               break;
             case "key": {
               if (!event.keyboard) break;
+              if (current.current.usesBuiltIn) {
+                // The guest relays only the dictation chord and Escape; built-in has no hold mode.
+                if (event.keyboard.type !== "keydown" || event.keyboard.repeat) break;
+                if (event.keyboard.key === "Escape") value.cancel();
+                else if (current.current.voiceState.phase === "recording") void value.stop();
+                else void value.start();
+                break;
+              }
               keys.current?.[event.keyboard.type](
                 new KeyboardEvent(event.keyboard.type, event.keyboard),
               );
@@ -182,19 +222,19 @@ export function PreviewAnnotationSpeech({
   );
   return (
     <VoiceInputSetup
-      environmentId={speech.transcriptionEnvironmentId}
-      open={speech.setup.open}
-      step={speech.setup.step}
-      status={speech.status}
-      model={speech.setup.model}
-      language={speech.setup.language}
-      downloading={speech.setup.downloading}
-      error={speech.setup.error}
-      onOpenChange={speech.setup.setOpen}
-      onRetryCatalog={speech.setup.retryCatalog}
-      onDownload={() => void speech.setup.download()}
-      onCancelDownload={() => void speech.setup.cancelDownload()}
-      onStartRecording={() => void speech.setup.startRecording()}
+      environmentId={environmentSpeech.transcriptionEnvironmentId}
+      open={environmentSpeech.setup.open}
+      step={environmentSpeech.setup.step}
+      status={environmentSpeech.status}
+      model={environmentSpeech.setup.model}
+      language={environmentSpeech.setup.language}
+      downloading={environmentSpeech.setup.downloading}
+      error={environmentSpeech.setup.error}
+      onOpenChange={environmentSpeech.setup.setOpen}
+      onRetryCatalog={environmentSpeech.setup.retryCatalog}
+      onDownload={() => void environmentSpeech.setup.download()}
+      onCancelDownload={() => void environmentSpeech.setup.cancelDownload()}
+      onStartRecording={() => void environmentSpeech.setup.startRecording()}
     />
   );
 }

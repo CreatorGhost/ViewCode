@@ -59,6 +59,30 @@ describe("pickProjectSwitchThread", () => {
     expect(picked?.id).toBe("busy");
   });
 
+  // ViewCode: a fork is a chat of its own. A folder holding only forks opened a new chat.
+  it("counts a fork as a chat, but not a side chat started with /side", () => {
+    const from = (relationshipToParent: "fork", sideChat?: true) => ({
+      latestUserMessageAt: "2026-10-09T00:00:00.000Z",
+      lineage: {
+        parentThreadId: ThreadId.make("elsewhere"),
+        rootThreadId: ThreadId.make("elsewhere"),
+        relationshipToParent,
+        ...(sideChat ? { sideChat } : {}),
+      },
+    });
+    const pick = (candidates: ReturnType<typeof thread>[], recentThreadKeys: string[] = []) =>
+      pickProjectSwitchThread({
+        memberProjectKeys: members,
+        threads: candidates,
+        recentThreadKeys,
+        openTabKeys: [],
+      })?.id;
+    expect(pick([thread("fork", "ninja", from("fork"))])).toBe("fork");
+    expect(pick([...threads, thread("fork", "ninja", from("fork"))])).toBe("fork");
+    const side = thread("side", "ninja", from("fork", true));
+    expect(pick([side], [key("side")])).toBeUndefined();
+  });
+
   it("leaving RockBot for All projects picks the user's latest work anywhere", () => {
     expect(
       pickProjectSwitchThread({

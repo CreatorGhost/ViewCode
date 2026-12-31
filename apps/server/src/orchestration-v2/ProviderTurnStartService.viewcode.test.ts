@@ -66,7 +66,17 @@ const transferId = ContextTransferId.make("transfer-fork");
 const messageId = MessageId.make("message-fork-target");
 const checkpointScopeId = CheckpointScopeId.make("scope-fork-target");
 
-function makeForkHarness() {
+type Projection = OrchestrationV2ThreadProjection;
+
+/** `customize` turns the fork scenario into another one; mocks it adds win over the defaults. */
+function makeForkHarness(
+  customize?: (base: { readonly projection: Projection; readonly session: object }) => {
+    readonly projection: Projection;
+    readonly session: object;
+    readonly projectionStore?: object;
+    readonly sessionManager?: object;
+  },
+) {
   const run: OrchestrationV2ThreadProjection["runs"][number] = {
     id: runId,
     threadId,
@@ -258,7 +268,7 @@ function makeForkHarness() {
     updatedAt: now,
   } as OrchestrationV2ContextHandoff;
   const prepareProviderHandoff = vi.fn(() => Effect.succeed(handoff));
-  const session = {
+  const forkSession = {
     driver,
     providerSession: {
       id: providerSessionId,
@@ -275,6 +285,9 @@ function makeForkHarness() {
     forkThread,
     ensureThread,
   };
+  const custom = customize?.({ projection, session: forkSession });
+  if (custom !== undefined) projection = custom.projection;
+  const session = custom?.session ?? forkSession;
   const startRootRun = vi.fn(() => Effect.void);
   const writeIfRunCurrent = vi.fn(({ events: incoming }) =>
     Effect.sync(() => {
@@ -308,7 +321,9 @@ function makeForkHarness() {
           setupDone: () => Effect.void,
           runSetupOnce: (_worktreePath, setup) => setup,
         }),
-        Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({}),
+        Layer.mock(TurnItemPositionStore.TurnItemPositionStoreV2)({
+          allocate: () => Effect.succeed(1),
+        }),
         layerNoTaskFolders,
         Layer.mock(ContextHandoffService.ContextHandoffServiceV2)({ prepareProviderHandoff }),
         Layer.mock(EventSink.EventSinkV2)({ write, writeIfRunCurrent } as never),
@@ -345,10 +360,12 @@ function makeForkHarness() {
           getBoundedHandoffItems: () => Effect.succeed([]),
           getRun: (_threadId, id) =>
             Effect.succeed(projection.runs.find((entry) => entry.id === id)),
+          ...custom?.projectionStore,
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open: () => Effect.succeed(session as never),
           holdForTurnStart: (_hold, effect) => effect,
+          ...custom?.sessionManager,
         }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),
@@ -416,4 +433,123 @@ effectIt.effect("starts a fork from portable context when the native fork fails 
     });
     expect(harness.startRootRun).toHaveBeenCalledOnce();
   }),
+);
+
+// ViewCode guard: agy's stored session can be what lost its checkpoint, and then the restarted
+// process fails every turn the same way. After two such failures in a row on one native session
+// the next turn must open a new native session with the chat's history, not resume.
+function makeAntigravityHarness(secondFailure: string) {
+  const antigravity = ProviderDriverKind.make("antigravity");
+  const nativeThreadRef = {
+    driver: antigravity,
+    nativeId: "stuck-session",
+    strength: "strong" as const,
+  };
+  const resumeThread = vi.fn((input: { providerThread: object }) =>
+    Effect.succeed(input.providerThread),
+  );
+  const ensureThread = vi.fn((input: { existingProviderThread: object }) =>
+    Effect.succeed({
+      ...input.existingProviderThread,
+      nativeThreadRef: { ...nativeThreadRef, nativeId: "fresh-session" },
+    }),
+  );
+  const failures: Record<string, string> = {
+    "run-lost-1": "provider_session_lost",
+    "run-lost-2": secondFailure,
+  };
+  const harness = makeForkHarness(({ projection, session }) => {
+    const run = projection.runs.find((entry) => entry.id === runId)!;
+    const attempt = projection.attempts[0]!;
+    const failed = (ordinal: number) => ({
+      run: {
+        ...run,
+        id: RunId.make(`run-lost-${ordinal}`),
+        ordinal,
+        status: "failed" as const,
+        activeAttemptId: RunAttemptId.make(`attempt-lost-${ordinal}`),
+      },
+      attempt: {
+        ...attempt,
+        id: RunAttemptId.make(`attempt-lost-${ordinal}`),
+        runId: RunId.make(`run-lost-${ordinal}`),
+        nativeThreadId: nativeThreadRef.nativeId,
+        status: "failed" as const,
+      },
+    });
+    const earlier = [failed(1), failed(2)];
+    return {
+      projection: {
+        ...projection,
+        runs: [...earlier.map((entry) => entry.run), { ...run, ordinal: 3 }],
+        attempts: [...earlier.map((entry) => entry.attempt), attempt],
+        providerThreads: projection.providerThreads.map((thread) =>
+          thread.id === providerThreadId
+            ? { ...thread, driver: antigravity, nativeThreadRef, status: "active" as const }
+            : thread,
+        ),
+        contextTransfers: [],
+      },
+      session: { ...session, driver: antigravity, resumeThread, ensureThread },
+      projectionStore: {
+        getNodeErrorItems: (_threadId: ThreadId, id: RunId) =>
+          Effect.succeed([{ failure: { code: failures[id] ?? null, message: "failed" } }]),
+        sumTurnStartHistory: () => Effect.succeed(0),
+        getProviderSwitchHistory: () =>
+          Effect.succeed([
+            {
+              id: "item-lost-1",
+              type: "user_message",
+              runId: "run-lost-1",
+              messageId: "message-lost-1",
+              text: "Carry on",
+              attachments: [],
+            },
+          ]),
+      },
+      sessionManager: { forgetLoadedProviderThread: () => Effect.void },
+    };
+  });
+  return { ...harness, resumeThread, ensureThread };
+}
+
+effectIt.effect(
+  "opens a fresh Antigravity session after two lost-checkpoint failures in a row (ViewCode)",
+  () =>
+    Effect.gen(function* () {
+      const harness = makeAntigravityHarness("provider_session_lost");
+
+      yield* harness.start;
+
+      expect(harness.resumeThread).not.toHaveBeenCalled();
+      expect(harness.ensureThread).toHaveBeenCalledWith(
+        expect.objectContaining({
+          forceNewNativeThread: true,
+          existingProviderThread: expect.objectContaining({ nativeThreadRef: null }),
+        }),
+      );
+      expect(harness.prepareProviderHandoff).toHaveBeenCalledWith(
+        expect.objectContaining({
+          strategy: "full_thread_summary",
+          fromProviderThreadIds: [providerThreadId],
+          toProviderThreadId: providerThreadId,
+          coveredRunOrdinals: { from: 1, to: 2 },
+        }),
+      );
+      expect(harness.startRootRun).toHaveBeenCalledOnce();
+    }),
+);
+
+effectIt.effect(
+  "keeps resuming Antigravity when the last failure was another error (ViewCode)",
+  () =>
+    Effect.gen(function* () {
+      const harness = makeAntigravityHarness("rate_limited");
+
+      yield* harness.start;
+
+      expect(harness.resumeThread).toHaveBeenCalledOnce();
+      expect(harness.ensureThread).not.toHaveBeenCalled();
+      expect(harness.startRootRun).toHaveBeenCalledOnce();
+    }),
 );

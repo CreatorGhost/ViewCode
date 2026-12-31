@@ -8,6 +8,7 @@ import {
   describeSlowSetupStep,
   formatMinutes,
   minutesSince,
+  resolveJoinResult,
   resolveSetupChecklist,
   formatPairingExpiry,
   parseResumeView,
@@ -414,5 +415,29 @@ describe("connect device views", () => {
     expect(resolveConnectView({ device: "computer" })).toBe("home");
     expect(resolveConnectView({ device: "computer", direction: "join" })).toBe("join");
     expect(resolveConnectView({ device: "computer", direction: "host" })).toBe("share");
+  });
+});
+
+describe("joining another computer", () => {
+  it("reports in the form while it is shown, and closes the dialog on success", () => {
+    expect(resolveJoinResult({ formShown: true, error: "No answer." })).toEqual({
+      closeDialog: false,
+      errorPlace: "form",
+    });
+    expect(resolveJoinResult({ formShown: true, error: null })).toEqual({
+      closeDialog: true,
+      errorPlace: null,
+    });
+  });
+
+  it("still reports after Back or close, and leaves the view open by then alone", () => {
+    expect(resolveJoinResult({ formShown: false, error: "No answer." })).toEqual({
+      closeDialog: false,
+      errorPlace: "toast",
+    });
+    expect(resolveJoinResult({ formShown: false, error: null })).toEqual({
+      closeDialog: false,
+      errorPlace: null,
+    });
   });
 });

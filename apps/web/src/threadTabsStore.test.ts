@@ -1,6 +1,6 @@
 import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { afterEach, describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { useThreadTabsStore } from "./threadTabsStore";
 
@@ -44,5 +44,27 @@ describe("visible open thread tabs", () => {
     expect(useThreadTabsStore.getState().tabsByEnvironmentId.local).toEqual([]);
     tabs.open("local", thread);
     expect(useThreadTabsStore.getState().tabsByEnvironmentId.local).toEqual([thread]);
+  });
+
+  it("prunes dead tabs but writes nothing to storage when every tab is still live", () => {
+    reset();
+    const kept = key("local", "kept"),
+      gone = key("local", "gone");
+    const tabs = useThreadTabsStore.getState();
+    tabs.open("local", kept);
+    tabs.open("local", gone);
+    const write = vi.spyOn(useThreadTabsStore.persist.getOptions().storage!, "setItem");
+    const listener = vi.fn();
+    const unsubscribe = useThreadTabsStore.subscribe(listener);
+
+    tabs.prune(new Set(["local"]), () => true);
+    expect(write).not.toHaveBeenCalled();
+    expect(listener).not.toHaveBeenCalled();
+
+    tabs.prune(new Set(["local"]), (threadKey) => threadKey !== gone);
+    expect(useThreadTabsStore.getState().tabsByEnvironmentId.local).toEqual([kept]);
+    expect(write).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    write.mockRestore();
   });
 });

@@ -1206,16 +1206,23 @@ export function ThreadReasoningRow(props: {
   readonly expanded: boolean;
   readonly label: string;
   readonly streaming: boolean;
+  /** Set for a row that is not a thinking trace, such as an agent's report. */
+  readonly icon?: AppSymbolName;
   readonly onToggle: () => void;
   readonly children: ReactNode;
 }) {
+  const icon = props.icon ?? "brain";
   return (
     <View className={cn("-mx-1 px-1 py-0", props.expanded && "pb-1.5")}>
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded: props.expanded }}
         accessibilityLabel={props.label}
-        accessibilityHint={`Double tap to ${props.expanded ? "hide" : "show"} the thinking trace.`}
+        accessibilityHint={
+          props.icon === undefined
+            ? `Double tap to ${props.expanded ? "hide" : "show"} the thinking trace.`
+            : undefined
+        }
         hitSlop={4}
         onPress={() => {
           void Haptics.selectionAsync();
@@ -1235,7 +1242,7 @@ export function ThreadReasoningRow(props: {
         ) : (
           <>
             <View className="h-6 w-6 shrink-0 items-center justify-center">
-              <WorkLogIcon icon="brain" color={props.iconSubtleColor} />
+              <WorkLogIcon icon={icon} color={props.iconSubtleColor} />
             </View>
             <Text
               key={props.rowSizing.textSizeKey}
@@ -1258,7 +1265,7 @@ export function ThreadReasoningRow(props: {
           entering={WORK_LOG_DETAIL_ENTER_TRANSITION}
           exiting={WORK_LOG_DETAIL_EXIT_TRANSITION}
           layout={WORK_LOG_LAYOUT_TRANSITION}
-          className="ml-7 mt-1 rounded-xl bg-subtle px-3 py-2"
+          className="ml-7 mt-1 overflow-hidden rounded-xl bg-subtle px-3 py-2"
         >
           <ScrollView
             nestedScrollEnabled

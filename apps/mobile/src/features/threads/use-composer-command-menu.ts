@@ -61,6 +61,8 @@ export function buildComposerSlashCommandItems(input: {
   /** ViewCode's `/goal`, `/debug` and `/default` (a started thread only). */
   readonly offersThreadCommands?: boolean;
   readonly offersSecret?: boolean;
+  /** `/fork` from the last reply, which the thread composer runs itself. */
+  readonly offersFork?: boolean;
   readonly selectedProviderStatus: Pick<
     ServerProvider,
     "driver" | "slashCommands" | "showInteractionModeToggle"
@@ -125,8 +127,18 @@ export function buildComposerSlashCommandItems(input: {
   // Providers expand commands only at the start of a message. T3 commands
   // change local state and do not have this restriction.
   if (!input.atMessageStart) return items;
+  if (input.offersFork && "fork".includes(query)) {
+    items.push({
+      id: "cmd:fork",
+      type: "slash-command",
+      command: "fork",
+      label: "/fork",
+      description: "Fork from the last response",
+    });
+  }
   for (const command of input.selectedProviderStatus?.slashCommands ?? []) {
     if (!command.name.toLowerCase().includes(query)) continue;
+    if (input.offersFork && command.name.toLowerCase() === "fork") continue;
     if (command.name === "compact" && !input.hasCompactableConversation) continue;
     if (
       input.offersThreadCommands &&
@@ -227,6 +239,7 @@ export function useComposerCommandMenu({
   onUsageLimits,
   onThreadCommand,
   onAddSecret,
+  offersFork = false,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -239,6 +252,8 @@ export function useComposerCommandMenu({
   readonly hasCompactableConversation: boolean;
   /** Whether T3 itself offers /usage-limits for the selected provider. */
   readonly offersUsageLimits?: boolean;
+  /** Whether the composer runs `/fork` itself. */
+  readonly offersFork?: boolean;
   readonly enabled?: boolean;
   readonly onChangeDraftMessage: (value: string) => void;
   readonly onUpdateInteractionMode?: (mode: ProviderInteractionMode) => void;
@@ -415,6 +430,7 @@ export function useComposerCommandMenu({
         allowInteractionMode: onUpdateInteractionMode !== undefined,
         offersThreadCommands: onThreadCommand !== undefined,
         offersSecret: onAddSecret !== undefined,
+        offersFork,
         selectedProviderStatus: selectedProviderStatus
           ? {
               ...selectedProviderStatus,
@@ -555,6 +571,7 @@ export function useComposerCommandMenu({
     skills,
     trigger,
     offersUsageLimits,
+    offersFork,
   ]);
 
   const onSelect = useCallback(

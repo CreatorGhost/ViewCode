@@ -24,8 +24,8 @@ import { projectAccentClassName } from "../../projectIconColors";
 import { isHomeDraftOpen } from "../../homeDraft";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
-import { useThreadShells } from "../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
+import { useQuietAllThreadShells } from "../../state/viewcodeThreadShells";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
 import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
@@ -164,7 +164,7 @@ const RailProjectButton = memo(function RailProjectButton(props: {
  */
 const RailProjectSwitcher = memo(function RailProjectSwitcher() {
   const projectGroups = useSidebarProjectGroups();
-  const threads = useThreadShells();
+  const threads = useQuietAllThreadShells();
   const scopeKey = useUiStateStore((store) => store.sidebarProjectScopeKey);
   const switchProject = useSwitchProjectScope();
   const onRockBot = useRouteIsRockBot();
@@ -220,7 +220,7 @@ const RailPullRequestsButton = memo(function RailPullRequestsButton(props: { act
 
 /** RockBot, the chat over every project. Its badge is the rail's "needs you" count in total. */
 const RailRockBotButton = memo(function RailRockBotButton(props: { environmentId: EnvironmentId }) {
-  const threads = useThreadShells();
+  const threads = useQuietAllThreadShells();
   const active = useRouteIsRockBot();
   const canOpen = useAtomValue(rockBotEnvironment.open.permissionAtom(props.environmentId));
   const openRockBot = useOpenRockBot(props.environmentId);
@@ -326,7 +326,7 @@ function useRouteIsRockBot(): boolean {
     strict: false,
     select: (params) => params.environmentId ?? null,
   });
-  const threads = useThreadShells();
+  const threads = useQuietAllThreadShells();
   return threads.some(
     (thread) =>
       thread.id === routeThreadId &&

@@ -1,5 +1,5 @@
 import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
-import { useAtomValue } from "@effect/atom-react";
+import { useAtomMount, useAtomValue } from "@effect/atom-react";
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type {
@@ -122,6 +122,7 @@ import {
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed } from "./ThreadFeed";
+import { threadVisitTracker } from "../../state/thread-visits";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-live-follow";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
@@ -783,6 +784,14 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
     userInputInsetProgress.value = 1;
   }, [activeUserInputRequestId, userInputCardProgress, userInputInsetProgress]);
   const showContent = props.showContent ?? true;
+  // Showing the chat counts as reading it: this is what clears its Done mark on Home.
+  useAtomMount(
+    threadVisitTracker(
+      showContent
+        ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
+        : null,
+    ),
+  );
   const layoutVariant = props.layoutVariant ?? "compact";
   const isSplitLayout = layoutVariant === "split";
   const contentMaxWidth = isSplitLayout ? CHAT_CONTENT_MAX_WIDTH : undefined;

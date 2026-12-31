@@ -323,6 +323,8 @@ import {
   forkableSourceRunStatusError,
   isForkableSourceRunStatus,
   ThreadForkServiceV2,
+  isSideChatThread,
+  withoutParentGoal,
 } from "./ThreadForkService.ts";
 import { canShareGroup, newGroupFor } from "./threadGroups.ts";
 import { planThreadDeletion } from "./ThreadDeletion.ts";
@@ -613,11 +615,28 @@ export type QueuedRunEditCommand = Extract<
   /** An agent rewords the text without seeing what its links carry, so omitted ones are kept. */
   readonly keepContextLinks?: true;
 };
+/**
+ * ViewCode: `keepBackgroundWork` marks a selection change no user asked for (an account switch at
+ * the usage threshold, an agent's configure). It is refused, not applied by restarting the session,
+ * while that session runs background agents or commands.
+ */
+export type ModelSelectionSetCommand = Extract<
+  OrchestrationV2ServerCommand,
+  { readonly type: "thread.model-selection.set" }
+> & { readonly keepBackgroundWork?: true };
+
 type DispatchCommand =
   | Exclude<
       OrchestrationV2ServerCommand,
-      { readonly type: "run.interrupt" | "queued-run.edit" | "thread.metadata.update" }
+      {
+        readonly type:
+          | "run.interrupt"
+          | "queued-run.edit"
+          | "thread.metadata.update"
+          | "thread.model-selection.set";
+      }
     >
+  | ModelSelectionSetCommand
   | (Extract<OrchestrationV2ServerCommand, { readonly type: "thread.metadata.update" }> & {
       readonly automaticLimitRecovery?: true;
     })
@@ -1101,7 +1120,8 @@ function hasTitleSetBeforeFirstMessage(
   const title = thread.title.trim();
   return (
     thread.forkedFrom === null &&
-    thread.lineage.sideChat !== true &&
+    thread.viewcodeMessageFork === undefined &&
+    !isSideChatThread(thread) &&
     title.length > 0 &&
     title !== "New thread" &&
     !isPlaceholderThreadTitle(title) &&
@@ -2619,9 +2639,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       for (const transfer of contextTransfers) {
         if (transfer.type !== "fork" || transfer.sourceThreadId !== threadId) continue;
         const child = yield* projectionStore.findThread(transfer.targetThreadId);
-        if (child?.lineage.sideChat === true && child.deletedAt === null) {
+        if (child != null && isSideChatThread(child) && child.deletedAt === null) {
           sideChatIds.push(child.id);
         }
+      }
+      // ViewCode: a side chat bootstrapped in the parent's first turn has no fork transfer.
+      for (const nested of yield* projectionStore.listLiveNestedThreads(threadId)) {
+        if (nested.parentThreadId !== threadId || sideChatIds.includes(nested.threadId)) continue;
+        const child = yield* projectionStore.findThread(nested.threadId);
+        if (child != null && isSideChatThread(child)) sideChatIds.push(child.id);
       }
       return sideChatIds;
     },
@@ -6591,7 +6617,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
           // A Claude session the thread handed off from stays open through a mode change that is
           // not stricter: Claude compares modes before its next turn. Any other busy session ends,
           // and the next turn resumes it.
-          if (restartsSessions && !hasActiveRun) {
+          if (
+            restartsSessions &&
+            !hasActiveRun &&
+            !(command.type === "thread.model-selection.set" && command.keepBackgroundWork)
+          ) {
             if (
               command.type === "thread.runtime-mode.set" &&
               session.driver === "claudeAgent" &&
@@ -8259,6 +8289,7 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // deleted or listed under another, whose group may be stale. The source's lock is held here.
     const groupsFork =
       command.sideChat !== true &&
+      command.kind !== "sidechat" &&
       !sourceDeleted &&
       canShareGroup(sourceProjection.thread) &&
       (yield* serverSettings.getSettings.pipe(Effect.orDie)).threadGroupsEnabled;
@@ -8295,11 +8326,11 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       threadId: command.targetThreadId,
       providerInstanceId: targetThread.providerInstanceId,
       occurredAt: now,
-      payload: {
+      payload: withoutParentGoal({
         ...targetThread,
         parentThreadId: command.sourceThreadId,
         ...(command.kind === undefined ? {} : { kind: command.kind }),
-      },
+      }),
     });
     if (madeGroup !== undefined) {
       yield* emitEvent({
@@ -10014,8 +10045,12 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
     // keeps that name instead of a title generated from a terse prompt such as "work on this".
     const seedsUntitledThread =
       command.titleSeed !== undefined &&
-      (yield* projectionStore.getMessageCount(command.threadId).pipe(mapDispatchError(command))) ===
-        0 &&
+      // A message fork starts with copied messages, so its first own message is its first run.
+      (yield* (
+        projection.thread.viewcodeMessageFork === undefined
+          ? projectionStore.getMessageCount(command.threadId)
+          : projectionStore.getRunCount(command.threadId)
+      ).pipe(mapDispatchError(command))) === 0 &&
       !hasTitleSetBeforeFirstMessage(projection.thread, command.titleSeed);
     if (
       !isNativeMaintenanceCommand(command) &&

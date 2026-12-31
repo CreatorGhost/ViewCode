@@ -43,7 +43,7 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "read-aloud-engine",
     title: msg("Read aloud engine"),
-    to: "/settings/appearance",
+    to: "/settings/voice",
     searchTerms: [
       msg(
         "speak speech text to speech tts natural voice kokoro download model offline remove system",
@@ -53,19 +53,19 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "read-aloud-voice",
     title: msg("Read aloud voice"),
-    to: "/settings/appearance",
+    to: "/settings/voice",
     searchTerms: [msg("speak speech text to speech tts listen voices system preview")],
   },
   {
     id: "read-aloud-speed",
     title: msg("Read aloud speed"),
-    to: "/settings/appearance",
+    to: "/settings/voice",
     searchTerms: [msg("speak speech text to speech tts rate fast slow")],
   },
   {
     id: "read-aloud-speak-mode",
     title: msg("Speak replies"),
-    to: "/settings/appearance",
+    to: "/settings/voice",
     searchTerms: [
       msg("speak mode read aloud automatically summary full reply turn finishes voice tts"),
     ],
@@ -73,7 +73,8 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   {
     id: "dictation",
     title: msg("Dictation"),
-    to: "/settings/appearance",
+    to: "/settings/voice",
+    targetId: "voice-transcription-destination",
     searchTerms: [
       msg(
         "dictate voice input speech to text microphone mic transcribe moonshine download model offline remove",

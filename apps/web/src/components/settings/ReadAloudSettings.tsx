@@ -14,7 +14,6 @@ import {
   resolveReadAloudVoice,
 } from "~/lib/readAloud.logic";
 import {
-  isReadAloudSupported,
   speakReadAloud,
   stopReadAloud,
   unloadNaturalVoice,
@@ -36,7 +35,7 @@ import {
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
+import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
@@ -60,17 +59,7 @@ function megabytes(bytes: number): string {
   return `${Math.round(bytes / 1_000_000)} MB`;
 }
 
-/** Settings -> Appearance -> Read aloud. Hidden where no voice can read. */
-export function ReadAloudSettings() {
-  if (!isReadAloudSupported()) return null;
-  return (
-    <SettingsSection id="appearance-read-aloud" title="Read aloud">
-      <ViewCodeReadAloudRows />
-    </SettingsSection>
-  );
-}
-
-/** The reply speaker button's engine, voice, speed and speak mode; Settings -> Voice shows them too. */
+/** The reply speaker button's engine, voice, speed and speak mode, under More in Settings -> Voice. */
 export function ViewCodeReadAloudRows() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();

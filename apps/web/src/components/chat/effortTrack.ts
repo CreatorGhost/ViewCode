@@ -1,15 +1,13 @@
 /**
  * The effort slider's looks and its live track effect, ported from Droppy
- * Code's EffortSlider (TrackLook, EffortBrand, EffortPalette, TrackEffect).
+ * Code's EffortSlider (TrackLook, EffortPalette, TrackEffect).
  *
  * Four modes, each distinct: standard (a solid blue per level, still), fast
- * (gold with speed streaks), max (the provider's brand with drifting sparks
- * and small crackling arcs) and fusion (max and fast together: brand into
- * gold, sparks, streaks, big lightning, a sweeping sheen and a flare at the
- * knob).
+ * (gold with speed streaks), max (purple with drifting sparks and small
+ * crackling arcs) and fusion (max and fast together: purple into gold,
+ * sparks, streaks, big lightning, a sweeping sheen and a flare at the knob).
  */
-import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
-
+// Every provider wears the same colours: the slider must look the same for all of them.
 export type Rgb = readonly [number, number, number];
 
 export function rgba(color: Rgb, alpha = 1): string {
@@ -24,82 +22,9 @@ const BLACK: Rgb = [0, 0, 0];
 export const FAST_TITLE: Rgb = [1, 0.84, 0.36];
 const FAST_FILL: Rgb = [0.93, 0.66, 0.13];
 
-const GEMINI: ReadonlyArray<Rgb> = [
-  [0.26, 0.52, 0.96],
-  [0.61, 0.45, 0.8],
-  [0.85, 0.4, 0.44],
-];
-
-/** The colours a provider's maximum effort wears: its brand. */
-export type EffortBrand = "claude" | "antigravity" | "silver" | "purple";
-
-type BrandPalette = {
-  /** The effort name at maximum; also the near end of the fusion title. */
-  title: Rgb;
-  /** A gradient title (Gemini), when the brand has one. */
-  titleGradient?: ReadonlyArray<Rgb>;
-  /** The fill behind the particles: solid, or a left-to-right gradient. */
-  fill: ReadonlyArray<Rgb>;
-  /** The fill's darkest colour, for the fusion blend and the knob's glow. */
-  fillColor: Rgb;
-  /** Particles, sheen and arc cores: white on colour, dark on white. */
-  spark: Rgb;
-  /** A fill light enough that the knob and stops must read dark against it. */
-  isLight: boolean;
-};
-
-const BRANDS: Record<EffortBrand, BrandPalette> = {
-  claude: {
-    title: [0.93, 0.58, 0.44],
-    fill: [[0.8, 0.42, 0.28]],
-    fillColor: [0.8, 0.42, 0.28],
-    spark: WHITE,
-    isLight: false,
-  },
-  antigravity: {
-    title: [0.61, 0.45, 0.8],
-    titleGradient: GEMINI,
-    fill: GEMINI,
-    fillColor: [0.56, 0.45, 0.8],
-    spark: WHITE,
-    isLight: false,
-  },
-  // Brands whose marks are black and white get a white fill with dark sparks.
-  silver: {
-    title: [0.92, 0.92, 0.94],
-    fill: [WHITE, [0.88, 0.88, 0.91]],
-    fillColor: [0.92, 0.92, 0.94],
-    spark: BLACK,
-    isLight: true,
-  },
-  purple: {
-    title: [0.74, 0.55, 1],
-    fill: [[0.55, 0.34, 0.97]],
-    fillColor: [0.55, 0.34, 0.97],
-    spark: WHITE,
-    isLight: false,
-  },
-};
-
-export function effortBrandForDriver(driver: ProviderDriverKind | null | undefined): EffortBrand {
-  switch (driver) {
-    case "claudeAgent":
-      return "claude";
-    case "antigravity":
-      return "antigravity";
-    case "codex":
-    case "cursor":
-    case "grok":
-    case "opencode":
-    case "commandCode":
-    case "droid":
-    case "devin":
-    case "pi":
-      return "silver";
-    default:
-      return "purple";
-  }
-}
+/** Maximum effort's purple: the effort name, and a deeper one for fills. */
+const MAX_TITLE: Rgb = [0.74, 0.55, 1];
+const MAX_FILL: Rgb = [0.55, 0.34, 0.97];
 
 export type EffortTrackKind = "plain" | "supercharged" | "fast" | "fusion";
 
@@ -123,37 +48,23 @@ export type EffortTrackStyle = {
   glow: string;
   /** Stops the knob has passed. */
   stopPassed: string;
-  /** The knob's white tint and its edge (only on light fills). */
+  /** The knob's white tint. */
   knobTint: string;
-  knobEdge: string;
   /** The entry surge's glow colour. */
   surge: string;
 };
 
-export function effortTrackStyle(kind: EffortTrackKind, brand: EffortBrand): EffortTrackStyle {
-  const palette = BRANDS[brand];
-  const isLightFill = kind === "supercharged" && palette.isLight;
+export function effortTrackStyle(kind: EffortTrackKind): EffortTrackStyle {
   const fill =
     kind === "supercharged"
-      ? palette.fill
+      ? [MAX_FILL]
       : kind === "fast"
         ? [FAST_FILL]
-        : [palette.fillColor, palette.fillColor, FAST_FILL];
-  const title =
-    kind === "fast"
-      ? FAST_TITLE
-      : brand === "silver" && kind === "supercharged"
-        ? null
-        : palette.title;
+        : [MAX_FILL, MAX_FILL, FAST_FILL];
   return {
     fillBackground: fill.length === 1 ? rgba(fill[0]!) : cssGradient(fill),
-    titleColor: title ? rgba(title) : "var(--foreground)",
-    titleGradient:
-      kind === "fusion"
-        ? cssGradient([palette.title, FAST_TITLE])
-        : kind === "supercharged" && palette.titleGradient
-          ? cssGradient(palette.titleGradient)
-          : null,
+    titleColor: rgba(kind === "fast" ? FAST_TITLE : MAX_TITLE),
+    titleGradient: kind === "fusion" ? cssGradient([MAX_TITLE, FAST_TITLE]) : null,
     glow:
       kind === "plain"
         ? rgba(BLACK, 0.28)
@@ -161,13 +72,10 @@ export function effortTrackStyle(kind: EffortTrackKind, brand: EffortBrand): Eff
           ? rgba(FAST_FILL, 0.7)
           : kind === "fusion"
             ? rgba(FAST_TITLE, 0.75)
-            : palette.isLight
-              ? rgba(BLACK, 0.35)
-              : rgba(palette.fillColor, 0.6),
-    stopPassed: isLightFill ? rgba(BLACK, 0.35) : rgba(WHITE, 0.6),
-    knobTint: rgba(WHITE, isLightFill ? 0.55 : 0.32),
-    knobEdge: isLightFill ? rgba(BLACK, 0.14) : "transparent",
-    surge: kind === "fusion" ? rgba(FAST_TITLE, 0.8) : rgba(palette.title, 0.8),
+            : rgba(MAX_FILL, 0.6),
+    stopPassed: rgba(WHITE, 0.6),
+    knobTint: rgba(WHITE, 0.32),
+    surge: rgba(kind === "fusion" ? FAST_TITLE : MAX_TITLE, 0.8),
   };
 }
 
@@ -191,7 +99,6 @@ export function effortTrackFrameRate(kind: EffortTrackKind): number {
 
 export type EffortTrackFrame = {
   kind: EffortTrackKind;
-  brand: EffortBrand;
   /** Visible fill width and track height, in CSS pixels. */
   width: number;
   height: number;
@@ -204,25 +111,24 @@ export type EffortTrackFrame = {
 
 export function drawEffortTrackFrame(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame) {
   if (frame.width <= 8 || frame.kind === "plain") return;
-  const palette = BRANDS[frame.brand];
   if (frame.kind === "supercharged" || frame.kind === "fusion") {
-    drawParticles(ctx, frame, palette.spark);
+    drawParticles(ctx, frame);
   }
   if (frame.kind === "supercharged") {
-    drawArcs(ctx, frame, palette);
+    drawArcs(ctx, frame);
   }
   if (frame.kind === "fast" || frame.kind === "fusion") {
     drawStreaks(ctx, frame);
   }
   if (frame.kind === "fusion") {
     drawBolts(ctx, frame);
-    drawSheen(ctx, frame, palette.spark);
+    drawSheen(ctx, frame);
     drawFlare(ctx, frame);
   }
 }
 
 /** Sparks drifting through the fill toward the knob, each with its own height, size, speed and shimmer. */
-function drawParticles(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame, color: Rgb) {
+function drawParticles(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame) {
   const { width, height, time } = frame;
   const span = width + 8;
   const count = Math.max(10, Math.floor(width / 5));
@@ -238,7 +144,7 @@ function drawParticles(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame, c
     const shimmer = 0.6 + 0.4 * Math.sin(time * (2 + 3 * effortRandom(seed, 6)) + seed);
     const opacity = brightness * shimmer * edgeFade(x, width);
     if (opacity <= 0.01) continue;
-    ctx.fillStyle = rgba(color, opacity);
+    ctx.fillStyle = rgba(WHITE, opacity);
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fill();
@@ -343,7 +249,7 @@ function drawBolts(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame) {
  * two neighbouring passed stops or up from the fill's edge, flashing for a
  * fifth of a second every one to two seconds.
  */
-function drawArcs(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame, palette: BrandPalette) {
+function drawArcs(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame) {
   const { width, height, time, passedStopXs } = frame;
   const seed = 300;
   const { cycle, intensity } = flashAt({ seed, time, basePeriod: 1, periodSpread: 1, flash: 0.2 });
@@ -377,26 +283,22 @@ function drawArcs(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame, palett
   strokeGlowing(
     ctx,
     arc,
-    {
-      color: rgba(palette.isLight ? [0.55, 0.55, 0.6] : palette.title, 0.8 * intensity),
-      width: 3,
-      blur: 4,
-    },
-    { color: rgba(palette.spark, intensity), width: 1 },
+    { color: rgba(MAX_TITLE, 0.8 * intensity), width: 3, blur: 4 },
+    { color: rgba(WHITE, intensity), width: 1 },
   );
 }
 
 /** A slanted band of light sweeping the whole fill every few seconds. */
-function drawSheen(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame, color: Rgb) {
+function drawSheen(ctx: CanvasRenderingContext2D, frame: EffortTrackFrame) {
   const { width, height, time } = frame;
   const band = 46;
   const period = 2.8;
   const progress = (time / period) % 1;
   const x = -band + (width + band * 2) * progress;
   const gradient = ctx.createLinearGradient(x, 0, x + band + 10, 0);
-  gradient.addColorStop(0, rgba(color, 0));
-  gradient.addColorStop(0.5, rgba(color, 0.22));
-  gradient.addColorStop(1, rgba(color, 0));
+  gradient.addColorStop(0, rgba(WHITE, 0));
+  gradient.addColorStop(0.5, rgba(WHITE, 0.22));
+  gradient.addColorStop(1, rgba(WHITE, 0));
   ctx.fillStyle = gradient;
   ctx.beginPath();
   ctx.moveTo(x + 10, 0);

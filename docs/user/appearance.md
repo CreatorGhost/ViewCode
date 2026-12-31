@@ -60,9 +60,9 @@ Replies are read in a natural voice. It needs a one-time download of about 95 MB
 GitHub release, kept on the computer running ViewCode, and works offline afterwards. The first time
 you select the speaker button the download starts and your system's voice reads that reply; the
 progress shows beside the button. If the download is blocked, the system voice keeps reading and
-**Settings → Appearance → Read aloud** shows why, with **Try again**.
+**Settings → Voice** shows why, with **Try again**: open **More** under **It talks**.
 
-Under **Read aloud** in **Settings → Appearance** you can:
+Under **Speaker button on replies** there you can:
 
 - Choose the natural voice's size: small (about 95 MB), medium (about 165 MB), or large (about 330
   MB, the fullest sound), or **System voice (no download)**. Choosing a size downloads it once.

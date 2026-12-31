@@ -1,3 +1,6 @@
+import { useAtomValue } from "@effect/atom-react";
+import { arrayElementsEqual } from "@t3tools/client-runtime/state/entities";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 import { useClientSettings } from "../../hooks/useSettings";
 import {
   getProjectOrderKey,
@@ -8,7 +11,9 @@ import {
   type SidebarProjectSnapshot,
 } from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
-import { useProjects, useThreadShells } from "../../state/entities";
+import { useProjects } from "../../state/entities";
+import { environmentThreadShells } from "../../state/threads";
+import { heldSelector } from "../../state/viewcodeShellSelections";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../../uiStateStore";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "../Sidebar.logic";
 import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
@@ -58,6 +63,24 @@ export function useSidebarProjectSnapshots(
   })();
 }
 
+/** Exported for tests. */
+export function sidebarProjectGroupsSelector(
+  unsortedGroups: ReadonlyArray<SidebarProjectSnapshot>,
+  sortOrder: Parameters<typeof sortLogicalProjectsForSidebar>[2],
+) {
+  return heldSelector(
+    (threads: ReadonlyArray<EnvironmentThreadShell>): ReadonlyArray<SidebarProjectSnapshot> =>
+      sortLogicalProjectsForSidebar(
+        unsortedGroups,
+        // RockBot chats live in No project only as storage; chatting with RockBot must not
+        // move that folder up.
+        threads.filter((thread) => !isRockBot(thread.source)),
+        sortOrder,
+      ),
+    arrayElementsEqual,
+  );
+}
+
 /**
  * The sidebar's project folders, grouped across environments and in sidebar order. The app
  * rail's project switcher reads the same list so both offer the same projects in the same order.
@@ -66,14 +89,9 @@ export function useSidebarProjectGroups(
   excludedEnvironmentIds?: ReadonlySet<EnvironmentId>,
 ): ReadonlyArray<SidebarProjectSnapshot> {
   const unsortedGroups = useSidebarProjectSnapshots(excludedEnvironmentIds);
-  const threads = useThreadShells();
   const sortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
-  // RockBot chats live in No project only as storage; chatting with RockBot must not
-  // move that folder up.
-  return (() =>
-    sortLogicalProjectsForSidebar(
-      unsortedGroups,
-      threads.filter((thread) => !isRockBot(thread.source)),
-      sortOrder,
-    ))();
+  // The order follows thread activity, but most thread updates leave it as it is: readers
+  // re-render when a folder moves, not on every update.
+  const select = sidebarProjectGroupsSelector(unsortedGroups, sortOrder);
+  return useAtomValue(environmentThreadShells.threadShellsAtom, select);
 }

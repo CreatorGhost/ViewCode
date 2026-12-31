@@ -46,6 +46,7 @@ import {
   selectedEffort,
   type ModelTuning,
 } from "./modelOptions.ts";
+import * as AgentPause from "./AgentPause.ts";
 import { searchThreadHistory, type HistoryMatch } from "./searchHistory.ts";
 
 export const AGENT_MESSAGE_MAX_HOPS = 24;
@@ -247,7 +248,7 @@ const make = Effect.gen(function* () {
   const deliveries = new Map<MessageId, Delivery>();
   const held = new Map<ThreadId, Delivery[]>();
   const interrupted = new Map<ThreadId, Delivery | null>();
-  const paused = new Set<ThreadId>();
+  const paused = yield* AgentPause.AgentPause;
   const usage = new Map<ThreadId, { readonly resumeAt?: string }>();
   const controls = yield* SubscriptionRef.make<AgentControlSnapshot>([]);
   const gate = yield* Semaphore.make(1);
@@ -803,6 +804,8 @@ const make = Effect.gen(function* () {
         commandId: CommandId.make(`viewcode:configure:${yield* uuid}`),
         threadId: target.id,
         modelSelection,
+        // An agent's change must not end the dev server or job the target's session runs.
+        keepBackgroundWork: true,
       });
       return { agentId: target.id, appliesTo: "next-turn" as const };
     }, Effect.mapError(failure)),
@@ -873,4 +876,4 @@ const make = Effect.gen(function* () {
   });
 });
 
-export const layer = Layer.effect(AgentMessaging, make);
+export const layer = Layer.effect(AgentMessaging, make).pipe(Layer.provide(AgentPause.layer));

@@ -7,7 +7,6 @@ import {
 } from "@t3tools/client-runtime/agent-review";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  collectChildAgents,
   resolveEffectiveAgentStatus,
   SPAWNED_AGENT_STATUS_LABEL,
   type SpawnedAgentRowStatus,
@@ -26,7 +25,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { cn } from "~/lib/utils";
 import { readThreadShells, useThreadShell } from "../../state/entities";
 import { scopeThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import { useChildAgents } from "../../state/viewcodeShellSelections";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useEnvironmentThread } from "../../state/threads";
 import * as Option from "effect/Option";
@@ -94,8 +93,7 @@ function useReviewAgents(
   environmentId: EnvironmentId,
   threadId: ThreadId,
 ): ReadonlyArray<ReviewAgent> {
-  const threads = useThreadShells();
-  return collectChildAgents(threads, { environmentId, threadId }).map((agent) => ({
+  return useChildAgents(environmentId, threadId).map((agent) => ({
     id: agent.thread.id,
     name: agent.thread.title,
     status: resolveEffectiveAgentStatus(agent.thread, { record: agent.record }),

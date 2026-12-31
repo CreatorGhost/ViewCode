@@ -90,6 +90,7 @@ import { type ChatFileAttachment, type TurnDiffSummary } from "../../types";
 import {
   ArrowRightIcon,
   BotIcon,
+  GitForkIcon,
   CircleAlertIcon,
   MessageSquareIcon,
   MessagesSquareIcon,
@@ -362,6 +363,8 @@ interface MessagesTimelineProps {
     readonly title: string;
     /** A side chat's inherited rows collapse into this link. */
     readonly sideChat?: boolean;
+    /** ViewCode: a message fork, which has no fork row of its own to name its source. */
+    readonly fork?: boolean;
     /** Where it runs, when that is another environment. */
     readonly environmentLabel?: string;
     /** What this thread is to it, when not its subagent or side chat: `Step of`, say. */
@@ -1719,7 +1722,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
                 ? parentThreadLink.title
                 : gt`${{ title: parentThreadLink.title }} on ${{ environment: parentThreadLink.environmentLabel }}`
             }
-            icon={parentThreadLink.sideChat ? MessagesSquareIcon : BotIcon}
+            icon={
+              parentThreadLink.sideChat
+                ? MessagesSquareIcon
+                : parentThreadLink.fork
+                  ? GitForkIcon
+                  : BotIcon
+            }
             {...(parentThreadLink.open === undefined
               ? {}
               : {

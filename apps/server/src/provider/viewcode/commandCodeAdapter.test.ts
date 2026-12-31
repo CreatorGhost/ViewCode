@@ -342,6 +342,35 @@ describe("Command Code v2 adapter", () => {
       }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
+  it.effect("does not resume a conversation that never started in another session", () =>
+    Effect.gen(function* () {
+      const h = yield* makeHarness;
+      // This session holds the history it was given, so its own unstarted thread resumes.
+      const own = yield* h.runtime.resumeThread({ providerThread: h.providerThread });
+      assert.equal(own.id, h.providerThread.id);
+      // After a restart or a sign-in the history is gone: failing makes the turn send a summary.
+      const later = yield* h.adapter.openSession({
+        threadId,
+        providerSessionId: ProviderSessionId.make("cc-session"),
+        modelSelection,
+        runtimePolicy,
+      });
+      const lost = yield* later
+        .resumeThread({ providerThread: h.providerThread })
+        .pipe(Effect.flip);
+      assert.equal(lost._tag, "ProviderAdapterProtocolError");
+      const started = {
+        ...h.providerThread,
+        nativeThreadRef: {
+          driver: h.providerThread.driver,
+          nativeId: "native-cc-1",
+          strength: "strong" as const,
+        },
+      };
+      assert.equal((yield* later.resumeThread({ providerThread: started })).id, started.id);
+    }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
   it.effect("fails early auth errors and closes unfinished tools", () =>
     Effect.gen(function* () {
       const h = yield* makeHarness;

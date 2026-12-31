@@ -14,6 +14,17 @@ import type { MessageResolver } from "~/i18n/messages";
  */
 export const HANDOFF_LINK_ACCESS = "approval-required" satisfies AuthMcpClientAccess;
 
+/**
+ * Settings and the connect dialog show in the main window only, so a link to them from a
+ * popped-out chat raises that window; otherwise the click looks dead.
+ */
+export function revealMainWindowFrom(
+  view: unknown,
+  main: { readonly desktopBridge?: { readonly revealWindow: () => unknown } | undefined },
+): void {
+  if (view !== main) void main.desktopBridge?.revealWindow();
+}
+
 export type HandoffTileStatus = "ready" | "offline" | "expired" | "read-only" | "blocked";
 
 /** One computer the chat could go to: linked already (`option`) or only connected (`unlinked`). */

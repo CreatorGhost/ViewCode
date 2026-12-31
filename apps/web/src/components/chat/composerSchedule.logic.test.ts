@@ -3,6 +3,7 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  composerScheduleAvailable,
   composerScheduleInput,
   composerScheduleTemplate,
   type ComposerScheduleChoice,
@@ -69,6 +70,26 @@ describe("composer schedule", () => {
       startFromOrigin: true,
     });
     expect(input).not.toHaveProperty("threadMode");
+  });
+
+  it("runs a started chat's task in the worktree that chat runs in", () => {
+    const started = { ...source, worktreePath: "/repo/.worktrees/fix-build" };
+    expect(composerScheduleInput(started, choice, options)?.workspaceStrategy).toEqual({
+      type: "existing_worktree",
+      worktreePath: "/repo/.worktrees/fix-build",
+    });
+    expect(composerScheduleTemplate(started, null)).toMatchObject({
+      workspaceMode: "existing_worktree",
+      existingWorktreePath: "/repo/.worktrees/fix-build",
+    });
+  });
+
+  it("leaves the clock out while files are attached, since a task carries only text", () => {
+    expect(composerScheduleAvailable({ prompt: "Check the build", attachmentCount: 0 })).toBe(true);
+    expect(composerScheduleAvailable({ prompt: "Check the build", attachmentCount: 1 })).toBe(
+      false,
+    );
+    expect(composerScheduleAvailable({ prompt: "  ", attachmentCount: 0 })).toBe(false);
   });
 
   it("saves nothing for a cleared time or an empty prompt", () => {

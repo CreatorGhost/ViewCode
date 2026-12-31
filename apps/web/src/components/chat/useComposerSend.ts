@@ -112,7 +112,11 @@ import {
 } from "../../lib/composerContextRecords";
 import { environmentServerConfigsAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { startComposerTurn, threadEnvironment } from "../../state/threads";
+import {
+  environmentThreadDetails,
+  startComposerTurn,
+  threadEnvironment,
+} from "../../state/threads";
 import { vcsEnvironment } from "../../state/vcs";
 import { runMobileComposerTransition } from "./draftHeroTransition";
 import { useClientSettingsHydrated } from "../../hooks/useSettings";
@@ -128,7 +132,6 @@ import {
 import { useMultipleModelSend } from "./useMultipleModelSend";
 import type { SideChatMessage } from "./useSideChat";
 import {
-  FORK_UNAVAILABLE,
   type ComposerDispatchMode,
   type ForkLatest,
 } from "@t3tools/client-runtime/state/composer-dispatch";
@@ -525,7 +528,12 @@ export function useComposerSend(input: ComposerSendInput) {
         return;
       }
       if (!isCurrentRouteThread() || !onForkLatest) {
-        toastManager.add({ type: "info", title: m(FORK_UNAVAILABLE) });
+        const reason = appAtomRegistry.get(
+          environmentThreadDetails.forkUnavailableMessageAtom(
+            activeThread ? scopeThreadRef(environmentId, activeThread.id) : null,
+          ),
+        );
+        toastManager.add({ type: "info", title: m(reason) });
         return;
       }
       await onForkLatest(clearCommand);

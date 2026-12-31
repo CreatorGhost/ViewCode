@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import {
@@ -83,10 +84,36 @@ export function matchesHomeStatusFilter(
   return resolveHomeAgentStatus(thread, record) === filter;
 }
 
-/** Lead trees each chip would keep, for the chip badges. */
+/**
+ * Whether Home lists a thread at all. Side chats belong to their parent, whichever way they
+ * were started, RockBot opens from the header, and archived threads are hidden from lists.
+ */
+export function isHomeListedThread(thread: EnvironmentThreadShell): boolean {
+  return thread.archivedAt === null && thread.kind == null && !isSideChatThread(thread);
+}
+
+/**
+ * Lead trees each chip would keep, for the chip badges. `scope` is what narrows the list itself:
+ * a badge that counted a side chat, RockBot or another project opened an empty list.
+ */
 export function countHomeStatusFilters(
-  threads: ReadonlyArray<EnvironmentThreadShell>,
+  allThreads: ReadonlyArray<EnvironmentThreadShell>,
+  scope?: {
+    readonly environmentId: EnvironmentId | null;
+    /** `scopedProjectKey`s of the selected project; null for every project. */
+    readonly projectKeys: ReadonlySet<string> | null;
+  },
 ): Record<HomeStatusFilter, number> {
+  const threads =
+    scope === undefined
+      ? allThreads
+      : allThreads.filter(
+          (thread) =>
+            isHomeListedThread(thread) &&
+            (scope.environmentId === null || thread.environmentId === scope.environmentId) &&
+            (scope.projectKeys === null ||
+              scope.projectKeys.has(scopedProjectKey(thread.environmentId, thread.projectId))),
+        );
   const counts = { all: 0, working: 0, "needs-you": 0 };
   const recordOf = childAgentRecordsFromShells(threads);
   const rootOf = new Map<string, string>();
@@ -219,6 +246,8 @@ export interface HomeFolderAgentsToggleItem {
   readonly workingCount: number;
   /** Agents below the lead stopped by the user. */
   readonly pausedCount: number;
+  /** Agents below the lead waiting on an approval or an answer; any opens the row. */
+  readonly needsYouCount: number;
   readonly expanded: boolean;
   readonly muted: boolean;
 }
@@ -327,6 +356,10 @@ function matchesHomeSearch(
   );
 }
 
+function subtreeHas<T>(node: SidebarThreadTreeNode<T>, predicate: (thread: T) => boolean): boolean {
+  return predicate(node.thread) || node.children.some((child) => subtreeHas(child, predicate));
+}
+
 function parseTimestampMs(isoDate: string | null | undefined): number {
   const parsed = Date.parse(isoDate ?? "");
   return Number.isNaN(parsed) ? 0 : parsed;
@@ -418,6 +451,33 @@ export function buildHomeFolderList(input: {
     searchExpandKeys = new Set([...searchExpandKeys, ...selection.expandKeys]);
   }
 
+  const statusByKey = new Map<string, HomeAgentStatus>();
+  const statusOf = (thread: EnvironmentThreadShell): HomeAgentStatus => {
+    const key = threadKey(thread);
+    let status = statusByKey.get(key);
+    if (status === undefined) {
+      status = resolveHomeAgentStatus(thread, recordOf(thread));
+      statusByKey.set(key, status);
+    }
+    return status;
+  };
+  const needsUser = (thread: EnvironmentThreadShell) => statusOf(thread) === "needs-you";
+  // Working or waiting on the user: web keeps such a tree out of Settled, whoever in it is live.
+  const isLive = (thread: EnvironmentThreadShell) =>
+    statusOf(thread) === "working" || needsUser(thread);
+  // An agent's approval or question is its lead's too: the lead cannot stay on the snoozed shelf.
+  const blockedLeadKeys = new Set<string>();
+  const threadByKey = new Map(threads.map((thread) => [threadKey(thread), thread]));
+  for (const thread of threads) {
+    if (!needsUser(thread)) continue;
+    let parent = parentKey(thread);
+    while (parent !== null && !blockedLeadKeys.has(parent)) {
+      blockedLeadKeys.add(parent);
+      const next = threadByKey.get(parent);
+      parent = next === undefined ? null : parentKey(next);
+    }
+  }
+
   // Snooze outranks settlement and pinning until the thread wakes, as in the
   // flat list. A message waiting in the outbox keeps a thread active.
   let nextSnoozeWakeAt: string | null = null;
@@ -427,7 +487,8 @@ export function buildHomeFolderList(input: {
     let bucket: Bucket = "active";
     if (
       (input.snoozeEnvironmentIds?.has(thread.environmentId) ?? true) &&
-      effectiveSnoozed(thread, { now })
+      effectiveSnoozed(thread, { now }) &&
+      !blockedLeadKeys.has(key)
     ) {
       bucket = "snoozed";
       if (
@@ -548,10 +609,22 @@ export function buildHomeFolderList(input: {
     for (const node of folder.nodes) {
       if (bucketOf(node.thread) === "snoozed") snoozedNodes.push(node);
     }
-    return {
-      folder,
-      ...partitionThreadTreeNodes(awake, (thread) => bucketOf(thread) === "settled"),
-    };
+    const { active: open, settled } = partitionThreadTreeNodes(
+      awake,
+      (thread) => bucketOf(thread) === "settled",
+    );
+    // A settled lead with a live agent is not history yet: it lists with the open chats.
+    const quietSettled = settled.filter((node) => !subtreeHas(node, isLive));
+    const active = [...open, ...settled.filter((node) => subtreeHas(node, isLive))];
+    // Status puts what waits on the user first, as on web; Recent and Name are plain orders.
+    const byNeed =
+      (input.folderSortOrders?.get(folder.key) ?? DEFAULT_FOLDER_SORT_ORDER) === "status"
+        ? [
+            ...active.filter((node) => subtreeHas(node, needsUser)),
+            ...active.filter((node) => !subtreeHas(node, needsUser)),
+          ]
+        : active;
+    return { folder, active: byNeed, settled: quietSettled };
   });
   snoozedNodes.sort(
     (left, right) =>
@@ -576,6 +649,7 @@ export function buildHomeFolderList(input: {
   }
 
   const agentControl: AgentControlByThreadKey = input.agentControl ?? new Map();
+  const revealing = searching || statusFilter !== "all";
   const items: HomeFolderListItem[] = [];
   const pushTree = (
     node: SidebarThreadTreeNode<EnvironmentThreadShell>,
@@ -633,7 +707,10 @@ export function buildHomeFolderList(input: {
       agentTree,
       foldedAgentCount: 0,
     });
-    const expanded = input.expandedLeadKeys.has(node.key) || searchExpandKeys.has(node.key);
+    const needsYouCount = agents.filter((row) => needsUser(row.thread)).length;
+    // An agent waiting on the user opens its lead by itself, as on web.
+    const expanded =
+      needsYouCount > 0 || input.expandedLeadKeys.has(node.key) || searchExpandKeys.has(node.key);
     items.push({
       type: "folder-agents",
       key: `folder-agents:${node.key}`,
@@ -641,6 +718,7 @@ export function buildHomeFolderList(input: {
       agentCount: node.descendantCount,
       workingCount: node.workingDescendantCount,
       pausedCount: agents.filter((row) => agentControl.get(row.key)?.paused === true).length,
+      needsYouCount,
       expanded,
       muted,
     });
@@ -720,7 +798,8 @@ export function buildHomeFolderList(input: {
   for (const { folder, active, settled } of folders) {
     const folderTasks = pendingByFolderKey.get(folder.key) ?? [];
     if (active.length === 0 && settled.length === 0 && folderTasks.length === 0) continue;
-    const expanded = searching || !input.collapsedFolderKeys.has(folder.key);
+    // A search or a status chip only leaves matches behind, so nothing may hide them.
+    const expanded = revealing || !input.collapsedFolderKeys.has(folder.key);
     let workingCount = 0;
     for (const node of active) {
       workingCount +=
@@ -742,8 +821,7 @@ export function buildHomeFolderList(input: {
     for (const node of active) pushTree(node, true, false);
     pushPending(folderTasks);
     if (settled.length === 0) continue;
-    // Search only leaves matches behind, so their shelf opens by itself.
-    const settledExpanded = searching || input.expandedSettledFolderKeys.has(folder.key);
+    const settledExpanded = revealing || input.expandedSettledFolderKeys.has(folder.key);
     items.push({
       type: "folder-settled",
       key: `folder-settled:${folder.key}`,
@@ -755,14 +833,16 @@ export function buildHomeFolderList(input: {
   }
 
   if (snoozedNodes.length > 0) {
+    // A status chip's match may be a snoozed chat still at work: the shelf must not hide it.
+    const snoozedExpanded = input.snoozedShelfExpanded || statusFilter !== "all";
     items.push({
       type: "v2-snoozed-shelf",
       key: "v2-snoozed-shelf",
       count: snoozedNodes.length,
-      expanded: input.snoozedShelfExpanded,
+      expanded: snoozedExpanded,
       disabled: input.shelfPreferencesLoading === true,
     });
-    if (input.snoozedShelfExpanded) for (const node of snoozedNodes) pushTree(node, false, true);
+    if (snoozedExpanded) for (const node of snoozedNodes) pushTree(node, false, true);
   }
 
   // A folder card runs from its header to the row before the next header or
@@ -856,6 +936,7 @@ export function homeFolderListItemsAreEqual(
         previous.agentCount === item.agentCount &&
         previous.workingCount === item.workingCount &&
         previous.pausedCount === item.pausedCount &&
+        previous.needsYouCount === item.needsYouCount &&
         previous.expanded === item.expanded &&
         previous.muted === item.muted
       );

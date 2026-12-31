@@ -75,7 +75,7 @@ export const antigravityPromptFailure = (cause: unknown) =>
         class: "provider_error",
         code: "provider_session_lost",
         message:
-          "Antigravity lost track of this turn. ViewCode restarted it; send your message again.",
+          "Antigravity lost track of this turn. Send your message again: ViewCode restarted Antigravity, and starts a fresh Antigravity session with this chat's history if the restart was not enough.",
         retryable: true,
       })
     : isStorageFullExit(cause)

@@ -180,7 +180,7 @@ This built-in dictation is the **On this computer** tile under **You talk** in
 **Settings → Voice**; the tile shows the model's size and a download button until
 it is ready, and **Try it** shows what it hears. Pick another tile, or turn the
 card's switch off, to stop using it. Remove the downloaded model under **More**
-there, or in **Settings → Appearance → Dictation**.
+there.
 
 ## Read replies aloud
 

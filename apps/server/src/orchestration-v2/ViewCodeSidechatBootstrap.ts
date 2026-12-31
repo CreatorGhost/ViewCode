@@ -6,8 +6,8 @@ import type {
 } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Struct from "effect/Struct";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { forkInheritedThread } from "./ThreadForkService.ts";
 
 export const needsBootstrap = (thread: OrchestrationV2AppThread) =>
   thread.kind === "sidechat" &&
@@ -23,7 +23,9 @@ export function plan(
   now: DateTime.Utc,
 ): OrchestrationV2AppThread {
   return {
-    ...Struct.omit(source, ["viewcodeMessageFork"]),
+    ...forkInheritedThread(source),
+    titleRegeneration: null,
+    lastTitleRegeneration: null,
     id: command.targetThreadId,
     title: command.title ?? "Side chat",
     createdBy: command.createdBy,

@@ -3,10 +3,13 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
+  ContextHandoffId,
+  EnvironmentId,
   EventId,
   MessageId,
   NodeId,
   PlanId,
+  ProviderThreadId,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -14,11 +17,28 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as DateTime from "effect/DateTime";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { v2Now, v2Projection, v2ThreadShell } from "./state/orchestrationV2TestFixtures.ts";
+import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./state/threadState.ts";
 import { derivePendingRequests } from "./pendingRequests.ts";
-import { viewCodeThread, viewCodeThreadShell } from "./viewcodeThread.ts";
+import {
+  TURN_ITEM_CARD_ACTIVITY_KIND,
+  hasUnseenCompletion,
+  scopeThreadShell,
+  turnItemCardOf,
+  viewCodeThread,
+  viewCodeThreadShell,
+} from "./viewcodeThread.ts";
+import { foldUserInputActivities } from "./viewcodeWorkLog/userInput.ts";
+import { createViewCodeThreadDetailAtoms } from "./viewcodeThreadAtoms.ts";
 
 const runId = RunId.make("run:adapter");
 const nodeId = NodeId.make("node:adapter");
@@ -151,6 +171,11 @@ describe("ViewCode v2 presentation adapter", () => {
       kind: "tool.completed",
       payload: { toolCallId: command.id, command: "git status", output: "clean" },
     });
+    // The plan is an activity at its place in the turn, carrying its row for the phone's card.
+    expect(thread.activities[1]?.kind).toBe(TURN_ITEM_CARD_ACTIVITY_KIND);
+    expect(turnItemCardOf(thread.activities[1]!)).toBe(projection.visibleTurnItems[1]);
+    expect(turnItemCardOf(thread.activities[0]!)).toBeNull();
+    expect(viewCodeThread({ ...projection }).activities[1]).toBe(thread.activities[1]);
     // A running call reads as one, so the work log can show it live.
     const runningThread = viewCodeThread({
       ...projection,
@@ -283,6 +308,416 @@ describe("ViewCode v2 presentation adapter", () => {
       kind: "sidechat",
       goal,
       debugMode: true,
+    });
+  });
+
+  // ViewCode: phones group chats under `parentThreadId`. A fork listed as a child vanished
+  // from Home whenever the chat it was forked from was settled.
+  it("lists a fork as its own chat and keeps agents and side chats under their parent", () => {
+    const source = ThreadId.make("source");
+    // The server sets both the lineage parent and the top-level parent on a fork.
+    const child = (
+      relationshipToParent: "fork" | "subagent",
+      extra: { readonly sideChat?: true; readonly kind?: "sidechat" } = {},
+    ) =>
+      viewCodeThreadShell({
+        ...v2ThreadShell,
+        parentThreadId: source,
+        ...(extra.kind ? { kind: extra.kind } : {}),
+        lineage: {
+          rootThreadId: source,
+          parentThreadId: source,
+          relationshipToParent,
+          ...(extra.sideChat ? { sideChat: true } : {}),
+        },
+      }).parentThreadId;
+    expect(child("fork")).toBe(null);
+    expect(child("subagent")).toBe(source);
+    expect(child("fork", { sideChat: true })).toBe(source);
+    expect(child("fork", { kind: "sidechat" })).toBe(source);
+  });
+
+  // ViewCode: a fork's notice was a tool row with no way back to the source, and a message
+  // fork ("Fork from here"), which copies its history, had no notice at all.
+  it("presents a fork's source as a notice that names the chat to open", () => {
+    const source = ThreadId.make("source");
+    const { providerThreadId: _providerThreadId, ...markerBase } = base;
+    const marker: OrchestrationV2TurnItem = {
+      ...markerBase,
+      id: TurnItemId.make("turn-item:fork:target"),
+      runId: null,
+      nodeId: null,
+      type: "fork",
+      source: { type: "run", threadId: source, runId },
+      targetThreadId: v2Projection.thread.id,
+    };
+    const forkOf = (projection: OrchestrationV2ThreadProjection) =>
+      viewCodeThread(projection).activities.map(({ kind, summary, payload }) => ({
+        kind,
+        summary,
+        payload,
+      }));
+    const notice = {
+      kind: "viewcode.fork",
+      summary: "Forked from conversation",
+      payload: { threadId: source, direction: "from" },
+    };
+    expect(
+      forkOf({
+        ...v2Projection,
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "synthetic",
+            sourceThreadId: v2Projection.thread.id,
+            sourceItemId: marker.id,
+            item: marker,
+          },
+        ],
+      }),
+    ).toEqual([notice]);
+    const messageFork: OrchestrationV2ThreadProjection = {
+      ...v2Projection,
+      thread: {
+        ...v2Projection.thread,
+        viewcodeMessageFork: {
+          sourceThreadId: source,
+          messageId: MessageId.make("source-message"),
+          turnItemId: TurnItemId.make("source-item"),
+        },
+      },
+    };
+    expect(forkOf(messageFork)).toEqual([notice]);
+    // The feed's row caches key on the activity object.
+    expect(viewCodeThread(messageFork).activities[0]).toBe(
+      viewCodeThread({ ...messageFork, thread: { ...messageFork.thread } }).activities[0],
+    );
+    expect(forkOf(v2Projection)).toEqual([]);
+  });
+
+  // ViewCode: the server wakes a lead with a user-role message holding the child's report under
+  // a line of task and thread ids. Phones drew it as a bubble the user had typed.
+  it("presents a delegated agent's report as a report row without ids, never a user message", () => {
+    const taskId = NodeId.make("node:delegated-task:command%3Amcp%3A1");
+    const child = ThreadId.make("thread:delegated-task:command%3A1");
+    const wake = {
+      ...projection.messages[0]!,
+      id: MessageId.make("message:wake"),
+      createdBy: "agent" as const,
+      creationSource: "server" as const,
+      delegatedCompletion: { parentRunId: runId, generation: 1, taskIds: [taskId] },
+    };
+    const notice: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("item:wake"),
+      type: "notification",
+      source: { kind: "delegated_task", taskIds: [taskId], childThreadId: child },
+      outcome: "completed",
+      summary: 'Delegated task "Verify words" completed',
+    };
+    const withWake = (text: string, withNotice = true): OrchestrationV2ThreadProjection => ({
+      ...projection,
+      messages: [...projection.messages, { ...wake, text }],
+      visibleTurnItems: withNotice
+        ? [
+            ...projection.visibleTurnItems,
+            {
+              ...projection.visibleTurnItems[0]!,
+              item: notice,
+              position: 9,
+              sourceItemId: notice.id,
+            },
+          ]
+        : projection.visibleTurnItems,
+    });
+    const table = "| Word | Meaning |\n| --- | --- |\n| a | b |";
+    const current = viewCodeThread(
+      withWake(
+        `Delegated task "Verify words" [completed] in child thread ${child} (…3A1):\n${table}`,
+      ),
+    );
+    const report = current.messages.find((message) => message.id === wake.id);
+    expect(report).toMatchObject({
+      role: "system",
+      text: table,
+      agentReport: { summary: 'Delegated task "Verify words" completed', childThreadId: child },
+    });
+    expect(current.latestUserMessageAt).toBe(current.messages[0]!.createdAt);
+    // The report row replaces the notice, so the result is not announced twice.
+    expect(current.activities.some((activity) => activity.kind === "runtime.notice")).toBe(false);
+
+    // An older server's wording, on a thread whose notice is not loaded.
+    const older = viewCodeThread(
+      withWake(
+        `Delegated task ${taskId} (Verify words) in child thread ${child} [completed]:\n${table}`,
+        false,
+      ),
+    ).messages.find((message) => message.id === wake.id);
+    expect(older?.text).toBe(table);
+    expect(older?.agentReport?.summary).toBe('Delegated task "Verify words" completed');
+
+    // Any other wake the server writes is its notice alone.
+    const { delegatedCompletion: _cohort, ...plainWake } = wake;
+    const other = viewCodeThread({
+      ...projection,
+      messages: [
+        ...projection.messages,
+        {
+          ...plainWake,
+          text: "A pull request changed",
+          notification: {
+            source: { kind: "system" },
+            outcome: "updated",
+            summary: "Pull request updated",
+          },
+        },
+      ],
+    });
+    expect(other.messages.map((message) => message.id)).toEqual([projection.messages[0]!.id]);
+  });
+
+  it("names a finished compaction and a handoff's models instead of bare tool rows", () => {
+    const compaction: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("item:compaction"),
+      type: "compaction",
+      driver: null,
+      beforeTokenCount: 899_000,
+      afterTokenCount: 19_000,
+    };
+    const handoff: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("item:handoff"),
+      type: "handoff",
+      contextHandoffId: ContextHandoffId.make("handoff:1"),
+      fromProviderThreadIds: [],
+      toProviderThreadId: ProviderThreadId.make("provider-thread:to"),
+      fromProviderInstanceIds: [ProviderInstanceId.make("codex")],
+      toProviderInstanceId: ProviderInstanceId.make("claude"),
+      fromModelSelections: [{ instanceId: ProviderInstanceId.make("codex"), model: "gpt-5.4" }],
+      toModel: "claude-fable-5-2",
+      strategy: "full_thread_summary",
+    };
+    const thread = viewCodeThread({
+      ...projection,
+      visibleTurnItems: [compaction, handoff].map((item, position) => ({
+        ...projection.visibleTurnItems[0]!,
+        item,
+        position,
+        sourceItemId: item.id,
+      })),
+    });
+    expect(thread.activities).toMatchObject([
+      { kind: "context-compaction", summary: "Compacted context 899K → 19K tokens" },
+      {
+        kind: "viewcode.handoff",
+        payload: {
+          from: { model: "gpt-5.4", instanceId: "codex" },
+          to: { model: "claude-fable-5-2", instanceId: "claude" },
+        },
+      },
+    ]);
+  });
+
+  it("puts a question's answer where the work log reads it", () => {
+    const answered: OrchestrationV2TurnItem = {
+      ...question,
+      status: "completed",
+      questionAnswer: {
+        requestId: questionId,
+        answers: { choice: "keep" },
+        attachmentsByQuestionId: {},
+      },
+    };
+    const thread = viewCodeThread({
+      ...projection,
+      runtimeRequests: [],
+      visibleTurnItems: projection.visibleTurnItems.map((row) =>
+        row.item.id === question.id ? { ...row, item: answered } : row,
+      ),
+    });
+    const folded = foldUserInputActivities(thread.activities).find(
+      (activity) => activity.kind === "user-input.answer-submitted",
+    );
+    expect(folded).toMatchObject({
+      summary: "User input submitted",
+      payload: { requestId: questionId, answers: { choice: "Keep" } },
+    });
+  });
+
+  it("asks for input while background work waits on the user, like the native shell", () => {
+    const waiting = viewCodeThreadShell({
+      ...v2ThreadShell,
+      pendingBackgroundTasks: [{ taskId: "task:sign-in", kind: "command", needsUserAction: true }],
+    });
+    expect(waiting.hasPendingUserInput).toBe(true);
+    expect(viewCodeThreadShell(v2ThreadShell).hasPendingUserInput).toBe(false);
+  });
+
+  it("marks a chat that finished after the user last opened it, as web's Done does", () => {
+    const at = (time: string) => DateTime.makeUnsafe(`2026-06-20T${time}.000Z`);
+    const finished = {
+      ...v2ThreadShell,
+      latestRunId: runId,
+      status: "completed" as const,
+      latestRunCompletedAt: at("10:00:00"),
+    };
+    const shell = (fields: Partial<OrchestrationV2ThreadShell>) =>
+      scopeThreadShell(EnvironmentId.make("env:unseen"), { ...finished, ...fields });
+    const visitedBefore = shell({ lastVisitedAt: at("09:00:00") });
+    expect(visitedBefore.lastVisitedAt).toBe("2026-06-20T09:00:00.000Z");
+    expect(hasUnseenCompletion(visitedBefore)).toBe(true);
+    // Opening the chat moves the watermark past the completion.
+    expect(hasUnseenCompletion(shell({ lastVisitedAt: at("10:00:01") }))).toBe(false);
+    // Never opened, still running, or stopped by the user: nothing to mark.
+    expect(hasUnseenCompletion(shell({ lastVisitedAt: null }))).toBe(false);
+    expect(
+      hasUnseenCompletion(
+        shell({ lastVisitedAt: at("09:00:00"), status: "running", latestRunCompletedAt: null }),
+      ),
+    ).toBe(false);
+    expect(
+      hasUnseenCompletion(shell({ lastVisitedAt: at("09:00:00"), status: "interrupted" })),
+    ).toBe(false);
+  });
+
+  // Mobile's feed caches are keyed by these objects; a fresh object per update re-derives the
+  // whole work log and re-renders every row.
+  describe("row identity across thread updates", () => {
+    const reasoning: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("item:reasoning"),
+      type: "reasoning",
+      text: "Thinking",
+      streaming: false,
+    };
+    const rows = [
+      ...projection.visibleTurnItems,
+      {
+        ...projection.visibleTurnItems[0]!,
+        item: reasoning,
+        position: 4,
+        sourceItemId: reasoning.id,
+      },
+    ];
+    const first: OrchestrationV2ThreadProjection = { ...projection, visibleTurnItems: rows };
+    /** The same data in new objects, so nothing is served from a cache. */
+    const uncached = (source: OrchestrationV2ThreadProjection) =>
+      viewCodeThread({
+        ...source,
+        messages: source.messages.map((message) => ({ ...message })),
+        visibleTurnItems: source.visibleTurnItems.map((row) => ({
+          ...row,
+          item: { ...row.item },
+        })),
+      });
+
+    it("keeps unchanged rows and lists, and converts a changed row again", () => {
+      const before = viewCodeThread(first);
+      // Another part of the thread changed: same rows, same lists.
+      const renamed = viewCodeThread({ ...first, thread: { ...first.thread, title: "Renamed" } });
+      expect(renamed.title).toBe("Renamed");
+      expect(renamed.messages).toBe(before.messages);
+      expect(renamed.activities).toBe(before.activities);
+
+      const added = { ...first.messages[0]!, id: MessageId.make("message:reply"), text: "Reply" };
+      const edited = { ...first.messages[0]!, text: "Edited request" };
+      const next: OrchestrationV2ThreadProjection = {
+        ...first,
+        messages: [edited, added],
+        visibleTurnItems: first.visibleTurnItems.map((row) =>
+          row.item.id === command.id
+            ? { ...row, item: { ...row.item, status: "running" as const } }
+            : row,
+        ),
+      };
+      const after = viewCodeThread(next);
+      expect(after).toEqual(uncached(next));
+      expect(after.messages.map((message) => message.text)).toEqual([
+        "Thinking",
+        "Edited request",
+        "Reply",
+      ]);
+      expect(after.messages[0]).toBe(before.messages[0]);
+      expect(after.messages[1]).not.toBe(before.messages[1]);
+      expect(after.activities[0]).not.toBe(before.activities[0]);
+      expect(after.activities[0]?.kind).toBe("tool.updated");
+      expect(after.activities.slice(1)).toEqual(before.activities.slice(1));
+      after.activities.slice(1).forEach((activity, index) => {
+        expect(activity).toBe(before.activities[index + 1]);
+      });
+      // The earlier result is untouched.
+      expect(before).toEqual(uncached(first));
+    });
+
+    it("converts a row again when an input outside the row changes", () => {
+      const pending = viewCodeThread(first);
+      const resolved = viewCodeThread({
+        ...first,
+        runtimeRequests: first.runtimeRequests.map((request) =>
+          request.id === approvalId ? { ...request, status: "resolved" as const } : request,
+        ),
+      });
+      expect(pending.activities.map((activity) => activity.kind)).toEqual([
+        "tool.completed",
+        TURN_ITEM_CARD_ACTIVITY_KIND,
+        "approval.requested",
+        "user-input.requested",
+      ]);
+      expect(resolved.activities.map((activity) => activity.kind)).toEqual([
+        "tool.completed",
+        TURN_ITEM_CARD_ACTIVITY_KIND,
+        "approval.resolved",
+        "user-input.requested",
+      ]);
+      expect(resolved.activities[3]).toBe(pending.activities[3]);
+      expect(viewCodeThread(first).activities[2]?.kind).toBe("approval.requested");
+
+      const inherited = viewCodeThread({
+        ...first,
+        visibleTurnItems: first.visibleTurnItems.map((row) => ({
+          ...row,
+          visibility: "inherited" as const,
+        })),
+      });
+      expect(pending.messages[0]).not.toHaveProperty("inherited");
+      expect(inherited.messages[0]).toMatchObject({ role: "reasoning", inherited: true });
+      // A card answers only in its own thread, so the row's visibility is part of what it shows.
+      expect(turnItemCardOf(inherited.activities[1]!)?.visibility).toBe("inherited");
+      expect(turnItemCardOf(viewCodeThread(first).activities[1]!)?.visibility).toBe("local");
+      expect(viewCodeThread(first).messages[0]).not.toHaveProperty("inherited");
+    });
+
+    it("presents a projection once for the thread atom and the state atom", () => {
+      const state = Atom.make(
+        AsyncResult.success({
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          data: Option.some(first),
+          status: "live" as const,
+        }),
+      );
+      const details = createViewCodeThreadDetailAtoms(() => state);
+      const ref = { environmentId: EnvironmentId.make("env"), threadId: first.thread.id };
+      const registry = AtomRegistry.make();
+      const release = [
+        registry.mount(details.threadAtom(ref)),
+        registry.mount(details.stateAtom(ref)),
+      ];
+      try {
+        const thread = registry.get(details.threadAtom(ref));
+        const presented = Option.getOrThrow(registry.get(details.stateAtom(ref)).data);
+        expect(thread).toEqual({
+          ...viewCodeThread(first),
+          environmentId: ref.environmentId,
+          projection: first,
+        });
+        // The proposed plans are built per conversion, so sharing them means one conversion.
+        expect(thread?.proposedPlans).toBe(presented.proposedPlans);
+        expect(registry.get(details.messagesAtom(ref))).toBe(presented.messages);
+      } finally {
+        release.forEach((unmount) => unmount());
+        registry.dispose();
+      }
     });
   });
 });

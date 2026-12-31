@@ -119,6 +119,8 @@ import type { RemoteClientConnectionState } from "../../lib/connection";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
+import { draftRunsFork } from "./assistantFork";
+import { useForkLatest } from "./useForkLatest";
 import {
   ComposerDictationCancelAction,
   ComposerDictationDraftContent,
@@ -658,13 +660,20 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     serverEnvironment.storePastedSecret.permissionAtom(props.environmentId),
   );
   const canAddSecret = canOperateThread && mayStorePastedSecret && supportsPastedSecretFiles;
+  // A pending approval or question owns the composer, so `/fork` is not run for it.
+  const awaitingUserRequest =
+    props.selectedThread.hasPendingApprovals || props.selectedThread.hasPendingUserInput;
+  const forkLatest = useForkLatest(
+    props.environmentId,
+    props.selectedThread.id,
+    props.selectedThread.title,
+  );
   const offerToSecurePastedKeys = useSecurePastedKeys({
     environmentId: props.environmentId,
     threadId: props.selectedThread.id,
     draftKey: composerOwnerKey,
     canStore: canAddSecret,
-    // ViewCode's chat has no secret-request card for a pasted key to answer.
-    canFill: false,
+    canFill: canOperateThread,
   });
   const [addingSecret, setAddingSecret] = useState<{
     readonly target: ComposerDraftInsertion;
@@ -708,6 +717,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
         ? undefined
         : props.onUpdateInteractionMode,
     offersUsageLimits: usageLimitsOffered,
+    offersFork: canOperateThread && !awaitingUserRequest,
     onThreadCommand: threadGoal.applyThreadCommand,
     ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
     // With attachments aboard the pick just inserts the text, so it sends as a prompt.
@@ -808,6 +818,17 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
       onChangeDraftMessage("");
       return;
     }
+    if (
+      draftRunsFork({
+        text: props.draftMessage,
+        attachmentCount: props.draftAttachments.length,
+        canOperate: canOperateThread,
+        awaitingUser: awaitingUserRequest,
+      })
+    ) {
+      await forkLatest(() => onChangeDraftMessage(""));
+      return;
+    }
     // Typed out in full rather than picked from the menu. Attachments mean the
     // user is sending a prompt, so those go through as usual.
     if (
@@ -843,6 +864,9 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     applyGoalAction,
     applyThreadCommand,
     voiceInput.blocksSubmission,
+    canOperateThread,
+    awaitingUserRequest,
+    forkLatest,
   ]);
 
   // ── Model menu ───────────────────────────────────────────

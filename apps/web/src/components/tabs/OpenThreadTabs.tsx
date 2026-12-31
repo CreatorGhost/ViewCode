@@ -15,7 +15,8 @@ import { isEditableFocused } from "../../lib/editableFocus";
 import { isPreviewFocused } from "../../lib/previewFocus";
 import { isTerminalFocused } from "../../lib/terminalFocus";
 import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "../../state/server";
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import { useThreadTabShells } from "../../state/viewcodeShellSelections";
+import { useQuietViewCodeThreadShells } from "../../state/viewcodeThreadShells";
 import { environmentShell } from "../../state/shell";
 import { resolveThreadRouteRef } from "../../threadRoutes";
 import type { ViewCodeSidebarThread as ThreadShell } from "../../state/viewcodeThreadShells";
@@ -64,7 +65,8 @@ export function ThreadTabsHost() {
   const navigate = useNavigate();
   const active = useActiveThreadRef();
   const activeKey = active ? scopedThreadKey(active) : null;
-  const shells = useThreadShells();
+  // Reads only identity, project, kind and archive state, none of which the quiet list holds.
+  const shells = useQuietViewCodeThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
 
@@ -290,7 +292,8 @@ export const OpenThreadTabs = memo(function OpenThreadTabs(props: {
   const tabs = useThreadTabsStore((state) =>
     active ? state.tabsByEnvironmentId[active.environmentId] : undefined,
   );
-  const shells = useThreadShells();
+  // Only the open tabs' threads, so another thread's update leaves the strip as it is.
+  const { byKey, leadTitleByKey } = useThreadTabShells(tabs, activeKey);
   const visited = useUiStateStore((state) => state.threadLastVisitedAtById);
   const scroller = useRef<HTMLDivElement>(null);
   // How many tabs the strip has room for, from its container's width; the rest fold into
@@ -310,19 +313,10 @@ export const OpenThreadTabs = memo(function OpenThreadTabs(props: {
     providers.map((provider) => [provider.instanceId as string, provider.driver as string]),
   );
 
-  const byKey = new Map(
-    shells.map((shell) => [
-      scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id }),
-      shell,
-    ]),
-  );
-  // A child agent's lead lives in the same environment, so it is found the way the tab's own shell is.
   const leadTitleOf = (shell: ThreadShell) =>
-    shell.parentThreadId
-      ? (byKey.get(
-          scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.parentThreadId }),
-        )?.title ?? null)
-      : null;
+    leadTitleByKey.get(
+      scopedThreadKey({ environmentId: shell.environmentId, threadId: shell.id }),
+    ) ?? null;
 
   // Keep a newly selected/opened tab in view when the strip overflows.
   useEffect(() => {

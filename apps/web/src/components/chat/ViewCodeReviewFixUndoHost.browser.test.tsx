@@ -18,7 +18,7 @@ const controls = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 vi.mock("../../state/entities", () => ({
-  useThreadProjection: () => {
+  useQuietThreadProjection: () => {
     const projection = makeThread();
     return {
       projection: controls.rootCheckout
@@ -26,7 +26,16 @@ vi.mock("../../state/entities", () => ({
         : projection,
     };
   },
-  useThreadShells: () =>
+  useServerConfigs: () =>
+    new Map([
+      [
+        threadRef.environmentId,
+        { environment: { capabilities: { reviewFixUndo: controls.capable } } },
+      ],
+    ]),
+}));
+vi.mock("../../state/viewcodeThreadShells", () => ({
+  useQuietAllThreadShells: () =>
     controls.sharedCheckout
       ? [
           {
@@ -37,13 +46,6 @@ vi.mock("../../state/entities", () => ({
           },
         ]
       : [],
-  useServerConfigs: () =>
-    new Map([
-      [
-        threadRef.environmentId,
-        { environment: { capabilities: { reviewFixUndo: controls.capable } } },
-      ],
-    ]),
 }));
 vi.mock(import("../../state/session"), async (original) => ({
   ...(await original()),

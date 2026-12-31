@@ -9,7 +9,7 @@ import { memo, useState } from "react";
 
 import { cn } from "~/lib/utils";
 import { useAgentControl } from "../../state/agentControl";
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import { useChildAgents } from "../../state/viewcodeShellSelections";
 import { ComposerBanner } from "../chat/ComposerBanner";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { Badge } from "../ui/badge";
@@ -17,7 +17,6 @@ import { Button } from "../ui/button";
 import {
   type ChildAgentEntry,
   type SpawnedAgentRowStatus,
-  collectChildAgents,
   countRunningChildAgents,
   isChildAgentRunning,
   resolveEffectiveAgentStatus,
@@ -81,9 +80,8 @@ export const ActiveAgentsBar = memo(function ActiveAgentsBar(props: {
   providers: ReadonlyArray<ServerProvider>;
 }) {
   const { threadRef, providers } = props;
-  const threads = useThreadShells();
   const control = useAgentControl(threadRef.environmentId);
-  const agents = collectChildAgents(threads, threadRef);
+  const agents = useChildAgents(threadRef.environmentId, threadRef.threadId);
   const runningCount = countRunningChildAgents(agents);
   let pausedCount = 0;
   let queuedCount = 0;

@@ -48,10 +48,15 @@ import {
   threadPullRequestKeyOf,
 } from "../sourceControl/threadPullRequests.ts";
 import { makeNoPullRequestRechecks } from "./noPullRequestRechecks.ts";
+import * as AgentPause from "../agents/AgentPause.ts";
 import * as Orchestrator from "./Orchestrator.ts";
 import * as PendingSettleScripts from "./PendingSettleScripts.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
-import { mergeSettlementStep, mergeWakeMessage } from "./viewcodeMergeSettlement.ts";
+import {
+  mergeSettlementStep,
+  mergeWakeAllowed,
+  mergeWakeMessage,
+} from "./viewcodeMergeSettlement.ts";
 import { QUIET_AFTER_MS, QUIET_SYNC_INTERVAL_MS } from "./PullRequestSyncReactor.ts";
 
 type SettlementPullRequest = Pick<ThreadPullRequestSnapshot, "state" | "closedAt" | "mergedAt"> & {
@@ -467,6 +472,7 @@ function autoSettlementSettingsKey(
 
 export const make = Effect.gen(function* () {
   const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const pausedAgents = yield* AgentPause.AgentPause;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projectStore = yield* ProjectStore.ProjectStoreV2;
   const settingsService = yield* ServerSettings.ServerSettingsService;
@@ -570,6 +576,9 @@ export const make = Effect.gen(function* () {
         });
         if (decision === null) return thread;
         if (decision.kind === "wake-for-merge") {
+          const shell = yield* projections.getThreadShell(thread.id);
+          const heldByUser = isSnoozed(thread, nowMs) || pausedAgents.has(thread.id);
+          if (shell === null || !mergeWakeAllowed(shell, heldByUser)) return null;
           // One message per merge: the command id repeats, so a later sweep is a no-op.
           const key = `${thread.id}:${decision.mergedAtMs}`;
           const number = mergedPullRequestNumber(thread);

@@ -5883,6 +5883,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       modelSelection={selectedModelSelection}
                       runtimeMode={runtimeMode}
                       worktree={viewcodeDraftThread?.envMode === "worktree"}
+                      // A started chat has no draft; its worktree is the thread's own.
+                      worktreePath={
+                        activeThread?.worktreePath ?? viewcodeDraftThread?.worktreePath ?? null
+                      }
+                      attachmentCount={composerImages.length + composerFiles.length}
                     />
                   )}
                   <ComposerFooterPrimaryActions

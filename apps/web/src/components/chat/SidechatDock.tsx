@@ -22,7 +22,7 @@ import {
   useSidechatDockStore,
 } from "../../sidechatDockStore";
 import { useEnvironmentProviders } from "../../state/environments";
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import { useActiveSidechat } from "../../state/viewcodeShellSelections";
 import { useEnvironmentThread } from "../../state/threads";
 import { viewCodeThreadState } from "@t3tools/client-runtime/viewcodeThreadAtoms";
 import * as Option from "effect/Option";
@@ -33,12 +33,7 @@ import { Textarea } from "../ui/textarea";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ModelFastModeToggle } from "./ModelFastModeToggle";
 import { ProviderModelPicker } from "./ProviderModelPicker";
-import {
-  FRESH_SIDECHAT,
-  resolveActiveSidechat,
-  sidechatMessages,
-  sidechatsOf,
-} from "@t3tools/client-runtime/state/sidechat";
+import { FRESH_SIDECHAT, sidechatMessages } from "@t3tools/client-runtime/state/sidechat";
 import { isPinnedToBottom } from "./sidechat.logic";
 import { useSidechatActions } from "./useSidechatActions";
 
@@ -60,12 +55,7 @@ export const SidechatDock = memo(function SidechatDock(props: {
   const parentRef = scopeThreadRef(parent.environmentId, parent.id);
   const dock = useSidechatDockStore((state) => selectSidechatDock(state.byParentKey, parentRef));
   const widthPx = useSidechatDockStore((state) => state.widthPx);
-  const shells = useThreadShells();
-  const sidechats = sidechatsOf(
-    shells.filter((shell) => shell.environmentId === parent.environmentId),
-    parent.id,
-  );
-  const active = resolveActiveSidechat(sidechats, dock.activeThreadId);
+  const active = useActiveSidechat(parent.environmentId, parent.id, dock.activeThreadId);
   const activeRef = active ? scopeThreadRef(parent.environmentId, active.id) : null;
   const thread = Option.getOrNull(
     viewCodeThreadState(
@@ -123,10 +113,17 @@ export const SidechatDock = memo(function SidechatDock(props: {
   // Follow new output only while the reader is at the bottom; scrolling up to
   // reread is never yanked back by the next streamed token.
   const stickToBottomRef = useRef(true);
+  const followFrameRef = useRef<number | null>(null);
   useEffect(() => {
     if (lastMessage?.text.length === 0 || lastMessage === undefined) return;
-    const transcript = transcriptRef.current;
-    if (transcript && stickToBottomRef.current) transcript.scrollTop = transcript.scrollHeight;
+    if (!stickToBottomRef.current || followFrameRef.current !== null) return;
+    // One measure and write per frame however many tokens commit within it. The frame stays
+    // pending across commits; scroll events that arrive before it are ours, not the reader's.
+    followFrameRef.current = requestAnimationFrame(() => {
+      followFrameRef.current = null;
+      const transcript = transcriptRef.current;
+      if (transcript) transcript.scrollTop = transcript.scrollHeight;
+    });
   }, [lastMessage]);
 
   const submit = async () => {
@@ -245,6 +242,7 @@ export const SidechatDock = memo(function SidechatDock(props: {
         ref={transcriptRef}
         className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
         onScroll={(event) => {
+          if (followFrameRef.current !== null) return;
           stickToBottomRef.current = isPinnedToBottom(event.currentTarget);
         }}
       >

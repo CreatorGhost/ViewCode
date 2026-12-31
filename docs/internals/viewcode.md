@@ -96,6 +96,13 @@ of the old database only after a verified upgrade and separate backup.
   V2 selection transitions invalidate stale context usage/capacity assumptions
   when the model or its context-window options change; the native adapter decides
   whether it can apply the change in place or must resume the provider thread.
+- The effort slider (`ComposerModelEffortPicker.tsx`) looks and behaves the same
+  for every provider: one palette in `effortTrack.ts`, never a brand per driver.
+  Every effort control reads levels through `packages/shared/src/effortLevels.ts`,
+  which names known levels alike and puts them lowest first, because ACP agents
+  (Antigravity) can report raw ids as labels and list levels high to low. It only
+  renames and reorders; a model keeps exactly the levels it reported, and ids go
+  to the provider unchanged.
 - Clients never lock a started thread to its provider. Web and mobile offer every
   enabled provider, and the next turn's `modelSelection` is the whole request;
   the server decides the handoff. Admin policy and project provider restrictions
@@ -135,7 +142,9 @@ of the old database only after a verified upgrade and separate backup.
 - "Show what was sent": snapshots and live events stay stripped of handoff text and of finished
   compaction summaries. Only `getTurnItem` over RPC (`handoffContext`) returns the prepared text and
   the delivered text, which delivery saves on the handoff turn item (not the record: its window index
-  must stay small). Guest shares and peer links never get it (`HandoffView.viewcode.test.ts`).
+  must stay small). Guest shares and peer links never get it (`HandoffView.viewcode.test.ts`). The
+  guest item route strips a compaction's summary too (`guestTurnItem`): it can quote files a guest
+  gets no diff of.
 
 **A setting change never refuses a message.** Upstream refuses a mode, model or provider change, and
 Claude refuses a turn that needs a new process, while a session runs background work. On an idle thread
@@ -240,6 +249,12 @@ turn (the web client holds it until the turn ends), and a fresh conversation rep
   a minute later, user-paused → cancelled, gone/archived → dropped. Only a started
   turn records "resumed". Native `UsageLimitRecoveryWorker` defers message
   dispatch while the ViewCode resume policy owns it, preventing duplicate work.
+  Only the user's own message cancels a scheduled resume; an automatic one (a
+  child's result, a merge wake) on a limited thread leaves it in place.
+- A model-selection change no user asked for (the account switch at the usage
+  threshold, an agent's configure) carries `keepBackgroundWork`: it is refused
+  while the session runs background agents or commands, not applied by
+  restarting the session, and the caller tries again after the next turn.
 - The state clients show is a `viewcode.usage-resume` activity (latest wins),
   carried as an optional payload on a native system notice. Desktop notification
   decisions use `AgentControlState.usageResume`, not an early generic failure
@@ -266,6 +281,16 @@ provider supports native forks: native provider turns cannot express this
 mid-turn boundary. Do not replace this with an inclusive run fork or read the
 source's current history during later handoffs.
 
+- The copied messages keep their attachment ids, so a file belongs to every live
+  thread of the lineage that shows it. `getThreadAttachmentIds` leaves out ids
+  another live thread with the same `lineage.rootThreadId` still references;
+  the last thread deleted removes the file.
+- A message fork has `forkedFrom: null`. Clients read its origin from
+  `viewcodeMessageFork` (`sourceThreadId`, `messageId`), which shells carry.
+- It is named and titled like a run fork: "X fork", never the source's
+  `titleRenamed`, and its first own message (its first run, since the copied
+  messages already count) generates the title.
+
 Side chats use native fork history with `kind: sidechat`. Upstream later added its
 own side chats (a `sideChat` flag on `thread.fork` and in lineage); `thread.fork`
 carries both, and the two models overlap until they are merged into one. ViewCode's
@@ -280,6 +305,16 @@ delegated-child usage-resume walks. Idle side chats archive after 24 hours; the 
 rechecks timestamps, active runs and pending requests under the native command
 lock before archiving. A stale sweep must not archive a newly active chat.
 Unarchive stays available through the normal native path.
+
+Server code that asks "is this a side chat" uses `isSideChatThread`
+(`ThreadForkService.ts`), which accepts either marker; SQL that cascades from a
+parent matches `$.kind` beside `$.lineage.sideChat`. A side chat never takes the
+parent's goal or debug mode (`withoutParentGoal`) and joins no thread group. A
+fork of a side chat is an ordinary chat: `forkInheritedThread` drops
+`kind: sidechat` and only a command that makes a side chat sets it again.
+Archiving, unarchiving and deleting a parent take its side chats along
+(`liveSideChatIds`): those named by a fork transfer, and by lineage the ones
+bootstrapped during the parent's first turn, which have no transfer.
 
 ## RockBot
 
@@ -536,6 +571,13 @@ closes any left from a restart.
   A saved `runtime` setting still decodes and is ignored; a thread saved on a CLI session fails
   resume and gets a fresh session with a full handoff. A Cursor status that is not ready is still
   re-checked when the host wakes or unlocks (`cursorStatusRecheck.ts`).
+- Antigravity's "could not find doneCh for checkpoint" (`AntigravityPromptFailure.ts`) fails every
+  later prompt. The first failure restarts agy and resumes the same native session, which fixes a
+  broken process. If the next turn on that native session fails the same way, the stored session is
+  what broke, so the turn after opens a new native session with a full-summary handoff
+  (`viewcodeAntigravityFreshSession.ts`, through Codex's rejected-history path in
+  `ProviderTurnStartService`). It counts from the thread's stored runs and attempts, so it survives
+  a server restart, and a fresh session gets its own two tries. One failure never drops a session.
 - Droid keeps its own login, so `authMethodId` is optional in `AcpSessionRuntime`: Droid sends `factory-api-key` only when `FACTORY_API_KEY` is set (as Grok does with its key) and otherwise relies on the login `droid` stored. Device pairing needs a terminal, so ViewCode never starts it. Reacting to an auth-required answer instead does not work: a real agent's JSON-RPC error response reaches the runtime as a defect with only its message (effect-acp decodes plain error responses as dies, and the mock agent, which effect-acp also serves, hides that), so the code -32000 is gone. In ACP mode Droid ignores `-m`/`--auto`; model and autonomy are its `model` and `autonomy_level` config options, set per turn and capped at the org's maximum.
 - Devin needs no `authenticate` at all: its ACP server uses the login `devin auth login` stored or `WINDSURF_API_KEY`, and only offers a browser method. Without either, `session/new` still succeeds and prompts fail, so the health check (`devin models list`, which needs a login) is where a missing sign-in shows. `--model` takes fuzzy family names at launch; mid-session changes pick the matching `model` config value (`matchDevinModelValue`). Devin can replay loaded history after `session/load`; the upstream ACP runtime owns
   replay/turn correlation. Do not restore the v1 `loadReplayQuiet` timer as an
@@ -934,7 +976,11 @@ send as usual. There is no loop or queue behind it.
   the agent's next steps waited for it, so upstream's rule settled threads with work left. The
   sweep sends the agent one message (a repeated command id, so later sweeps are no-ops) and
   settles once a run has ended after the merge. Merges older than six hours settle as before, so
-  an update never wakes every old thread at once.
+  an update never wakes every old thread at once. The wake speaks for nobody, so `mergeWakeAllowed`
+  skips a thread the user stopped or snoozed and one that is out of usage; it settles once the
+  wake window has passed. A thread paused with the agent Stop control is skipped too: the paused
+  set is its own service (`agents/AgentPause.ts`) so the sweep reads the set `AgentMessaging`
+  writes. `server.ts` must give both the same `AgentPause.layer`.
 - Two views (user decision), switched above the list and remembered. Projects is the fixed
   shape: rail, project folders, chats, each chat's agents. Inbox lists every chat across
   projects by what it wants: Needs you, Done, Working, Earlier (client-runtime
@@ -967,6 +1013,13 @@ send as usual. There is no loop or queue behind it.
 - A thread never opened counts as seen (`hasUnseenCompletion`), so a fresh install does not
   light up its history. Rows get their agent counts as four numbers so memoised rows only
   re-render when their own counts move.
+- Web readers of the whole shell list take a narrow selection, not the list
+  (`state/viewcodeShellSelections.ts`): a streaming thread updates its shell several times a
+  second, and each update used to re-render the sidebar, tab strip, Active agents bar, Stop
+  button, side chat dock and review rows. The sidebar reads the quiet list as upstream's does
+  (live while searching); a selection that orders by `updatedAt` reads the live list and holds
+  its result. Sidebar rows glide with `lib/listFlip.ts`, not `@formkit/auto-animate`, which
+  kept a 2 s timer and an IntersectionObserver per row and never released removed lists.
 - Folder sort is per logical project key: web keeps it in `uiStateStore`
   (`folderSortOrderById`, the default stored as no entry), mobile for the session
   like its other folder state. Status lists chats that wait on the user first;
@@ -1001,7 +1054,11 @@ send as usual. There is no loop or queue behind it.
   design's 10 % the whole left side read as a grey-tinted plane (user decision).
   The project colour stays strong on the rail tile, the folder badge, the edge
   bar and the open row. The composer change is limited to the glow's colour and
-  alphas; the halo can be turned off, the running light cannot.
+  alphas; the halo can be turned off, the running light cannot. The running light
+  is stepped to 30 updates a second (`steps(96)` over 3.2 s) and paused while off
+  screen, in a hidden window or under reduced motion (`lib/visibleAnimation.ts`):
+  every update draws a new frame over the composer's backdrop blur, so do not return it to
+  `linear`.
 - Mobile's thread composer wears the same glow (`features/threads/composerChrome.ts`):
   the thread's project colour, else the theme accent (`--color-focus`), with the
   `shellTint.ts` alphas; mobile has neither setting. Android cannot draw a coloured
@@ -1234,7 +1291,7 @@ send as usual. There is no loop or queue behind it.
 - Upstream's Settings → Voice brings its own read aloud (the `readAloud`
   preference, with cloud speech providers) and dictation (`composer.dictation`).
   ViewCode's stay beside them, with separate settings and commands: read aloud in
-  Settings → Appearance (`readAloudVoice`, `readAloudRate`, the reply speaker
+  Settings → Voice (`readAloudVoice`, `readAloudRate`, the reply speaker
   button) and local dictation (`dictationEnabled`, `composer.dictate`). Neither
   replaces the other; check both when changing speech.
 - Settings → Voice opens on two cards of tiles, You talk and It talks (`settings/VoiceTiles.tsx`,
@@ -1370,6 +1427,10 @@ rail, markers and chips.
 - Mobile reads v2 turn items through `viewCodeThread`'s activity adapter. An
   in-flight item must be a `tool.updated` activity: mobile drops v1's
   `tool.started` start notices, so that kind hid every running call and agent.
+- `viewCodeThread` returns the same message and activity object for an unchanged
+  source row, and the same list when no row changed: mobile's feed caches are keyed
+  by them. A conversion that reads a new input outside its row must add that input
+  to the row's cache entry in `viewcodeThread.ts`, or the row goes stale.
 - A provider-native subagent's thread never gets a run of its own, so status
   read from the child's shell alone says Idle while the lead runs it. The
   lead's shell lists the agents it is running (`runningSubagentThreadIds`),

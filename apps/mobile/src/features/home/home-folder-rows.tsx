@@ -219,17 +219,24 @@ export const HomeFolderAgentsToggle = memo(function HomeFolderAgentsToggle(props
   readonly agentCount: number;
   readonly workingCount: number;
   readonly pausedCount: number;
+  readonly needsYouCount: number;
   readonly expanded: boolean;
   readonly muted: boolean;
   readonly onToggle: (leadKey: string) => void;
 }) {
   const { leadKey, onToggle } = props;
   const label = `${props.agentCount} ${props.agentCount === 1 ? "agent" : "agents"}`;
+  // Web's sidebar wording for the same count.
+  const needsYou =
+    props.needsYouCount > 0
+      ? `${props.needsYouCount} ${props.needsYouCount === 1 ? "needs" : "need"} you`
+      : null;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={[
         label,
+        needsYou,
         props.workingCount > 0 ? `${props.workingCount} working` : null,
         props.pausedCount > 0 ? `${props.pausedCount} paused` : null,
       ]
@@ -246,6 +253,7 @@ export const HomeFolderAgentsToggle = memo(function HomeFolderAgentsToggle(props
     >
       <Chevron expanded={props.expanded} size={10} />
       <Text className="text-xs font-t3-medium text-foreground-muted">{label}</Text>
+      {needsYou ? <Text className="text-xs text-adaptive-amber-700-400">· {needsYou}</Text> : null}
       {props.workingCount > 0 ? (
         <Text className="text-xs text-adaptive-sky-600-400">· {props.workingCount} working</Text>
       ) : null}

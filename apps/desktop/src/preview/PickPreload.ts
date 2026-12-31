@@ -983,8 +983,14 @@ function startAnnotation(
         ),
       );
     voiceSkip.hidden = state.phase !== "post-processing";
-    voiceRow.hidden = state.phase !== "error";
-    voiceStatusText.textContent = state.phase === "error" ? state.status : "";
+    // Show and tell without a microphone says so in one line; it is not an error to dismiss.
+    const voiceNote =
+      showAndTell && !state.available && state.phase === "idle" ? state.status : null;
+    voiceRow.hidden = state.phase !== "error" && voiceNote === null;
+    voiceCancel.hidden = voiceNote !== null;
+    voiceStatusText.style.color =
+      voiceNote === null ? "var(--t3-destructive)" : "var(--t3-muted-foreground)";
+    voiceStatusText.textContent = state.phase === "error" ? state.status : (voiceNote ?? "");
     voiceProgress.textContent = active && !recording ? (state.status ?? "") : "";
     const wasCovered = !levelCanvas.hidden;
     levelCanvas.hidden = !covers;

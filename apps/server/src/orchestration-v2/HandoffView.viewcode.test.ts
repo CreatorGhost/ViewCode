@@ -1,5 +1,9 @@
+// oxlint-disable effecttsgo/node-builtin-import -- reads this folder's own sources, no Effect runtime.
 // ViewCode guards for "show what was sent": snapshots stay stripped, the owner's detail carries
 // the prepared and delivered text, and delivery reports what the provider was given.
+import * as NodeFS from "node:fs";
+import * as NodePath from "node:path";
+
 import {
   ContextHandoffId,
   ProviderThreadId,
@@ -19,7 +23,12 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { deliverContextHandoffs, type SentHandoffContext } from "./ContextHandoffDelivery.ts";
+import { guestTurnItem } from "../guest/GuestShareService.ts";
+import {
+  deliverContextHandoffs,
+  type SentHandoffContext,
+  withoutSentContext,
+} from "./ContextHandoffDelivery.ts";
 import {
   projectHandoffForOwnerDetail,
   projectTurnItemForDetail,
@@ -143,6 +152,23 @@ describe("handoff view", () => {
       projectHandoffForOwnerDetail({ item: old, handoff: { ...pending, status: "superseded" } })
         .delivered,
     );
+    // A send that only reserved its place is not a delivery yet.
+    const reserved = { ...handoff.delivery!, status: "pending" as const };
+    assert.isFalse(
+      projectHandoffForOwnerDetail({ item: old, handoff: { ...handoff, delivery: reserved } })
+        .delivered,
+    );
+    // A row moved to a new run after a rewind drops what the rewound delivery saved on it.
+    const rehomed = withoutSentContext({ ...item, carriedMessageCount: 2 });
+    assert.doesNotHaveAnyKeys(rehomed, ["sentText", "sentAs", "carriedMessageCount"]);
+    assert.isFalse(projectHandoffForOwnerDetail({ item: rehomed, handoff: pending }).delivered);
+    assert.include(
+      NodeFS.readFileSync(
+        NodePath.join(import.meta.dirname, "ProviderTurnStartService.ts"),
+        "utf8",
+      ),
+      "...withoutSentContext(prior),",
+    );
     assert.isBelow(Buffer.byteLength(JSON.stringify(large), "utf8"), 256 * 1024);
     assert.isTrue(large.detailTruncated);
     assert.deepEqual(large.carriedOver, { messages: [] });
@@ -167,6 +193,10 @@ describe("handoff view", () => {
     assert.deepInclude(projectTurnItemForWire(failed), { summary: "WHAT_WAS_KEPT" });
     const { summary: _summary, ...silent } = compaction;
     assert.doesNotHaveAnyKeys(projectTurnItemForWire(silent), ["summaryOmitted"]);
+    // A guest's item request gets what the guest's stream got, never the summary.
+    const guest = projectTurnItemForDetail(guestTurnItem(compaction));
+    assert.notInclude(JSON.stringify(guest), "WHAT_WAS_KEPT");
+    assert.deepInclude(guest, { summaryOmitted: true });
   });
 });
 

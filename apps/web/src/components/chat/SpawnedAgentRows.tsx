@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { BotIcon, ChevronDownIcon, ListChecksIcon } from "lucide-react";
 import { ThreadId } from "@t3tools/contracts/baseSchemas";
@@ -11,7 +11,6 @@ import {
 } from "@t3tools/client-runtime/review-findings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
-  collectChildAgents,
   SPAWNED_AGENT_STATUS_LABEL,
   type SpawnedAgentRowStatus,
   formatAgentElapsed,
@@ -22,10 +21,9 @@ import {
 import type { AgentMessageSentPayload } from "@t3tools/shared/agentMessages";
 import ChatMarkdown from "../ChatMarkdown";
 import { Button } from "../ui/button";
-import {
-  useViewCodeThreadShell as useThreadShell,
-  useViewCodeThreadShells as useThreadShells,
-} from "../../state/viewcodeThreadShells";
+import { useViewCodeThreadShell as useThreadShell } from "../../state/viewcodeThreadShells";
+import { heldSelector, useChildAgents } from "../../state/viewcodeShellSelections";
+import { quietViewCodeThreadShellsAtom } from "../../state/viewcodeThreadShells";
 import { useEnvironmentProviders } from "../../state/environments";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useAgentControl } from "../../state/agentControl";
@@ -249,15 +247,12 @@ function ReviewAgentRow(props: {
 }) {
   const { sent, context, expanded, onToggle } = props;
   const { ref, shell, provider, modelLabel, status: rowStatus } = useSpawnedAgent(sent, context);
-  const threads = useThreadShells();
+  const childAgents = useChildAgents(context.environmentId, shell?.id ?? null);
   const control = useAgentControl(context.environmentId);
   const activities = useAtomValue(environmentThreadDetails.activitiesAtom(ref));
   const progress = (() => {
     if (shell === null) return null;
-    const agents = collectChildAgents(threads, {
-      environmentId: context.environmentId,
-      threadId: shell.id,
-    }).map((agent) => agent.thread);
+    const agents = childAgents.map((agent) => agent.thread);
     const queued = (threadId: string) => control.get(threadId)?.queued ?? 0;
     const findings =
       latestReviewFindingsSource({ id: shell.id, title: shell.title, activities: activities ?? [] })
@@ -435,28 +430,46 @@ const SUMMARY_ORDER: ReadonlyArray<SpawnedAgentRowStatus> = [
   "idle",
 ];
 
-/** " · 2 running, 1 done": how many of the group's agents are in each state. */
+/** "2 running, 1 done": how many of the group's agents are in each state. Exported for tests. */
+export function spawnedGroupSummary(
+  threads: ReadonlyArray<
+    NonNullable<Parameters<typeof resolveSpawnedAgentRowStatus>[0]> & {
+      readonly environmentId: string;
+      readonly id: string;
+    }
+  >,
+  spawns: ReadonlyArray<Pick<AgentMessageSentPayload, "toThreadId" | "delivery">>,
+  environmentId: string,
+): string {
+  const wanted = new Map(spawns.map((sent) => [sent.toThreadId as string, sent.delivery] as const));
+  const counts = new Map<SpawnedAgentRowStatus, number>();
+  for (const thread of threads) {
+    if (thread.environmentId !== environmentId) continue;
+    const delivery = wanted.get(thread.id);
+    if (delivery === undefined) continue;
+    const status = resolveSpawnedAgentRowStatus(thread, delivery);
+    if (status) counts.set(status, (counts.get(status) ?? 0) + 1);
+  }
+  return SUMMARY_ORDER.flatMap((status) => {
+    const count = counts.get(status);
+    return count ? [`${count} ${SPAWNED_AGENT_STATUS_LABEL[status].toLowerCase()}`] : [];
+  }).join(", ");
+}
+
+/** " · 2 running, 1 done" after a group's title. */
 function GroupSummary(props: {
   spawns: ReadonlyArray<AgentMessageSentPayload>;
   context: AgentMessageRenderContext;
 }) {
   const { spawns, context } = props;
-  const threads = useThreadShells();
-  const text = (() => {
-    const wanted = new Map(spawns.map((sent) => [sent.toThreadId, sent.delivery] as const));
-    const counts = new Map<SpawnedAgentRowStatus, number>();
-    for (const thread of threads) {
-      if (thread.environmentId !== context.environmentId) continue;
-      const delivery = wanted.get(thread.id);
-      if (delivery === undefined) continue;
-      const status = resolveSpawnedAgentRowStatus(thread, delivery);
-      if (status) counts.set(status, (counts.get(status) ?? 0) + 1);
-    }
-    return SUMMARY_ORDER.flatMap((status) => {
-      const count = counts.get(status);
-      return count ? [`${count} ${SPAWNED_AGENT_STATUS_LABEL[status].toLowerCase()}`] : [];
-    }).join(", ");
-  })();
+  const environmentId = context.environmentId;
+  // The text is the selection, so the row re-renders only when a count changes.
+  const select = heldSelector(
+    (threads: Parameters<typeof spawnedGroupSummary>[0]) =>
+      spawnedGroupSummary(threads, spawns, environmentId),
+    Object.is,
+  );
+  const text = useAtomValue(quietViewCodeThreadShellsAtom, select);
   return text ? <span className="text-muted-foreground"> · {text}</span> : null;
 }
 

@@ -57,8 +57,6 @@ import {
 import { resolveComposerTraitsOptions } from "./composerProviderState";
 import {
   drawEffortTrackFrame,
-  type EffortBrand,
-  effortBrandForDriver,
   effortTrackFrameRate,
   type EffortTrackKind,
   effortTrackKind,
@@ -199,13 +197,12 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
   const contextWindowLabel = hasTraitsTarget
     ? (getProviderOptionCurrentLabel(controller.contextWindowDescriptor) ?? null)
     : null;
-  const brand = effortBrandForDriver(activeEntry?.driverKind ?? traits.provider);
   const trackKind = effortTrackKind({
     peak: effortTierForIndex(effortIndex, effortStops) === "peak",
     fast: fastMode?.enabled === true,
   });
-  const trackStyle = effortTrackStyle(trackKind, brand);
-  // Standard levels read in plain white; only the charged looks (brand at the
+  const trackStyle = effortTrackStyle(trackKind);
+  // Standard levels read in plain white; only the charged looks (purple at the
   // top level, gold in fast mode, the fusion gradient) colour the effort name.
   const effortColor = trackKind === "plain" ? "var(--foreground)" : trackStyle.titleColor;
   const resetIds = [
@@ -478,15 +475,20 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
                   stops={effortStops}
                   index={effortIndex}
                   kind={trackKind}
-                  brand={brand}
                   plainColor={effortRampColor(effortRampForIndex(effortIndex, effortStops))}
                   disabled={readOnly}
                   onIndexChange={selectEffortStop}
                 />
               ) : (
-                <p className="flex h-10.5 items-center justify-center text-muted-foreground text-xs">
-                  {hasTraitsTarget ? "This model has one reasoning level." : "No effort levels."}
-                </p>
+                // The same track, empty, for a model with nothing to slide between: one
+                // level, or none reported (an Antigravity model before agy has listed its levels).
+                <div className="flex h-10.5 items-center">
+                  <p className="flex h-8.5 w-full items-center justify-center rounded-full bg-foreground/10 text-muted-foreground text-xs">
+                    {effortStops.length === 1
+                      ? "This model has one reasoning level."
+                      : "No effort levels."}
+                  </p>
+                </div>
               )}
 
               {(effortDescriptor && offersUltracode(effortDescriptor)) ||
@@ -564,7 +566,7 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
  * letter like Droppy's numeric-text transition: the old name slides out with
  * a blur while the new one slides in, upward when `rank` rises and downward
  * when it falls (keyframes in `viewcode-theme.css`). Colour eases over 300ms;
- * a gradient (Gemini, fusion) is clipped to the text.
+ * the fusion gradient is clipped to the text.
  */
 function EffortTitle(props: {
   text: string;
@@ -656,7 +658,6 @@ const EffortSlider = memo(function EffortSlider(props: {
   stops: ReadonlyArray<{ id: string; label: string }>;
   index: number;
   kind: EffortTrackKind;
-  brand: EffortBrand;
   /** The standard look's solid colour at this level. */
   plainColor: string;
   disabled: boolean;
@@ -673,7 +674,7 @@ const EffortSlider = memo(function EffortSlider(props: {
   const [dragging, setDragging] = useState(false);
   // Only the first position goes through React; later ones are written directly.
   const [initialPosition] = useState(() => effortStopFraction(index, stopCount));
-  const style = effortTrackStyle(kind, props.brand);
+  const style = effortTrackStyle(kind);
 
   useLayoutEffect(() => {
     onIndexChangeRef.current = onIndexChange;
@@ -784,7 +785,7 @@ const EffortSlider = memo(function EffortSlider(props: {
                 aria-hidden="true"
                 className="absolute inset-y-0 -left-4.25 -right-4.25 rounded-full transition-opacity duration-300 ease-out"
                 style={{
-                  background: effortTrackStyle(layer, props.brand).fillBackground,
+                  background: effortTrackStyle(layer).fillBackground,
                   opacity: kind === layer ? 1 : 0,
                 }}
               />
@@ -793,7 +794,6 @@ const EffortSlider = memo(function EffortSlider(props: {
           {kind !== "plain" ? (
             <EffortTrackCanvas
               kind={kind}
-              brand={props.brand}
               stopCount={stopCount}
               revision={`${index}:${dragging}`}
               rootRef={rootRef}
@@ -859,10 +859,10 @@ const EffortSlider = memo(function EffortSlider(props: {
             if (next !== activeIndex) onIndexChange(next);
           }}
           className={cn(
-            "pointer-events-auto absolute top-1/2 left-0 size-10.5 -translate-1/2 rounded-full border outline-none backdrop-blur-md backdrop-saturate-150 transition-[scale,background-color,border-color] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+            "pointer-events-auto absolute top-1/2 left-0 size-10.5 -translate-1/2 rounded-full border border-transparent outline-none backdrop-blur-md backdrop-saturate-150 transition-[scale,background-color] duration-200 ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             dragging && "scale-106",
           )}
-          style={{ backgroundColor: style.knobTint, borderColor: style.knobEdge }}
+          style={{ backgroundColor: style.knobTint }}
         />
       </div>
     </div>
@@ -881,14 +881,13 @@ const EffortSlider = memo(function EffortSlider(props: {
  */
 function EffortTrackCanvas(props: {
   kind: EffortTrackKind;
-  brand: EffortBrand;
   stopCount: number;
   /** Changes when the knob settles somewhere new, for the still frame under reduced motion. */
   revision: string;
   rootRef: RefObject<HTMLDivElement | null>;
   knobRef: RefObject<HTMLDivElement | null>;
 }) {
-  const { kind, brand, stopCount, rootRef, knobRef, revision } = props;
+  const { kind, stopCount, rootRef, knobRef, revision } = props;
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Live: turning reduced motion on stops the loop (a still frame), off restarts it.
   const reduceMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
@@ -938,7 +937,6 @@ function EffortTrackCanvas(props: {
       ctx.clip();
       drawEffortTrackFrame(ctx, {
         kind,
-        brand,
         width: fillWidth,
         height: canvasRect.height,
         time: reduceMotion ? 0 : (now - startedAt) / 1000,
@@ -973,7 +971,7 @@ function EffortTrackCanvas(props: {
       stop();
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, [kind, brand, stopCount, rootRef, knobRef, reduceMotion, stillFrameRevision]);
+  }, [kind, stopCount, rootRef, knobRef, reduceMotion, stillFrameRevision]);
 
   return (
     <canvas

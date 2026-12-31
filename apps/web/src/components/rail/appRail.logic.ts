@@ -1,3 +1,4 @@
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
@@ -143,7 +144,7 @@ export function buildRailProjectActivity(
   const activity = new Map<string, { needsYou: number; working: number }>();
   for (const thread of threads) {
     // Side chats and RockBot are not project work; RockBot's own button counts its waits.
-    if (thread.archivedAt !== null || thread.kind != null) continue;
+    if (thread.archivedAt !== null || thread.kind != null || isSideChatThread(thread)) continue;
     // Each thread counts only its own wait: a blocked child agent is listed itself, so
     // counting it again on its lead would report one wait as two.
     const needsYou = threadOwnNeed(thread) !== null;

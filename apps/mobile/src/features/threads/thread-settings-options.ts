@@ -10,7 +10,11 @@ import {
   providerRuntimeModeLimit,
 } from "@t3tools/contracts/server";
 import { mSource, msg } from "gt-react-native";
-import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
+import {
+  isReasoningSelect,
+  selectableProviderOptionChoices,
+} from "@t3tools/client-runtime/model-traits";
+import { normalizeEffortChoices } from "@t3tools/shared/effortLevels";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import { type MessageResolver, m } from "../../i18n/messages";
 
@@ -136,7 +140,9 @@ export function compatibleRuntimeModeForChoices(
 export function selectableChoices(
   descriptor: Extract<ProviderOptionDescriptor, { type: "select" }>,
 ) {
-  return selectableProviderOptionChoices(descriptor).filter(
+  const choices = selectableProviderOptionChoices(descriptor).filter(
     (option) => !HIDDEN_EFFORT_OPTION_IDS.has(option.id),
   );
+  // Effort levels read lowest first under the same names as the desktop slider.
+  return isReasoningSelect(descriptor) ? normalizeEffortChoices(choices) : choices;
 }

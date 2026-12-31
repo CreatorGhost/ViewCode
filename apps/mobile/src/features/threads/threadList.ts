@@ -8,7 +8,10 @@ import {
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import {
+  type EnvironmentThreadShell,
+  hasUnseenCompletion,
+} from "@t3tools/client-runtime/viewcodeThread";
 import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import {
@@ -32,11 +35,11 @@ export { snoozeWakeLabel };
  * Thread List v2 model, ported from the web sidebar v2
  * (apps/web/src/components/Sidebar.logic.ts + SidebarV2.tsx).
  *
- * Four visual states, three colors: color is reserved for "act now"
- * (approval), "in motion" (working), and "broken" (failed). Ready is the
- * unlabeled resting state.
+ * Color is reserved for "act now" (approval), "in motion" (working), "broken"
+ * (failed) and "finished, not opened yet" (done). Ready is the unlabeled
+ * resting state.
  */
-export type ThreadListStatus = "approval" | "input" | "working" | "failed" | "ready";
+export type ThreadListStatus = "approval" | "input" | "working" | "failed" | "done" | "ready";
 export type ThreadListSwipeAction = "archive" | "settle" | "unsettle" | "snooze" | "unsnooze";
 
 export function resolveThreadListSnoozeMenuSelection(input: {
@@ -130,6 +133,17 @@ export function resolveThreadListStatus(
     return "failed";
   }
   return "ready";
+}
+
+/**
+ * The status a row shows: a chat with nothing else to say that finished since the user last
+ * opened it reads Done, as on web. Opening it records the visit, which clears the mark.
+ */
+export function resolveThreadListRowStatus(
+  thread: Parameters<typeof resolveThreadListStatus>[0] & Parameters<typeof hasUnseenCompletion>[0],
+): ThreadListStatus {
+  const status = resolveThreadListStatus(thread);
+  return status === "ready" && hasUnseenCompletion(thread) ? "done" : status;
 }
 
 /** NaN-safe Date.parse for sort comparators: a malformed timestamp must not

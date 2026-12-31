@@ -74,7 +74,7 @@ keeps the upstream Settings action for installing its command hidden.
 
 ### Windows Subsystem for Linux
 
-Choose a WSL distro in **Settings → Connections** to run agents and projects there.
+Choose a WSL distro in **Settings → Sharing & access** to run agents and projects there.
 Install provider CLIs inside that distro. The desktop app prepares its server
 runtime there; the first launch after an app update can take longer.
 
@@ -194,7 +194,7 @@ Repeat for more than 100 conversations or 4 GiB per project. Import skips duplic
 IT can block providers and Tailscale for everyone on a computer. A blocked provider
 stays off whatever the user, a project or the welcome screen picks, never runs, and
 shows as **Blocked by your organization**. Blocked Tailscale means ViewCode never
-runs the `tailscale` command, and **Settings → Connections → Tailscale** shows it as
+runs the `tailscale` command, and **Settings → Environments → Tailscale** shows it as
 blocked. Deploy the policy, then restart ViewCode:
 
 ```json

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   filterSidebarProjectScopeItems,
+  isSidebarListedThread,
   isSidebarTopLevelFork,
   sortLogicalProjectsForSidebar,
 } from "./Sidebar.logic";
@@ -16,6 +17,17 @@ describe("isSidebarTopLevelFork (ViewCode)", () => {
     expect(
       isSidebarTopLevelFork({ lineage: { relationshipToParent: "fork" }, kind: "sidechat" }),
     ).toBe(false);
+  });
+
+  // `/side`, `/btw` and "Add side chat" set upstream's flag and leave `kind` unset: the chat was
+  // listed as an ordinary top-level chat.
+  it("keeps a side chat started with /side under its parent and out of the list", () => {
+    const side = { lineage: { relationshipToParent: "fork", sideChat: true }, kind: null } as const;
+    expect(isSidebarTopLevelFork(side)).toBe(false);
+    expect(isSidebarListedThread(side)).toBe(false);
+    expect(isSidebarListedThread({ lineage: {}, kind: "sidechat" })).toBe(false);
+    expect(isSidebarListedThread({ lineage: {}, kind: "orchestrator" })).toBe(false);
+    expect(isSidebarListedThread({ lineage: {} })).toBe(true);
   });
 
   it("keeps subagents and plain threads as they were", () => {

@@ -103,7 +103,7 @@ import {
   VoiceTryIt,
   type VoicePlace,
 } from "./VoiceTiles";
-import { resolveListenPlace } from "./voicePlaces.logic";
+import { resolveListenPlace, tileAfterDestinationChoice } from "./voicePlaces.logic";
 
 const TRY_KEY = "settings:voice-try-read-aloud";
 
@@ -933,7 +933,12 @@ export function ReadAloudSettingsSection() {
       ) : null}
       <AdvancedSettings
         key={hydrated ? "ready" : "loading"}
-        targetIds={[]}
+        targetIds={[
+          "read-aloud-engine",
+          "read-aloud-voice",
+          "read-aloud-speed",
+          "read-aloud-speak-mode",
+        ]}
         defaultOpen={moreOpen}
         label={{
           text: gt({ context: "more settings" })`More`,
@@ -962,6 +967,12 @@ export function ReadAloudSettingsSection() {
                   value={source}
                   onValueChange={(value) => {
                     if (!value) return;
+                    // The tiles follow this choice, not one pressed earlier.
+                    setPicking(
+                      tileAfterDestinationChoice(
+                        value !== "off" && value !== "system" && !value.startsWith("local:"),
+                      ),
+                    );
                     if (value === "off" || value === "system")
                       change({ provider: value, environmentId: null, model: "", voice: "" });
                     else {

@@ -1,7 +1,7 @@
 import { parseAgentMessage, type AgentMessageEnvelope } from "@t3tools/shared/agentMessages";
 
 import {
-  isContextCompactionActivityGroup,
+  isDividerActivityGroup,
   isUserInputActivityGroup,
   type ThreadFeedEntry,
 } from "../../lib/threadActivity";
@@ -61,7 +61,7 @@ function isWorkEntry(entry: ThreadFeedEntry): boolean {
     case "activity-group":
       // Question-and-answer groups carry the user's own replies, which
       // deriveThreadFeedPresentation keeps outside work folds; they end a run.
-      return !isContextCompactionActivityGroup(entry) && !isUserInputActivityGroup(entry);
+      return !isDividerActivityGroup(entry) && !isUserInputActivityGroup(entry);
     case "message":
       return entry.message.role === "reasoning";
     default:

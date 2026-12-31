@@ -28,6 +28,30 @@ export function mergeSettlementStep(input: {
   return input.nowMs - input.mergedAtMs <= MERGE_WAKE_WINDOW_MS ? "wake-agent" : "settle";
 }
 
+/**
+ * The wake is the server speaking for nobody, so it stays out of a thread the user stopped,
+ * paused (the agent Stop control) or snoozed, and one that is out of usage. Such a thread settles
+ * once the wake window has passed.
+ */
+export function mergeWakeAllowed(
+  thread: {
+    readonly status: string;
+    readonly latestRunStopRequested?: boolean | undefined;
+    readonly lastErrorClass?: string | null | undefined;
+    readonly usageLimitResetAt?: string | null | undefined;
+    readonly limitRecovery?: object | null | undefined;
+  },
+  heldByUser: boolean,
+): boolean {
+  if (heldByUser) return false;
+  if (thread.status === "interrupted" || thread.latestRunStopRequested === true) return false;
+  return (
+    thread.lastErrorClass !== "usage_limit" &&
+    thread.usageLimitResetAt == null &&
+    thread.limitRecovery == null
+  );
+}
+
 export function mergeWakeMessage(pullRequestNumber: number | null): string {
   const pullRequest =
     pullRequestNumber === null ? "This thread's pull request" : `#${pullRequestNumber}`;

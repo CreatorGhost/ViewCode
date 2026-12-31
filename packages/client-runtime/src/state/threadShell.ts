@@ -19,6 +19,7 @@ import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
 import { getShellArrayReplacementIndex } from "./shellReducer.ts";
+import { isSideChatThread } from "./sidechat.ts";
 
 import type { EnvironmentThreadShell, PendingSubagentRequest, ThreadStructure } from "./models.ts";
 import {
@@ -227,7 +228,7 @@ const rolledUpRequest = (
 
 /** A side chat asks its user directly, so questions roll up to the parent as well as approvals. */
 function sideChatRequest(thread: OrchestrationV2ThreadShell): PendingSubagentRequest | null {
-  if (thread.lineage.sideChat !== true) return null;
+  if (!isSideChatThread(thread)) return null;
   return requestOf(thread) ?? (waitsOnUser(thread) ? "user_input" : null);
 }
 
@@ -260,14 +261,15 @@ export function pendingSubagentRequestsByThread(
       if (request === "user_input" && (parent === undefined || isChildRunLive(parent))) return;
       requests.set(parentId, stronger(requests.get(parentId), request));
       parentId =
-        parent?.lineage.relationshipToParent === "subagent" || parent?.lineage.sideChat === true
+        parent !== undefined &&
+        (parent.lineage.relationshipToParent === "subagent" || isSideChatThread(parent))
           ? parent.lineage.parentThreadId
           : null;
     }
   };
   for (const child of threads) {
     const parentId = child.lineage.parentThreadId;
-    if (child.lineage.sideChat === true) {
+    if (isSideChatThread(child)) {
       const request = sideChatRequest(child);
       if (parentId !== null && request !== null) {
         requests.set(parentId, stronger(requests.get(parentId), request));
@@ -305,12 +307,16 @@ const sameRequests = (
 };
 
 export function childThreadInputsTitle(
-  children: ReadonlyArray<Pick<EnvironmentThreadShell, "hasPendingApprovals" | "lineage">>,
+  children: ReadonlyArray<
+    Pick<EnvironmentThreadShell, "hasPendingApprovals" | "lineage"> & {
+      readonly source?: Pick<OrchestrationV2ThreadShell, "kind">;
+    }
+  >,
   resolve: M = mSource,
 ): string {
   const approvals = children.filter((child) => child.hasPendingApprovals).length;
   const need = approvals === 0 ? "input" : approvals === children.length ? "approval" : "you";
-  const sideChats = children.filter((child) => child.lineage.sideChat === true).length;
+  const sideChats = children.filter(isSideChatThread).length;
   const kind = sideChats === children.length ? "sideChat" : sideChats === 0 ? "subagent" : "thread";
   const count = children.length;
   if (count === 1) {
@@ -1030,7 +1036,7 @@ export function createEnvironmentThreadShellAtoms(input: {
         const parent = thread.lineage.parentThreadId;
         if (
           parent !== null &&
-          (thread.lineage.relationshipToParent === "subagent" || thread.lineage.sideChat === true)
+          (thread.lineage.relationshipToParent === "subagent" || isSideChatThread(thread))
         ) {
           addChild({ environmentId, threadId: parent }, environmentId, thread);
         } else if (thread.delegatedFrom !== undefined) {

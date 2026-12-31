@@ -78,6 +78,7 @@ import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "~/keybind
 import { randomUUID } from "~/lib/utils";
 import { primaryServerKeybindingsAtom } from "~/state/server";
 import { PreviewAnnotationSpeech } from "./PreviewAnnotationSpeech";
+import { builtInDictationChosen } from "./useBuiltInAnnotationSpeech";
 import { previewBridge } from "./previewBridge";
 import { subscribePreviewAction } from "./previewActionBus";
 import { isHiddenFromPanel } from "./agentOpenedPreviews";
@@ -856,12 +857,14 @@ export function PreviewView({
     let submitted = false;
     pickActiveRef.current = pickRequest;
     setPickActive(true);
-    // The guest learns only the dictation chords, never the whole keybinding config.
+    // The guest learns only the chords of the microphone in use, never the whole keybinding config.
     const voice: DesktopPreviewAnnotationVoiceConfig = {
       sessionId: randomUUID(),
-      shortcuts: effectiveShortcutsForCommand(keybindings, "composer.dictation", {
-        context: { previewFocus: true, previewOpen: true, editableFocus: true },
-      }),
+      shortcuts: effectiveShortcutsForCommand(
+        keybindings,
+        builtInDictationChosen(getClientSettings()) ? "composer.dictate" : "composer.dictation",
+        { context: { previewFocus: true, previewOpen: true, editableFocus: true } },
+      ),
       ...(showAndTell ? { showAndTell: true } : {}),
     };
     setAnnotationVoice(voice);
@@ -1096,6 +1099,7 @@ export function PreviewView({
         pictureInPictureDisabled={pageUnavailable}
         onPickElement={previewBridge && tabId && !isServerTab ? handlePickElement : undefined}
         pickActive={pickActive}
+        showAndTellActive={pickActive && annotationVoice?.showAndTell === true}
         pickDisabled={!pickActive && pageUnavailable}
         pickDisabledReason={
           isUnreachable
