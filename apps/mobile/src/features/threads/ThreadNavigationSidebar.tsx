@@ -21,7 +21,7 @@ import {
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { isSidechat } from "@t3tools/client-runtime/state/sidechat";
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
 import { LegendList } from "@legendapp/list/react-native";
 import type { MenuAction } from "@react-native-menu/menu";
@@ -151,7 +151,7 @@ function ThreadNavigationSidebarPane(
   const projects = useProjects();
   const threadShells = useThreadShells();
   const threads = useMemo(
-    () => threadShells.filter((thread) => !isSidechat(thread) && !isRockBot(thread)),
+    () => threadShells.filter((thread) => !isSideChatThread(thread) && !isRockBot(thread)),
     [threadShells],
   );
   const { environments: workspaceEnvironments, state: catalogState } = useWorkspaceState();

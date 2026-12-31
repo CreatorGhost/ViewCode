@@ -22,8 +22,11 @@ import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import type { ThreadGoal, ThreadKind } from "@t3tools/contracts/viewcodeThreadMetadata";
+import { backgroundWorkNeedsUserAction } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { runtimeRequestNeed } from "@t3tools/shared/threadNeedsYou";
 import * as DateTime from "effect/DateTime";
+
+import { isSideChatThread } from "./state/sidechat.ts";
 
 export interface OrchestrationMessage {
   readonly id: MessageId;
@@ -39,6 +42,14 @@ export interface OrchestrationMessage {
   readonly inherited?: true;
   /** Speak mode "summary": what to read aloud for this reply, written after its turn ends. */
   readonly spokenSummary?: string | undefined;
+  /**
+   * A delegated agent's finished-task report the server delivered to this chat's agent. Its
+   * `text` is the report alone (markdown); clients draw it as an agent row, never a user bubble.
+   */
+  readonly agentReport?: {
+    readonly summary: string;
+    readonly childThreadId: ThreadId | null;
+  };
 }
 
 export interface OrchestrationLatestTurn {
@@ -212,13 +223,7 @@ function childParentThreadId(thread: {
   };
 }): ThreadId | null {
   const { lineage } = thread;
-  if (
-    lineage.relationshipToParent === "fork" &&
-    lineage.sideChat !== true &&
-    thread.kind !== "sidechat"
-  ) {
-    return null;
-  }
+  if (lineage.relationshipToParent === "fork" && !isSideChatThread(thread)) return null;
   return thread.parentThreadId ?? lineage.parentThreadId;
 }
 
@@ -265,7 +270,11 @@ export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCod
       : {}),
     latestUserMessageAt: nullableIso(thread.latestUserMessageAt),
     hasPendingApprovals: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "approval",
-    hasPendingUserInput: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "question",
+    // Like the native shell (state/models.ts): a wait on work only the user can finish, such as a
+    // sign-in link, asks for input too, though it has no question card.
+    hasPendingUserInput:
+      runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "question" ||
+      backgroundWorkNeedsUserAction(thread.pendingBackgroundTasks ?? []),
     hasActionableProposedPlan: thread.hasActionableProposedPlan,
     parentThreadId: childParentThreadId(thread),
     kind: thread.kind ?? null,
@@ -345,6 +354,102 @@ function stableList<A extends object>(
   return next;
 }
 
+type NotificationTurnItem = Extract<OrchestrationV2TurnItem, { readonly type: "notification" }>;
+
+/** The task ids a server-written message reports on, or null for any other message. */
+function reportedTaskIds(
+  message: OrchestrationV2ConversationMessage,
+): ReadonlyArray<string> | null {
+  if (message.delegatedCompletion !== undefined) return message.delegatedCompletion.taskIds;
+  const source = message.notification?.source;
+  return source?.kind === "delegated_task" ? source.taskIds : null;
+}
+
+const REPORT_HEADER_END = /(?::|\. Use task_status with taskId \S+ to read the result\.)$/;
+
+/**
+ * The report a delegated-completion wake carries, without the line the server writes above each
+ * result for the model: that line holds task and thread ids. Covers the wording of older servers
+ * too (`Delegated task <id> (<title>) in child thread <id> [<status>]:`).
+ */
+function delegatedReportMarkdown(text: string): {
+  readonly body: string;
+  readonly title: string | null;
+  readonly status: string | null;
+} {
+  const lines = text.split("\n");
+  const headers = lines.flatMap((line, index) => {
+    if (!line.startsWith("Delegated task ") || !REPORT_HEADER_END.test(line)) return [];
+    const title =
+      /^Delegated task "(.*)" \[[a-z_]+\]/.exec(line)?.[1] ??
+      /^Delegated task \S+ \((.*)\)(?: in child thread \S+)? (?:\[[a-z_]+\]|reached a terminal state)/.exec(
+        line,
+      )?.[1] ??
+      null;
+    const status = [...line.matchAll(/ \[([a-z_]+)\]/g)].at(-1)?.[1] ?? null;
+    return [{ index, title, status }];
+  });
+  const single = headers.length === 1;
+  for (const { index, title, status } of headers) {
+    lines[index] = single
+      ? ""
+      : `**${title ?? "Delegated task"}**${status === null ? "" : ` (${status})`}`;
+  }
+  return {
+    body: lines.join("\n").trim(),
+    title: single ? headers[0]!.title : null,
+    status: single ? headers[0]!.status : null,
+  };
+}
+
+// Parsed once per message: the adapter runs on every thread update and a report can be 16 KB.
+const parsedReports = new WeakMap<
+  OrchestrationV2ConversationMessage,
+  ReturnType<typeof delegatedReportMarkdown>
+>();
+function reportOf(message: OrchestrationV2ConversationMessage) {
+  let report = parsedReports.get(message);
+  if (report === undefined) {
+    report = delegatedReportMarkdown(message.text);
+    parsedReports.set(message, report);
+  }
+  return report;
+}
+
+const presentedReports = new WeakMap<
+  OrchestrationV2ConversationMessage,
+  { readonly notice: NotificationTurnItem | undefined; readonly message: OrchestrationMessage }
+>();
+
+/** A delegated-completion wake as a report row; `notice` is its turn item, when visible. */
+function reportMessageFor(
+  message: OrchestrationV2ConversationMessage,
+  notice: NotificationTurnItem | undefined,
+): OrchestrationMessage {
+  const cached = presentedReports.get(message);
+  if (cached !== undefined && cached.notice === notice) return cached.message;
+  const report = reportOf(message);
+  const source = notice?.source ?? message.notification?.source;
+  const presented: OrchestrationMessage = {
+    id: message.id,
+    role: "system",
+    text: report.body,
+    turnId: turnId(message.runId),
+    streaming: false,
+    createdAt: iso(message.createdAt),
+    updatedAt: iso(message.updatedAt),
+    agentReport: {
+      summary:
+        notice?.summary ??
+        message.notification?.summary ??
+        `Delegated task${report.title ? ` "${report.title}"` : ""} ${report.status?.replaceAll("_", " ") ?? "finished"}`,
+      childThreadId: (source?.kind === "delegated_task" ? source.childThreadId : undefined) ?? null,
+    },
+  };
+  presentedReports.set(message, { notice, message: presented });
+  return presented;
+}
+
 function messageFor(message: OrchestrationV2ConversationMessage): OrchestrationMessage {
   let presented = presentedMessages.get(message);
   if (presented === undefined) {
@@ -419,6 +524,52 @@ function activityFor(
   return activity;
 }
 
+/**
+ * A fork's notice. `threadId` is the chat a tap opens: the source in the fork, the fork in the
+ * source. Phones draw it as a divider naming that chat, as web's fork row does.
+ */
+export const FORK_ACTIVITY_KIND = "viewcode.fork";
+export interface ForkActivityPayload {
+  readonly threadId: ThreadId;
+  readonly direction: "from" | "to";
+}
+
+function forkActivity(
+  id: string,
+  payload: ForkActivityPayload,
+  createdAt: string,
+): OrchestrationThreadActivity {
+  return {
+    id: EventId.make(id),
+    tone: "info",
+    kind: FORK_ACTIVITY_KIND,
+    summary: payload.direction === "from" ? "Forked from conversation" : "Conversation fork",
+    payload,
+    turnId: null,
+    createdAt,
+  };
+}
+
+// "Fork from here" on a message copies the history and leaves no fork item, so the notice is
+// made from the thread's provenance. One object per thread: the feed's caches key on it.
+const messageForkActivities = new Map<ThreadId, OrchestrationThreadActivity>();
+function messageForkActivity(
+  thread: OrchestrationV2ThreadProjection["thread"],
+): OrchestrationThreadActivity | null {
+  const provenance = thread.viewcodeMessageFork;
+  if (provenance === undefined) return null;
+  let activity = messageForkActivities.get(thread.id);
+  if (activity === undefined) {
+    activity = forkActivity(
+      `viewcode:message-fork:${thread.id}`,
+      { threadId: provenance.sourceThreadId, direction: "from" },
+      iso(thread.createdAt),
+    );
+    messageForkActivities.set(thread.id, activity);
+  }
+  return activity;
+}
+
 function convertActivity(
   item: OrchestrationV2TurnItem,
   requestPending: boolean,
@@ -438,6 +589,48 @@ function convertActivity(
   };
   const status = item.status;
   const pending = status === "pending" || status === "running" || status === "waiting";
+  // Mobile draws these two kinds as a divider and a model-to-model row; as plain tool rows they
+  // read "compaction" and "handoff". Anything unfinished or unnamed stays a tool row.
+  if (item.type === "compaction" && status === "completed") {
+    const tokens = (count: number) =>
+      count >= 1000 ? `${Math.round(count / 1000)}K` : String(count);
+    return {
+      ...base,
+      tone: "info",
+      kind: "context-compaction",
+      summary:
+        item.beforeTokenCount !== undefined && item.afterTokenCount !== undefined
+          ? `Compacted context ${tokens(item.beforeTokenCount)} → ${tokens(item.afterTokenCount)} tokens`
+          : "Context compacted",
+      payload: item,
+    };
+  }
+  if (item.type === "handoff" && status !== "failed") {
+    const fromModel = item.fromModelSelections?.at(-1)?.model;
+    if (fromModel && item.toModel) {
+      return {
+        ...base,
+        tone: "info",
+        kind: "viewcode.handoff",
+        summary: "Context handoff",
+        payload: {
+          ...item,
+          from: { model: fromModel, instanceId: item.fromProviderInstanceIds.at(-1) },
+          to: { model: item.toModel, instanceId: item.toProviderInstanceId },
+        },
+      };
+    }
+  }
+  // As a plain tool row this led nowhere. Web's fork row opens the same chat.
+  if (item.type === "fork") {
+    return forkActivity(
+      base.id,
+      item.source.type === "run"
+        ? { threadId: item.source.threadId, direction: "from" }
+        : { threadId: item.targetThreadId, direction: "to" },
+      base.createdAt,
+    );
+  }
   switch (item.type) {
     case "approval_request":
       return {
@@ -458,7 +651,8 @@ function convertActivity(
         tone: "approval",
         kind: requestPending ? "user-input.requested" : "user-input.resolved",
         summary: item.title || "Input requested",
-        payload: { ...item, requestId: item.requestId, status },
+        // The work log folds a question with its answer and reads the answer beside the request.
+        payload: { ...item, ...item.questionAnswer, requestId: item.requestId, status },
       };
     case "error":
       return {
@@ -574,10 +768,34 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
           : [],
     ),
   );
+  // A message the server wrote to wake the agent is not something the user said. Web draws only
+  // its notification turn item; here a delegated agent's report keeps its body as a report row,
+  // which replaces that notice, and every other wake is left to its notice.
+  const reportNotices = items.filter(
+    (item): item is NotificationTurnItem =>
+      item.type === "notification" && item.source.kind === "delegated_task",
+  );
+  const reportedNotices = new Set<OrchestrationV2TurnItem>();
+  const conversation = projection.messages.flatMap((message): OrchestrationMessage[] => {
+    const taskIds = reportedTaskIds(message);
+    if (taskIds === null) return message.notification === undefined ? [messageFor(message)] : [];
+    // A wake that only points at task_status has nothing to read: its notice says it all.
+    if (reportOf(message).body === "") return [];
+    const key = taskIds.join("\n");
+    const candidates = reportNotices.filter(
+      (item) =>
+        item.source.kind === "delegated_task" &&
+        item.source.taskIds.join("\n") === key &&
+        !reportedNotices.has(item),
+    );
+    const notice = candidates.find((item) => item.runId === message.runId) ?? candidates[0];
+    if (notice !== undefined) reportedNotices.add(notice);
+    return [reportMessageFor(message, notice)];
+  });
   const messages = stableList(
     messageLists,
     [
-      ...projection.messages.map(messageFor),
+      ...conversation,
       ...inheritedMessages,
       ...projection.visibleTurnItems.flatMap((row): OrchestrationMessage[] => {
         const message = row.item.type === "reasoning" ? itemMessageFor(row) : null;
@@ -654,9 +872,12 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
     messages,
     activities: stableList(
       activityLists,
-      items
-        .map((item) => activityFor(item, pendingRequestIds))
-        .filter((activity): activity is OrchestrationThreadActivity => activity !== null),
+      [
+        messageForkActivity(thread),
+        ...items
+          .filter((item) => !reportedNotices.has(item))
+          .map((item) => activityFor(item, pendingRequestIds)),
+      ].filter((activity): activity is OrchestrationThreadActivity => activity !== null),
     ),
     proposedPlans: items.flatMap((item) =>
       item.type !== "proposed_plan"

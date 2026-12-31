@@ -15,6 +15,7 @@ import { resolveUnstartedThreadModelSelection } from "@t3tools/client-runtime/st
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { managedRuntimeModeDenial } from "@t3tools/contracts/managedPolicy";
 import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { normalizeEffortChoices } from "@t3tools/shared/effortLevels";
 import type { ServerProvider } from "@t3tools/contracts/server";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
@@ -665,7 +666,11 @@ function OptionsCardView(props: { readonly state: OptionsState; readonly bottomI
           <OptionMenuRow
             label={item.label}
             value={valueLabel}
-            items={selectableProviderOptionChoices(item).map((option) => ({
+            // Effort levels read lowest first under the same names as the desktop slider.
+            items={(isReasoningSelect(item)
+              ? normalizeEffortChoices(selectableProviderOptionChoices(item))
+              : selectableProviderOptionChoices(item)
+            ).map((option) => ({
               id: option.id,
               title: option.label,
               on: option.id === selectedValue,

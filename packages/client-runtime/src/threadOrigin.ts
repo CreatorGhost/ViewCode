@@ -79,6 +79,19 @@ export function resolveThreadOrigin(
   return null;
 }
 
+/**
+ * Whether the top of a thread's timeline names where it came from. A run fork names its source
+ * in a row where it branched off and a launch in its first message. ViewCode's message fork
+ * copies its history and has no such row, so it would name its source nowhere.
+ */
+export function originNamedAtTimelineStart(
+  origin: ThreadOrigin,
+  thread: { readonly viewcodeMessageFork?: unknown },
+): boolean {
+  if (origin.kind === "fork") return thread.viewcodeMessageFork !== undefined;
+  return origin.kind !== "launched";
+}
+
 /** Whether a notice's summary names something at this spot: in quotes, or as one of a list. */
 const isListedName = (text: string, start: number, end: number) =>
   /(?:[:,] |[("])$/u.test(text.slice(0, start)) && /^(?:[,)"]|$)/u.test(text.slice(end));

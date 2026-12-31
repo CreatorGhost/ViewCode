@@ -161,8 +161,13 @@ import {
   type ThreadFeedLatestTurn,
   deriveThreadFeedPresentation,
   deriveUnsettledTurnId,
-  isContextCompactionActivityGroup,
+  forkDividerLabel,
+  isDividerActivityGroup,
 } from "../../lib/threadActivity";
+import type { ForkActivityPayload } from "@t3tools/client-runtime/viewcodeThread";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { useThreadShell } from "../../state/entities";
+import { AssistantForkButton } from "./AssistantForkButton";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
   type ThreadFeedLiveFollowEvent,
@@ -180,6 +185,7 @@ import {
   WORK_GROUP_TOGGLE_HEIGHT,
   collapsedWorkLogHeight,
 } from "./thread-work-log";
+import { openThreadFromThread } from "./openThreadFromThread";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
 import { type PendingThreadFeedEntry, appendPendingThreadMessages } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
@@ -1647,7 +1653,17 @@ function renderFeedEntry(
     );
   }
 
-  if (entry.type === "activity-group" && isContextCompactionActivityGroup(entry)) {
+  if (entry.type === "activity-group" && isDividerActivityGroup(entry)) {
+    const fork = entry.activities[0]!.workEntry.fork;
+    if (fork) {
+      return (
+        <ForkDivider
+          environmentId={props.environmentId}
+          fork={fork}
+          iconSubtleColor={iconSubtleColor}
+        />
+      );
+    }
     const label = entry.activities[0]!.summary;
     return (
       <View
@@ -1703,6 +1719,40 @@ function renderFeedEntry(
         </ThreadReasoningRow>
       );
     }
+    const agentReport = message.agentReport;
+    if (agentReport) {
+      // What a delegated agent reported back: a row in the agent's work, never a user bubble.
+      const childThreadId = agentReport.childThreadId;
+      return (
+        <ThreadReasoningRow
+          rowSizing={props.workRowSizing}
+          iconSubtleColor={iconSubtleColor}
+          expanded={props.expandedReasoningMessageIds.has(entry.id)}
+          icon="cpu"
+          label={agentReport.summary}
+          streaming={false}
+          onToggle={() => props.onToggleReasoning(entry.id)}
+        >
+          <MarkdownImageAvailableWidthContext
+            value={props.markdownContentWidth - REASONING_CONTENT_INSET}
+          >
+            <View className="gap-3">
+              <AssistantMarkdownContent
+                markdown={message.text}
+                environmentId={props.environmentId}
+                markdownStyles={markdownStyles.reasoning}
+                linkHandlers={props.markdownLinkHandlers}
+                renderImage={props.renderMarkdownImage}
+                skills={props.skills}
+              />
+              {childThreadId === null ? null : (
+                <OpenAgentThreadLink environmentId={props.environmentId} threadId={childThreadId} />
+              )}
+            </View>
+          </MarkdownImageAvailableWidthContext>
+        </ThreadReasoningRow>
+      );
+    }
     const agentEnvelope = readAgentEnvelope(message);
     if (agentEnvelope) {
       return (
@@ -1753,7 +1803,9 @@ function renderFeedEntry(
       return (
         <View className="mb-5 items-end">
           <View
-            className="min-w-0 gap-2 rounded-[20px] px-3.5 py-2.5"
+            // Clipped, so a table or code block wider than the bubble can never draw over the
+            // rows beside it; such blocks scroll sideways inside.
+            className="min-w-0 gap-2 overflow-hidden rounded-[20px] px-3.5 py-2.5"
             style={{
               backgroundColor: userBubbleColor,
               maxWidth: props.userBubbleMaxWidth,
@@ -1956,6 +2008,12 @@ function renderFeedEntry(
                 tintColor={iconSubtleColor}
               />
             ) : null}
+            <AssistantForkButton
+              environmentId={props.environmentId}
+              threadId={props.threadId}
+              messageId={message.id}
+              tintColor={iconSubtleColor}
+            />
             <Text className="font-t3-medium text-xs tabular-nums text-foreground-secondary">
               {timestampLabel}
             </Text>
@@ -1984,6 +2042,78 @@ function renderFeedEntry(
       onToggleRow={props.onToggleWorkRow}
       renderImage={props.renderViewedImage}
     />
+  );
+}
+
+/** Opens the agent a report came from; the wording is the review row's "View agent". */
+/** Where a fork came from (or the fork made here); a tap opens that chat. */
+function ForkDivider(props: {
+  readonly environmentId: EnvironmentId;
+  readonly fork: ForkActivityPayload;
+  readonly iconSubtleColor: ColorValue;
+}) {
+  const navigation = useNavigation();
+  const { threadId } = props.fork;
+  const related = useThreadShell(scopeThreadRef(props.environmentId, threadId));
+  const label = forkDividerLabel(props.fork, related?.title ?? null);
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={label}
+      accessibilityHint="Opens that chat."
+      // A deleted source has nothing to open.
+      disabled={related === null}
+      onPress={() =>
+        openThreadFromThread(navigation, {
+          environmentId: String(props.environmentId),
+          threadId: String(threadId),
+        })
+      }
+      className="mb-3 flex-row items-center gap-3 px-1 py-1 active:opacity-70"
+    >
+      <View className="h-px flex-1 bg-subtle" />
+      <View className="max-w-[80%] shrink flex-row items-center gap-1.5">
+        <SymbolView
+          name="arrow.triangle.branch"
+          size={12}
+          tintColor={props.iconSubtleColor}
+          type="monochrome"
+        />
+        <Text
+          numberOfLines={1}
+          className={cn(
+            "shrink font-t3-medium text-xs text-foreground-muted",
+            related !== null && "underline",
+          )}
+        >
+          {label}
+        </Text>
+      </View>
+      <View className="h-px flex-1 bg-subtle" />
+    </Pressable>
+  );
+}
+
+function OpenAgentThreadLink(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const navigation = useNavigation();
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityHint="Opens that agent's thread."
+      hitSlop={6}
+      onPress={() =>
+        openThreadFromThread(navigation, {
+          environmentId: String(props.environmentId),
+          threadId: String(props.threadId),
+        })
+      }
+      className="self-start active:opacity-70"
+    >
+      <Text className="text-xs text-foreground underline">View agent</Text>
+    </Pressable>
   );
 }
 
@@ -3091,7 +3221,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         case "thinking":
           return WORK_GROUP_TOGGLE_HEIGHT;
         case "activity-group":
-          if (isContextCompactionActivityGroup(entry)) {
+          if (isDividerActivityGroup(entry)) {
             return undefined;
           }
           // Expanded rows append a variable detail block — fall back to

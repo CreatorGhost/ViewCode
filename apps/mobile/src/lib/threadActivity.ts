@@ -1,6 +1,8 @@
-import type {
-  OrchestrationLatestTurn,
-  OrchestrationThread,
+import {
+  FORK_ACTIVITY_KIND,
+  type ForkActivityPayload,
+  type OrchestrationLatestTurn,
+  type OrchestrationThread,
 } from "@t3tools/client-runtime/viewcodeThread";
 
 import * as Option from "effect/Option";
@@ -20,7 +22,7 @@ import {
   REVIEW_FINDINGS_ACTIVITY_KIND,
   type ReviewFindingsActivityPayload,
 } from "@t3tools/contracts/reviewFindings";
-import type { TurnId } from "@t3tools/contracts/baseSchemas";
+import { ThreadId, type TurnId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -152,6 +154,8 @@ export interface WorkLogEntry {
   reviewFindings?: ReviewFindingsActivityPayload;
   /** The models on either side of a handoff, named from the server's provider list. */
   handoff?: WorkLogHandoff;
+  /** A fork's notice: the chat a tap opens, its source or the fork made here. */
+  fork?: ForkActivityPayload;
   /** An agent this turn spawned (a V2 subagent item); rows read its live state from the lead. */
   subagent?: SubagentTurnItem;
 }
@@ -359,13 +363,22 @@ const activityRunsCache = new WeakMap<
   }
 >();
 
-export function isContextCompactionActivityGroup(
+/** A fork divider's words: the chat it leads to by name, as web's fork row does. */
+export function forkDividerLabel(fork: ForkActivityPayload, title: string | null): string {
+  const name = title?.trim();
+  if (fork.direction === "from") return name ? `Forked from ${name}` : "Forked from conversation";
+  return name ? `Fork: ${name}` : "Conversation fork";
+}
+
+/** A lone notice drawn as a divider across the feed: a compaction, or where a fork came from. */
+export function isDividerActivityGroup(
   entry: Extract<ThreadFeedEntry, { readonly type: "activity-group" }>,
 ): boolean {
-  return (
-    entry.activities.length === 1 &&
-    entry.activities[0]?.workEntry.sourceActivityKind === "context-compaction"
-  );
+  return entry.activities.length === 1 && isDividerWorkEntry(entry.activities[0]!.workEntry);
+}
+
+function isDividerWorkEntry(entry: WorkLogEntry): boolean {
+  return entry.sourceActivityKind === "context-compaction" || entry.fork !== undefined;
 }
 
 export function isUserInputActivityGroup(entry: ThreadFeedActivityGroup): boolean {
@@ -675,6 +688,15 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
   // V2 subagent items reach mobile as tool activities whose payload is the item itself.
   if (payload?.type === "subagent" && typeof payload.subagentId === "string") {
     entry.subagent = payload as unknown as SubagentTurnItem;
+  }
+  if (activity.kind === FORK_ACTIVITY_KIND) {
+    const threadId = asTrimmedString(payload?.threadId);
+    if (threadId) {
+      entry.fork = {
+        threadId: ThreadId.make(threadId),
+        direction: payload?.direction === "to" ? "to" : "from",
+      };
+    }
   }
   if (
     activity.kind === "viewcode.handoff" ||
@@ -1792,7 +1814,7 @@ function groupAdjacentActivities(entries: ReadonlyArray<RawThreadFeedEntry>): Th
     }
 
     const isStandalone =
-      entry.activity.workEntry.sourceActivityKind === "context-compaction" ||
+      isDividerWorkEntry(entry.activity.workEntry) ||
       entry.activity.workEntry.questionAnswer !== undefined ||
       entry.activity.workEntry.agentMessageSent !== undefined ||
       entry.activity.workEntry.htmlRender !== undefined ||
@@ -1866,7 +1888,11 @@ function deriveThreadFeedTurnFolds(
   const groupsByTurnId = new Map<TurnId, TurnGroup>();
   let pendingUserBoundary: string | null = null;
   for (const entry of feed) {
-    if (entry.type === "message" && entry.message.role === "user") {
+    // A delegated agent's report starts the turn it woke, as the user's message starts theirs.
+    if (
+      entry.type === "message" &&
+      (entry.message.role === "user" || entry.message.agentReport !== undefined)
+    ) {
       pendingUserBoundary = entry.message.createdAt;
       continue;
     }
@@ -1945,7 +1971,7 @@ function deriveThreadFeedTurnFolds(
     const hidesFoldableWork = entries.some(
       (entry) =>
         hiddenEntryIds.has(entry.id) &&
-        !(entry.type === "activity-group" && isContextCompactionActivityGroup(entry)) &&
+        !(entry.type === "activity-group" && isDividerActivityGroup(entry)) &&
         !(entry.type === "message" && entry.message.role === "reasoning"),
     );
     if (!hidesFoldableWork) {
@@ -2139,7 +2165,7 @@ function activityRunTurnId(entry: ThreadFeedEntry): TurnId | null {
   }
   if (
     entry.type === "activity-group" &&
-    !isContextCompactionActivityGroup(entry) &&
+    !isDividerActivityGroup(entry) &&
     !isUserInputActivityGroup(entry) &&
     entry.activities.every(
       (activity) =>
@@ -2465,7 +2491,7 @@ function appendPresentedFeedEntry(
     result.push(entry);
     return;
   }
-  if (isContextCompactionActivityGroup(entry) || isUserInputActivityGroup(entry)) {
+  if (isDividerActivityGroup(entry) || isUserInputActivityGroup(entry)) {
     result.push(entry);
     return;
   }

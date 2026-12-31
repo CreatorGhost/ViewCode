@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   buildHomeFolderList,
   countHomeStatusFilters,
+  isHomeListedThread,
   resolveHomeAgentModelLabel,
   resolveHomeAgentStatus,
   type HomeFolderListItem,
@@ -111,7 +112,7 @@ function describeRows(items: readonly HomeFolderListItem[]): string[] {
       case "folder-lead":
         return `lead ${item.entry.item.thread.id}${item.entry.item.variant === "slim" ? " slim" : ""}${item.foldedAgentCount > 0 ? ` (${item.foldedAgentCount} agents)` : ""}`;
       case "folder-agents":
-        return `agents ${item.agentCount}${item.expanded ? " open" : ""}${item.muted ? " muted" : ""}`;
+        return `agents ${item.agentCount}${item.expanded ? " open" : ""}${item.needsYouCount > 0 ? ` needs-you ${item.needsYouCount}` : ""}${item.muted ? " muted" : ""}`;
       case "folder-child":
         return `${"  ".repeat(item.depth)}child ${item.thread.id} ${item.status}`;
       case "folder-agent-group":
@@ -164,7 +165,7 @@ describe("buildHomeFolderList", () => {
     const threads = [
       thread("open", "app"),
       thread("done", "app", settled),
-      child("still-running", "done", { session: sessionWith("running") }),
+      child("broke", "done", { session: sessionWith("error") }),
     ];
     expect(describeRows(build(threads).items)).toEqual([
       "folder App (1)",
@@ -180,6 +181,64 @@ describe("buildHomeFolderList", () => {
       "lead done slim",
       "agents 1 muted",
     ]);
+  });
+
+  // ViewCode: web keeps a settled tree out of Settled while any agent in it works or waits.
+  it("lists a settled lead with the open chats while one of its agents is live", () => {
+    const rows = (agent: Partial<EnvironmentThreadShell>) =>
+      describeRows(
+        build([
+          thread("open", "app"),
+          thread("done", "app", settled),
+          child("agent", "done", agent),
+        ]).items,
+      );
+    expect(rows({ session: sessionWith("running") })).toEqual([
+      "folder App (2)",
+      "lead open",
+      "lead done",
+      "agents 1",
+    ]);
+    // An agent waiting on the user also leads the folder and opens its lead by itself.
+    expect(rows({ hasPendingApprovals: true })).toEqual([
+      "folder App (2)",
+      "lead done",
+      "agents 1 open needs-you 1",
+      "  child agent needs-you",
+      "lead open",
+    ]);
+  });
+
+  it("puts chats that need the user first under Status, and nowhere else", () => {
+    const threads = [
+      thread("newer", "app", { createdAt: "2026-06-03T00:00:00.000Z" }),
+      thread("blocked", "app", { hasPendingUserInput: true }),
+    ];
+    const leads = (folderSortOrders?: ReadonlyMap<string, "recent">) =>
+      buildHomeFolderList({
+        threads,
+        scopes,
+        projectScoped: false,
+        pendingTasks: [],
+        environmentId: null,
+        searchQuery: "",
+        now: NOW,
+        collapsedFolderKeys: new Set(),
+        expandedLeadKeys: new Set(),
+        expandedSettledFolderKeys: new Set(),
+        snoozedShelfExpanded: false,
+        ...(folderSortOrders ? { folderSortOrders } : {}),
+      }).items.flatMap((item) => (item.type === "folder-lead" ? [item.entry.item.thread.id] : []));
+    expect(leads()).toEqual(["blocked", "newer"]);
+    expect(leads(new Map([[scopes[0]!.key, "recent"]]))).toEqual(["newer", "blocked"]);
+  });
+
+  it("takes a snoozed lead off the shelf while one of its agents needs the user", () => {
+    const snoozed = { snoozedUntil: "2026-07-01T00:00:00.000Z", snoozedAt: NOW };
+    const rows = (agent: Partial<EnvironmentThreadShell>) =>
+      describeRows(build([thread("lead", "app", snoozed), child("agent", "lead", agent)]).items);
+    expect(rows({ session: sessionWith("running") })).toEqual(["snoozed 1"]);
+    expect(rows({ hasPendingApprovals: true })[1]).toBe("lead lead");
   });
 
   it("folds a quiet settled tree's agents into its lead row", () => {
@@ -435,6 +494,45 @@ describe("home status filter", () => {
     expect(countHomeStatusFilters(threads)).toEqual({ all: 5, working: 2, "needs-you": 1 });
   });
 
+  // The chip said "Working 1" and opened "Nothing working": it counted a side chat, RockBot
+  // and other projects, none of which the list shows.
+  it("counts only what the list shows", () => {
+    const all = [
+      ...threads,
+      thread("side", "app", { ...running, kind: "sidechat" }),
+      // Desktop's `/side` marks the native shell only; it nested under its parent as an agent.
+      child("slash-side", "blocked", {
+        ...running,
+        source: { lineage: { sideChat: true } } as never,
+      }),
+      thread("old", "app", { ...running, archivedAt: NOW }),
+    ];
+    expect(all.filter(isHomeListedThread).map((entry) => entry.id)).toEqual(
+      threads.map((entry) => entry.id),
+    );
+    const scope = (projectId: string | null) => ({
+      environmentId: null,
+      projectKeys: projectId === null ? null : new Set([`${ENV}:${projectId}`]),
+    });
+    expect(countHomeStatusFilters(all, scope(null))).toEqual({
+      all: 5,
+      working: 2,
+      "needs-you": 1,
+    });
+    expect(countHomeStatusFilters(all, scope("docs"))).toEqual({
+      all: 2,
+      working: 0,
+      "needs-you": 0,
+    });
+  });
+
+  it("opens a collapsed folder that holds a chip's match", () => {
+    const rows = describeRows(
+      build(threads, { statusFilter: "needs-you", collapsedFolderKeys: [scopes[0]!.key] }).items,
+    );
+    expect(rows).toEqual(["folder App (1)", "lead blocked"]);
+  });
+
   it("keeps approvals and questions for needs you, not failures", () => {
     expect(leads("needs-you")).toEqual(["blocked"]);
   });
@@ -527,7 +625,7 @@ describe("agent groups and folder sort", () => {
 
   it("groups a lead's agents by status with Done folded until opened", () => {
     expect(describeRows(listWith({}).items).slice(2)).toEqual([
-      "agents 4 open",
+      "agents 4 open needs-you 1",
       "[working]",
       "  child zeta working",
       "[needs-you]",

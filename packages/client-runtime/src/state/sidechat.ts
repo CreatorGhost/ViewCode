@@ -23,9 +23,28 @@ export const SIDECHAT_TITLE = "Side chat";
 export const FRESH_SIDECHAT = "fresh";
 export type SidechatPreference = ThreadId | typeof FRESH_SIDECHAT | null;
 
-/** Whether a thread is a side chat. Sidebars hide these and the dock owns them. */
+/** Whether the ViewCode dock owns this thread. Use `isSideChatThread` to ask "is it a side chat". */
 export function isSidechat(thread: Pick<OrchestrationThreadShell, "kind">): boolean {
   return thread.kind === "sidechat";
+}
+
+interface SideChatMarks {
+  readonly kind?: string | null | undefined;
+  readonly lineage?: { readonly sideChat?: boolean | undefined } | undefined;
+}
+
+/**
+ * Whether a thread is a side chat, whoever started it. The dock marks one with `kind`, while
+ * `/side`, `/btw` and "Add side chat" set only upstream's `lineage.sideChat`; a list that checks
+ * one mark shows the other kind as an ordinary chat. A presented shell keeps the native shell
+ * as `source`.
+ */
+export function isSideChatThread(
+  thread: SideChatMarks & { readonly source?: SideChatMarks | undefined },
+): boolean {
+  const marked = (marks: SideChatMarks | undefined) =>
+    marks?.kind === "sidechat" || marks?.lineage?.sideChat === true;
+  return marked(thread) || marked(thread.source);
 }
 
 /** A parent's live side chats, most recently touched first. */

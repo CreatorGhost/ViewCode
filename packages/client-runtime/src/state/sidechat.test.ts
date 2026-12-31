@@ -15,6 +15,7 @@ import {
   sidechatHasOlderMessages,
   sidechatMessages,
   isSidechat,
+  isSideChatThread,
   resolveActiveSidechat,
   SIDECHAT_TITLE,
   sidechatLabel,
@@ -106,6 +107,18 @@ describe("sidechatLabel", () => {
     );
     expect(sidechatLabel("x".repeat(80))).toHaveLength(48);
     expect(sidechatLabel(null)).toBe(SIDECHAT_TITLE);
+  });
+});
+
+describe("isSideChatThread", () => {
+  it("knows a side chat by either mark, on the shell or the native shell it presents", () => {
+    expect(isSideChatThread({ kind: "sidechat" })).toBe(true);
+    // `/side` on desktop: upstream's flag alone, `kind` unset.
+    expect(isSideChatThread({ kind: null, lineage: { sideChat: true } })).toBe(true);
+    expect(isSideChatThread({ kind: null, source: { lineage: { sideChat: true } } })).toBe(true);
+    expect(isSideChatThread({ source: { kind: "sidechat", lineage: {} } })).toBe(true);
+    expect(isSideChatThread({ kind: "orchestrator", lineage: {} })).toBe(false);
+    expect(isSideChatThread({})).toBe(false);
   });
 });
 

@@ -1,4 +1,11 @@
-import { MessageId, RunId, TurnId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import {
+  MessageId,
+  NodeId,
+  RunId,
+  ThreadId,
+  TurnId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
@@ -10,7 +17,13 @@ import {
   v2Now,
   v2Projection,
 } from "../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures.ts";
-import { buildThreadFeed, deriveThreadFeedPresentation } from "./threadActivity";
+import { findLastUserMessageIndex } from "../features/threads/agentChatter";
+import {
+  buildThreadFeed,
+  deriveThreadFeedPresentation,
+  forkDividerLabel,
+  isDividerActivityGroup,
+} from "./threadActivity";
 
 const base = {
   threadId: v2Projection.thread.id,
@@ -141,5 +154,89 @@ describe("ViewCode mobile feed over kept rows", () => {
       previous = kept;
     }
     expect(JSON.stringify(plain(previous!, false))).toContain("src/a.ts");
+  });
+
+  // A fork's notice was a tool row inside a work group, with no way back to the source; a
+  // message fork had none. It is a divider of its own, after the copied history.
+  it("draws where a fork came from as its own divider that names the source", () => {
+    const source = ThreadId.make("source");
+    const copied: OrchestrationV2TurnItem = {
+      ...base,
+      runId: null,
+      id: TurnItemId.make("fork:copied"),
+      type: "user_message",
+      messageId: MessageId.make("fork:copied-message"),
+      text: "Earlier question",
+      attachments: [],
+      inputIntent: "turn_start",
+      createdBy: "user",
+      creationSource: "web",
+    };
+    const feed = buildThreadFeed(
+      viewCodeThread({
+        ...v2Projection,
+        thread: {
+          ...v2Projection.thread,
+          viewcodeMessageFork: {
+            sourceThreadId: source,
+            messageId: MessageId.make("source-message"),
+            turnItemId: TurnItemId.make("source-item"),
+          },
+        },
+        visibleTurnItems: [
+          {
+            position: 0,
+            visibility: "local",
+            sourceThreadId: v2Projection.thread.id,
+            sourceItemId: copied.id,
+            item: copied,
+          },
+        ],
+      }),
+    );
+    const rows = deriveThreadFeedPresentation(feed, null, new Set());
+    expect(rows.map((row) => row.type)).toEqual(["message", "activity-group"]);
+    const divider = rows[1]!;
+    if (divider.type !== "activity-group") throw new Error("expected the fork divider");
+    expect(isDividerActivityGroup(divider)).toBe(true);
+    const fork = divider.activities[0]!.workEntry.fork!;
+    expect(fork).toEqual({ threadId: source, direction: "from" });
+    expect(forkDividerLabel(fork, " Fix login ")).toBe("Forked from Fix login");
+    expect(forkDividerLabel(fork, null)).toBe("Forked from conversation");
+  });
+
+  // A lead's phone drew a finished agent's report as a bubble the user had typed, ids and all.
+  it("keeps a delegated agent's report in the feed as a report row, not the user's message", () => {
+    const taskId = NodeId.make("node:delegated-task:1");
+    const feed = buildThreadFeed(
+      viewCodeThread({
+        ...v2Projection,
+        messages: [
+          {
+            id: MessageId.make("wake"),
+            threadId: v2Projection.thread.id,
+            runId: base.runId,
+            nodeId: null,
+            role: "user",
+            text: `Delegated task "Verify words" [completed] (…ed-1):\nAll **12** words check out.`,
+            attachments: [],
+            streaming: false,
+            createdAt: v2Now,
+            updatedAt: v2Now,
+            createdBy: "agent",
+            creationSource: "server",
+            delegatedCompletion: { parentRunId: base.runId, generation: 1, taskIds: [taskId] },
+          },
+        ],
+      }),
+    );
+    expect(feed).toHaveLength(1);
+    const [entry] = feed;
+    expect(entry?.type === "message" ? entry.message : null).toMatchObject({
+      role: "system",
+      text: "All **12** words check out.",
+      agentReport: { summary: 'Delegated task "Verify words" completed' },
+    });
+    expect(findLastUserMessageIndex(feed)).toBe(-1);
   });
 });

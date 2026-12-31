@@ -9,6 +9,10 @@ import { msg } from "gt-i18n";
 import { parseCodexFeedbackCommand } from "./threadFeedback.ts";
 
 export const FORK_UNAVAILABLE = msg("Cannot fork from the last response.");
+/** ViewCode: the only replies are copies a fork inherited, which belong to no run of this chat. */
+export const FORK_NEEDS_OWN_REPLY = msg(
+  "This chat needs a reply of its own before you can fork it.",
+);
 
 /** History can load after navigation or another edit. Only consume the original command. */
 export type ForkLatest = (consumeCommand: () => boolean) => Promise<void>;

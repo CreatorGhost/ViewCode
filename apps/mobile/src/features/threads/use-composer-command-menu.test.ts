@@ -56,6 +56,27 @@ describe("mobile slash commands", () => {
     },
   );
 
+  // ViewCode: the phone offered no /fork; a provider's own, sent as a prompt, forked nothing.
+  it("offers its own /fork at the start of a message in place of a provider's", () => {
+    const provider = {
+      driver: ProviderDriverKind.make("codex"),
+      showInteractionModeToggle: false,
+      slashCommands: [{ name: "fork", description: "Provider fork" }],
+    };
+    const items = (offersFork: boolean, atMessageStart = true) =>
+      buildComposerSlashCommandItems({
+        query: "fo",
+        atMessageStart,
+        hasThread: true,
+        allowInteractionMode: false,
+        offersFork,
+        selectedProviderStatus: provider,
+      }).map((item) => `${item.type} ${item.description}`);
+    expect(items(true)).toEqual(["slash-command Fork from the last response"]);
+    expect(items(true, false)).toEqual([]);
+    expect(items(false)).toEqual(["provider-slash-command Provider fork"]);
+  });
+
   it("offers ViewCode's /goal and /debug over a provider's own, and applies /debug and /default", () => {
     const claude = {
       driver: ProviderDriverKind.make("claudeAgent"),

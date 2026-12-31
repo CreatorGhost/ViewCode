@@ -8,6 +8,7 @@ import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
 import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { FORK_NEEDS_OWN_REPLY, FORK_UNAVAILABLE } from "./composerDispatch.ts";
 import { runAtomCommand } from "./runtime.ts";
 import type { createThreadEnvironmentAtoms } from "./threadCommands.ts";
 import { sameData, sameDataIgnoring } from "./sameData.ts";
@@ -55,6 +56,7 @@ import {
 } from "./orchestrationV2Projection.ts";
 
 const NO_FORK = Atom.make(null);
+const NO_FORK_MESSAGE = Atom.make(FORK_UNAVAILABLE);
 const EMPTY_VISIBLE_TURN_ITEMS: OrchestrationV2ThreadProjection["visibleTurnItems"] = Object.freeze(
   [],
 );
@@ -986,6 +988,25 @@ export function createEnvironmentThreadDetailAtoms<E>(
     );
   });
 
+  // ViewCode: why `/fork` has nothing to fork, read when the command is refused. A message
+  // fork's replies and an imported history's are copies without a run (ViewCodeMessageFork.ts);
+  // no command forks from one, so the chat needs a reply of its own first.
+  const forkUnavailableMessageAtomFamily = Atom.family((key: string) =>
+    Atom.make((get) => {
+      const reply = get(quietVisibleTurnItemsAtomFamily(key)).findLast(
+        ({ item }) => item.type === "assistant_message" && item.status === "completed",
+      );
+      const history = get(historyAtomFamily(key));
+      const loaded =
+        get(quietThreadAtomFamily(key)) !== null &&
+        !history.hasMoreHistory &&
+        (history.gaps?.length ?? 0) === 0;
+      return (reply === undefined ? loaded : reply.item.runId === null)
+        ? FORK_NEEDS_OWN_REPLY
+        : FORK_UNAVAILABLE;
+    }).pipe(Atom.setIdleTTL(0), Atom.withLabel(`environment-fork-unavailable-message:${key}`)),
+  );
+
   const timelineVisibleTurnItemsAtomFamily = Atom.family((key: string) => {
     const select = makeTimelineVisibleTurnItemsSelector();
     return Atom.make((get) => select(get(visibleTurnItemsAtomFamily(key)))).pipe(
@@ -1160,6 +1181,8 @@ export function createEnvironmentThreadDetailAtoms<E>(
     threadAtom: (ref: ScopedThreadRef) => threadAtomFamily(threadKey(ref)),
     latestForkTargetAtom: (ref: ScopedThreadRef | null) =>
       ref === null ? NO_FORK : latestForkTargetAtomFamily(threadKey(ref)),
+    forkUnavailableMessageAtom: (ref: ScopedThreadRef | null) =>
+      ref === null ? NO_FORK_MESSAGE : forkUnavailableMessageAtomFamily(threadKey(ref)),
     quietThreadAtom: (ref: ScopedThreadRef) => quietThreadAtomFamily(threadKey(ref)),
     threadOutlineAtom: (ref: ScopedThreadRef) => threadOutlineAtomFamily(threadKey(ref)),
     /**
