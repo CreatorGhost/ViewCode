@@ -279,11 +279,13 @@ const make = Effect.gen(function* () {
     if (!thread || thread.archived) return;
     const picked = yield* findAccountSwitch(thread, false);
     if (picked === null) return;
-    yield* runtime.setModelSelection({
+    // Refused while the session runs background work; the next finished turn tries again.
+    const moved = yield* runtime.setModelSelection({
       threadId,
       modelSelection: picked.selection,
       commandId: CommandId.make(`server:account-switch:${yield* uuid}`),
     });
+    if (!moved) return;
     yield* note(
       threadId,
       { state: "resumed" },
@@ -592,6 +594,9 @@ const make = Effect.gen(function* () {
           signals.delete(event.threadId);
           requests.set(event.threadId, event.messageId);
           if (ours.delete(event.messageId)) return Effect.void;
+          // Only the user's own message takes the thread back; a child's result or a merge wake
+          // on a limited thread must not cancel its resume.
+          if (event.automatic) return Effect.void;
           return worker.enqueue({ kind: "user-turn", threadId: event.threadId });
         }
         case "model":

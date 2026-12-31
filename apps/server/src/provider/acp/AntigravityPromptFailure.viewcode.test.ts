@@ -25,7 +25,8 @@ it("treats agy's lost checkpoint as a reason to replace the process", () => {
 
   const failure = antigravityPromptFailure(lost);
   assert.strictEqual(failure?.code, "provider_session_lost");
-  assert.include(failure?.message ?? "", "send your message again");
+  assert.include(failure?.message ?? "", "Send your message again");
+  assert.include(failure?.message ?? "", "fresh Antigravity session with this chat's history");
   assert.notInclude(failure?.message ?? "", "doneCh");
   assert.isUndefined(antigravityPromptFailure({ errorMessage: "Rate limit reached" }));
 });

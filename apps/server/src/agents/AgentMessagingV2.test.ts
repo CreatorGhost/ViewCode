@@ -19,6 +19,7 @@ import * as OrchestratorMcpService from "../mcp/OrchestratorMcpService.ts";
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
 import * as ActivityStore from "../review/ReviewActivityStoreV2.ts";
 import { liveThreadShell, idleThreadProjection } from "../mcp/McpToolAccess.testkit.ts";
+import * as AgentPause from "./AgentPause.ts";
 import * as Messaging from "./AgentMessagingV2.ts";
 
 const ROOT = ThreadId.make("thread:root");
@@ -135,13 +136,18 @@ const harness = Effect.gen(function* () {
     }),
   );
   const context = yield* Layer.build(
-    Messaging.layer.pipe(
-      Layer.provide(layers),
-      Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+    // AgentPause.layer beside it, as the server gives it to the settlement worker: one shared set.
+    Layer.merge(
+      Messaging.layer.pipe(
+        Layer.provide(layers),
+        Layer.provide(Layer.merge(NodeServices.layer, NodeCrypto.layer)),
+      ),
+      AgentPause.layer,
     ),
   );
   const messaging = Context.get(context, Messaging.AgentMessaging);
-  return { messaging, sends, commands, events, recorded, runs, delegated };
+  const paused = Context.get(context, AgentPause.AgentPause);
+  return { messaging, paused, sends, commands, events, recorded, runs, delegated };
 });
 
 it.effect("isolates agent trees and keeps native sender provenance on direct messages", () =>
@@ -173,10 +179,13 @@ it.effect("holds stopped mail until resume and discards it without waking the re
   Effect.gen(function* () {
     const h = yield* harness;
     yield* h.messaging.stop({ threadId: CHILD, scope: "thread" });
+    // ViewCode: the merge wake reads this set to leave a paused thread alone.
+    expect([...h.paused]).toEqual([CHILD]);
     const first = yield* h.messaging.sendMessage(ROOT, { to: CHILD, message: "Held" });
     expect(first.delivery).toBe("queued");
     expect(h.sends).toEqual([]);
     yield* h.messaging.resume({ threadId: CHILD, scope: "thread" });
+    expect([...h.paused]).toEqual([]);
     expect(h.sends).toHaveLength(1);
     yield* h.messaging.stop({ threadId: CHILD, scope: "thread" });
     yield* h.messaging.sendMessage(ROOT, { to: CHILD, message: "Discarded" });

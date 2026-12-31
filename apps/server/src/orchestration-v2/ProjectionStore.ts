@@ -10655,7 +10655,8 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           AND t.deleted_at IS NULL
           AND json_extract(t.payload_json, '$.lineage.parentThreadId') IS NOT NULL
           AND (json_extract(t.payload_json, '$.lineage.relationshipToParent') = 'subagent'
-            OR json_extract(t.payload_json, '$.lineage.sideChat') = 1)
+            OR json_extract(t.payload_json, '$.lineage.sideChat') = 1
+            OR json_extract(t.payload_json, '$.kind') = 'sidechat')
         ORDER BY t.thread_id`.pipe(
         Effect.map((rows) =>
           rows.map((row) => ({
@@ -10902,7 +10903,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
           WHERE thread.thread_id = ${threadId}
             AND json_extract(message.value, '$.status') = 'pending'
         `;
-        return [
+        const ids = [
           ...new Set([
             ...(yield* unshownRunAttachmentIds(
               threadId,
@@ -10913,6 +10914,26 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
             ...released.flat(),
           ]),
         ];
+        if (options?.includeShownByLiveFork || ids.length === 0) return ids;
+        // ViewCode's message fork copies its source's messages, attachment ids included, so the
+        // file belongs to every live thread of the lineage that still shows it.
+        const shared = yield* sql<{ id: string }>`
+          SELECT DISTINCT json_extract(attachment.value, '$.id') AS id
+          FROM orchestration_v2_projection_threads AS other
+          JOIN orchestration_v2_projection_messages AS message
+            ON message.thread_id = other.thread_id,
+            json_each(message.payload_json, '$.attachments') AS attachment
+          WHERE CASE WHEN json_valid(other.payload_json)
+              THEN json_extract(other.payload_json, '$.lineage.rootThreadId') END = (
+              SELECT json_extract(member.payload_json, '$.lineage.rootThreadId')
+              FROM orchestration_v2_projection_threads AS member
+              WHERE member.thread_id = ${threadId}
+            )
+            AND other.thread_id <> ${threadId}
+            AND other.deleted_at IS NULL
+        `;
+        const kept = new Set(shared.map((row) => row.id));
+        return ids.filter((id) => !kept.has(id));
       },
       (effect, threadId) =>
         effect.pipe(Effect.mapError((cause) => new ProjectionStoreReadError({ threadId, cause }))),

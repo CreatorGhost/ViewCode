@@ -124,6 +124,63 @@ it.effect(
     ),
 );
 
+it.effect("a turn is the user's only when their own message started it", () =>
+  Effect.gen(function* () {
+    const runtime = yield* Runtime.UsageResumeRuntime;
+    const starts = Array.from(yield* Stream.runCollect(yield* runtime.events));
+    expect(starts).toEqual([
+      { type: "turn-start", threadId, messageId: "prompt" },
+      { type: "turn-start", threadId, messageId: "child-result", automatic: true },
+      { type: "turn-start", threadId, messageId: "scheduled", automatic: true },
+      // No message followed this run, so it is read as before.
+      { type: "turn-start", threadId, messageId: "unknown" },
+    ]);
+  }).pipe(
+    Effect.provide(
+      Runtime.layer.pipe(
+        Layer.provide(
+          Layer.mock(ActivityStore.ReviewActivityStoreV2)({ append: () => Effect.void }),
+        ),
+        Layer.provide(
+          Layer.mock(Threads.ThreadManagementService)({
+            getThreadShell: () => Effect.succeed(base),
+            streamDomainEvents: Stream.fromIterable(
+              (
+                [
+                  ["prompt", { createdBy: "user" }],
+                  ["child-result", { createdBy: "agent" }],
+                  ["scheduled", { createdBy: "user", scheduledTaskId: "task" }],
+                  ["unknown", null],
+                ] as const
+              ).flatMap(([id, message]): ReadonlyArray<OrchestrationV2DomainEvent> => {
+                const started = {
+                  ...run,
+                  id: RunId.make(`run:${id}`),
+                  userMessageId: MessageId.make(id),
+                  status: "running" as const,
+                };
+                return [
+                  event("run.created", started),
+                  message === null
+                    ? event("run.updated", started)
+                    : ({
+                        id: EventId.make(`message:${id}`),
+                        threadId,
+                        occurredAt: now,
+                        type: "message.updated",
+                        payload: { id: MessageId.make(id), role: "user", ...message },
+                      } as unknown as OrchestrationV2DomainEvent),
+                ];
+              }),
+            ),
+          }),
+        ),
+      ),
+    ),
+    Effect.scoped,
+  ),
+);
+
 it("arms snoozing without ever letting the upstream worker dispatch a second continuation", () => {
   const candidate = {
     ...base,

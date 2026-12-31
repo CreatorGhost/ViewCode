@@ -34,7 +34,13 @@ export type UsageResumeEvent =
     }
   | { readonly type: "ready"; readonly threadId: ThreadId }
   | { readonly type: "signal"; readonly threadId: ThreadId; readonly detail: unknown }
-  | { readonly type: "turn-start"; readonly threadId: ThreadId; readonly messageId: string }
+  | {
+      readonly type: "turn-start";
+      readonly threadId: ThreadId;
+      readonly messageId: string;
+      /** Started by something other than the user's own message: a child's result, a merge wake, a scheduled task. */
+      readonly automatic?: boolean;
+    }
   | { readonly type: "model"; readonly threadId: ThreadId; readonly modelSelection: ModelSelection }
   | { readonly type: "removed"; readonly threadId: ThreadId };
 
@@ -49,12 +55,15 @@ export class UsageResumeRuntime extends Context.Service<
       readonly commandId: import("@t3tools/contracts/baseSchemas").CommandId;
     }) => Effect.Effect<void>;
     readonly events: Effect.Effect<Stream.Stream<UsageResumeEvent>, never, Scope.Scope>;
-    /** What the thread's next turn runs on; the orchestrator plans the handoff. */
+    /**
+     * What the thread's next turn runs on; the orchestrator plans the handoff. False when the
+     * change was refused, as it is while the session still runs background work it would end.
+     */
     readonly setModelSelection: (input: {
       readonly threadId: ThreadId;
       readonly modelSelection: ModelSelection;
       readonly commandId: import("@t3tools/contracts/baseSchemas").CommandId;
-    }) => Effect.Effect<void>;
+    }) => Effect.Effect<boolean>;
   }
 >()("t3/agents/UsageResumeRuntime") {}
 
@@ -63,10 +72,6 @@ function usageResumeEvents(
   shell?: OrchestrationV2ThreadShell | null,
 ): ReadonlyArray<UsageResumeEvent> {
   switch (event.type) {
-    case "run.created":
-      return [
-        { type: "turn-start", threadId: event.threadId, messageId: event.payload.userMessageId },
-      ];
     case "run.updated": {
       if (event.payload.status === "completed")
         return [{ type: "ready", threadId: event.threadId }];
@@ -94,6 +99,51 @@ function usageResumeEvents(
     default:
       return [];
   }
+}
+
+type RunCreated = Extract<OrchestrationV2DomainEvent, { readonly type: "run.created" }>;
+
+/**
+ * A run is created just before the message that started it is written, so its turn-start waits
+ * for that message to say who sent it. Anything else from the run first means no message is coming.
+ */
+function turnStartReader() {
+  const waiting = new Map<string, RunCreated>();
+  const start = (run: RunCreated, automatic: boolean): UsageResumeEvent => ({
+    type: "turn-start",
+    threadId: run.threadId,
+    messageId: run.payload.userMessageId,
+    ...(automatic ? { automatic } : {}),
+  });
+  return (event: OrchestrationV2DomainEvent): ReadonlyArray<UsageResumeEvent> | null => {
+    if (event.type === "run.created") {
+      const earlier = [...waiting.values()].filter((run) => run.threadId === event.threadId);
+      for (const run of earlier) waiting.delete(run.payload.userMessageId);
+      waiting.set(event.payload.userMessageId, event);
+      return earlier.map((run) => start(run, false));
+    }
+    if (event.type === "message.updated") {
+      const run = waiting.get(event.payload.id);
+      if (run === undefined) return [];
+      waiting.delete(event.payload.id);
+      const { payload: message } = event;
+      return [
+        start(
+          run,
+          message.createdBy !== "user" ||
+            message.senderThreadId !== undefined ||
+            message.scheduledTaskId !== undefined,
+        ),
+      ];
+    }
+    if (event.type === "run.updated") {
+      const run = waiting.get(event.payload.userMessageId);
+      if (run?.payload.id !== event.payload.id) return null;
+      waiting.delete(event.payload.userMessageId);
+      return [start(run, false)];
+    }
+    return null;
+  };
 }
 
 export const layer = Layer.effect(
@@ -139,35 +189,40 @@ export const layer = Layer.effect(
             commandId: input.commandId,
             threadId: input.threadId,
             modelSelection: input.modelSelection,
+            keepBackgroundWork: true,
           })
           .pipe(
-            Effect.asVoid,
+            Effect.as(true),
             Effect.catchCause((cause) =>
               Effect.logWarning("Could not switch the thread's account.", {
                 threadId: input.threadId,
                 cause,
-              }),
+              }).pipe(Effect.as(false)),
             ),
           ),
       ),
-      events: Effect.succeed(
-        threads.streamDomainEvents.pipe(
-          Stream.mapEffect((event) =>
-            event.type === "run.updated" && event.payload.status === "failed"
-              ? threads.getThreadShell(event.threadId).pipe(
-                  Effect.map((shell) => usageResumeEvents(event, shell)),
-                  Effect.orElseSucceed(() => []),
-                )
-              : Effect.succeed(usageResumeEvents(event)),
-          ),
+      events: Effect.sync(() => {
+        const turnStarts = turnStartReader();
+        return threads.streamDomainEvents.pipe(
+          Stream.mapEffect((event) => {
+            const started = turnStarts(event) ?? [];
+            return (
+              event.type === "run.updated" && event.payload.status === "failed"
+                ? threads.getThreadShell(event.threadId).pipe(
+                    Effect.map((shell) => usageResumeEvents(event, shell)),
+                    Effect.orElseSucceed(() => []),
+                  )
+                : Effect.succeed(usageResumeEvents(event))
+            ).pipe(Effect.map((events) => [...started, ...events]));
+          }),
           Stream.flatMap(Stream.fromIterable),
           Stream.catchCause((cause) =>
             Stream.fromEffect(
               Effect.logWarning("Usage resume event stream stopped.", { cause }),
             ).pipe(Stream.drain),
           ),
-        ),
-      ),
+        );
+      }),
     });
   }),
 );

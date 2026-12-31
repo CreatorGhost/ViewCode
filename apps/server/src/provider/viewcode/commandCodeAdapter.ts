@@ -147,6 +147,8 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
         | undefined;
       const histories = new Map<string, ProviderAdapter.ProviderAdapterHistoricalContext>();
       const nativeSessions = new Map<string, string>();
+      /** Provider threads this session made that have no native session yet. */
+      const unstarted = new Set<string>();
       const unsupported = (detail: string) =>
         Effect.fail(new ProviderAdapter.ProviderAdapterProtocolError({ driver, detail }));
       return {
@@ -158,12 +160,14 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
         ensureThread: Effect.fn("ensureThread")(function* (input) {
           const createdAt = yield* DateTime.now;
           const nativeId = `viewcode-pending:${input.threadId}:${session.id}`;
+          const id = ids.derive.providerThread({
+            driver,
+            providerInstanceId: options.instanceId,
+            nativeThreadId: nativeId,
+          });
+          unstarted.add(id);
           return {
-            id: ids.derive.providerThread({
-              driver,
-              providerInstanceId: options.instanceId,
-              nativeThreadId: nativeId,
-            }),
+            id,
             driver,
             providerInstanceId: options.instanceId,
             providerSessionId: session.id,
@@ -180,8 +184,14 @@ export const makeCommandCodeAdapterV2 = Effect.fn("makeCommandCodeAdapterV2")(fu
             updatedAt: createdAt,
           } satisfies OrchestrationV2ProviderThread;
         }),
+        // A conversation that never started exists only in the session that made it, with the
+        // history "injected" there. After a restart or a sign-in that is gone, so fail and let
+        // the turn start from a full summary instead of from nothing.
         resumeThread: ({ providerThread }) =>
-          Effect.succeed({ ...providerThread, providerSessionId: session.id }),
+          providerThread.nativeThreadRef?.nativeId?.startsWith("viewcode-pending:") &&
+          !unstarted.has(providerThread.id)
+            ? unsupported("This Command Code conversation never started; nothing to resume.")
+            : Effect.succeed({ ...providerThread, providerSessionId: session.id }),
         injectHistory: (input) =>
           Effect.sync(() => {
             histories.set(input.providerThread.id, input);

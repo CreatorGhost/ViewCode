@@ -75,6 +75,16 @@ const NOTHING_INLINE = {
  * Persist around injection; ambiguous delivery requires a fresh native thread. For inline context,
  * run offered right before the prompt is sent, and unsent if it is refused before consumption.
  */
+/** ViewCode: a handoff row moved to a new run has not been sent there; drop what the last delivery saved on it. */
+export const withoutSentContext = <
+  Item extends { sentText?: unknown; sentAs?: unknown; carriedMessageCount?: unknown },
+>(
+  item: Item,
+): Omit<Item, "sentText" | "sentAs" | "carriedMessageCount"> => {
+  const { sentText: _text, sentAs: _as, carriedMessageCount: _count, ...unsent } = item;
+  return unsent;
+};
+
 export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextHandoffs")(
   function* <InjectError = never, PersistError = never, BudgetError = never>(input: {
     readonly handoffs: ReadonlyArray<OrchestrationV2ContextHandoff>;

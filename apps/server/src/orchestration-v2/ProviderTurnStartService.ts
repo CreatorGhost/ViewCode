@@ -113,6 +113,7 @@ import {
   isSlashCommandMessage,
   scheduledResponseContext,
   withInlineContext,
+  withoutSentContext,
 } from "./ContextHandoffDelivery.ts";
 import { isProviderCommand, outputInstructions } from "./runOutput.ts";
 import { canSuggestPrompt } from "@t3tools/provider-core/server/promptSuggestion";
@@ -129,6 +130,10 @@ import {
   makeProviderFailure,
 } from "@t3tools/provider-core/server/failure";
 import { SNOOZED_WAKE_NOTE } from "./pullRequestWatch.ts";
+import {
+  antigravitySessionIsStuck,
+  antigravityStuckSessionRuns,
+} from "./viewcodeAntigravityFreshSession.ts";
 import * as RunExecutionService from "./RunExecutionService.ts";
 import * as RuntimePolicy from "./RuntimePolicy.ts";
 import * as TurnItemPositionStore from "./TurnItemPositionStore.ts";
@@ -3394,7 +3399,27 @@ export const layer: Layer.Layer<
               isCodexRejectedAudioInput(item.failure),
           );
         });
-        const rejectedHistory = yield* readRejectedHistory;
+        // ViewCode: agy's restart did not clear the lost-checkpoint error, so its stored session is broken.
+        const readStuckAntigravitySession = Effect.gen(function* () {
+          const failed = antigravityStuckSessionRuns({
+            driver: session.driver,
+            providerThreadId: providerThread.id,
+            nativeThreadId: providerThread.nativeThreadRef?.nativeId,
+            runOrdinal: run.ordinal,
+            runs: projection.runs,
+            attempts: projection.attempts,
+          });
+          if (failed === undefined) return false;
+          return antigravitySessionIsStuck(
+            yield* Effect.forEach(failed, (source) =>
+              projectionStore
+                .getNodeErrorItems(input.threadId, source.id, source.rootNodeId)
+                .pipe(Effect.map((items) => items.map((item) => item.failure))),
+            ),
+          );
+        });
+        const rejectedHistory =
+          (yield* readRejectedHistory) || (yield* readStuckAntigravitySession);
         const failForPendingWork = loadFromProvider(
           Effect.fail(
             new ProviderAdapter.ProviderAdapterTurnStartError({
@@ -3912,7 +3937,7 @@ export const layer: Layer.Layer<
           );
           const items: OrchestrationV2TurnItem[] = [
             {
-              ...prior,
+              ...withoutSentContext(prior),
               runId,
               nodeId: rootNode.id,
               providerThreadId: providerThread.id,

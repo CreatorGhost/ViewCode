@@ -755,7 +755,8 @@ function handoffWasDelivered(
 ): boolean {
   if (item.sentText !== undefined || handoff === undefined) return true;
   if (handoff.status !== "pending" && handoff.status !== "ready") return true;
-  return handoff.delivery !== undefined;
+  // A pending delivery only reserved its place before the send.
+  return handoff.delivery !== undefined && handoff.delivery.status !== "pending";
 }
 
 const HANDOFF_DETAIL_TEXT_BYTES = 100 * 1024;

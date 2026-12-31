@@ -308,6 +308,7 @@ import * as ViewCodeReviewLayers from "./server/viewcodeReviewLayers.ts";
 import * as ViewCodeAgentsLayers from "./server/viewcodeAgentsLayers.ts";
 import * as ViewCodeComputerUseLayers from "./server/viewcodeComputerUseLayers.ts";
 import * as AgentMessaging from "./agents/AgentMessagingV2.ts";
+import * as AgentPause from "./agents/AgentPause.ts";
 import * as ComputerUseBridge from "./computerUse/ComputerUseV2Bridge.ts";
 import * as RockBotConfirmation from "./rockbot/RockBotConfirmation.ts";
 import * as RockBotService from "./rockbot/RockBotService.ts";
@@ -799,7 +800,12 @@ const layerOrchestrationApplication = Layer.merge(
 
 const layerThreadSettlementWorker = Layer.effectDiscard(
   ThreadSettlementService.make.pipe(Effect.flatMap((service) => service.start())),
-).pipe(Layer.provide(layerPullRequestService), Layer.provide(ProjectionStoreV2.layer));
+).pipe(
+  Layer.provide(layerPullRequestService),
+  Layer.provide(ProjectionStoreV2.layer),
+  // ViewCode: the same set AgentMessaging writes, so a merge wake skips a paused thread.
+  Layer.provide(AgentPause.layer),
+);
 
 const layerIdleCompactionWorker = Layer.effectDiscard(
   IdleCompactionService.make.pipe(Effect.flatMap((service) => service.start())),

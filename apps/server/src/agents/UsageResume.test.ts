@@ -77,6 +77,8 @@ const makeHarness = (
     const spareWindows = yield* Ref.make<ReadonlyArray<Window> | null>(null);
     /** Accounts the thread's next turn was moved to. */
     const switched = yield* Ref.make<ReadonlyArray<string>>([]);
+    /** The orchestrator refuses the move while the session runs background work. */
+    const switchRefused = yield* Ref.make(false);
     /** What AgentMessaging answers when asked to continue the thread. */
     const outcome = yield* Ref.make<"started" | "busy" | "paused" | "gone">("started");
     const summaries = yield* Ref.make<ReadonlyArray<string>>([]);
@@ -114,7 +116,10 @@ const makeHarness = (
           Effect.map((subscription) => Stream.fromSubscription(subscription)),
         ),
         setModelSelection: ({ modelSelection }) =>
-          Ref.update(switched, (all) => [...all, modelSelection.instanceId]),
+          Ref.update(switched, (all) => [...all, modelSelection.instanceId]).pipe(
+            Effect.andThen(Ref.get(switchRefused)),
+            Effect.map((refused) => !refused),
+          ),
       }),
       Layer.mock(ProviderRegistry)({
         // A fresh reading: the service ignores stale ones.
@@ -176,6 +181,7 @@ const makeHarness = (
       windows,
       spareWindows,
       switched,
+      switchRefused,
       parent,
       published,
       continues,
@@ -371,6 +377,27 @@ describe("UsageResume", () => {
     ),
   );
 
+  it.effect("says nothing about a move the orchestrator refused for running background work", () =>
+    scoped((stateDir) =>
+      withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [spent(92)]);
+          yield* Ref.set(harness.spareWindows, [spent(10)]);
+          yield* Ref.set(harness.switchRefused, true);
+          yield* harness.idle(null);
+          yield* settle;
+          assert.deepEqual(yield* Ref.get(harness.switched), ["claudeSpare"]);
+          assert.deepEqual(yield* Ref.get(harness.summaries), []);
+          // The next finished turn tries again.
+          yield* Ref.set(harness.switchRefused, false);
+          yield* harness.idle(null);
+          yield* settle;
+          assert.include((yield* Ref.get(harness.summaries)).join("\n"), "goes to claudeSpare");
+        }),
+      ),
+    ),
+  );
+
   it.effect("leaves accounts alone when switching is off", () =>
     scoped((stateDir) =>
       withResume(stateDir, {}, (harness, _resume, settle) =>
@@ -500,6 +527,28 @@ describe("UsageResume", () => {
           yield* TestClock.adjust(Duration.millis(2 * HOUR));
           yield* settle;
           assert.equal(yield* Queue.size(harness.continues), 0);
+        }),
+      ),
+    ),
+  );
+
+  it.effect("keeps the schedule when a child's result or a merge wake starts a turn", () =>
+    scoped((stateDir, [file]) =>
+      withResume(stateDir, {}, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [fiveHourWindow(HOUR)]);
+          yield* harness.fail();
+          yield* settle;
+
+          yield* harness.publish({
+            type: "turn-start",
+            threadId: THREAD,
+            messageId: "message:merge-wake",
+            automatic: true,
+          });
+          yield* settle;
+          assert.deepEqual(yield* harness.states, ["scheduled"]);
+          assert.isTrue(yield* exists(file!));
         }),
       ),
     ),
