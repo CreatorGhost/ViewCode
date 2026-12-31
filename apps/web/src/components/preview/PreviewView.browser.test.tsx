@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   openPictureInPicture: vi.fn(async (_tabId: string): Promise<void> => undefined),
   closePictureInPicture: vi.fn(async (_tabId: string): Promise<void> => undefined),
   pickElement: vi.fn(),
+  updateVoice: vi.fn(async (_state: { phase: string }): Promise<void> => {}),
+  voiceListener: null as ((tabId: string, event: never) => void) | null,
   addPreviewAnnotation: vi.fn(),
   addImage: vi.fn(),
   pictureInPicture: false,
@@ -66,7 +68,13 @@ vi.mock(import("./previewBridge"), async (original) => ({
     captureScreenshot: mocks.captureScreenshot,
     readArtifact: mocks.readArtifact,
     revealArtifact: vi.fn(async () => undefined),
-    annotationVoice: { onEvent: () => () => {}, update: async () => {} },
+    annotationVoice: {
+      onEvent: (listener: (tabId: string, event: never) => void) => {
+        mocks.voiceListener = listener;
+        return () => {};
+      },
+      update: mocks.updateVoice,
+    },
     setAnnotationSendEnabled: mocks.setAnnotationSendEnabled,
     cancelPickElement: mocks.cancelPickElement,
     refresh: vi.fn(async () => undefined),
@@ -222,6 +230,7 @@ vi.mock(import("~/browser/ServerBrowserSurface"), async (original) => ({
 }));
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { useDictationStore } from "~/lib/dictationSession";
 import { useBrowserPointerStore } from "~/browser/browserPointerStore";
 import { previewRuntimeTabId } from "~/browser/previewRuntimeTabId";
 import { usePreviewMiniPlayerStore } from "~/previewMiniPlayerStore";
@@ -343,6 +352,46 @@ describe("PreviewView", () => {
     await expect
       .element(page.getByRole("button", { name: "Float preview over chat" }))
       .toBeEnabled();
+  });
+
+  it("starts Show and tell from its own button with the built-in dictation", async () => {
+    setup();
+    // The overlay stays open until the guest answers.
+    mocks.pickElement.mockReturnValue(new Promise(() => {}));
+    await using _screen = await render(view());
+    const annotate = page.getByRole("button", { name: "Annotate preview" });
+    await userEvent.click(page.getByRole("button", { name: "Show and tell: point and talk" }));
+
+    const stop = page.getByRole("button", { name: "Stop show and tell" });
+    await expect.element(stop).toHaveAttribute("aria-pressed", "true");
+    await expect.element(annotate).toHaveAttribute("aria-pressed", "false");
+    const voice = await vi.waitFor(() => {
+      const config = mocks.pickElement.mock.calls[0]?.[1];
+      expect(config).toMatchObject({ showAndTell: true });
+      return config as { sessionId: string };
+    });
+    // Built-in dictation is the default microphone, so the overlay has a voice to start.
+    await vi.waitFor(() =>
+      expect(mocks.updateVoice).toHaveBeenCalledWith(
+        expect.objectContaining({ sessionId: voice.sessionId, available: true, phase: "idle" }),
+      ),
+    );
+    // Its start reaches the built-in engine, which then waits on this test's absent server.
+    mocks.voiceListener?.(TEST_RUNTIME_TAB_ID, {
+      sessionId: voice.sessionId,
+      text: "",
+      cursor: 0,
+      action: "start",
+    } as never);
+    await vi.waitFor(() =>
+      expect(mocks.updateVoice).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: "preparing", blocksSubmission: true }),
+      ),
+    );
+    expect(useDictationStore.getState().ownerKey).toContain(voice.sessionId);
+
+    await userEvent.click(stop);
+    expect(mocks.cancelPickElement).toHaveBeenCalledWith(TEST_RUNTIME_TAB_ID);
   });
 
   it("keeps Stop recording enabled when the recorded page fails", async () => {

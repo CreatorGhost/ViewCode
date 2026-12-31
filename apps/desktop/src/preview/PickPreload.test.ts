@@ -259,6 +259,47 @@ it("show and tell opens the editor, starts dictation, and pins what was being sa
   second.remove();
 });
 
+it("show and tell says when no voice input is available instead of opening silent", () => {
+  using _getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  ipcSend.calls.length = 0;
+  const shadowRoot = startAnnotation({ sessionId: "voice-3", shortcuts: [], showAndTell: true });
+  for (const listener of ipcListeners.get(ANNOTATION_VOICE_STATE_CHANNEL) ?? []) {
+    listener(
+      {},
+      {
+        tabId: "tab-1",
+        sessionId: "voice-3",
+        available: false,
+        phase: "idle",
+        status: "Voice input is not available",
+        errorAction: null,
+        preview: null,
+        level: 0,
+        shortcutLabel: null,
+        freezesEditor: false,
+        blocksSubmission: false,
+        draft: null,
+      },
+    );
+  }
+  const note = Array.from(shadowRoot.querySelectorAll<HTMLElement>('[role="status"]')).find(
+    (node) => node.textContent === "Voice input is not available",
+  );
+  expect(note?.parentElement?.hidden).toBe(false);
+  // It is a note, not an error: nothing to dismiss and no dictation is asked for.
+  expect(
+    shadowRoot.querySelector<HTMLElement>('[aria-label="Dismiss voice input error"]')?.hidden,
+  ).toBe(true);
+  expect(
+    ipcSend.calls.some(
+      ([channel, event]) =>
+        channel === ANNOTATION_VOICE_EVENT_CHANNEL &&
+        (event as { action: string }).action === "start",
+    ),
+  ).toBe(false);
+  for (const listener of ipcListeners.get(CANCEL_PICK_CHANNEL) ?? []) listener({});
+});
+
 it("cancels dictation once on a held Escape and keeps the annotation open", () => {
   using _getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   using listeners = vi.spyOn(window, "addEventListener");
