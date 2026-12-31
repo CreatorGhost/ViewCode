@@ -110,6 +110,7 @@ import {
 } from "../../testkit/PersistenceFixtures.ts";
 import * as ProjectionReplay from "../../testkit/ProjectionReplay.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
+import { MERGE_WAKE_WINDOW_MS } from "./viewcodeMergeSettlement.ts";
 import { resolveAutoSettlementAt } from "./ThreadSettlementService.ts";
 import * as ProjectStore from "./ProjectStore.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
@@ -3691,7 +3692,8 @@ it.layer(layerTest)("OrchestrationV2LayerLive lifecycle", (it) => {
       const settledAt = resolveAutoSettlementAt({
         thread,
         pullRequest: { state: "merged", mergedAt: DateTime.formatIso(mergedAt) },
-        nowMs: DateTime.toEpochMillis(mergedAt),
+        // ViewCode: a merge wakes the agent for its first hours, so this check comes after them.
+        nowMs: DateTime.toEpochMillis(mergedAt) + MERGE_WAKE_WINDOW_MS + 1,
         autoSettleOnMerge: true,
         autoSettleAfterDays: null,
       });

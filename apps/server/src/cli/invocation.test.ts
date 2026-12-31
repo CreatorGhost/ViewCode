@@ -115,17 +115,18 @@ it.layer(NodeServices.layer)("root CLI commands", (it) => {
       yield* fs.writeFileString(runtime, "", { mode: 0o755 });
       yield* fs.writeFileString(otherRuntime, "", { mode: 0o755 });
       yield* fs.symlink(path.join(home, "data"), path.join(home, ".t3"));
-      const installLauncher = path.join(installBin, "t3");
+      // ViewCode: a runtime outside an upstream package is this fork's, launched as `viewcode`.
+      const installLauncher = path.join(installBin, "viewcode");
       const installed = { node: runtime, entry: runtime, executable: true, path: installBin };
       yield* fs.writeFileString(installLauncher, posixLauncherScript(runtimeAlias), {
         mode: 0o755,
       });
-      expect(yield* rootCommand(installed)).toBe('sudo env "PATH=$PATH" t3 browser setup');
+      expect(yield* rootCommand(installed)).toBe('sudo env "PATH=$PATH" viewcode browser setup');
       const launcherAlias = path.join(home, "launcher-alias");
       yield* fs.makeDirectory(launcherAlias, { recursive: true });
-      yield* fs.symlink(installLauncher, path.join(launcherAlias, "t3"));
+      yield* fs.symlink(installLauncher, path.join(launcherAlias, "viewcode"));
       expect(yield* rootCommand({ ...installed, path: launcherAlias })).toBe(
-        'sudo env "PATH=$PATH" t3 browser setup',
+        'sudo env "PATH=$PATH" viewcode browser setup',
       );
       yield* fs.writeFileString(installLauncher, posixLauncherScript(otherRuntime), {
         mode: 0o755,

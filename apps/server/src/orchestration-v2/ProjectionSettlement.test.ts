@@ -454,7 +454,8 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
     const staleLookup = yield* Deferred.make<void>();
     const mergedLookup = yield* Deferred.make<void>();
     let stale = true;
-    const mergedAt = DateTime.formatIso(DateTime.subtract(now, { hours: 2 }));
+    // ViewCode: a merge wakes the agent for its first 6 hours, so these merges are older.
+    const mergedAt = DateTime.formatIso(DateTime.subtract(now, { hours: 8 }));
     const link = {
       ...pullRequestLink(42),
       source: "agent" as const,
@@ -486,7 +487,7 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
               ...(stale
                 ? {
                     state: "closed" as const,
-                    closedAt: DateTime.formatIso(DateTime.subtract(now, { hours: 3 })),
+                    closedAt: DateTime.formatIso(DateTime.subtract(now, { hours: 9 })),
                   }
                 : { state: "merged" as const, mergedAt }),
             }),
@@ -583,7 +584,8 @@ it.effect("a shared branch lookup settles only threads that linked the PR before
       const settled = yield* Effect.filter(ids, (id) =>
         store.getThread(id).pipe(Effect.map((thread) => thread.settledAt !== null)),
       );
-      assert.deepEqual(settled, [owner, missingTime, stack]);
+      // ViewCode: `stack` merged just now, so its agent is woken instead of the thread settling.
+      assert.deepEqual(settled, [owner, missingTime]);
     }).pipe(Effect.provide(dependencies));
   }),
 );

@@ -146,7 +146,20 @@
     "workflowsEnabled": { "value": false, "locked": true },
     "worktreeCleanup": { "value": { "mode": "off" }, "locked": true },
     "worktreeSubmodules": { "value": "recursive", "locked": true },
-    "worktreesDirectory": { "value": "", "locked": true }
+    "worktreesDirectory": { "value": "", "locked": true },
+    "claudeKeychainUsageEnabled": { "value": false, "locked": true },
+    "computerUse": { "value": "off", "locked": true },
+    "computerUseApprovals": { "value": "thread", "locked": true },
+    "computerUseScreen": { "value": "allow", "locked": true },
+    "cursorKeychainUsageEnabled": { "value": false, "locked": true },
+    "keepAwakeForUsageResume": { "value": true, "locked": true },
+    "pullRequestReviewStyles": { "value": {}, "locked": true },
+    "resumeAfterUsageLimit": { "value": true, "locked": true },
+    "reviewSkillAutoLearn": { "value": true, "locked": true },
+    "speakMode": { "value": "off", "locked": true },
+    "switchAccountAtUsagePercent": { "value": null, "locked": true },
+    "tailscaleEnabled": { "value": true, "locked": true },
+    "viewcodeRelay": { "value": { "enabled": false }, "locked": true }
   },
   "limits": {
     "maxRuntimeMode": "auto-accept-edits",
@@ -171,7 +184,10 @@
         "pi",
         "muse",
         "githubCopilot",
-        "acpRegistry"
+        "acpRegistry",
+        "commandCode",
+        "droid",
+        "devin"
       ],
       "instances": {
         "claudeAgent": {
