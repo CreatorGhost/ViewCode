@@ -199,16 +199,27 @@ function sessionStatus(
 
 /**
  * A fork is its own chat that remembers where it came from; only agents and side chats sit
- * under a parent. Listing a fork as a child hides it whenever its source is settled or archived.
+ * under a parent. The server records the source as a fork's parent too, so listing by parent
+ * alone hid a fork whenever its source was settled. Same rule as the web sidebar.
  */
-function childParentThreadId(lineage: {
-  readonly parentThreadId: ThreadId | null;
-  readonly relationshipToParent: string | null;
-  readonly sideChat?: boolean | undefined;
+function childParentThreadId(thread: {
+  readonly parentThreadId?: ThreadId | null | undefined;
+  readonly kind?: string | null | undefined;
+  readonly lineage: {
+    readonly parentThreadId: ThreadId | null;
+    readonly relationshipToParent: string | null;
+    readonly sideChat?: boolean | undefined;
+  };
 }): ThreadId | null {
-  return lineage.relationshipToParent === "fork" && lineage.sideChat !== true
-    ? null
-    : lineage.parentThreadId;
+  const { lineage } = thread;
+  if (
+    lineage.relationshipToParent === "fork" &&
+    lineage.sideChat !== true &&
+    thread.kind !== "sidechat"
+  ) {
+    return null;
+  }
+  return thread.parentThreadId ?? lineage.parentThreadId;
 }
 
 export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCodeThreadShell {
@@ -256,7 +267,7 @@ export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCod
     hasPendingApprovals: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "approval",
     hasPendingUserInput: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "question",
     hasActionableProposedPlan: thread.hasActionableProposedPlan,
-    parentThreadId: thread.parentThreadId ?? childParentThreadId(thread.lineage),
+    parentThreadId: childParentThreadId(thread),
     kind: thread.kind ?? null,
     goal: thread.viewcodeGoal ?? null,
     debugMode: thread.debugMode ?? false,
@@ -616,7 +627,7 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
       (plan) =>
         plan.kind === "proposed_plan" && (plan.status === "active" || plan.status === "draft"),
     ),
-    parentThreadId: thread.parentThreadId ?? childParentThreadId(thread.lineage),
+    parentThreadId: childParentThreadId(thread),
     kind: thread.kind ?? null,
     goal: thread.viewcodeGoal ?? null,
     debugMode: thread.debugMode ?? false,

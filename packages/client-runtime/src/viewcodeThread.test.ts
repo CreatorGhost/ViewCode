@@ -297,21 +297,26 @@ describe("ViewCode v2 presentation adapter", () => {
   // from Home whenever the chat it was forked from was settled.
   it("lists a fork as its own chat and keeps agents and side chats under their parent", () => {
     const source = ThreadId.make("source");
-    const lineage = (relationshipToParent: "fork" | "subagent", sideChat?: true) => ({
-      rootThreadId: source,
-      parentThreadId: source,
-      relationshipToParent,
-      ...(sideChat ? { sideChat } : {}),
-    });
-    expect(viewCodeThreadShell({ ...v2ThreadShell, lineage: lineage("fork") }).parentThreadId).toBe(
-      null,
-    );
-    expect(
-      viewCodeThreadShell({ ...v2ThreadShell, lineage: lineage("subagent") }).parentThreadId,
-    ).toBe(source);
-    expect(
-      viewCodeThreadShell({ ...v2ThreadShell, lineage: lineage("fork", true) }).parentThreadId,
-    ).toBe(source);
+    // The server sets both the lineage parent and the top-level parent on a fork.
+    const child = (
+      relationshipToParent: "fork" | "subagent",
+      extra: { readonly sideChat?: true; readonly kind?: "sidechat" } = {},
+    ) =>
+      viewCodeThreadShell({
+        ...v2ThreadShell,
+        parentThreadId: source,
+        ...(extra.kind ? { kind: extra.kind } : {}),
+        lineage: {
+          rootThreadId: source,
+          parentThreadId: source,
+          relationshipToParent,
+          ...(extra.sideChat ? { sideChat: true } : {}),
+        },
+      }).parentThreadId;
+    expect(child("fork")).toBe(null);
+    expect(child("subagent")).toBe(source);
+    expect(child("fork", { sideChat: true })).toBe(source);
+    expect(child("fork", { kind: "sidechat" })).toBe(source);
   });
 
   // Mobile's feed caches are keyed by these objects; a fresh object per update re-derives the
