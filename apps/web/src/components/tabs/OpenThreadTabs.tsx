@@ -15,7 +15,10 @@ import { isEditableFocused } from "../../lib/editableFocus";
 import { isPreviewFocused } from "../../lib/previewFocus";
 import { isTerminalFocused } from "../../lib/terminalFocus";
 import { primaryServerKeybindingsAtom, primaryServerProvidersAtom } from "../../state/server";
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import {
+  useQuietViewCodeThreadShells,
+  useViewCodeThreadShells as useThreadShells,
+} from "../../state/viewcodeThreadShells";
 import { environmentShell } from "../../state/shell";
 import { resolveThreadRouteRef } from "../../threadRoutes";
 import type { ViewCodeSidebarThread as ThreadShell } from "../../state/viewcodeThreadShells";
@@ -64,7 +67,8 @@ export function ThreadTabsHost() {
   const navigate = useNavigate();
   const active = useActiveThreadRef();
   const activeKey = active ? scopedThreadKey(active) : null;
-  const shells = useThreadShells();
+  // Reads only identity, project, kind and archive state, none of which the quiet list holds.
+  const shells = useQuietViewCodeThreadShells();
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const liveEnvironmentIds = useAtomValue(liveShellEnvironmentIdsAtom);
 

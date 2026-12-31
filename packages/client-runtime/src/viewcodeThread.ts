@@ -283,18 +283,120 @@ export function scopeThreadShell(
   return { ...viewCodeThreadShell(thread), environmentId, source: thread };
 }
 
+// A projection replaces a changed message or item and keeps the rest (see
+// state/orchestrationV2Projection.ts), so each source object is converted once and an unchanged row
+// keeps its identity across thread updates. Mobile's feed caches are keyed by these objects. A
+// cached row also records every other input its conversion read.
+const presentedMessages = new WeakMap<OrchestrationV2ConversationMessage, OrchestrationMessage>();
+const presentedItemMessages = new WeakMap<
+  OrchestrationV2TurnItem,
+  { readonly inherited: boolean; readonly message: OrchestrationMessage }
+>();
+const presentedActivities = new WeakMap<
+  OrchestrationV2TurnItem,
+  { readonly requestPending: boolean; readonly activity: OrchestrationThreadActivity | null }
+>();
+const messageLists = new WeakMap<OrchestrationMessage, ReadonlyArray<OrchestrationMessage>>();
+const activityLists = new WeakMap<
+  OrchestrationThreadActivity,
+  ReadonlyArray<OrchestrationThreadActivity>
+>();
+
+/** The list last built from the same rows in the same order, else `next`. */
+function stableList<A extends object>(
+  lists: WeakMap<A, ReadonlyArray<A>>,
+  next: ReadonlyArray<A>,
+): ReadonlyArray<A> {
+  const first = next[0];
+  if (first === undefined) return next;
+  const previous = lists.get(first);
+  if (
+    previous !== undefined &&
+    previous.length === next.length &&
+    previous.every((row, index) => row === next[index])
+  )
+    return previous;
+  lists.set(first, next);
+  return next;
+}
+
 function messageFor(message: OrchestrationV2ConversationMessage): OrchestrationMessage {
-  return {
-    ...message,
-    turnId: turnId(message.runId),
-    createdAt: iso(message.createdAt),
-    updatedAt: iso(message.updatedAt),
-  };
+  let presented = presentedMessages.get(message);
+  if (presented === undefined) {
+    presented = {
+      ...message,
+      turnId: turnId(message.runId),
+      createdAt: iso(message.createdAt),
+      updatedAt: iso(message.updatedAt),
+    };
+    presentedMessages.set(message, presented);
+  }
+  return presented;
+}
+
+type ProjectedTurnItem = OrchestrationV2ThreadProjection["visibleTurnItems"][number];
+
+/** The message of a row that has no native message: a fork's inherited turn, or reasoning. */
+function itemMessageFor(row: ProjectedTurnItem): OrchestrationMessage | null {
+  const { item } = row;
+  if (
+    item.type !== "user_message" &&
+    item.type !== "assistant_message" &&
+    item.type !== "reasoning"
+  )
+    return null;
+  const inherited = row.visibility !== "local";
+  const cached = presentedItemMessages.get(item);
+  if (cached !== undefined && cached.inherited === inherited) return cached.message;
+  const mark = inherited ? { inherited: true as const } : {};
+  const message: OrchestrationMessage =
+    item.type === "reasoning"
+      ? {
+          ...mark,
+          id: MessageId.make(`viewcode:reasoning:${item.id}`),
+          role: "reasoning",
+          text: item.text,
+          turnId: turnId(item.runId),
+          streaming: item.streaming,
+          createdAt: iso(item.startedAt ?? item.updatedAt),
+          updatedAt: iso(item.updatedAt),
+        }
+      : {
+          ...mark,
+          id: item.messageId,
+          role: item.type === "user_message" ? "user" : "assistant",
+          text: item.text,
+          attachments: item.attachments ?? [],
+          ...(item.type === "user_message" && item.context !== undefined
+            ? { context: item.context }
+            : {}),
+          turnId: turnId(item.runId),
+          streaming: item.type === "assistant_message" && item.streaming,
+          createdAt: iso(item.startedAt ?? item.updatedAt),
+          updatedAt: iso(item.updatedAt),
+        };
+  presentedItemMessages.set(item, { inherited, message });
+  return message;
 }
 
 function activityFor(
   item: OrchestrationV2TurnItem,
   pendingRequestIds: ReadonlySet<string>,
+): OrchestrationThreadActivity | null {
+  // The pending set is the only input besides the item, and only request rows read it.
+  const requestPending =
+    (item.type === "approval_request" || item.type === "user_input_request") &&
+    pendingRequestIds.has(item.requestId);
+  const cached = presentedActivities.get(item);
+  if (cached !== undefined && cached.requestPending === requestPending) return cached.activity;
+  const activity = convertActivity(item, requestPending);
+  presentedActivities.set(item, { requestPending, activity });
+  return activity;
+}
+
+function convertActivity(
+  item: OrchestrationV2TurnItem,
+  requestPending: boolean,
 ): OrchestrationThreadActivity | null {
   if (item.type === "system_notice" && item.viewcodeActivity !== undefined)
     return item.viewcodeActivity;
@@ -316,7 +418,7 @@ function activityFor(
       return {
         ...base,
         tone: "approval",
-        kind: pendingRequestIds.has(item.requestId) ? "approval.requested" : "approval.resolved",
+        kind: requestPending ? "approval.requested" : "approval.resolved",
         summary: item.prompt || "Approval requested",
         payload: {
           ...item,
@@ -329,9 +431,7 @@ function activityFor(
       return {
         ...base,
         tone: "approval",
-        kind: pendingRequestIds.has(item.requestId)
-          ? "user-input.requested"
-          : "user-input.resolved",
+        kind: requestPending ? "user-input.requested" : "user-input.resolved",
         summary: item.title || "Input requested",
         payload: { ...item, requestId: item.requestId, status },
       };
@@ -423,8 +523,6 @@ function latestTurnFor(
 export function viewCodeThread(projection: OrchestrationV2ThreadProjection): ViewCodeThread {
   const thread = projection.thread;
   const items = projection.visibleTurnItems.map(({ item }) => item);
-  const inherited = (row: OrchestrationV2ThreadProjection["visibleTurnItems"][number]) =>
-    row.visibility === "local" ? {} : { inherited: true as const };
   const latestRun = [...projection.runs].sort((left, right) => left.ordinal - right.ordinal).at(-1);
   const pendingRequests = projection.runtimeRequests.filter(
     (request) => request.status === "pending",
@@ -439,22 +537,8 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
       nativeMessageIds.has(item.messageId)
     )
       return [];
-    return [
-      {
-        ...inherited(row),
-        id: item.messageId,
-        role: item.type === "user_message" ? "user" : "assistant",
-        text: item.text,
-        attachments: item.attachments ?? [],
-        ...(item.type === "user_message" && item.context !== undefined
-          ? { context: item.context }
-          : {}),
-        turnId: turnId(item.runId),
-        streaming: item.type === "assistant_message" && item.streaming,
-        createdAt: iso(item.startedAt ?? item.updatedAt),
-        updatedAt: iso(item.updatedAt),
-      },
-    ];
+    const message = itemMessageFor(row);
+    return message === null ? [] : [message];
   });
   const visibleMessagePositions = new Map(
     items.flatMap((item, position): [string, number][] =>
@@ -465,31 +549,21 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
           : [],
     ),
   );
-  const messages = [
-    ...projection.messages.map(messageFor),
-    ...inheritedMessages,
-    ...projection.visibleTurnItems.flatMap((row): OrchestrationMessage[] => {
-      const { item } = row;
-      return item.type !== "reasoning"
-        ? []
-        : [
-            {
-              ...inherited(row),
-              id: MessageId.make(`viewcode:reasoning:${item.id}`),
-              role: "reasoning",
-              text: item.text,
-              turnId: turnId(item.runId),
-              streaming: item.streaming,
-              createdAt: iso(item.startedAt ?? item.updatedAt),
-              updatedAt: iso(item.updatedAt),
-            },
-          ];
-    }),
-  ].sort(
-    (left, right) =>
-      left.createdAt.localeCompare(right.createdAt) ||
-      (visibleMessagePositions.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
-        (visibleMessagePositions.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+  const messages = stableList(
+    messageLists,
+    [
+      ...projection.messages.map(messageFor),
+      ...inheritedMessages,
+      ...projection.visibleTurnItems.flatMap((row): OrchestrationMessage[] => {
+        const message = row.item.type === "reasoning" ? itemMessageFor(row) : null;
+        return message === null ? [] : [message];
+      }),
+    ].sort(
+      (left, right) =>
+        left.createdAt.localeCompare(right.createdAt) ||
+        (visibleMessagePositions.get(left.id) ?? Number.MAX_SAFE_INTEGER) -
+          (visibleMessagePositions.get(right.id) ?? Number.MAX_SAFE_INTEGER),
+    ),
   );
   return {
     id: thread.id,
@@ -553,9 +627,12 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
             startedAt: iso(thread.titleRegeneration.startedAt),
           },
     messages,
-    activities: items
-      .map((item) => activityFor(item, pendingRequestIds))
-      .filter((activity): activity is OrchestrationThreadActivity => activity !== null),
+    activities: stableList(
+      activityLists,
+      items
+        .map((item) => activityFor(item, pendingRequestIds))
+        .filter((activity): activity is OrchestrationThreadActivity => activity !== null),
+    ),
     proposedPlans: items.flatMap((item) =>
       item.type !== "proposed_plan"
         ? []

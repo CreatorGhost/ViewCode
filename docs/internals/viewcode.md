@@ -1370,6 +1370,10 @@ rail, markers and chips.
 - Mobile reads v2 turn items through `viewCodeThread`'s activity adapter. An
   in-flight item must be a `tool.updated` activity: mobile drops v1's
   `tool.started` start notices, so that kind hid every running call and agent.
+- `viewCodeThread` returns the same message and activity object for an unchanged
+  source row, and the same list when no row changed: mobile's feed caches are keyed
+  by them. A conversion that reads a new input outside its row must add that input
+  to the row's cache entry in `viewcodeThread.ts`, or the row goes stale.
 - A provider-native subagent's thread never gets a run of its own, so status
   read from the child's shell alone says Idle while the lead runs it. The
   lead's shell lists the agents it is running (`runningSubagentThreadIds`),

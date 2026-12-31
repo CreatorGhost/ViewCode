@@ -1,10 +1,14 @@
 import type { EnvironmentThreadShell as NativeThreadShell } from "@t3tools/client-runtime/state/models";
+import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
 import { scopeThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import {
   readThreadShell as readNativeThreadShell,
   useThreadShell as useNativeThreadShell,
   useThreadShells as useNativeThreadShells,
 } from "./entities";
+import { environmentThreadShells } from "./threads";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 type LegacyShell = ReturnType<typeof scopeThreadShell>;
@@ -14,7 +18,34 @@ export type ViewCodeSidebarThread = NativeThreadShell &
     "session" | "latestTurn" | "kind" | "parentThreadId" | "debugMode" | "backgroundLiveness"
   >;
 
+// Native shells are replaced, never mutated, so one presented copy per shell object is
+// always current. Unchanged threads keep their identity, which memoised rows compare.
+const presented = new WeakMap<NativeThreadShell, ViewCodeSidebarThread>();
+const presentedLists = new WeakMap<
+  ReadonlyArray<NativeThreadShell>,
+  ReadonlyArray<ViewCodeSidebarThread>
+>();
+
 function present(thread: NativeThreadShell): ViewCodeSidebarThread {
+  const cached = presented.get(thread);
+  if (cached !== undefined) return cached;
+  const next = presentUncached(thread);
+  presented.set(thread, next);
+  return next;
+}
+
+/** Exported for tests. */
+export function presentViewCodeThreadShells(
+  threads: ReadonlyArray<NativeThreadShell>,
+): ReadonlyArray<ViewCodeSidebarThread> {
+  const cached = presentedLists.get(threads);
+  if (cached !== undefined) return cached;
+  const next = threads.map(present);
+  presentedLists.set(threads, next);
+  return next;
+}
+
+function presentUncached(thread: NativeThreadShell): ViewCodeSidebarThread {
   const { session, latestTurn, kind, parentThreadId, debugMode, backgroundLiveness } =
     scopeThreadShell(thread.environmentId, thread.source);
   return {
@@ -30,7 +61,22 @@ function present(thread: NativeThreadShell): ViewCodeSidebarThread {
 
 export function useViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeSidebarThread> {
   const threads = useNativeThreadShells(enabled);
-  return (() => threads.map(present))();
+  return presentViewCodeThreadShells(threads);
+}
+
+// Every shell, hidden ones included like `useThreadShells`, held through a running thread's
+// timestamp, item-count and latest-message ticks and through recorded opens. Only for readers
+// that use none of those fields: status, needs, kind, archive state and the like still update.
+const quietAllThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
+const NO_THREAD_SHELLS_ATOM = Atom.make<ReadonlyArray<NativeThreadShell>>([]);
+
+export function useQuietAllThreadShells(enabled = true): ReadonlyArray<NativeThreadShell> {
+  return useAtomValue(enabled ? quietAllThreadShellsAtom : NO_THREAD_SHELLS_ATOM);
+}
+
+/** `useViewCodeThreadShells` over `useQuietAllThreadShells`; the same limits apply. */
+export function useQuietViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeSidebarThread> {
+  return presentViewCodeThreadShells(useQuietAllThreadShells(enabled));
 }
 
 export function readViewCodeThreadShell(ref: ScopedThreadRef): ViewCodeSidebarThread | null {

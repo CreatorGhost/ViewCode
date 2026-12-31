@@ -1,8 +1,12 @@
 import { reviewFixUndo } from "@t3tools/client-runtime/review-findings";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 
-/** Deduplicate native notices; inherited fork history does not transfer ownership of a fix. */
-export function viewCodeReviewFixUndo(projection: OrchestrationV2ThreadProjection | null) {
+/**
+ * Deduplicate native notices; inherited fork history does not transfer ownership of a fix.
+ * Takes the thread's structure, which a full projection also satisfies: nothing here reads
+ * streamed text.
+ */
+export function viewCodeReviewFixUndo(projection: ThreadStructure | null) {
   if (projection === null) return null;
   const activities = new Map(
     [
@@ -32,7 +36,7 @@ export function viewCodeReviewFixUndo(projection: OrchestrationV2ThreadProjectio
 
 /** Known unsafe workspaces can be explained before submitting; native admission remains authoritative. */
 export function viewCodeReviewFixUndoUnavailableReason(
-  projection: OrchestrationV2ThreadProjection | null,
+  projection: ThreadStructure | null,
   otherThreads: ReadonlyArray<{
     readonly id: string;
     readonly worktreePath: string | null;

@@ -3,6 +3,7 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
+  EnvironmentId,
   EventId,
   MessageId,
   NodeId,
@@ -16,9 +17,15 @@ import type {
   OrchestrationV2ThreadProjection,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
+import * as Option from "effect/Option";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { v2Now, v2Projection, v2ThreadShell } from "./state/orchestrationV2TestFixtures.ts";
+import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./state/threadState.ts";
 import { derivePendingRequests } from "./pendingRequests.ts";
 import { viewCodeThread, viewCodeThreadShell } from "./viewcodeThread.ts";
+import { createViewCodeThreadDetailAtoms } from "./viewcodeThreadAtoms.ts";
 
 const runId = RunId.make("run:adapter");
 const nodeId = NodeId.make("node:adapter");
@@ -283,6 +290,141 @@ describe("ViewCode v2 presentation adapter", () => {
       kind: "sidechat",
       goal,
       debugMode: true,
+    });
+  });
+
+  // Mobile's feed caches are keyed by these objects; a fresh object per update re-derives the
+  // whole work log and re-renders every row.
+  describe("row identity across thread updates", () => {
+    const reasoning: OrchestrationV2TurnItem = {
+      ...base,
+      id: TurnItemId.make("item:reasoning"),
+      type: "reasoning",
+      text: "Thinking",
+      streaming: false,
+    };
+    const rows = [
+      ...projection.visibleTurnItems,
+      {
+        ...projection.visibleTurnItems[0]!,
+        item: reasoning,
+        position: 4,
+        sourceItemId: reasoning.id,
+      },
+    ];
+    const first: OrchestrationV2ThreadProjection = { ...projection, visibleTurnItems: rows };
+    /** The same data in new objects, so nothing is served from a cache. */
+    const uncached = (source: OrchestrationV2ThreadProjection) =>
+      viewCodeThread({
+        ...source,
+        messages: source.messages.map((message) => ({ ...message })),
+        visibleTurnItems: source.visibleTurnItems.map((row) => ({
+          ...row,
+          item: { ...row.item },
+        })),
+      });
+
+    it("keeps unchanged rows and lists, and converts a changed row again", () => {
+      const before = viewCodeThread(first);
+      // Another part of the thread changed: same rows, same lists.
+      const renamed = viewCodeThread({ ...first, thread: { ...first.thread, title: "Renamed" } });
+      expect(renamed.title).toBe("Renamed");
+      expect(renamed.messages).toBe(before.messages);
+      expect(renamed.activities).toBe(before.activities);
+
+      const added = { ...first.messages[0]!, id: MessageId.make("message:reply"), text: "Reply" };
+      const edited = { ...first.messages[0]!, text: "Edited request" };
+      const next: OrchestrationV2ThreadProjection = {
+        ...first,
+        messages: [edited, added],
+        visibleTurnItems: first.visibleTurnItems.map((row) =>
+          row.item.id === command.id
+            ? { ...row, item: { ...row.item, status: "running" as const } }
+            : row,
+        ),
+      };
+      const after = viewCodeThread(next);
+      expect(after).toEqual(uncached(next));
+      expect(after.messages.map((message) => message.text)).toEqual([
+        "Thinking",
+        "Edited request",
+        "Reply",
+      ]);
+      expect(after.messages[0]).toBe(before.messages[0]);
+      expect(after.messages[1]).not.toBe(before.messages[1]);
+      expect(after.activities[0]).not.toBe(before.activities[0]);
+      expect(after.activities[0]?.kind).toBe("tool.updated");
+      expect(after.activities.slice(1)).toEqual(before.activities.slice(1));
+      after.activities.slice(1).forEach((activity, index) => {
+        expect(activity).toBe(before.activities[index + 1]);
+      });
+      // The earlier result is untouched.
+      expect(before).toEqual(uncached(first));
+    });
+
+    it("converts a row again when an input outside the row changes", () => {
+      const pending = viewCodeThread(first);
+      const resolved = viewCodeThread({
+        ...first,
+        runtimeRequests: first.runtimeRequests.map((request) =>
+          request.id === approvalId ? { ...request, status: "resolved" as const } : request,
+        ),
+      });
+      expect(pending.activities.map((activity) => activity.kind)).toEqual([
+        "tool.completed",
+        "approval.requested",
+        "user-input.requested",
+      ]);
+      expect(resolved.activities.map((activity) => activity.kind)).toEqual([
+        "tool.completed",
+        "approval.resolved",
+        "user-input.requested",
+      ]);
+      expect(resolved.activities[2]).toBe(pending.activities[2]);
+      expect(viewCodeThread(first).activities[1]?.kind).toBe("approval.requested");
+
+      const inherited = viewCodeThread({
+        ...first,
+        visibleTurnItems: first.visibleTurnItems.map((row) => ({
+          ...row,
+          visibility: "inherited" as const,
+        })),
+      });
+      expect(pending.messages[0]).not.toHaveProperty("inherited");
+      expect(inherited.messages[0]).toMatchObject({ role: "reasoning", inherited: true });
+      expect(viewCodeThread(first).messages[0]).not.toHaveProperty("inherited");
+    });
+
+    it("presents a projection once for the thread atom and the state atom", () => {
+      const state = Atom.make(
+        AsyncResult.success({
+          ...EMPTY_ENVIRONMENT_THREAD_STATE,
+          data: Option.some(first),
+          status: "live" as const,
+        }),
+      );
+      const details = createViewCodeThreadDetailAtoms(() => state);
+      const ref = { environmentId: EnvironmentId.make("env"), threadId: first.thread.id };
+      const registry = AtomRegistry.make();
+      const release = [
+        registry.mount(details.threadAtom(ref)),
+        registry.mount(details.stateAtom(ref)),
+      ];
+      try {
+        const thread = registry.get(details.threadAtom(ref));
+        const presented = Option.getOrThrow(registry.get(details.stateAtom(ref)).data);
+        expect(thread).toEqual({
+          ...viewCodeThread(first),
+          environmentId: ref.environmentId,
+          projection: first,
+        });
+        // The proposed plans are built per conversion, so sharing them means one conversion.
+        expect(thread?.proposedPlans).toBe(presented.proposedPlans);
+        expect(registry.get(details.messagesAtom(ref))).toBe(presented.messages);
+      } finally {
+        release.forEach((unmount) => unmount());
+        registry.dispose();
+      }
     });
   });
 });

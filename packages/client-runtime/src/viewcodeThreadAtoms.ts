@@ -8,7 +8,6 @@ import { createEnvironmentThreadDetailAtoms } from "./state/threadDetail.ts";
 import { createEnvironmentThreadShellAtoms } from "./state/threadShell.ts";
 import { type EnvironmentThreadState as NativeThreadState } from "./state/threadState.ts";
 import {
-  scopeThread,
   scopeThreadShell,
   viewCodeThread,
   type EnvironmentThread,
@@ -29,6 +28,16 @@ export interface EnvironmentThreadState extends Omit<NativeThreadState, "data"> 
 
 const presentedThreads = new WeakMap<OrchestrationV2ThreadProjection, ViewCodeThread>();
 
+/** One conversion per projection, shared by the thread atom and the state atom. */
+function presentThread(projection: OrchestrationV2ThreadProjection): ViewCodeThread {
+  let thread = presentedThreads.get(projection);
+  if (thread === undefined) {
+    thread = viewCodeThread(projection);
+    presentedThreads.set(projection, thread);
+  }
+  return thread;
+}
+
 const presentedStates = new WeakMap<NativeThreadState, EnvironmentThreadState>();
 
 export function viewCodeThreadState(state: NativeThreadState): EnvironmentThreadState {
@@ -36,14 +45,7 @@ export function viewCodeThreadState(state: NativeThreadState): EnvironmentThread
   if (cached !== undefined) return cached;
   const result: EnvironmentThreadState = {
     ...state,
-    data: Option.map(state.data, (projection) => {
-      let thread = presentedThreads.get(projection);
-      if (thread === undefined) {
-        thread = viewCodeThread(projection);
-        presentedThreads.set(projection, thread);
-      }
-      return thread;
-    }),
+    data: Option.map(state.data, presentThread),
     page: Option.some({
       beforeCursor: state.history.historyCursor,
       hasMore: state.history.hasMoreHistory,
@@ -71,7 +73,14 @@ export function createViewCodeThreadDetailAtoms<E>(
       const value = get(native.threadAtom(ref));
       if (value !== previous) {
         previous = value;
-        presented = value === null ? null : scopeThread(value.environmentId, value.projection);
+        presented =
+          value === null
+            ? null
+            : {
+                ...presentThread(value.projection),
+                environmentId: value.environmentId,
+                projection: value.projection,
+              };
       }
       return presented;
     }).pipe(Atom.setIdleTTL(0));

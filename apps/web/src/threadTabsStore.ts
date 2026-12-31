@@ -50,17 +50,13 @@ export const useThreadTabsStore = create<ThreadTabsState>()(
         }));
         return result.nextActiveKey;
       },
-      prune: (loadedEnvironmentIds, keep) =>
-        set((state) => {
-          const tabsByEnvironmentId = pruneThreadTabs(
-            state.tabsByEnvironmentId,
-            loadedEnvironmentIds,
-            keep,
-          );
-          return tabsByEnvironmentId === state.tabsByEnvironmentId
-            ? state
-            : { tabsByEnvironmentId };
-        }),
+      prune: (loadedEnvironmentIds, keep) => {
+        const current = get().tabsByEnvironmentId;
+        const tabsByEnvironmentId = pruneThreadTabs(current, loadedEnvironmentIds, keep);
+        // `persist` rewrites localStorage on every `set`, changed or not, and this runs on
+        // each thread-list update.
+        if (tabsByEnvironmentId !== current) set({ tabsByEnvironmentId });
+      },
     }),
     {
       name: "viewcode:thread-tabs:v1",

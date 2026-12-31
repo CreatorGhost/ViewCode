@@ -4,7 +4,8 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 
 import { useSplitPaneFocused } from "../../splitView/SplitPaneContext";
-import { useServerConfigs, useThreadProjection, useThreadShells } from "../../state/entities";
+import { useQuietThreadProjection, useServerConfigs } from "../../state/entities";
+import { useQuietAllThreadShells } from "../../state/viewcodeThreadShells";
 import { useEnvironmentScope } from "../../state/session";
 import { Button } from "../ui/button";
 import { REVIEW_FIX_UNDO_OPEN_EVENT, ReviewFixUndoDialog } from "./ReviewFixUndoDialog";
@@ -25,9 +26,11 @@ export function ViewCodeReviewFixUndoHost({
   threadRef: ScopedThreadRef | null;
   children: ReactNode;
 }) {
-  const projection = useThreadProjection(threadRef)?.projection ?? null;
+  // The quiet projection holds only through streamed reply text; notices, runs and the
+  // worktree, all this reads, still update.
+  const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   const configs = useServerConfigs();
-  const shells = useThreadShells(threadRef !== null);
+  const shells = useQuietAllThreadShells(threadRef !== null);
   const blockedReason = viewCodeReviewFixUndoUnavailableReason(
     projection,
     shells.filter((shell) => shell.environmentId === threadRef?.environmentId),
