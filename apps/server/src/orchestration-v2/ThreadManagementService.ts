@@ -96,7 +96,11 @@ import { threadPullRequestsOf } from "../sourceControl/threadPullRequests.ts";
 import * as ProviderSessionManager from "./ProviderSessionManager.ts";
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { DispatchModeLimit, exceededDispatchModeLimit } from "./DispatchModeLimit.ts";
-import { isToolOutputExpired, projectTurnItemForDetail } from "./WireProjection.ts";
+import {
+  isToolOutputExpired,
+  projectHandoffForOwnerDetail,
+  projectTurnItemForDetail,
+} from "./WireProjection.ts";
 import {
   answeringRestartContinuation,
   cancelledBeforeStart,
@@ -531,10 +535,17 @@ export interface ThreadManagementServiceShape {
   readonly getMessageCount: Orchestrator.OrchestratorV2["Service"]["getMessageCount"];
   readonly getRunCount: Orchestrator.OrchestratorV2["Service"]["getRunCount"];
   readonly getMessagesById: Orchestrator.OrchestratorV2["Service"]["getMessagesById"];
-  readonly getTurnItem: (input: {
-    readonly threadId: ThreadId;
-    readonly itemId: TurnItemId;
-  }) => Effect.Effect<OrchestrationV2GetTurnItemResult, Orchestrator.OrchestratorV2Error>;
+  readonly getTurnItem: (
+    input: {
+      readonly threadId: ThreadId;
+      readonly itemId: TurnItemId;
+    },
+    /**
+     * ViewCode: `handoffContext` adds what a handoff sent. Pass it only for a caller already
+     * allowed to read the thread's full messages over RPC, never for a guest share.
+     */
+    options?: { readonly handoffContext?: true },
+  ) => Effect.Effect<OrchestrationV2GetTurnItemResult, Orchestrator.OrchestratorV2Error>;
   readonly getThreadRecords: Orchestrator.OrchestratorV2["Service"]["getThreadRecords"];
   readonly getWorkspaceMoveBlocker: Orchestrator.OrchestratorV2["Service"]["getWorkspaceMoveBlocker"];
   readonly hasUnsettledCheckpointCapture: Orchestrator.OrchestratorV2["Service"]["hasUnsettledCheckpointCapture"];
@@ -891,6 +902,28 @@ const make = Effect.gen(function* () {
     );
   });
 
+  // ViewCode: reads the handoff record only on a click, so opening a thread never loads it.
+  const handoffOwnerDetail = Effect.fn("ThreadManagementService.handoffOwnerDetail")(function* (
+    item: Extract<OrchestrationV2TurnItem, { type: "handoff" }>,
+  ) {
+    // A fork shows its source's handoff rows, whose records stay in the source thread.
+    yield* ensureProjectionTranscript(item.threadId);
+    const { contextHandoffs } = yield* orchestrator.getThreadRecords(item.threadId, [
+      "contextHandoffs",
+    ]);
+    const handoff = contextHandoffs.find((candidate) => candidate.id === item.contextHandoffId);
+    const omittedIds = handoff?.history?.omittedItemIds ?? [];
+    const readOmitted = (itemId: TurnItemId | undefined) =>
+      itemId === undefined
+        ? Effect.succeed(null)
+        : orchestrator
+            .getTurnItem({ threadId: item.threadId, itemId })
+            .pipe(Effect.orElseSucceed(() => null));
+    const firstOmitted = yield* readOmitted(omittedIds[0]);
+    const lastOmitted = yield* readOmitted(omittedIds.length > 1 ? omittedIds.at(-1) : undefined);
+    return projectHandoffForOwnerDetail({ item, handoff, firstOmitted, lastOmitted });
+  });
+
   const getThreadProjection: ThreadManagementServiceShape["getThreadProjection"] = (threadId) =>
     ensureProjectionTranscript(threadId).pipe(
       Effect.andThen(orchestrator.getThreadProjection(threadId)),
@@ -927,7 +960,12 @@ const make = Effect.gen(function* () {
         threadId: projection.thread.id,
         title: projection.thread.title,
         updatedAt: projection.updatedAt,
-        items: yield* withLiveRows(projection.visibleTurnItems),
+        // ViewCode: the delivered handoff text is for the "what was sent" panel, not for exports.
+        items: (yield* withLiveRows(projection.visibleTurnItems)).map((row) => {
+          if (row.item.type !== "handoff" || row.item.sentText === undefined) return row;
+          const { sentText: _sentText, sentAs: _sentAs, ...item } = row.item;
+          return { ...row, item };
+        }),
       };
       let sizeBytes = Buffer.byteLength(
         threadTranscriptHeader(yield* environment.getEnvironmentId, transcript),
@@ -2986,15 +3024,20 @@ const make = Effect.gen(function* () {
         );
       },
     ),
-    getTurnItem: Effect.fn("ThreadManagementService.getTurnItem")(function (input) {
+    getTurnItem: Effect.fn("ThreadManagementService.getTurnItem")(function (input, options) {
       return ensureProjectionTranscript(input.threadId).pipe(
         Effect.andThen(orchestrator.getTurnItem(input)),
         Effect.flatMap((item) =>
           item === null ? Effect.succeed(null) : commandOutput.withLiveOutput(item),
         ),
-        Effect.map((item) => {
-          const detail =
-            item === null || isToolOutputExpired(item) ? null : projectTurnItemForDetail(item);
+        Effect.flatMap((item) =>
+          item?.type === "handoff" && options?.handoffContext === true
+            ? handoffOwnerDetail(item)
+            : Effect.succeed(
+                item === null || isToolOutputExpired(item) ? null : projectTurnItemForDetail(item),
+              ),
+        ),
+        Effect.map((detail) => {
           observe?.("detail", detail === null ? [] : [detail]);
           return { item: detail };
         }),

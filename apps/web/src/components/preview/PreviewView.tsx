@@ -842,7 +842,7 @@ export function PreviewView({
     );
   };
 
-  const handlePickElement = () => {
+  const handlePickElement = (showAndTell = false) => {
     if (!previewBridge || !runtimeTabId) return;
     if (pickActiveRef.current) {
       pickActiveRef.current.cancelled = true;
@@ -862,6 +862,7 @@ export function PreviewView({
       shortcuts: effectiveShortcutsForCommand(keybindings, "composer.dictation", {
         context: { previewFocus: true, previewOpen: true, editableFocus: true },
       }),
+      ...(showAndTell ? { showAndTell: true } : {}),
     };
     setAnnotationVoice(voice);
     const finishPick = () => {
@@ -966,6 +967,8 @@ export function PreviewView({
     };
   }, [runtimeTabId]);
 
+  const pageUnavailable =
+    showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents);
   // Subscribe only while visible; ChatView always owns URL-aware toggle-panel handling.
   const view = useOwnerWindow();
   const onPreviewAction = useEffectEvent(
@@ -996,6 +999,11 @@ export function PreviewView({
         case "find":
           handleFind();
           return;
+        case "show-and-tell":
+          // Only the desktop's own tabs have the overlay, and an open one stays as it is.
+          if (previewBridge && tabId && !isServerTab && !pickActive && !pageUnavailable)
+            handlePickElement(true);
+          return;
         case "toggle-panel":
           return;
       }
@@ -1014,6 +1022,7 @@ export function PreviewView({
         if (action === "preview.zoomOut") onPreviewAction("zoom-out");
         if (action === "preview.resetZoom") onPreviewAction("reset-zoom");
         if (action === "preview.find") onPreviewAction("find");
+        if (action === "preview.showAndTell") onPreviewAction("show-and-tell");
       },
     );
     return () => {
@@ -1025,8 +1034,6 @@ export function PreviewView({
   const desktopSlotShown = Boolean(
     runtimeTabId && snapshot && !isServerTab && !showEmptyState && previewBridge,
   );
-  const pageUnavailable =
-    showEmptyState || isUnreachable || (!isServerTab && !desktopOverlay?.hasWebContents);
   const pageOverlays = (
     <>
       {runtimeTabId &&

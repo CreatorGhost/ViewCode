@@ -142,18 +142,34 @@ const endpoints = {
   xai: { url: "https://api.x.ai/v1/stt", model: "grok-voice-transcribe-2.0" },
   openrouter: { url: "https://openrouter.ai/api/v1/audio/transcriptions" },
   elevenlabs: { url: "https://api.elevenlabs.io/v1/speech-to-text", model: "scribe_v3" },
+  // Written from Deepgram's documented pre-recorded API without access to the live service:
+  // the query names, `Token` scheme and response path below have not been tried against it.
+  deepgram: { url: "https://api.deepgram.com/v1/listen", model: "nova-3" },
 };
+const decodeDeepgramTranscript = HttpClientResponse.schemaBodyJson(
+  Schema.Struct({
+    results: Schema.Struct({
+      channels: Schema.Array(
+        Schema.Struct({
+          alternatives: Schema.Array(Schema.Struct({ transcript: Schema.String })),
+        }),
+      ),
+    }),
+  }),
+);
 const ELEVENLABS_API = "https://api.elevenlabs.io";
 // Library voices list every verified language, up to about 28 KB each, so 100 can pass 1 MiB.
 const MAX_ELEVENLABS_CATALOG_BYTES = 4 * 1024 * 1024;
 const ELEVENLABS_DEFAULT_MODEL = "eleven_multilingual_v2";
 // George, a premade voice every account has, as in ElevenLabs' own examples.
 const ELEVENLABS_DEFAULT_VOICE = "JBFqnCBsd6RMkjVDRZzb";
-// ElevenLabs authenticates with its own header rather than a bearer token.
+// ElevenLabs authenticates with its own header and Deepgram with its own scheme word.
 const authorize = (provider: CloudSpeechProvider, key: string) =>
   provider === "elevenlabs"
     ? HttpClientRequest.setHeader("xi-api-key", key)
-    : HttpClientRequest.bearerToken(Redacted.make(key));
+    : provider === "deepgram"
+      ? HttpClientRequest.setHeader("authorization", `Token ${key}`)
+      : HttpClientRequest.bearerToken(Redacted.make(key));
 const OPENROUTER_CATALOG_URL =
   "https://openrouter.ai/api/v1/models?output_modalities=transcription&zdr=true";
 const isApiKey = Schema.is(CloudSpeechApiKey);
@@ -236,6 +252,34 @@ function elevenLabsAudioBody(audio: File, language: string, options: SpeechTrans
   form.set("tag_audio_events", "false");
   form.set("file", audio);
   return HttpClientRequest.bodyFormData(form);
+}
+
+/** Deepgram takes the recording as the raw body and every option in the query string. */
+function deepgramRequest(
+  audio: Uint8Array,
+  contentType: string,
+  language: string,
+  options: SpeechTranscriptionOptions,
+) {
+  const params = new URLSearchParams({ model: endpoints.deepgram.model, smart_format: "true" });
+  if (language === "auto") params.set("detect_language", "true");
+  else params.set("language", language);
+  // Nova-3 counts key terms against a shared token budget, so send half of what others take.
+  // Key terms go only with a named language: the pair with detection is untried against the API.
+  for (const term of language === "auto"
+    ? []
+    : speechRecognitionWords(
+        options.speechHints,
+        options.speechCustomWords.map(({ term }) => term),
+        (term) => term.length <= 50 && !/[\r\n]/.test(term),
+      ).slice(0, 50)) {
+    params.append("keyterm", term);
+  }
+  return (request: HttpClientRequest.HttpClientRequest) =>
+    request.pipe(
+      HttpClientRequest.appendUrlParams(params),
+      HttpClientRequest.bodyUint8Array(audio, contentType),
+    );
 }
 
 function audioBody(
@@ -364,12 +408,13 @@ export const layer = Layer.effect(
       (exit) => (Exit.isSuccess(exit) ? "10 minutes" : 0),
     );
     const configured = Effect.fn("CloudSpeech.configured")(function* (warm?: CloudSpeechProvider) {
-      const { openai, xai, openrouter, elevenlabs } = yield* credentials;
+      const { openai, xai, openrouter, elevenlabs, deepgram } = yield* credentials;
       const keys: CloudSpeechKeys = {
         openai: Boolean(openai),
         xai: Boolean(xai),
         openrouter: Boolean(openrouter),
         elevenlabs: Boolean(elevenlabs),
+        deepgram: Boolean(deepgram),
       };
       // Warm the public ZDR catalog while the user records so stopping does not wait on a cold fetch.
       if (warm === "openrouter" && keys.openrouter) {
@@ -838,6 +883,7 @@ export const layer = Layer.effect(
           (reason, cause) => new CloudSpeechError({ provider, reason, cause }),
         );
         const format = encoding === "m4a" ? "m4a" : "wav";
+        const contentType = format === "m4a" ? "audio/mp4" : "audio/wav";
         const file = () =>
           new File(
             [
@@ -846,7 +892,7 @@ export const layer = Layer.effect(
                 : Uint8Array.from(audio),
             ],
             `dictation.${format}`,
-            { type: format === "m4a" ? "audio/mp4" : "audio/wav" },
+            { type: contentType },
           );
         const request = HttpClientRequest.post(endpoints[provider].url).pipe(
           authorize(provider, key),
@@ -854,7 +900,9 @@ export const layer = Layer.effect(
             ? openRouterBody(model!, audio, language, format)
             : provider === "elevenlabs"
               ? elevenLabsAudioBody(file(), language, options)
-              : audioBody(provider, file(), language, options),
+              : provider === "deepgram"
+                ? deepgramRequest(audio, contentType, language, options)
+                : audioBody(provider, file(), language, options),
         );
         const unavailable = (cause: unknown) =>
           new CloudSpeechError({ provider, reason: "unavailable", cause });
@@ -879,9 +927,15 @@ export const layer = Layer.effect(
                     ? "model-unavailable"
                     : "unavailable",
           } as const;
-        const { text } = yield* HttpClientResponse.schemaBodyJson(
-          EnvironmentSpeechTranscriptionResult,
-        )(response).pipe(Effect.mapError(unavailable));
+        const text =
+          provider === "deepgram"
+            ? yield* decodeDeepgramTranscript(response).pipe(
+                Effect.map(({ results }) => results.channels[0]?.alternatives[0]?.transcript ?? ""),
+                Effect.mapError(unavailable),
+              )
+            : (yield* HttpClientResponse.schemaBodyJson(EnvironmentSpeechTranscriptionResult)(
+                response,
+              ).pipe(Effect.mapError(unavailable))).text;
         const corrected = applySpeechAliases(text, options.speechCustomWords);
         return (
           options.speechRemoveFillerWords

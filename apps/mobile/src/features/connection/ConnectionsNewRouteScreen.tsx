@@ -388,8 +388,8 @@ function PairingScanCard(props: {
           )}
         </View>
         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {/* ViewCode: the desktop's Connect phone shows this code. */}
-          {gt`Choose Connect phone in ViewCode on your computer, then point the camera at its code.`}
+          {/* ViewCode: the desktop's Connect device dialog shows this code under Phone. */}
+          {gt`Choose Connect device, then Phone, in ViewCode on your computer and point the camera at its code.`}
         </Text>
       </View>
     </Pressable>

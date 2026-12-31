@@ -34,7 +34,9 @@ Enable **Settings → Source control & issues → Automatically pull** for clean
 
 ## Scheduled tasks and webhooks
 
-Open **Settings → Scheduled tasks**. Choose a new thread each run, continue one conversation or start fresh in the same thread. **Queue** waits for an active turn. **Steer or start** sends during it where supported. Settle the target to hide it. Archiving blocks runs and deleting it deletes bound tasks.
+To run what you typed later, click the clock beside **Send**, pick **Once**, **Every morning**, **Weekdays** or **Every week**, set the time and click **Schedule**. The task uses the composer's project, model and workspace, and your text stays in the composer. On desktop and web; the clock hides in a narrow composer.
+
+For the full form, open **Settings → Scheduled tasks** or run **Schedule a task…** from the command palette. It asks for a prompt and a schedule; the name comes from the prompt. Everything else (name, environment, destination, workspace, model, intervals, webhooks, gate script) is under **More**. Under **More → Destination**, choose a new thread each run, continue one conversation or start fresh in the same thread. **Queue** waits for an active turn. **Steer or start** sends during it where supported. Settle the target to hide it. Archiving blocks runs and deleting it deletes bound tasks.
 
 - **Once** uses your local time and catches up when the server returns. Recurring fixed times use the environment's time zone. A slot more than ten minutes late is missed.
 - Use **Run now** to test (except webhooks). Pause or resume from the list. Successful silent checks can settle without a notification.

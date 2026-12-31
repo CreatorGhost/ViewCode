@@ -35,7 +35,7 @@ address only works from your own tailnet. See [remote access](./remote-access.md
 The first time an outside agent connects, approve its sign-in page (via your T3 Connect account, an already-authorized browser, or a one-time pairing code from **Settings → Sharing & access** / `t3 auth pairing create`).
 
 - **Read only**: Inspect projects, threads, providers, and models.
-- **Supervised → Full access**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Full access** (or your policy's maximum mode).
+- **Ask me first → Never ask**: Also launch, message, and stop threads up to the granted permission mode. Managing [workflow runs](./workflows.md) or using approval-skipping agent modes requires **Never ask** (or your policy's maximum mode).
 - Sign-ins last **30 days**; revoke anytime in **Settings → Sharing & access**.
 
 Call `t3_thread_launch` with a `title`, a `message` and either `projectId` or `scratch: true`. Include a unique `clientRequestId` for recovery. Follow up with `t3_thread_wait` or `t3_thread_read`. Outside agents can't be woken automatically.

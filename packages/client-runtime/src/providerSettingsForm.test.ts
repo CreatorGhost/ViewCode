@@ -71,19 +71,14 @@ describe("ProviderSettingsForm helpers", () => {
     ]);
   });
 
-  it("offers Cursor's runtime choice, its CLI path and an API key field", () => {
+  it("offers no runtime or CLI path for Cursor, and an API key field", () => {
     const cursor = providerClients.get(ProviderDriverKind.make("cursor"));
 
     expect(cursor).toBeDefined();
-    expect(deriveProviderSettingsFields(cursor!)).toMatchObject([
-      {
-        key: "runtime",
-        control: "select",
-        clearWhenEmpty: "omit",
-        options: [{ value: "auto" }, { value: "cursor-agent" }, { value: "sdk" }],
-      },
-      { key: "binaryPath", control: "text", placeholder: "cursor-agent" },
-    ]);
+    // The cursor-agent runtime is gone; its saved fields stay decodable but hidden.
+    const keys = deriveProviderSettingsFields(cursor!).map((field) => field.key);
+    expect(keys).not.toContain("runtime");
+    expect(keys).not.toContain("binaryPath");
     expect(cursor?.signInKey?.name).toBe("CURSOR_API_KEY");
   });
 

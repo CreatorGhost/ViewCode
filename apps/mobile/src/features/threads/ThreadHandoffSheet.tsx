@@ -23,7 +23,7 @@ import { threadHandoffEnvironment } from "../../state/threadHandoff";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 
-const TITLE = msg("Continue on another machine");
+const TITLE = msg("Move to another computer");
 
 type HandoffTarget = { readonly environmentId: EnvironmentId; readonly threadId: ThreadId };
 

@@ -18,8 +18,8 @@ ViewCode is an open-source control plane for coding agents. It gives the coding 
 - **Host (Environment) vs. Clients**: A ViewCode **server** runs on the machine that holds your code and provider CLIs (your laptop, desktop, workstation, or VPS). Your desktop app, browser, and phone are **clients** connected to one or more environments.
 - **ViewCode is not a harness on its own**: It drives the agent harnesses you already have—Claude Code, Codex, Cursor, Command Code, Droid, Devin, Google Antigravity, OpenCode, Kiro, Pi, Muse Code, fx, or any [ACP](./providers-acp.md) agent. You can switch providers or models mid-thread and even let one agent delegate tasks to another.
 - **Projects**: A project points to a folder on an environment (a single Git repo, a [multi-repo folder](./multi-repo-projects.md), or a plain folder). You can also start scratch threads [without a project](./thread-sidebar.md#start-without-a-project).
-- **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **New worktree** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
-- **Permission modes**: Control per thread whether an agent asks before acting (**Supervised**), auto-approves file edits (**Auto-accept edits**), uses provider auto-review (**Auto**), or runs without prompts (**Full access**).
+- **Threads & Worktrees**: Each task gets its own **thread**. Run a thread in the project's main checkout, or choose **In a separate copy** to give it an isolated Git branch and working directory so multiple agents can work in parallel without stepping on each other.
+- **Permission modes**: Control per thread whether an agent asks before acting (**Ask me first**), auto-approves file edits (**Edit freely**), uses provider auto-review (**Ask when unsure**), or runs without prompts (**Never ask**).
 
 ## Prerequisites and expectations
 
@@ -35,7 +35,7 @@ ViewCode is an open-source control plane for coding agents. It gives the coding 
 1. **Install ViewCode** on the machine where your agents will run ([Install ViewCode](./install.md)).
 2. **Set up at least one agent** via the [Welcome wizard](./welcome-wizard.md) or **Settings → Providers** (for example, `claude auth login` or `codex login`).
 3. **Open or clone a project** and start a thread ([Working with threads](./thread-sidebar.md)).
-4. **Optional — connect your phone or another computer**: Choose **Connect phone** or run `viewcode quick-connect` on the host ([Remote access](./remote-access.md)).
+4. **Optional — connect your phone or another computer**: Choose **Connect device** or run `viewcode quick-connect` on the host ([Remote access](./remote-access.md)).
 
 ---
 
@@ -53,7 +53,7 @@ ViewCode is an open-source control plane for coding agents. It gives the coding 
 
 - [Working with threads](./thread-sidebar.md) — Starting threads, scratch threads, pinning, settling, snoozing, archiving, and side chats.
 - [Messages and context](./composer.md) — Composer formatting, attachments, queueing/steering, `@` threads/models, `#` PRs, `/goal`, stash, and rewind.
-- [Permission modes](./permission-modes.md) — Supervised, Auto-accept edits, Auto, Full access, push-hook prompts, and provider differences.
+- [Permission modes](./permission-modes.md) — Ask me first, Edit freely, Ask when unsure, Never ask, push-hook prompts, and provider differences.
 - [Source control](./source-control.md) — Turn diffs, branch comparisons and inline review comments; GitHub, GitLab, Forgejo/Gitea, Bitbucket, Azure DevOps, GitCafe, Cursor Origin, Linear and Jira issues, PR review guides, stacks, and PR watching.
 - [Activity log](./activity-log.md) — Inspecting tool calls, hiding work logs / Zen mode, and screen reader announcements.
 - [Subagents and delegation](./subagents.md) — Parallel delegated and provider-native subagents.
@@ -105,7 +105,7 @@ ViewCode is an open-source control plane for coding agents. It gives the coding 
 
 ### Remote, mobile & integrations
 
-- [Remote access](./remote-access.md) — Connect phone, guest links, moving threads between machines, Quick connect, LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
+- [Remote access](./remote-access.md) — Connect device (phone or another computer), guest links, moving threads between machines, Quick connect, LAN/Tailscale pairing, desktop SSH, multi-route failover, load balancing, and linked environments.
 - [T3 Connect troubleshooting](./t3-connect-troubleshooting.md) — For builds configured with T3 Connect: tunnel, port 7844, DNS, clock, and account errors.
 - [Mobile notifications](./mobile-notifications.md) — Push alerts, iOS Live Activities/widgets, and Android Live Updates.
 - [Home Screen widgets](./home-screen-widgets.md) — Phone widgets that agents build from your data, refreshed by scheduled tasks.

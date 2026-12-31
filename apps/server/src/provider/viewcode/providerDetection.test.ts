@@ -87,17 +87,13 @@ describe("first-run filesystem discovery", () => {
     ),
   );
 
-  it.effect("looks up cursor-agent only for Cursor's CLI runtime", () =>
+  it.effect("looks up no executable for Cursor, even with a saved cursor-agent runtime", () =>
     Effect.gen(function* () {
       const cursor = ProviderDriverKind.make("cursor");
       const entry = (config: Record<string, unknown>) => ({ driver: cursor, config });
-      // Automatic on macOS picks the CLI when it is installed.
-      assert.equal(
-        yield* resolveInstanceExecutable(cursor, entry({})),
-        "/usr/local/bin/cursor-agent",
-      );
-      assert.isUndefined(yield* resolveInstanceExecutable(cursor, entry({ runtime: "sdk" })));
-      assert.isNull(
+      assert.isUndefined(yield* resolveInstanceExecutable(cursor, entry({})));
+      // Settings saved before the CLI runtime was removed still hold these fields.
+      assert.isUndefined(
         yield* resolveInstanceExecutable(
           cursor,
           entry({ runtime: "cursor-agent", binaryPath: "/gone/cursor-agent" }),

@@ -150,6 +150,7 @@ describe("provider projection", () => {
       pageTitle: "Checkout",
       comment: "Bigger",
       targetSummary: "1 selected element",
+      pins: ['1. element 1 <button>, pinned while saying "make this bigger"', "2. marked region"],
       styleChanges: ["font-size: 12px → 20px"],
       elements: [
         {
@@ -172,6 +173,9 @@ describe("provider projection", () => {
     expect(projected).toContain("  selector: #pay");
     expect(projected).toContain("  source: Pay.tsx:3");
     expect(projected).toContain("- font-size: 12px → 20px");
+    expect(projected).toContain(
+      'screenshot):\n1. element 1 <button>, pinned while saying "make this bigger"\n2. marked region',
+    );
   });
 
   it("expands assistant citations with and without context references", () => {

@@ -28,7 +28,7 @@ the current turn to finish.
 ## Approvals
 
 Devin's Code mode approves file edits on its own and asks before running commands,
-so **Supervised**, **Auto-accept edits** and **Auto** behave the same. **Full access**
+so **Ask me first**, **Edit freely** and **Ask when unsure** behave the same. **Never ask**
 uses Devin's Bypass Permissions mode. See [permission modes](./permission-modes.md).
 
 Devin threads get ViewCode's agent tools (child agents, agent messaging and reviews).

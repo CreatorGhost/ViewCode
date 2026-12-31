@@ -1618,6 +1618,40 @@ export const OrchestrationV2ContextHandoff = Schema.Struct({
 });
 export type OrchestrationV2ContextHandoff = typeof OrchestrationV2ContextHandoff.Type;
 
+export const OrchestrationV2HandoffReason = Schema.Literals([
+  "switch",
+  "resume_fallback",
+  "fork",
+  "merge_back",
+  "import",
+]);
+export type OrchestrationV2HandoffReason = typeof OrchestrationV2HandoffReason.Type;
+
+const OrchestrationV2HandoffOmittedItem = Schema.Struct({
+  type: Schema.String,
+  preview: Schema.String,
+});
+
+/** ViewCode: what a handoff took along, for the "what was sent" panel. Previews only. */
+export const OrchestrationV2HandoffCarriedOver = Schema.Struct({
+  messages: Schema.Array(
+    Schema.Struct({
+      role: Schema.Literals(["user", "assistant"]),
+      preview: Schema.String,
+      bytes: NonNegativeInt,
+      /** False when delivery dropped the message. Absent before delivery. */
+      sent: Schema.optional(Schema.Boolean),
+    }),
+  ),
+  /** Messages in the record beyond the listed ones. */
+  moreMessages: Schema.optional(NonNegativeInt),
+  /** Items the size limit left out. Absent when the record does not say. */
+  omittedItems: Schema.optional(NonNegativeInt),
+  firstOmitted: Schema.optional(OrchestrationV2HandoffOmittedItem),
+  lastOmitted: Schema.optional(OrchestrationV2HandoffOmittedItem),
+});
+export type OrchestrationV2HandoffCarriedOver = typeof OrchestrationV2HandoffCarriedOver.Type;
+
 export const OrchestrationV2ProviderTurn = Schema.Struct({
   id: ProviderTurnId,
   providerThreadId: ProviderThreadId,
@@ -2508,6 +2542,8 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
       type: Schema.Literal("compaction"),
       driver: Schema.NullOr(ProviderDriverKind),
       summary: Schema.optional(Schema.String),
+      /** ViewCode: set on the wire when a finished compaction's summary was withheld; fetch it with getTurnItem. */
+      summaryOmitted: Schema.optional(Schema.Literal(true)),
       beforeTokenCount: Schema.optional(NonNegativeInt),
       afterTokenCount: Schema.optional(NonNegativeInt),
     }),
@@ -2529,6 +2565,24 @@ function turnItemSchema<T extends Schema.DateTimeUtc | Schema.DateTimeUtcFromStr
         "manual_context",
       ]),
       summary: Schema.optional(Schema.String),
+      /**
+       * ViewCode: what delivery sent to the provider, and how. Stored with the item, kept off
+       * snapshots like `summary`, and returned only by getTurnItem to the thread's own clients.
+       */
+      sentText: Schema.optional(Schema.String),
+      sentAs: Schema.optional(Schema.Literals(["injected", "inline"])),
+      /** ViewCode: messages delivery carried over. Stored at delivery; a number, never text. */
+      carriedMessageCount: Schema.optional(NonNegativeInt),
+      /** ViewCode: words in the text sent or about to be sent. Derived on the wire. */
+      sentWordCount: Schema.optional(NonNegativeInt),
+      /** ViewCode: on a detail answer, false while the context still waits for its message. */
+      delivered: Schema.optional(Schema.Boolean),
+      /** ViewCode: why the context moved. Derived on the wire, never stored. */
+      reason: Schema.optional(OrchestrationV2HandoffReason),
+      /** ViewCode: returned only by getTurnItem to the thread's own clients. */
+      carriedOver: Schema.optional(OrchestrationV2HandoffCarriedOver),
+      /** ViewCode: the detail was cut to fit the on-demand size cap. */
+      detailTruncated: Schema.optional(Schema.Literal(true)),
     }),
     Schema.Struct({
       ...base,

@@ -111,6 +111,8 @@ import {
   SettingsIcon,
   SmartphoneIcon,
   MonitorIcon,
+  CalendarClockIcon,
+  MousePointerClickIcon,
   PinIcon,
   PinOffIcon,
   PlugIcon,
@@ -122,7 +124,8 @@ import {
 } from "lucide-react";
 import { REVIEW_FIX_UNDO_OPEN_EVENT } from "./chat/ReviewFixUndoDialog";
 import { viewCodeReviewFixUndo } from "./chat/viewcodeReviewFixUndo";
-import { openConnectPhoneDialog } from "./connectPhone/ConnectPhoneDialog";
+import { openConnectDeviceDialog } from "./connectPhone/ConnectPhoneDialog";
+import { requestScheduledTaskCreate } from "./settings/scheduledTaskCreateRequest";
 import { openSideChat } from "../sidechatDockStore";
 import { useSplitActions } from "../splitView/useSplitView";
 import { openThreadFind } from "./chat/threadFindStore";
@@ -1947,6 +1950,18 @@ function OpenCommandPaletteDialog(props: {
         dispatchPreviewAction("find");
       },
     });
+    actionItems.push({
+      kind: "action",
+      value: "show-and-tell-in-browser",
+      title: gt`Show and tell in browser`,
+      searchTerms: ["annotate", "voice", "point", "talk", "browser", "preview", "pin"],
+      icon: <MousePointerClickIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "preview.showAndTell",
+      shortcutContext: { previewFocus: true },
+      run: async () => {
+        dispatchPreviewAction("show-and-tell");
+      },
+    });
   }
 
   if (portForwardItem) actionItems.push(portForwardItem);
@@ -2457,11 +2472,55 @@ function OpenCommandPaletteDialog(props: {
   actionItems.push({
     kind: "action",
     value: "action:connect-phone",
-    searchTerms: ["phone", "mobile", "ios", "android", "pair", "qr", "remote", "network"],
-    title: "Connect phone",
+    searchTerms: [
+      "phone",
+      "mobile",
+      "ios",
+      "android",
+      "pair",
+      "qr",
+      "remote",
+      "network",
+      "computer",
+      "laptop",
+      "desktop",
+      "mac",
+      "another machine",
+    ],
+    title: "Connect device",
     icon: <SmartphoneIcon className={ITEM_ICON_CLASS} />,
     run: async () => {
-      openConnectPhoneDialog();
+      openConnectDeviceDialog();
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:computer-use",
+    searchTerms: ["computer use", "control my computer", "screen", "mouse", "keyboard", "click"],
+    title: gt`Let the agent use this computer…`,
+    icon: <MonitorIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      // The same jump a Settings search result makes: the row scrolls into view and pulses.
+      await navigate({
+        to: "/settings/devices",
+        hash: "computer",
+        hashScrollIntoView: false,
+        state: { settingsTargetHighlight: true },
+      });
+    },
+  });
+
+  actionItems.push({
+    kind: "action",
+    value: "action:schedule-task",
+    searchTerms: ["schedule", "scheduled task", "every morning", "daily", "recurring", "cron"],
+    title: gt`Schedule a task…`,
+    icon: <CalendarClockIcon className={ITEM_ICON_CLASS} />,
+    run: async () => {
+      // Settings opens its new-task form once it sees the request.
+      requestScheduledTaskCreate();
+      await navigate({ to: "/settings/scheduled-tasks" });
     },
   });
 

@@ -20,17 +20,17 @@ Select a larger context explicitly if it costs more. For custom models edit `pro
 
 ## Permission modes
 
-- **Supervised**: Asks before edits and commands. Copilot reads files in the workspace, and runs commands it considers read-only, without asking.
-- **Auto-accept edits**: Accepts edits inside the thread's folders and asks for the rest.
-- **Auto**: Copilot reviews its own actions and asks about the ones it is unsure of.
-- **Full access**: Runs without approval prompts, except for the few actions Copilot still asks about.
+- **Ask me first**: Asks before edits and commands. Copilot reads files in the workspace, and runs commands it considers read-only, without asking.
+- **Edit freely**: Accepts edits inside the thread's folders and asks for the rest.
+- **Ask when unsure**: Copilot reviews its own actions and asks about the ones it is unsure of.
+- **Never ask**: Runs without approval prompts, except for the few actions Copilot still asks about.
 
 Declining an action does not end the turn. Copilot is told you declined and carries on without it. Use **Stop** to end the turn.
 
-Company policies and sandbox escapes can still require approval in Full access. Project hooks, language servers and project MCP servers can run in Full access or after trusting the repository in Copilot CLI. Review them before granting trust.
+Company policies and sandbox escapes can still require approval in Never ask. Project hooks, language servers and project MCP servers can run in Never ask or after trusting the repository in Copilot CLI. Review them before granting trust.
 
 **Stop** ends background agents. Close a conversation in the Copilot CLI before resuming it here.
 
 ## Coming from the ACP Registry
 
-A Copilot agent you added from the ACP Registry keeps working, along with its threads. **Add provider** now offers this dedicated provider instead. The two don't share threads, so start new threads on **GitHub Copilot** to switch.
+A Copilot agent you added from the ACP Registry keeps working, along with its threads. **Add an AI account** (**Add provider** on mobile) now offers this dedicated provider instead. The two don't share threads, so start new threads on **GitHub Copilot** to switch.

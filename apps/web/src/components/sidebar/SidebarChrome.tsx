@@ -3,7 +3,7 @@ import {
   ChartNoAxesColumnIcon,
   GiftIcon,
   SettingsIcon,
-  SmartphoneIcon,
+  MonitorSmartphoneIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { T, useGT } from "gt-react";
@@ -45,7 +45,7 @@ import { SidebarHostPressureWarning } from "./SidebarHostPressureWarning";
 import { SidebarProviderUpdatePill } from "./SidebarProviderUpdatePill";
 import { SidebarUpdateArchitectureWarning, SidebarUpdatePill } from "./SidebarUpdatePill";
 import { PullRequestGlyph } from "~/components/pullRequest/pullRequestIcons";
-import { openConnectPhoneDialog } from "../connectPhone/ConnectPhoneDialog";
+import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export const SidebarChromeHeader = memo(function SidebarChromeHeader({
@@ -260,11 +260,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
             />
           ) : null}
           <SidebarUtilityItem
-            icon={<SmartphoneIcon />}
-            label={gt`Connect phone`}
+            icon={<MonitorSmartphoneIcon />}
+            label={gt`Connect device`}
             onClick={() => {
               closeMobileSidebar();
-              openConnectPhoneDialog();
+              openConnectDeviceDialog();
             }}
           />
           {viewcodeProductPolicy.upstreamPromotions ? (

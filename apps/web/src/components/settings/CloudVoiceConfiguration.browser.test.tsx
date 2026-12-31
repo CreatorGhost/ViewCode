@@ -83,6 +83,9 @@ async function withVoicePanel(
               <VoiceSettingsPanel />
             </SettingsScopeProvider>,
           );
+          // The full destination and provider pickers sit under each card's More.
+          await screen.getByRole("button", { name: "More voice input settings" }).click();
+          await screen.getByRole("button", { name: "More read aloud settings" }).click();
           await body(screen);
         },
       );

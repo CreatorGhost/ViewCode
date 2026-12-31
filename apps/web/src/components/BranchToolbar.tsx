@@ -66,6 +66,7 @@ import { BranchToolbarEnvironmentSelector } from "./BranchToolbarEnvironmentSele
 import { openAddProjectToMachine } from "./AddProjectToMachineDialog";
 import { type AddProjectTarget, useAddProjectTargets } from "../hooks/useAddProjectTargets";
 import { BranchToolbarEnvModeSelector } from "./BranchToolbarEnvModeSelector";
+import { BranchToolbarWorkspaceMore } from "./BranchToolbarWorkspaceMore";
 import { PreviousWorktreeItemContent } from "./PreviousWorktreeItemContent";
 import { WorktreeRepositoriesControl } from "./WorktreeRepositoriesControl";
 import { useWorktreeBaseBranch } from "../worktreeRepositoryChoiceStore";
@@ -771,6 +772,11 @@ export const BranchToolbar = memo(function BranchToolbar({
   const branchSelectorRef = useRef<BranchToolbarBranchSelectorHandle>(null);
   const threadRef = scopeThreadRef(environmentId, threadId);
   const setDraftThreadContext = useComposerDraftStore((store) => store.setDraftThreadContext);
+  const draftBranch = useComposerDraftStore(
+    (store) =>
+      (draftId ? store.getDraftSession(draftId) : store.getDraftThreadByRef(threadRef))?.branch ??
+      null,
+  );
   // The composer retains resolved thread details while bootstrap cleanup can remove its shell.
   const activeProjectRef = scopeProjectRef(environmentId, projectId);
   const activeProject = useProject(activeProjectRef);
@@ -965,6 +971,40 @@ export const BranchToolbar = memo(function BranchToolbar({
               previousWorktreeLabel={previousWorktreeLabel}
               previousWorktreeBranch={previousWorktreeSeed?.branch ?? null}
               onUsePreviousWorktree={onUsePreviousWorktree}
+              // ViewCode: the branch is also under "More" beside the choice it belongs to.
+              more={
+                showBranchControls ? (
+                  <BranchToolbarWorkspaceMore
+                    environmentId={environmentId}
+                    cwd={activeWorktreePath ?? activeProject.workspaceRoot}
+                    envMode={effectiveEnvMode}
+                    draftBranch={
+                      activeThreadBranchOverride !== undefined
+                        ? activeThreadBranchOverride
+                        : draftBranch
+                    }
+                  >
+                    <BranchToolbarBranchSelector
+                      forceNewWorktree={forceNewWorktree}
+                      className="min-w-0 justify-start"
+                      environmentId={environmentId}
+                      threadId={threadId}
+                      {...(draftId ? { draftId } : {})}
+                      envLocked={envLocked}
+                      effectiveEnvModeOverride={effectiveEnvMode}
+                      {...(activeThreadBranchOverride !== undefined
+                        ? { activeThreadBranchOverride }
+                        : {})}
+                      {...(onActiveThreadBranchOverrideChange
+                        ? { onActiveThreadBranchOverrideChange }
+                        : {})}
+                      startFromOrigin={startFromOrigin}
+                      onStartFromOriginChange={onStartFromOriginChange}
+                      {...(onCheckoutPullRequestRequest ? { onCheckoutPullRequestRequest } : {})}
+                    />
+                  </BranchToolbarWorkspaceMore>
+                ) : undefined
+              }
             />
           ) : null}
         </div>

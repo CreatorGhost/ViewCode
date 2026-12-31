@@ -118,6 +118,7 @@ function startPopoutWindow(view: Window): () => void {
         "preview.zoomIn": previewCommand("zoom-in"),
         "preview.zoomOut": previewCommand("zoom-out"),
         "preview.resetZoom": previewCommand("reset-zoom"),
+        "preview.showAndTell": previewCommand("show-and-tell"),
       },
       {
         view,

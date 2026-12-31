@@ -15,7 +15,7 @@ mkdir -p ~/.claude_personal
 CLAUDE_CONFIG_DIR=~/.claude_personal claude auth login
 ```
 
-Add a second Claude instance with **Add provider** in **Settings → Providers**, pointing **Config folder** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
+Add a second Claude instance with **Add an AI account → Claude** in **Settings → Providers**, opening **More** to point **Config folder** to `~/.claude_personal` (leave empty for the default directory). Always use `CLAUDE_CONFIG_DIR` rather than `HOME` so system keychain paths stay intact.
 
 To move a chat yourself, open the usage ring beside **Send**. **Other accounts** lists your other accounts for that provider with how much of their limit they have used; **Use this account** moves the chat there for its next message, carrying the conversation over. **Add another Claude account** in the same card adds and signs in a new account without going to Settings.
 
@@ -75,7 +75,7 @@ managed configuration. To run Claude without ViewCode tools on purpose, turn on
 **Run Claude without ViewCode tools** in Settings → Providers → Claude.
 
 If your organization's managed settings turn off bypass permissions
-(`disableBypassPermissionsMode`), Full access runs as Auto-accept edits for
+(`disableBypassPermissionsMode`), Never ask runs as Edit freely for
 Claude, and the access menu says so. Claude then asks before running commands
 and before computer use. If Claude Code refuses a mode for a reason ViewCode
 could not see ahead of time, the thread says so and Claude asks before editing

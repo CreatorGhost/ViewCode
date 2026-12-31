@@ -25,7 +25,7 @@ export const hostWoke = (before: HostPowerSnapshot, after: HostPowerSnapshot) =>
   (before.suspended && !after.suspended) || (before.locked === "true" && after.locked === "false");
 
 /** One element each time the host wakes or unlocks after the stream starts. */
-export const hostWakes = (monitor: HostPowerMonitor.HostPowerMonitor["Service"]) =>
+const hostWakes = (monitor: HostPowerMonitor.HostPowerMonitor["Service"]) =>
   Stream.unwrap(
     Effect.map(monitor.snapshot, (latest) =>
       monitor.streamChanges.pipe(

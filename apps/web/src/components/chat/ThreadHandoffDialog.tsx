@@ -1,36 +1,43 @@
 import { useAtomValue } from "@effect/atom-react";
+import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { linkBatchFailureLabel, linkWithMintedCode } from "@t3tools/client-runtime/link-batch";
 import { defaultHandoffTarget } from "@t3tools/client-runtime/state/peerLinks";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as Result from "effect/Result";
 import { Link } from "@tanstack/react-router";
-import { T, useGT, Var } from "gt-react";
-import { useState } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { useRef, useState } from "react";
 
 import { useOwnerWindow } from "~/lib/ownerWindow";
-import { useEnvironmentMachines } from "~/state/environments";
+import { useEnvironmentLabel } from "~/state/environments";
+import { useManagedPolicy } from "~/state/managedPolicy";
+import { peerLinkEnvironment, useLinkableMachines } from "~/state/peerLinks";
+import { mintPairingCodeOn } from "~/state/peerPairingCode";
 import { useEnvironmentQuery } from "~/state/query";
-import { threadHandoffDialog, threadHandoffEnvironment } from "~/state/threadHandoff";
-import { useAtomCommand } from "~/state/use-atom-command";
-import { DialogWindow } from "../DialogWindow";
-import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
-import { Button } from "../ui/button";
+import { useEnvironmentScope } from "~/state/session";
 import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
-import { Radio, RadioGroup } from "../ui/radio-group";
-import { Spinner } from "../ui/spinner";
-import { useHandoffProject } from "./useHandoffProject";
+  openThreadHandoffDialog,
+  threadHandoffDialog,
+  threadHandoffEnvironment,
+} from "~/state/threadHandoff";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
+import { DialogWindow } from "../DialogWindow";
 import { stackedThreadToast, toastManager } from "../ui/toast";
+import {
+  HANDOFF_LINK_ACCESS,
+  handoffLinkBlock,
+  handoffLinkBlockLabel,
+  handoffTiles,
+} from "./ThreadHandoffDialog.logic";
+import { type HandoffLinkStop, ThreadHandoffDialogView } from "./ThreadHandoffDialogView";
+import { useHandoffProject } from "./useHandoffProject";
 
 export function ThreadHandoffDialogHost() {
   const request = useAtomValue(threadHandoffDialog.atom);
@@ -51,18 +58,31 @@ function ThreadHandoffDialog({
   readonly onClose: () => void;
 }) {
   const gt = useGT();
+  const m = useMessages();
   const view = useOwnerWindow();
-  const machines = useEnvironmentMachines();
+  const sourceLabel = useEnvironmentLabel(threadRef.environmentId) ?? gt`this computer`;
   const targets = useEnvironmentQuery(
     threadHandoffEnvironment.options({
       environmentId: threadRef.environmentId,
       input: { threadId: threadRef.threadId },
     }),
   );
+  const machines = useLinkableMachines(threadRef.environmentId, true);
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
+  const link = useAtomCommand(peerLinkEnvironment.link, { reportFailure: false });
+  const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(threadRef.environmentId));
   const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [linking, setLinking] = useState<{
+    readonly environmentId: EnvironmentId;
+    readonly busy: boolean;
+    readonly error: string | null;
+  } | null>(null);
   const options = targets.data?.options ?? [];
+  const tiles = handoffTiles(options, machines);
   const chosen = defaultHandoffTarget(options, picked);
+  const selected = tiles.find(
+    (tile) => tile.environmentId === (picked ?? chosen?.environmentId ?? null),
+  );
   const needsProject = chosen?.projectSelectionRequired === true;
   const project = useHandoffProject(
     threadRef,
@@ -71,132 +91,176 @@ function ThreadHandoffDialog({
     false,
     chosen?.projectChoices,
   );
+  const toLink = tiles.find(
+    (tile) => linking !== null && tile.environmentId === linking.environmentId,
+  )?.unlinked;
+  const canMint = useEnvironmentScope(toLink?.environmentId ?? null, AuthAccessWriteScope);
+  // The link is a pairing code created on the other computer, which its policy can refuse.
+  const policyDenial = managedCapabilityDenial(
+    useManagedPolicy(toLink?.environmentId),
+    "remoteClients",
+    m,
+  );
+  // A ref, not state: two clicks in one frame both read the same state.
+  const linkInFlight = useRef(false);
+
+  const settingsLink = (
+    <Link
+      to="/settings/connections"
+      hash="linked-environments"
+      className="underline"
+      onClick={() => {
+        if (view !== window) void window.desktopBridge?.revealWindow();
+        onClose();
+      }}
+    >
+      <T>Open Linked environments</T>
+    </Link>
+  );
 
   // The move outlasts the dialog: the thread's own notice shows how it goes.
-  const move = (projectId?: ProjectId) => {
-    if (chosen === undefined) return;
+  const move = (target: { environmentId: EnvironmentId; label: string }, projectId?: ProjectId) => {
     onClose();
     void start({
       environmentId: threadRef.environmentId,
       input: {
         threadId: threadRef.threadId,
-        environmentId: chosen.environmentId,
+        environmentId: target.environmentId,
         ...(projectId === undefined ? {} : { projectId }),
       },
     }).then((result) => {
       if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
       const error = squashAtomCommandFailure(result);
+      // A computer linked a moment ago was never asked which project the chat lands in:
+      // the dialog comes back with it picked and that question showing.
+      if (
+        projectId === undefined &&
+        typeof error === "object" &&
+        error !== null &&
+        "reason" in error &&
+        error.reason === "project_required"
+      ) {
+        openThreadHandoffDialog(threadRef);
+        return;
+      }
       toastManager.add(
         stackedThreadToast({
           type: "error",
-          title: gt`Could not move the thread to ${{ machine: chosen.label }}`,
+          title: gt`Could not move the chat to ${{ machine: target.label }}`,
           ...(error instanceof Error ? { description: error.message } : {}),
         }),
       );
     });
   };
 
+  // Runs only from "Allow and move": the one place a link is granted from this dialog.
+  const allowAndMove = async () => {
+    if (toLink == null || linking === null || linking.busy || linkInFlight.current) return;
+    linkInFlight.current = true;
+    setLinking({ ...linking, busy: true, error: null });
+    const outcome = await linkWithMintedCode({
+      machine: toLink,
+      access: HANDOFF_LINK_ACCESS,
+      mint: mintPairingCodeOn,
+      link: async (input) => {
+        const result = await link({ environmentId: threadRef.environmentId, input });
+        return result._tag === "Success"
+          ? Result.succeed(result.value)
+          : Result.fail(squashAtomCommandFailure(result));
+      },
+    });
+    linkInFlight.current = false;
+    if (outcome.kind === "failed") {
+      setLinking({
+        ...linking,
+        busy: false,
+        error: outcome.detail ?? linkBatchFailureLabel(outcome.failure, m),
+      });
+      return;
+    }
+    targets.refresh();
+    move(toLink);
+  };
+
+  const block = toLink == null ? null : handoffLinkBlock({ canLink, canMint, machine: toLink });
+  const stop: HandoffLinkStop | null =
+    policyDenial !== undefined
+      ? { kind: "policy", message: policyDenial }
+      : block !== null
+        ? { kind: "manual", message: `${handoffLinkBlockLabel(block, m)}.`, settings: settingsLink }
+        : null;
+
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
+    <ThreadHandoffDialogView
+      source={sourceLabel}
+      loading={targets.data === null && targets.error === null}
+      error={targets.data === null ? targets.error : null}
+      tiles={tiles}
+      selected={selected?.environmentId ?? null}
+      onSelect={(tile) => {
+        if (tile.unlinked !== null) {
+          setLinking({ environmentId: tile.environmentId, busy: false, error: null });
+        } else setPicked(tile.environmentId);
       }}
-    >
-      <DialogPopup className="max-w-lg">
-        <DialogHeader>
-          <DialogTitle>
-            <T>Continue on another machine</T>
-          </DialogTitle>
-          <DialogDescription>
-            <T>
-              The thread moves with its conversation and its code, including commits you have not
-              pushed and uncommitted changes. This copy becomes read-only.
-            </T>
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          {targets.data === null && targets.error === null ? (
-            <p className="flex items-center gap-2 text-muted-foreground text-sm">
-              <Spinner size="sm" />
-              <T>Asking linked machines…</T>
-            </p>
-          ) : targets.data === null ? (
-            <p role="alert" className="text-destructive text-sm">
-              {targets.error}
-            </p>
-          ) : options.length === 0 ? (
-            <p className="text-muted-foreground text-sm">
-              {gt`This machine has no linked machines.`}{" "}
-              <Link
-                to="/settings/connections"
-                className="underline"
-                onClick={() => {
-                  if (view !== window) void window.desktopBridge?.revealWindow();
-                  onClose();
-                }}
-              >
-                {gt`Link one in Settings`}
-              </Link>
-            </p>
-          ) : (
-            <RadioGroup
-              aria-label={gt`Machine to continue on`}
-              value={chosen?.environmentId ?? ""}
-              onValueChange={(value) => setPicked(value as EnvironmentId)}
-            >
-              {options.map((option) => (
-                <label
-                  key={option.environmentId}
-                  className="flex items-start gap-2.5 text-sm has-data-disabled:text-muted-foreground"
-                >
-                  <Radio
-                    className="mt-0.5"
-                    value={option.environmentId}
-                    disabled={option.reason !== null && !option.projectSelectionRequired}
-                  />
-                  <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className="flex min-w-0 items-center gap-1.5 font-medium">
-                      <EnvironmentMachineIcon
-                        kind={machines.get(option.environmentId) ?? "server"}
-                        className="size-3.5 shrink-0"
-                      />
-                      <span className="truncate">
-                        <Var>{option.label}</Var>
-                      </span>
-                    </span>
-                    {option.reason === null ? null : (
-                      <span className="text-muted-foreground text-xs">{option.reason}</span>
-                    )}
-                  </span>
-                </label>
-              ))}
-            </RadioGroup>
-          )}
-          {project.picker}
-        </DialogPanel>
-        <DialogFooter>
-          <Button variant="outline" size="sm" onClick={onClose}>
-            <T>Cancel</T>
-          </Button>
-          <Button
-            size="sm"
-            onClick={() => {
-              if (project.clone) project.clone(move);
-              else move(project.projectId);
-            }}
-            disabled={
-              chosen === undefined || (needsProject && !project.projectId && !project.clone)
+      onAdd={() => {
+        onClose();
+        openConnectDeviceDialog({ device: "computer", direction: "join" });
+      }}
+      detail={
+        selected?.option == null ? null : (
+          <>
+            {selected.option.reason === null ? null : (
+              <p className="text-muted-foreground text-xs">
+                {selected.option.reason}{" "}
+                {selected.status === "expired" || selected.status === "read-only"
+                  ? settingsLink
+                  : null}
+              </p>
+            )}
+            {selected.environmentId === chosen?.environmentId ? (
+              <>
+                {project.picker}
+                <p className="text-muted-foreground text-xs">
+                  <T>
+                    Moves the chat and its code, unpushed commits and uncommitted changes included.
+                    This copy becomes read-only.
+                  </T>
+                </p>
+              </>
+            ) : null}
+          </>
+        )
+      }
+      primaryLabel={
+        project.clone
+          ? gt`Add project and move`
+          : chosen === undefined
+            ? gt`Move chat`
+            : gt`Move to ${{ machine: chosen.label }}`
+      }
+      primaryDisabled={
+        chosen === undefined ||
+        selected?.environmentId !== chosen.environmentId ||
+        (needsProject && !project.projectId && !project.clone)
+      }
+      onPrimary={() => {
+        if (chosen === undefined) return;
+        if (project.clone) project.clone((projectId) => move(chosen, projectId));
+        else move(chosen, project.projectId);
+      }}
+      confirm={
+        linking === null || toLink == null
+          ? null
+          : {
+              target: toLink.label,
+              stop,
+              busy: linking.busy,
+              error: linking.error,
+              onAllow: () => void allowAndMove(),
+              onBack: () => setLinking(null),
             }
-          >
-            {project.clone
-              ? gt`Add project and move`
-              : chosen === undefined
-                ? gt`Move thread`
-                : gt`Move to ${{ machine: chosen.label }}`}
-          </Button>
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
+      }
+      onClose={onClose}
+    />
   );
 }

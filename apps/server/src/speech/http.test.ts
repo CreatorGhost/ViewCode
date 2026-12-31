@@ -93,6 +93,7 @@ const makeCloudSpeech = (overrides: Partial<CloudSpeech.CloudSpeech["Service"]> 
           xai: false,
           openrouter: false,
           elevenlabs: false,
+          deepgram: false,
         }),
       models: Effect.succeed([]),
       setKey: () => Effect.void,

@@ -369,7 +369,7 @@ export interface AcpAdapterExtensionContext {
   }) => Effect.Effect<void>;
   /**
    * ViewCode hooks, which nothing in this package uses: the Cursor CLI's questions and plan card
-   * need them (apps/server/src/provider/viewcode/cursorAgentAcpSupport.ts).
+   * needed them until that runtime was removed on 2026-12-31 (git history, commit 4ed6fca722).
    */
   readonly requestUserInput: (
     input: AcpAdapterUserInputRequest,

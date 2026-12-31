@@ -4910,6 +4910,24 @@ const make = Effect.gen(function* () {
           }
         }
       }
+      // ViewCode: the wire leaves a finished compaction's summary for a click; an agent reading
+      // the thread still needs it.
+      const withSummaries = yield* Effect.forEach(
+        timeline.items,
+        (row) =>
+          row.item.type === "compaction" && row.item.summaryOmitted === true
+            ? threadManagement
+                .getTurnItem({ threadId: row.sourceThreadId, itemId: row.item.id })
+                .pipe(
+                  Effect.map((detail) =>
+                    detail?.item?.type === "compaction" ? { ...row, item: detail.item } : row,
+                  ),
+                  Effect.orElseSucceed(() => row),
+                )
+            : Effect.succeed(row),
+        { concurrency: 1 },
+      );
+      timeline = { ...timeline, items: withSummaries };
       const messageIdsByThread = new Map<ThreadId, Array<MessageId>>();
       for (const row of timeline.items) {
         if (row.item.type !== "user_message" && row.item.type !== "assistant_message") continue;

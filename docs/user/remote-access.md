@@ -3,13 +3,31 @@
 Connect a phone, browser, or another desktop app to ViewCode running on a different
 machine. That machine must stay running and reachable while you work.
 
+## Connect another computer
+
+To work on one computer from ViewCode on another, use **Connect device**
+(rail, sidebar footer or command palette) on both:
+
+1. On the computer you want to reach: **Connect device → This computer**. Pick **Anywhere · Quick connect** (no restart, works
+   across networks; see [Quick connect](#quick-connect)), **Same Wi-Fi** (choose
+   **Turn on and restart** if asked) or **Tailscale**, then **Copy link**.
+2. On the computer you are sitting at: **Connect device → Another computer**, paste the link and choose **Connect**. **Add computer…** in
+   the sidebar's environment filter opens the same step.
+
+Each link works once for five minutes. The other computer's projects and chats then
+appear in the sidebar. If your organization's policy forbids remote clients, the
+dialog shows that instead of **Turn on and restart**. The manual path still works:
+create a pairing link in **Settings → Sharing & access** and add it under
+**Settings → Connections** ([details](#pair-over-a-lan-or-private-network)).
+
 ## Connect your phone
 
 Use a ViewCode mobile build that speaks the same protocol as your server.
 See [ViewCode Android app](./android-app.md) for Android installation.
-Your phone needs no account. On the computer, choose **Connect phone** (sidebar
-footer, command palette, or the top of **Settings → Connections**), pick how the
-phone will reach it, and scan the code from the app's **Add environment**.
+Your phone needs no account. On the computer, choose **Connect device** (rail,
+sidebar footer, command palette, or the top of **Settings → Connections**), choose
+**Phone**, pick how the phone will reach it, and scan the code from the
+app's **Add environment**.
 
 - **Anywhere · Quick connect.** The recommended way to reach the computer over the
   internet, including on networks where tunnels are blocked. See
@@ -37,7 +55,7 @@ uses ordinary HTTPS to a `workers.dev` address, so it usually works on corporate
 networks that block tunnels. You pair once; the phone keeps the same address and
 reconnects on its own.
 
-Set it up once from the app: open **Connect phone → Anywhere → Quick connect**
+Set it up once from the app: open **Connect device → Phone → Anywhere → Quick connect**
 (or **Set up** next to Quick connect in **Settings → Connections**) and choose
 **Connect with Cloudflare**.
 
@@ -106,9 +124,10 @@ store; when running `npx viewcode-app` yourself, start it with
 
 Use direct pairing when the other device can reach the host's network address.
 
-On a desktop host, [Connect phone](#connect-your-phone) turns on network access
-and shows a code. For another desktop or a browser, open **Settings →
-Connections**, enable **Network access**, then create a pairing link using an
+On a desktop host, [Connect device](#connect-your-phone) turns on network access
+and shows a code (or, for [another computer](#connect-another-computer), a link).
+To do it by hand for another desktop or a browser, open **Settings → Sharing &
+access**, enable **Network access**, then create a pairing link using an
 address the other device can reach. Changing network access restarts the
 desktop app. You can turn it off in the same place.
 
@@ -199,7 +218,7 @@ menu in **Settings → Environments**, run `viewcode environment name "Big Box"`
 ### T3 Connect
 
 Builds configured with T3 Connect (see [T3 Connect setup](../operations/02_connect-setup.md)) also
-offer **Anywhere · T3 Connect** in Connect phone and **T3 Connect** in **Settings → Sharing &
+offer **Anywhere · T3 Connect** in Connect device and **T3 Connect** in **Settings → Sharing &
 access**. Sign in on the host and on your other devices with the same account, and every
 environment on the account is added and connects by itself. Builds without it hide these options;
 Quick connect, Same Wi-Fi and Tailscale do not need it. See
@@ -242,7 +261,7 @@ If that port is already in use, choose another with
 #### Turning Tailscale off
 
 ViewCode runs the `tailscale` command only when you use a Tailscale feature: Tailscale
-HTTPS, the Connect phone Tailscale option, or opening a file in your editor over
+HTTPS, the Connect device Tailscale option, or opening a file in your editor over
 Tailscale SSH from another machine. Where security software stops apps that run
 Tailscale, turn off **Tailscale** in **Settings → Connections**, or start ViewCode with
 `VIEWCODE_DISABLE_TAILSCALE=1` to turn it off for that computer whatever the setting
@@ -319,16 +338,18 @@ Link two ViewCode machines so agents on one can launch, message, delegate to, an
 1. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking. Update both machines first: older versions refuse links unless **Settings → Labs → Linked environments** is on (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
 2. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
-- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
+- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Never ask, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 
 ### Read a linked machine's threads
 
-Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Full access and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.
+Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Never ask and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.
 
 ### Continue a thread on another machine
 
-Update both machines. Finish or stop subagents. On an idle thread choose **Continue on another machine** from the menu (long-press on mobile), select the destination and confirm. Choose **Add project and move** to clone a missing project.
+Update both machines. Finish or stop subagents. On an idle thread choose **Move to another computer** from the menu (long-press on mobile), pick the computer's tile and confirm. **Add a computer** connects one that is not listed. Choose **Add project and move** to clone a missing project.
+
+On web and desktop, a computer you are connected to but have not linked asks once: **Allow and move** links this machine to it at **Ask me first**, the lowest access a move works over, then moves the chat. For any other access level, link it under **Linked environments** first.
 
 The original becomes read-only. Recent messages travel with the thread. Recreate scheduled tasks on the destination.
 

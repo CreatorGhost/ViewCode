@@ -1,6 +1,6 @@
 # Grok Build
 
-ViewCode runs Grok Build through the bundled Cursor SDK. It can also run Cursor's own CLI instead; see [Cursor (Grok Build)](./cursor.md).
+ViewCode runs Grok Build through the bundled Cursor SDK; see [Cursor (Grok Build)](./cursor.md) for what the adapter supports.
 
 Install Node.js 22.13+ on the host. In **Settings → Providers → Grok Build** sign in with a paid plan or choose **Use API key**. Switching accounts or signing out stops running threads. A configured key overrides browser login.
 
@@ -8,7 +8,7 @@ Existing Cursor SDK settings and threads carry over. The provider ID remains `cu
 
 ## Capabilities and limits
 
-Text can steer a turn. Attachments or mode changes restart it. Full access disables the sandbox. Windows has no filesystem sandbox. Auto-accept edits can't start there.
+Text can steer a turn. Attachments or mode changes restart it. Never ask disables the sandbox. Windows has no filesystem sandbox. Auto-accept edits can't start there.
 
 Forking uses a [portable handoff](./portable-handoffs.md) into a fresh session.
 
@@ -34,7 +34,7 @@ The profile keeps working after ViewCode updates and leaves Ubuntu's restriction
 
 ## MCP servers and plugins
 
-The SDK loads MCP servers and plugins from `~/.cursor/mcp.json`, `~/.cursor/plugins`, and (in **Full access** only) the project's `.cursor/mcp.json`.
+The SDK loads MCP servers and plugins from `~/.cursor/mcp.json`, `~/.cursor/plugins`, and (in **Never ask** only) the project's `.cursor/mcp.json`.
 
 Grok Build sign-in in ViewCode does not need a CLI. Only an OAuth MCP server needs one extra step: install the [Cursor Agent CLI](https://cursor.com/install), add the server to an `mcp.json` above, then log in from the project root before starting a session. `<server>` is the server's name in `mcp.json`:
 

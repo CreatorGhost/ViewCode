@@ -17,10 +17,10 @@ Run the [Kiro CLI](https://kiro.dev/docs/cli/) (V3 engine) in ViewCode with your
 
 ## Permission modes
 
-- **Supervised**: Prompts for writes and commands, disables Kiro Autopilot, and asks you to review file changes at the end of a turn.
-- **Full access**: Approves tool calls automatically with Autopilot on.
+- **Ask me first**: Prompts for writes and commands, disables Kiro Autopilot, and asks you to review file changes at the end of a turn.
+- **Never ask**: Approves tool calls automatically with Autopilot on.
 
-**Auto** and **Auto-accept edits** are not supported. Kiro's **Always allow** (which persists workspace-wide) is only shown when Kiro offers no one-time option.
+**Ask when unsure** and **Edit freely** are not supported. Kiro's **Always allow** (which persists workspace-wide) is only shown when Kiro offers no one-time option.
 
 ## Steering, forks, and compaction
 

@@ -162,6 +162,103 @@ it("ignores tool shortcuts and Escape that are modified or owned by the input me
   expect(ipcSend.calls).toContainEqual([ELEMENT_PICKED_CHANNEL, null]);
 });
 
+it("show and tell opens the editor, starts dictation, and pins what was being said", async () => {
+  using _getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  using listeners = vi.spyOn(HTMLButtonElement.prototype, "addEventListener");
+  const first = document.body.appendChild(document.createElement("button"));
+  const second = document.body.appendChild(document.createElement("a"));
+  using _width = vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(800);
+  using _height = vi.spyOn(document.documentElement, "clientHeight", "get").mockReturnValue(600);
+  first.getBoundingClientRect = () => new DOMRect(10, 40, 50, 20);
+  second.getBoundingClientRect = () => new DOMRect(10, 80, 50, 20);
+  ipcSend.calls.length = 0;
+  const shadowRoot = startAnnotation({ sessionId: "voice-2", shortcuts: [], showAndTell: true });
+  const voiceState = (phase: "idle" | "recording", preview: string | null) => {
+    for (const listener of ipcListeners.get(ANNOTATION_VOICE_STATE_CHANNEL) ?? []) {
+      listener(
+        {},
+        {
+          tabId: "tab-1",
+          sessionId: "voice-2",
+          available: true,
+          phase,
+          status: null,
+          errorAction: null,
+          preview,
+          level: 0,
+          shortcutLabel: null,
+          freezesEditor: false,
+          blocksSubmission: false,
+          draft: null,
+        },
+      );
+    }
+  };
+  const voiceActions = () =>
+    ipcSend.calls
+      .filter(([channel]) => channel === ANNOTATION_VOICE_EVENT_CHANNEL)
+      .map(([, event]) => (event as { action: string }).action);
+  const click = (element: Element, shiftKey = false) => {
+    document.elementsFromPoint = () => [element];
+    element.dispatchEvent(
+      new PointerEvent("pointerdown", {
+        button: 0,
+        clientX: 1,
+        clientY: 1,
+        shiftKey,
+        bubbles: true,
+      }),
+    );
+  };
+  const attach = Array.from(shadowRoot.querySelectorAll("button")).find(
+    (button) => button.textContent === "Attach",
+  );
+  const editor = shadowRoot.querySelector("textarea")?.closest<HTMLElement>(".fixed");
+  if (!attach || !editor) throw new Error("annotation editor not found");
+
+  // No target yet: the editor is already open and nothing can be submitted.
+  expect(editor.style.display).toBe("flex");
+  expect(attach.disabled).toBe(true);
+  voiceState("idle", null);
+  voiceState("idle", null);
+  expect(voiceActions().filter((action) => action === "start")).toHaveLength(1);
+  expect(voiceActions()).not.toContain("cancel");
+
+  voiceState("recording", "ignored");
+  click(first);
+  voiceState("recording", null);
+  click(second, true);
+  const labels = () => Array.from(shadowRoot.querySelectorAll("div"), (node) => node.textContent);
+  expect(labels().filter((text) => /^[12] · /.test(text ?? ""))).toHaveLength(2);
+  // Removing the first target renumbers the second; the first comes back as the newest pin.
+  click(first, true);
+  expect(labels().filter((text) => /^\d+ · /.test(text ?? ""))).toEqual(["1 · a"]);
+  voiceState("recording", "so one two three four five six seven eight nine ten eleven twelve");
+  click(first, true);
+
+  voiceState("idle", null);
+  const listenerIndex = listeners.mock.contexts.findIndex(
+    (target, index) => target === attach && listeners.mock.calls[index]?.[0] === "click",
+  );
+  const listener = listeners.mock.calls[listenerIndex]?.[1];
+  if (typeof listener !== "function") throw new Error("Attach listener not found");
+  listener.call(attach, { isTrusted: true } as MouseEvent);
+  await vi.waitFor(() =>
+    expect(ipcSend.calls.some(([channel]) => channel === ELEMENT_PICKED_CHANNEL)).toBe(true),
+  );
+  const [, annotation] =
+    ipcSend.calls.find(([channel]) => channel === ELEMENT_PICKED_CHANNEL) ?? [];
+  expect(
+    (annotation as PreviewAnnotationPayload).elements.map(({ pin, said }) => ({ pin, said })),
+  ).toEqual([
+    { pin: 1, said: undefined },
+    { pin: 2, said: "one two three four five six seven eight nine ten eleven twelve" },
+  ]);
+  for (const listener of ipcListeners.get(CANCEL_PICK_CHANNEL) ?? []) listener({});
+  first.remove();
+  second.remove();
+});
+
 it("cancels dictation once on a held Escape and keeps the annotation open", () => {
   using _getContext = vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   using listeners = vi.spyOn(window, "addEventListener");

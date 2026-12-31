@@ -164,22 +164,22 @@ const WORKSPACE_CHOICES: ReadonlyArray<Choice<ThreadEnvMode | null>> = [
 const RUNTIME_MODE_CHOICES: ReadonlyArray<Choice<RuntimeMode>> = [
   {
     value: "approval-required",
-    title: msg("Supervised"),
+    title: msg("Ask me first"),
     description: msg("Ask before commands and file changes."),
   },
   {
     value: "auto-accept-edits",
-    title: msg("Auto-accept edits"),
+    title: msg("Edit freely"),
     description: msg("Auto-approve edits, ask before other actions."),
   },
   {
     value: "auto",
-    title: msg("Auto"),
+    title: msg("Ask when unsure"),
     description: msg("Supported providers approve routine actions; others still ask."),
   },
   {
     value: "full-access",
-    title: msg("Full access"),
+    title: msg("Never ask"),
     description: msg("Allow commands and edits without prompts."),
   },
 ];

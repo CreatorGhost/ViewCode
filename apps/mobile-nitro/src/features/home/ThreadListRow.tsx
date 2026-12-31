@@ -2179,7 +2179,7 @@ function threadRowMenu(input: {
       ? [
           {
             id: "continue-elsewhere",
-            title: m(msg("Continue on another machine")),
+            title: m(msg("Move to another computer")),
             image: "arrow.up.right",
             disabled: !threadRuntimeCanArchive(thread.runtime),
           },

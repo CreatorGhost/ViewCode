@@ -278,18 +278,66 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       }).pipe(Effect.provide(layerKeybindings())),
   );
 
-  it.effect("moves the saved Ctrl+Tab defaults to sidebar order only once", () =>
+  // ViewCode: upstream's version of this test moved Ctrl+Tab to sidebar order (thread.next).
+  it.effect("keeps saved Ctrl+Tab on recent chats and undoes upstream's move only once", () =>
     Effect.gen(function* () {
       const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
       const recent = { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" } as const;
+      const recentPrevious = {
+        key: "ctrl+shift+tab",
+        command: "thread.recent.previous",
+        when: "isDesktop",
+      } as const;
       const custom = { key: "ctrl+j", command: "thread.recent.next" } as const;
-      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+      const sidebarOrder = [
         { key: "mod+shift+]", command: "thread.next" },
         { key: "mod+shift+[", command: "thread.previous" },
+      ] as const;
+      const keybindings = yield* Keybindings.Keybindings;
+      const tabRulesAfterSync = Effect.gen(function* () {
+        yield* keybindings.syncDefaultKeybindingsOnStartup;
+        const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
+        return persisted.filter((rule) => rule.key.endsWith("+tab"));
+      });
+
+      // A config saved before the upstream merge is left as it is.
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        ...sidebarOrder,
         recent,
-        { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
+        recentPrevious,
         custom,
       ]);
+      assert.deepEqual(yield* tabRulesAfterSync, [recent, recentPrevious]);
+
+      // A user who then picks sidebar order for Ctrl+Tab keeps it: the move back ran already.
+      const chosen = { ...recent, command: "thread.next" } as const;
+      yield* keybindings.upsertKeybindingRule({ ...chosen, replace: recent });
+      assert.deepEqual(yield* tabRulesAfterSync, [recentPrevious, chosen]);
+      assert.deepEqual(
+        (yield* readKeybindingsConfig(keybindingsConfigPath)).filter(
+          (rule) => rule.command === "thread.recent.next",
+        ),
+        [custom],
+      );
+    }).pipe(Effect.provide(layerKeybindings())),
+  );
+
+  it.effect("moves the stock Ctrl+Tab rule upstream's migration saved back to recent chats", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
+      yield* writeKeybindingsConfig(keybindingsConfigPath, [
+        { key: "mod+shift+[", command: "thread.previous" },
+        { key: "mod+shift+]", command: "thread.next" },
+        { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+        // Narrowed by the user, so not the stock rule: left alone.
+        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop && !terminalFocus" },
+      ]);
+      yield* fileSystem.writeFileString(
+        path.join(path.dirname(keybindingsConfigPath), "keybindings-migrations"),
+        "thread.next:ctrl+tab\nthread.previous:ctrl+shift+tab\n",
+      );
 
       const keybindings = yield* Keybindings.Keybindings;
       yield* keybindings.syncDefaultKeybindingsOnStartup;
@@ -297,69 +345,16 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       assert.deepEqual(
         persisted.filter((rule) => rule.key.endsWith("+tab")),
         [
-          { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
-          { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+          // Backfilled as a missing default; the narrowed rule does not share its condition.
+          { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
+          { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
+          {
+            key: "ctrl+shift+tab",
+            command: "thread.previous",
+            when: "isDesktop && !terminalFocus",
+          },
         ],
       );
-      assert.deepEqual(
-        persisted.filter((rule) => rule.command === "thread.recent.next"),
-        [custom],
-      );
-
-      // A user can opt back into recent threads after upgrading.
-      yield* keybindings.upsertKeybindingRule({
-        ...recent,
-        replace: { ...recent, command: "thread.next" },
-      });
-      yield* keybindings.syncDefaultKeybindingsOnStartup;
-      assert.deepEqual((yield* readKeybindingsConfig(keybindingsConfigPath)).at(-1), recent);
-    }).pipe(Effect.provide(layerKeybindings())),
-  );
-
-  it.effect("adds Ctrl+Tab to stable configs that already recorded the first migrations", () =>
-    Effect.gen(function* () {
-      const fileSystem = yield* FileSystem.FileSystem;
-      const path = yield* Path.Path;
-      const { keybindingsConfigPath } = yield* ServerConfig.ServerConfig;
-      const saved: readonly KeybindingRule[] = [
-        { key: "mod+shift+[", command: "thread.previous" },
-        { key: "mod+shift+]", command: "thread.next" },
-      ];
-      const keybindings = yield* Keybindings.Keybindings;
-      const tabRulesAfterSync = Effect.gen(function* () {
-        yield* keybindings.syncDefaultKeybindingsOnStartup;
-        const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
-        return persisted.filter((rule) => rule.key.endsWith("+tab"));
-      });
-      const tabRulesAfterUpgrade = Effect.fnUntraced(function* (rules: readonly KeybindingRule[]) {
-        yield* writeKeybindingsConfig(keybindingsConfigPath, rules);
-        yield* fileSystem.writeFileString(
-          path.join(path.dirname(keybindingsConfigPath), "keybindings-migrations"),
-          "thread.next:ctrl+tab\nthread.previous:ctrl+shift+tab\n",
-        );
-        return yield* tabRulesAfterSync;
-      });
-      assert.deepEqual(yield* tabRulesAfterUpgrade(saved), [
-        { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
-        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
-      ]);
-
-      // Deleting them afterwards sticks.
-      yield* writeKeybindingsConfig(keybindingsConfigPath, saved);
-      assert.deepEqual(yield* tabRulesAfterSync, []);
-
-      // A condition the user narrowed is not widened by a second rule.
-      const narrowed: readonly KeybindingRule[] = [
-        { key: "ctrl+tab", command: "thread.next", when: "isDesktop && !terminalFocus" },
-        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop && !terminalFocus" },
-      ];
-      assert.deepEqual(yield* tabRulesAfterUpgrade([...saved, ...narrowed]), narrowed);
-
-      // A direction the user moved to another key keeps only that key.
-      const remapped: KeybindingRule = { key: "ctrl+alt+y", command: "thread.next" };
-      assert.deepEqual(yield* tabRulesAfterUpgrade([...saved, remapped]), [
-        { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
-      ]);
     }).pipe(Effect.provide(layerKeybindings())),
   );
 

@@ -1,6 +1,6 @@
 # MCP servers and skills
 
-In **Settings → Tools**, select the environment and **All projects**. Choose **Add server** for a new configuration or **Found in your agents → Add** to copy an existing one. Both apply to the whole environment. For [one project](#per-project), ask an agent to add the server there.
+In **Settings → Tools**, select the environment and **All projects**, then choose **Connect an app** (the list is **Connected apps**; each app is an MCP server). Pick a tile: one **Found on this computer** copies a server your agents already use, a **Popular** app needs only **Sign in**, and **Custom** takes a command or URL. Headers, environment variables and client registration are under **More**. Everything applies to the whole environment. For [one project](#per-project), ask an agent to add the server there.
 
 Mark credentials **Secret**. Supply keys and sign in again on each host. To connect another app to ViewCode see [Outside agents](./outside-agents.md).
 
@@ -24,7 +24,7 @@ To edit `~/.t3/userdata/settings.json` on the host, use lowercase names starting
 
 A missing host variable skips the server. Check the server log and [service environment](./background-service.md#configure-the-service-environment). Preserve `"valueRedacted": true` entries and set secrets again after renaming. To disable a server use `"enabled": false`.
 
-For OAuth choose **Sign in** and finish in the browser. If registration is required, enter **OAuth client** in Settings. For sign-in managed by an individual agent, leave the server in that agent's own config.
+For OAuth choose **Sign in** and finish in the browser. Each row shows its state: **Connected**, **Signed out** or **Unreachable**. If registration is required, open **More** and set **Client registration** to **Manual**. For sign-in managed by an individual agent, leave the server in that agent's own config.
 
 These servers come on top of the ones each agent loads from its own config, which ViewCode never
 edits. Claude, Codex, Grok Build, OpenCode, GitHub Copilot and the ACP agents (such as Kiro and Antigravity) get

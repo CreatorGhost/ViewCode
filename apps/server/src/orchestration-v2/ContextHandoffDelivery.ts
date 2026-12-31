@@ -45,6 +45,24 @@ export const scheduledResponseContext = (response: string): string => {
   ].join("\n");
 };
 
+export interface SentHandoffContext {
+  readonly handoffIds: ReadonlyArray<OrchestrationV2ContextHandoff["id"]>;
+  /** The history as rendered for the provider: its inline text, or the same text for injected history. */
+  readonly text: string;
+  readonly sentAs: "injected" | "inline";
+  readonly messageCount: number;
+}
+
+// The ceiling the handoff budget already obeys; stored text never grows past it.
+const SENT_TEXT_BYTE_CAP = 64_000;
+const capSentText = (text: string) =>
+  Buffer.byteLength(text, "utf8") <= SENT_TEXT_BYTE_CAP
+    ? text
+    : new TextDecoder("utf-8", { ignoreBOM: true }).decode(
+        Buffer.from(text, "utf8").subarray(0, SENT_TEXT_BYTE_CAP),
+        { stream: true },
+      );
+
 const NOTHING_INLINE = {
   context: "",
   offered: Effect.void,
@@ -69,6 +87,11 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       history: ProviderAdapter.ProviderAdapterHistoricalContext,
     ) => Effect.Effect<boolean, InjectError>;
     readonly persist: (handoff: OrchestrationV2ContextHandoff) => Effect.Effect<void, PersistError>;
+    /**
+     * ViewCode: told what the provider was given once it has taken it, so the chat can show it.
+     * Must not fail: the turn is already under way.
+     */
+    readonly recordSent?: (sent: SentHandoffContext) => Effect.Effect<void>;
   }) {
     const nativeThreadId = input.providerThread.nativeThreadRef?.nativeId ?? undefined;
     const pending = input.handoffs.filter(
@@ -176,6 +199,17 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
           }),
         { discard: true },
       );
+    const recordSent = (sentAs: SentHandoffContext["sentAs"]) =>
+      input.recordSent === undefined
+        ? Effect.void
+        : Effect.suspend(() =>
+            input.recordSent!({
+              handoffIds: pending.map((handoff) => handoff.id),
+              text: capSentText(renderHistory(selected.messages, selected.context)),
+              sentAs,
+              messageCount: selected.messages.length,
+            }),
+          );
     const unsent = Effect.forEach(pending, input.persist, { discard: true });
     let offered = persist("pending");
     if (input.inject !== undefined && nativeThreadId !== undefined) {
@@ -195,6 +229,7 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
       });
       if (injected) {
         yield* persist("injected");
+        yield* recordSent("injected");
         return NOTHING_INLINE;
       }
       // The mark this attempt wrote also covers the inline delivery.
@@ -208,7 +243,7 @@ export const deliverContextHandoffs = Effect.fn("orchestrationV2.deliverContextH
     return {
       context: renderHistory(selected.messages, selected.context),
       offered,
-      delivered: persist("inline"),
+      delivered: Effect.andThen(persist("inline"), recordSent("inline")),
       unsent,
       inlineHandoffs: pending,
     };

@@ -4,7 +4,7 @@ import { runStopReasonLabel } from "@t3tools/client-runtime/contract-labels";
 import { ThreadHoverCardPopup } from "../ThreadHoverCard";
 import { AgentElapsed } from "./AgentElapsed";
 import { projectedSubagentsToRuntime } from "@t3tools/client-runtime/state/subagentRuntime";
-import { use, type ReactNode } from "react";
+import { use, useState, type ReactNode } from "react";
 import { useThreadShell, useProject } from "../../state/entities";
 import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
@@ -56,6 +56,7 @@ import {
   XIcon,
   CircleStopIcon,
   ArrowRightLeftIcon,
+  ChevronRightIcon,
   ArrowRightIcon,
   EraserIcon,
   GitForkIcon,
@@ -83,8 +84,9 @@ import { subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { T3Wordmark } from "../T3Wordmark";
-import { useV2ItemSupport } from "../../state/v2ItemSupport";
-import { MessageCopyButton } from "./MessageCopyButton";
+import { turnItemDetailRevision } from "@t3tools/client-runtime/work-log/item-detail";
+import { useTurnItemDetail } from "../../state/queries";
+import { HandoffSentDialog, countWords, handoffShownText } from "./ContextSentPanel";
 
 export type { HandoffTimelineRun } from "@t3tools/client-runtime/handoff";
 
@@ -891,21 +893,63 @@ function EnvironmentHandoffRow({
   readonly failed: boolean;
 }) {
   const providers = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
-  const { contextHandoff } = useV2ItemSupport({
-    environmentId,
-    sourceThreadId: item.threadId,
-    sourceItemId: item.id,
-  });
-  const transferredContext = contextHandoff?.summaryText.trim() ? contextHandoff.summaryText : null;
+  // A guest link or a linked chat reads items through its own route, which never carries what
+  // a handoff sent, so the row stays a plain marker there.
+  const ctx = use(TimelineRowCtx) as { readonly turnItemSource?: unknown } | null;
+  const canOpen = ctx?.turnItemSource === undefined;
+  const [open, setOpen] = useState(false);
+  // Stays set after the first open, so the size stays on the row once it is known.
+  const [opened, setOpened] = useState(false);
+  const detail = useTurnItemDetail(
+    opened
+      ? {
+          environmentId,
+          threadId: item.threadId,
+          itemId: item.id,
+          revision: turnItemDetailRevision(item),
+        }
+      : null,
+  );
+  const fetched = detail.data?.item;
+  const loaded: HandoffDetail =
+    fetched?.type === "handoff" && fetched.summary !== undefined
+      ? fetched
+      : detail.data !== null && detail.data !== undefined
+        ? { status: "unavailable" }
+        : detail.error
+          ? { status: "error" }
+          : { status: "loading" };
   return (
     <HandoffRow
       {...props}
       environmentId={environmentId}
       providers={providers}
-      transferredContext={transferredContext}
+      reason={item.reason}
+      counts={{
+        messages: item.carriedMessageCount,
+        words:
+          item.sentWordCount ??
+          // An older server sends no count; it is known only once the popup was opened.
+          ("type" in loaded && opened ? countWords(handoffShownText(loaded)) : undefined),
+      }}
+      open={
+        canOpen
+          ? {
+              open,
+              detail: opened ? loaded : null,
+              onOpen: () => {
+                setOpened(true);
+                setOpen(true);
+              },
+              onClose: () => setOpen(false),
+            }
+          : undefined
+      }
     />
   );
 }
+
+type HandoffDetail = Parameters<typeof HandoffSentDialog>[0]["detail"];
 
 /** Marks where `/clear` or an automation started a new provider session in this thread. */
 export function FreshSessionRow() {
@@ -949,69 +993,142 @@ function HandoffRow(props: {
   readonly endpoints: HandoffEndpoints;
   readonly providers: ReadonlyArray<ServerProvider>;
   readonly failed?: boolean;
-  /** The context the new provider was given, offered for copying. */
-  readonly transferredContext?: string | null;
+  readonly reason?: Extract<OrchestrationV2TurnItem, { type: "handoff" }>["reason"];
+  /** What the row says about its size before anything is fetched. Numbers only. */
+  readonly counts?: {
+    readonly messages: number | undefined;
+    readonly words: number | undefined;
+  };
+  /** Opens what was sent in a dialog. Absent where the text cannot be read. */
+  readonly open?:
+    | {
+        readonly open: boolean;
+        /** Null until the row was opened once. */
+        readonly detail: HandoffDetail | null;
+        readonly onOpen: () => void;
+        readonly onClose: () => void;
+      }
+    | undefined;
 }) {
   const gt = useGT();
   const { from: fromEndpoints, to } = props.endpoints;
+  const { open } = props;
   const settings = useAtomValue(serverEnvironment.settingsValueAtom(props.environmentId));
   const derived = deriveProviderInstanceEntries(props.providers);
   const entries = settings ? applyProviderInstanceSettings(derived, settings, null) : derived;
+  const target = handoffEndpointLabel(entries, to.instanceId, to.model).label;
+  const { counts } = props;
+  const size = [
+    counts?.messages ? gt`${{ count: counts.messages.toLocaleString() }} messages` : null,
+    counts?.words ? gt`${{ words: counts.words.toLocaleString() }} words` : null,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+  // The same line `TimelineSystemDivider` draws; the row itself opens what was sent.
   return (
-    <TimelineSystemDivider
-      label={gt`Context handoff`}
-      icon={ArrowRightLeftIcon}
-      centerDetail
-      tone={props.failed ? "danger" : "neutral"}
-      trailing={
-        props.transferredContext ? (
-          <MessageCopyButton
-            text={props.transferredContext}
-            label="Copy transferred context"
-            size="icon-xs"
-            variant="ghost"
-          />
-        ) : null
-      }
-      detail={
-        <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
-          {fromEndpoints.map((endpoint, index) => (
-            <span
-              key={`${endpoint.instanceId}:${endpoint.model ?? ""}`}
-              className="inline-flex min-w-0 items-center"
-            >
-              <HandoffEndpoint
-                entries={entries}
-                instanceId={endpoint.instanceId}
-                model={endpoint.model}
-              />
-              {index < fromEndpoints.length - 1 ? (
-                <span aria-hidden="true" className="ml-0.5">
-                  ,
-                </span>
-              ) : null}
-            </span>
-          ))}
-          <span className="inline-flex min-w-0 items-center gap-1.5">
-            {fromEndpoints.length > 0 ? (
-              <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
-            ) : null}
-            <HandoffEndpoint entries={entries} instanceId={to.instanceId} model={to.model} />
+    <div className="py-1">
+      <WorkLogRow
+        wrapLabel
+        onClick={open?.onOpen}
+        toggle={
+          open
+            ? {
+                role: "button",
+                tabIndex: 0,
+                "aria-label": gt`Context handoff to ${{ target }}. Show what was sent.`,
+                "aria-haspopup": "dialog",
+                onKeyDown: (event) => {
+                  if (
+                    event.target === event.currentTarget &&
+                    (event.key === "Enter" || event.key === " ")
+                  ) {
+                    event.preventDefault();
+                    open.onOpen();
+                  }
+                },
+              }
+            : undefined
+        }
+        icon={
+          <span
+            className={cn(
+              "flex size-4 items-center justify-center",
+              props.failed ? "text-destructive" : "text-icon-muted",
+            )}
+          >
+            <ArrowRightLeftIcon aria-hidden className="block size-4 shrink-0 stroke-2" />
           </span>
-        </span>
-      }
-    />
+        }
+        trailing={
+          open ? (
+            <span className="flex shrink-0 items-center gap-1.5 text-xs leading-6 text-muted-foreground">
+              {size ? <span className="tabular-nums">{size}</span> : null}
+              <ChevronRightIcon
+                aria-hidden
+                className="size-3 shrink-0 text-icon-muted opacity-70"
+              />
+            </span>
+          ) : null
+        }
+        label={
+          <span
+            className={cn(
+              "flex min-w-0 flex-wrap items-center gap-1.5",
+              props.failed && "text-destructive",
+              open && !props.failed && "group-hover/timeline-row:text-foreground",
+            )}
+          >
+            <span className="max-w-full shrink-0">{gt`Context handoff`}</span>
+            <span className="inline-flex min-w-0 items-center opacity-70">
+              <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1.5">
+                {fromEndpoints.map((endpoint, index) => (
+                  <span
+                    key={`${endpoint.instanceId}:${endpoint.model ?? ""}`}
+                    className="inline-flex min-w-0 items-center"
+                  >
+                    <HandoffEndpoint
+                      entries={entries}
+                      instanceId={endpoint.instanceId}
+                      model={endpoint.model}
+                    />
+                    {index < fromEndpoints.length - 1 ? (
+                      <span aria-hidden="true" className="ml-0.5">
+                        ,
+                      </span>
+                    ) : null}
+                  </span>
+                ))}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  {fromEndpoints.length > 0 ? (
+                    <ArrowRightIcon aria-hidden="true" className="size-3 shrink-0" />
+                  ) : null}
+                  <HandoffEndpoint entries={entries} instanceId={to.instanceId} model={to.model} />
+                </span>
+              </span>
+            </span>
+          </span>
+        }
+      />
+      {open?.detail ? (
+        <HandoffSentDialog
+          open={open.open}
+          onClose={open.onClose}
+          target={target}
+          reason={props.reason}
+          detail={open.detail}
+        />
+      ) : null}
+    </div>
   );
 }
 
-function HandoffEndpoint(props: {
-  readonly entries: ReadonlyArray<ProviderInstanceEntry>;
-  readonly instanceId: ProviderInstanceId;
-  readonly model?: string | undefined;
-}) {
-  const entry = props.entries.find((candidate) => candidate.instanceId === props.instanceId);
-  const showBadge = entry !== undefined && shouldShowInstanceBadge(entry, props.entries);
-  const model = props.model?.trim();
+function handoffEndpointLabel(
+  entries: ReadonlyArray<ProviderInstanceEntry>,
+  instanceId: ProviderInstanceId,
+  rawModel: string | undefined,
+) {
+  const entry = entries.find((candidate) => candidate.instanceId === instanceId);
+  const model = rawModel?.trim();
   const providerModel =
     model === undefined || model.length === 0
       ? undefined
@@ -1021,7 +1138,17 @@ function HandoffEndpoint(props: {
       ? getTriggerDisplayModelName(providerModel, entry?.driverKind)
       : model !== undefined && model.length > 0
         ? model
-        : (entry?.displayName ?? props.instanceId);
+        : (entry?.displayName ?? instanceId);
+  return { entry, label };
+}
+
+function HandoffEndpoint(props: {
+  readonly entries: ReadonlyArray<ProviderInstanceEntry>;
+  readonly instanceId: ProviderInstanceId;
+  readonly model?: string | undefined;
+}) {
+  const { entry, label } = handoffEndpointLabel(props.entries, props.instanceId, props.model);
+  const showBadge = entry !== undefined && shouldShowInstanceBadge(entry, props.entries);
   const labelColor = providerTextColor(
     entry?.driverKind ?? ProviderDriverKind.make(props.instanceId),
   );

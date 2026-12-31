@@ -23,17 +23,17 @@ All fx instances on a machine share that machine's fx login.
 
 ## Permission modes and steering
 
-| Mode            | Behavior                                                                                     |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| **Supervised**  | Asks before edits and commands; reads proceed without asking.                                |
-| **Auto**        | Handles routine actions automatically; forwards remaining prompts to you.                    |
-| **Full access** | Runs all actions without asking (requires **fx 0.0.14+**; refresh provider after upgrading). |
+| Mode                | Behavior                                                                                     |
+| ------------------- | -------------------------------------------------------------------------------------------- |
+| **Ask me first**    | Asks before edits and commands; reads proceed without asking.                                |
+| **Ask when unsure** | Handles routine actions automatically; forwards remaining prompts to you.                    |
+| **Never ask**       | Runs all actions without asking (requires **fx 0.0.14+**; refresh provider after upgrading). |
 
-- **Auto-accept edits** is not supported (falls back to Supervised). Changing modes reloads the fx session.
+- **Edit freely** is not supported (falls back to Ask me first). Changing modes reloads the fx session.
 - On fx 0.0.14+, setting a mode in ViewCode also updates fx's saved default permission mode.
 - Steering into a running turn stops that turn and answers the new message in the same session.
 
 ## Sub-agents and limitations
 
-- **Sub-agents**: Shown as child threads with their task and summarized reply (individual steps are hidden). fx does not forward sub-agent permission prompts—use **Auto** or **Full access** so sub-agents don't stall waiting for approval.
-- **Not supported**: **Auto-accept edits**, and ViewCode text generation (titles, commit messages, PR descriptions, branch names)—pick another provider for those.
+- **Sub-agents**: Shown as child threads with their task and summarized reply (individual steps are hidden). fx does not forward sub-agent permission prompts—use **Ask when unsure** or **Never ask** so sub-agents don't stall waiting for approval.
+- **Not supported**: **Edit freely**, and ViewCode text generation (titles, commit messages, PR descriptions, branch names)—pick another provider for those.

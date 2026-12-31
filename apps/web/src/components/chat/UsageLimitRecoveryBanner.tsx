@@ -157,7 +157,14 @@ function usageLimitRecoveryBannerItem(
   };
 }
 
-function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: RecoveryProps) {
+function RecoveryActions({
+  runId,
+  resetAt,
+  recovery,
+  snoozedUntil,
+  timestampFormat,
+  onChange,
+}: RecoveryProps) {
   const m = useMessages();
   const gt = useGT();
   const [pendingAction, setPendingAction] = useState<"resume" | "snooze" | null>(null);
@@ -204,15 +211,17 @@ function RecoveryActions({ runId, resetAt, recovery, snoozedUntil, onChange }: R
   // Inline errors would widen the actions column and crush the title.
   return (
     <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1">
-      <InlineButton touchTarget="padded" disabled={pending} onClick={() => void toggle("resume")}>
+      <Button size="xs" variant="outline" disabled={pending} onClick={() => void toggle("resume")}>
         {pendingAction === "resume"
           ? gt`Saving...`
           : scheduled
             ? gt`Cancel auto-resume`
-            : resetPassed
+            : resetPassed || resetAt === null
               ? gt`Resume now`
-              : gt`Resume at reset`}
-      </InlineButton>
+              : gt`Wait until ${{
+                  time: formatUpcomingTimestamp(resetAt, timestampFormat, undefined, undefined, m),
+                }}`}
+      </Button>
       <InlineButton
         touchTarget="padded"
         disabled={pending || (!snoozed && resetPassed)}

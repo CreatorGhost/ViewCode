@@ -3146,6 +3146,9 @@ Text you write before a tool call may reach the user only as a one-line summary.
 // Claude reads a CLAUDE.md that names a missing browser CLI as the user asking for it, and installs it.
 const CLAUDE_BROWSER_INSTRUCTIONS = `${T3_CODE_BROWSER_TOOL_INSTRUCTIONS.trim()} A browser tool that project docs name but that is not installed is no reason to switch: use preview, and do not install it.`;
 
+// ViewCode: a compaction summary kept for display is cut to this many characters.
+const CLAUDE_COMPACT_SUMMARY_CHARS = 64_000;
+
 // Native subagents start from their task, not this session's system prompt.
 const subagentInstructions =
   (additionalContext: string): HookCallback =>
@@ -3189,6 +3192,8 @@ export function makeClaudeQueryOptions(input: {
   readonly onUserDialog?: ClaudeQueryOptions["onUserDialog"];
   readonly onElicitation?: ClaudeQueryOptions["onElicitation"];
   readonly onStop?: HookCallback;
+  /** ViewCode: hears the summary a native compaction wrote. */
+  readonly onPostCompact?: HookCallback;
   readonly supportedDialogKinds?: ClaudeQueryOptions["supportedDialogKinds"];
   readonly allowDangerouslySkipPermissions?: boolean;
   readonly appendSystemPromptFileText?: string;
@@ -3370,7 +3375,10 @@ export function makeClaudeQueryOptions(input: {
         ...launchAppendSystemPrompt,
       ].join("\n\n"),
     },
-    ...(deviceInstructions || browserInstructions || input.onStop !== undefined
+    ...(deviceInstructions ||
+    browserInstructions ||
+    input.onStop !== undefined ||
+    input.onPostCompact !== undefined
       ? {
           hooks: {
             ...(deviceInstructions || browserInstructions
@@ -3392,6 +3400,9 @@ export function makeClaudeQueryOptions(input: {
                 }
               : {}),
             ...(input.onStop === undefined ? {} : { Stop: [{ hooks: [input.onStop] }] }),
+            ...(input.onPostCompact === undefined
+              ? {}
+              : { PostCompact: [{ hooks: [input.onPostCompact] }] }),
           },
         }
       : {}),
@@ -8355,6 +8366,11 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
         // CronCreate and /loop jobs live only in the Claude process; each turn's Stop hook reports
         // the full list, so the latest one replaces this record.
         const sessionCronsByNativeThread = new Map<string, ReadonlyArray<SessionCronSummary>>();
+        // ViewCode: the summary Claude's PostCompact hook reported, until its boundary arrives.
+        const compactSummariesByNativeThread = new Map<
+          string,
+          { readonly summary: string; readonly at: number }
+        >();
         // Native threads whose current turn Claude started by itself inside the early-fire margin.
         const possibleEarlyWakeNativeThreads = new Set<string>();
         // Turn starts a due or nearly due ScheduleWakeup may have caused.
@@ -8607,6 +8623,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           moveMapKey(scheduledWakeupsByNativeThread, fromId, toId);
           moveMapKey(modelLedgers, fromId, toId);
           moveMapKey(sessionCronsByNativeThread, fromId, toId);
+          moveMapKey(compactSummariesByNativeThread, fromId, toId);
           if (possibleEarlyWakeNativeThreads.delete(fromId)) {
             possibleEarlyWakeNativeThreads.add(toId);
           }
@@ -9629,6 +9646,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
           if (options?.dropWakes) yield* clearWakeStateForNativeThread(nativeThreadId);
           scheduledWakeupsByNativeThread.delete(nativeThreadId);
           sessionCronsByNativeThread.delete(nativeThreadId);
+          compactSummariesByNativeThread.delete(nativeThreadId);
           possibleEarlyWakeNativeThreads.delete(nativeThreadId);
           heldTurnNotificationsByNativeThread.delete(nativeThreadId);
           yield* clearPendingBackgroundTasksForNativeThread(nativeThreadId);
@@ -15153,6 +15171,15 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 : undefined;
             context.compactionTokens = afterTokenCount;
             if (afterTokenCount !== undefined) yield* emitContextUsage(context, afterTokenCount);
+            // ViewCode: a summary reported before this compaction began belongs to an earlier one.
+            const reported = compactSummariesByNativeThread.get(context.nativeThreadId);
+            compactSummariesByNativeThread.delete(context.nativeThreadId);
+            const compactSummary =
+              reported !== undefined &&
+              compaction.startedAt !== null &&
+              reported.at >= DateTime.toEpochMillis(compaction.startedAt)
+                ? reported.summary
+                : undefined;
             yield* emitProviderEvent({
               type: "turn_item.updated",
               driver: CLAUDE_PROVIDER,
@@ -15166,6 +15193,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                   ? {}
                   : { beforeTokenCount: message.compact_metadata.pre_tokens }),
                 ...(afterTokenCount === undefined ? {} : { afterTokenCount }),
+                ...(compactSummary === undefined ? {} : { summary: compactSummary }),
               },
             });
             context.compaction = null;
@@ -17493,6 +17521,23 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
                 return pendingWake !== undefined && (yield* pendingWake) ? { continue: false } : {};
               }),
             );
+          // ViewCode: only records the summary for the chat to show. It changes nothing in the turn.
+          const onPostCompact: HookCallback = (hookInput) =>
+            runPromise(
+              Effect.gen(function* () {
+                if (hookInput.hook_event_name !== "PostCompact") return {};
+                const summary = hookInput.compact_summary.trim();
+                if (summary === "") return {};
+                compactSummariesByNativeThread.set(
+                  (yield* Ref.get(queryContext))?.nativeThreadId ?? nativeThreadId,
+                  {
+                    summary: summary.slice(0, CLAUDE_COMPACT_SUMMARY_CHARS).toWellFormed(),
+                    at: DateTime.toEpochMillis(yield* DateTime.now),
+                  },
+                );
+                return {};
+              }),
+            );
           const mcpOverrides = claudeMcpQueryOverrides({
             mcpSession,
             readOnlySandbox:
@@ -17851,6 +17896,7 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             onUserDialog,
             onElicitation,
             onStop,
+            onPostCompact,
             supportedDialogKinds: ["resume_return"],
             ...(appendSystemPromptFileText === undefined ? {} : { appendSystemPromptFileText }),
             ...(toolSearchOverride === undefined ? {} : { toolSearchOverride }),

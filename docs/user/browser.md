@@ -4,6 +4,10 @@ Open **Browser** in the right panel or select a dev server in **Servers**. Use t
 
 Web and mobile stream tabs from the [host](./remote-access.md#browser-host-setup). Streamed tabs can't use your device's passkeys. On desktop, [forward remote ports](./remote-access.md#browser-on-a-remote-environment) to use your own browser.
 
+## Show and tell
+
+In the desktop app, Shift-click the annotate button (or run **Show and tell in browser** from the command palette) to point at a page while you talk. Voice input starts at once; click elements, drag regions or draw as you speak. Each mark gets a number that shows in the screenshot, and the agent gets the same numbers with what you were saying at each one (when your voice provider shows live text). Press Enter to attach, or Cmd/Ctrl+Enter to send. Without voice input set up, it opens the same annotation tools with the comment box ready.
+
 ## Agent browser access
 
 **Settings → Browser → Agent browser access** applies to the next agent session for the environment or project. Turning it off leaves explicit [Claude in Chrome](./providers-claude.md#claude-in-chrome) settings intact. Choose **Take control** before interacting with an agent's tab, then release it to resume.

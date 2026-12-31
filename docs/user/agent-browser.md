@@ -21,7 +21,7 @@ Agents normally reach the browser through ViewCode's MCP tools. If your organiza
 provider's MCP servers, or you run agents without ViewCode's tools, they use the `viewcode-browser`
 command from their own shell instead. It drives the same browser with the same rules, so nothing
 changes for you. In a sandboxed permission mode, a provider may be unable to reach ViewCode from its
-shell; use **Full access** for those threads.
+shell; use **Never ask** for those threads.
 
 Screenshots an agent takes this way are saved with the environment's browser files, and the agent
 can embed them in its reply.

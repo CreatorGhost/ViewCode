@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   status: vi.fn(),
   activity: vi.fn(),
   trust: vi.fn(),
+  lockReason: undefined as string | undefined,
+  update: vi.fn(),
   openSettings: vi.fn(async () => true),
 }));
 vi.mock("~/state/entities", () => ({ useThreadShell: () => null }));
@@ -28,7 +30,7 @@ vi.mock("./useScopedSettings", () => ({
   useScopedSettings: (select: (settings: typeof DEFAULT_SERVER_SETTINGS) => unknown) =>
     select({ ...DEFAULT_SERVER_SETTINGS, computerUse: "control" }),
   useScopedSettingsMixed: () => false,
-  useUpdateScopedSettings: () => vi.fn(),
+  useUpdateScopedSettings: () => mocks.update,
 }));
 vi.mock("./settingsSearch", () => ({ useSearchableSetting: () => () => ({}) }));
 vi.mock("./settingsLayout", () => ({
@@ -50,6 +52,8 @@ vi.mock("./settingsLayout", () => ({
     </section>
   ),
   SettingResetButton: () => null,
+  useSettingsControlLock: () => ({ reason: mocks.lockReason }),
+  useSettingsSearchTargetId: () => null,
 }));
 vi.mock("../ui/toast", () => ({ toastManager: { add: vi.fn() } }));
 
@@ -82,6 +86,11 @@ function click(label: string) {
   expect(button).toBeDefined();
   act(() => button!.props.onClick?.());
 }
+const tiles = () => renderer.root.findAllByProps({ role: "radio" });
+/** Recent actions and the approval choices sit behind More. */
+function openMore() {
+  act(() => renderer.root.findByProps({ "aria-expanded": false, type: "button" }).props.onClick());
+}
 function visibleText() {
   return JSON.stringify(renderer.toJSON());
 }
@@ -94,11 +103,17 @@ beforeEach(() => {
   mocks.trust.mockReset();
   mocks.openSettings.mockClear();
   mocks.trust.mockResolvedValue(true);
+  mocks.lockReason = undefined;
+  mocks.update.mockClear();
   vi.stubGlobal("window", {
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
     desktopBridge: {
       getClientPlatform: () => "darwin",
       openSystemSettings: mocks.openSettings,
-      checkSystemPermission: mocks.trust,
+      // The race tests below queue answers for Accessibility only.
+      checkSystemPermission: (pane: string) =>
+        pane === "accessibility" ? mocks.trust() : Promise.resolve(true),
     },
   });
 });
@@ -114,7 +129,7 @@ it("loads status once and refreshes explicitly despite changing command callback
   mount();
   expect(mocks.status).toHaveBeenCalledTimes(1);
   await act(async () => first.resolve(success(statusValue())));
-  expect(visibleText()).toContain("Accessibility granted");
+  expect(visibleText()).toContain("Allowed");
   expect(mocks.status).toHaveBeenCalledTimes(1);
   await act(async () => click("Check again"));
   expect(mocks.status).toHaveBeenCalledTimes(2);
@@ -166,9 +181,42 @@ it("keeps activity lazy and does not refetch when its response updates the displ
   mount();
   await act(async () => {});
   expect(mocks.activity).not.toHaveBeenCalled();
+  openMore();
   click("Show");
   expect(mocks.activity).toHaveBeenCalledOnce();
   await act(async () => activity.resolve(success({ entries: [] })));
   expect(mocks.activity).toHaveBeenCalledOnce();
   expect(visibleText()).toContain("No computer actions");
+});
+
+it("sets the level from a picture tile and keeps the other choices behind More", async () => {
+  mocks.status.mockResolvedValue(success(statusValue()));
+  mount();
+  await act(async () => {});
+  expect(tiles().map((tile) => tile.props["aria-checked"])).toEqual([false, false, true]);
+  expect(visibleText()).not.toContain("Getting started");
+  expect(renderer.root.findAllByType(Button).map((node) => node.props.children)).not.toContain(
+    "Show",
+  );
+  act(() => tiles()[1]!.props.onClick());
+  expect(mocks.update).toHaveBeenCalledWith({ computerUse: "observe" });
+});
+
+it("shows a missing macOS permission as one row that opens its System Settings pane", async () => {
+  mocks.trust.mockResolvedValue(false);
+  mocks.status.mockResolvedValue(success({ ...statusValue(), accessibility: "denied" as const }));
+  mount();
+  await act(async () => {});
+  expect(visibleText()).not.toContain("Privacy & Security");
+  click("Allow in System Settings");
+  expect(mocks.openSettings).toHaveBeenCalledWith("accessibility");
+});
+
+it("disables the tiles and says why when the setting is locked", async () => {
+  mocks.lockReason = "Managed by Acme.";
+  mocks.status.mockResolvedValue(success(statusValue()));
+  mount();
+  await act(async () => {});
+  expect(tiles().every((tile) => tile.props.disabled === true)).toBe(true);
+  expect(visibleText()).toContain("Managed by Acme.");
 });

@@ -1,4 +1,9 @@
-import { elevenLabsIcon, openRouterIcon, xaiIcon } from "@t3tools/client-runtime/provider-clients";
+import {
+  deepgramIcon,
+  elevenLabsIcon,
+  openRouterIcon,
+  xaiIcon,
+} from "@t3tools/client-runtime/provider-clients";
 import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import type { ReadAloudSettings } from "@t3tools/contracts/readAloud";
 import { CLOUD_SPEECH_LABELS, type CloudSpeechProvider } from "@t3tools/contracts/speech";
@@ -18,6 +23,8 @@ export function SpeechProviderIcon({
     return <ProviderPackageIcon icon={openRouterIcon} aria-hidden className="size-4 shrink-0" />;
   if (provider === "elevenlabs")
     return <ProviderPackageIcon icon={elevenLabsIcon} aria-hidden className="size-4 shrink-0" />;
+  if (provider === "deepgram")
+    return <ProviderPackageIcon icon={deepgramIcon} aria-hidden className="size-4 shrink-0" />;
   if (provider === "xai")
     return <ProviderPackageIcon icon={xaiIcon} aria-hidden className="size-4 shrink-0" />;
   return (

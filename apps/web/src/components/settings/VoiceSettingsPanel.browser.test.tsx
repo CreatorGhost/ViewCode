@@ -173,7 +173,7 @@ it.each([{ cpu: null, accelerated: 2.1 }])(
         );
         await using screen = await render(panel());
         // Advanced stays open across destination switches.
-        await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+        await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
         await expect.element(screen.getByText(cpuBenchmark)).toBeVisible();
         const streaming = screen.getByRole("switch", { name: "Streaming transcription" });
         await expect.element(streaming).toBeEnabled();
@@ -335,20 +335,25 @@ it("tests the selected model after download and preserves its transcript across 
           skipPostProcessing: () => {},
         }),
         async () => {
+          // Built-in dictation off, so the tiles show the environment's own model line.
+          const previous = getClientSettings();
+          using cleanup = new DisposableStack();
+          cleanup.defer(() => __setClientSettingsForTests(previous));
+          __setClientSettingsForTests({ ...previous, dictationEnabled: false });
           await using screen = await render(
             <SettingsScopeProvider search={{}} onChange={() => {}}>
               <VoiceSettingsPanel />
             </SettingsScopeProvider>,
           );
           const testModel = screen.getByRole("button", { name: "Test model", exact: true });
-          // The default view's model line downloads; the browser and its test sit under Advanced.
+          // The default view's model line downloads; the browser and its test sit under More.
           const download = screen.getByRole("button", { name: "Download", exact: true });
           await expect.element(download).toBeVisible();
           await expect.element(screen.getByText("Not downloaded", { exact: true })).toBeVisible();
           expect(screen.getByRole("button", { name: "Set up voice input" }).query()).toBeNull();
           await userEvent.click(download);
           await expect.element(screen.getByText("Ready", { exact: true })).toBeVisible();
-          await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+          await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
           await expect.element(testModel).toBeVisible();
           expect(screen.getByRole("button", { name: "Set up voice input" }).query()).toBeNull();
           await userEvent.click(testModel);
@@ -503,7 +508,7 @@ it("treats a silent model test as a quiet note, not an error to retry", async ()
               <VoiceSettingsPanel />
             </SettingsScopeProvider>,
           );
-          await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+          await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
           await userEvent.click(screen.getByRole("button", { name: "Test model", exact: true }));
           await expect.element(screen.getByText("No speech heard", { exact: true })).toBeVisible();
           expect(screen.getByRole("button", { name: "Record again" }).query()).toBeNull();
@@ -602,7 +607,7 @@ it("loads relay models using the server tier", async () => {
   await vi.waitFor(() => expect(authorizations.length + notify.mock.calls.length).not.toBe(0));
   expect(notify).not.toHaveBeenCalled();
   expect(authorizations).toEqual(["DPoP relay-access-token"]);
-  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
   const region = screen.getByRole("region", { name: "Transcription models" });
   await vi.waitFor(() => expect(region.element().textContent).toContain("CPU pick"));
   await vi.waitFor(() =>
@@ -621,6 +626,7 @@ it("keeps punctuation in a saved dictionary term and its alias", async () => {
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
   await userEvent.type(
     screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),
     "O'Reilly{Enter}",
@@ -658,7 +664,7 @@ it("records from the first connected microphone in the saved order", async () =>
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
   const list = screen.getByRole("list", { name: "Microphones, preferred first" });
   await expect.poll(saved).toEqual(["Blue Yeti", "System default", "AirPods Pro"]);
   const row = (index: number) => list.getByRole("listitem").nth(index);
@@ -694,6 +700,14 @@ it("keeps device-only voice preferences read-only while a project is selected", 
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
+  // The tiles show the lock in place of their own line.
+  for (const tiles of ["Where your speech becomes text", "Where replies are read aloud"]) {
+    const tile = screen.getByRole("group", { name: tiles }).getByRole("button").first();
+    await expect.element(tile).toBeDisabled();
+    expect(tile.element().textContent).toContain("Select All projects");
+  }
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
+  await userEvent.click(screen.getByRole("button", { name: "More read aloud settings" }));
   for (const locator of [
     screen.getByRole("switch", { name: "Clean up transcripts" }),
     screen.getByRole("textbox", { name: "Add a word or phrase to the dictionary" }),
@@ -712,7 +726,7 @@ it("keeps Refresh microphones live while a project is selected", async () => {
       <VoiceSettingsPanel />
     </SettingsScopeProvider>,
   );
-  await userEvent.click(screen.getByRole("button", { name: "Advanced", exact: true }));
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
   const refresh = screen.getByRole("button", { name: "Refresh microphones" });
   await expect.element(refresh).toBeInTheDocument();
   expect(refresh.element().closest("[inert]")).toBeNull();

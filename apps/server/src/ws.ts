@@ -3882,7 +3882,8 @@ const layerWsRpc = (
           [ORCHESTRATION_V2_WS_METHODS.getNativeChildWork]: (input) =>
             nativeChildWork.getNativeChildWork(input),
           [ORCHESTRATION_V2_WS_METHODS.getTurnItem]: (input) =>
-            threadManagement.getTurnItem(input).pipe(
+            // ViewCode: this RPC needs the scope that reads the thread, so it may see a handoff's text.
+            threadManagement.getTurnItem(input, { handoffContext: true }).pipe(
               Effect.mapError(
                 (cause) =>
                   new OrchestrationV2GetThreadProjectionError({

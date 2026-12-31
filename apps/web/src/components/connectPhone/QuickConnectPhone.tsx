@@ -30,6 +30,7 @@ import { Spinner } from "../ui/spinner";
 import {
   CLOUDFLARE_SIGN_UP_URL,
   CLOUDFLARE_WORKERS_URL,
+  type ConnectDevice,
   describeSlowSetupStep,
   formatMinutes,
   minutesSince,
@@ -497,8 +498,10 @@ function RelayConnecting({
  * state and the setup's progress both arrive on the access stream.
  */
 export function QuickConnectPhone({
+  device = "phone",
   renderQr,
 }: {
+  readonly device?: ConnectDevice;
   /** The pairing QR for the relay's address; shown only while the relay connection is up. */
   readonly renderQr: (baseUrl: string, host: string) => ReactNode;
 }) {
@@ -616,8 +619,9 @@ export function QuickConnectPhone({
             <div className="space-y-1">
               <p className="text-sm font-medium">Quick connect</p>
               <p className="text-sm text-muted-foreground">
-                Reach this computer from your phone over the internet, including on networks that
-                block tunnels. ViewCode sets up a small relay on your own free Cloudflare account.
+                Reach this computer from {device === "phone" ? "your phone" : "another computer"}{" "}
+                over the internet, including on networks that block tunnels. ViewCode sets up a
+                small relay on your own free Cloudflare account.
               </p>
             </div>
           </div>
@@ -633,7 +637,8 @@ export function QuickConnectPhone({
         <>
           {header(false)}
           <p className="text-sm">
-            Your relay is set up but turned off. Turn it on to show a code for your phone.
+            Your relay is set up but turned off. Turn it on to show a{" "}
+            {device === "phone" ? "code for your phone" : "link for the other computer"}.
           </p>
           {setupNote}
           <div>

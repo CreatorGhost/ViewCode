@@ -4,6 +4,7 @@ import {
   CheckpointId,
   CheckpointRef,
   CheckpointScopeId,
+  ContextHandoffId,
   EnvironmentId,
   EventId,
   MessageId,
@@ -37,6 +38,7 @@ import {
   OrchestrationV2ThreadTranscript,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { projectThreadProjectionForWire } from "./WireProjection.ts";
 import { expect, it } from "@effect/vitest";
 import { boundedSnapshotProjection } from "@t3tools/shared/orchestrationV2BoundedSnapshot";
 import { restoreHistoryPageBodies } from "@t3tools/shared/orchestrationV2DedupedBodies";
@@ -1884,4 +1886,117 @@ it.effect(
       expect(start.detached).toBe(true);
       expect(start.items[0]?.sourceItemId).toBe("item:compat:u");
     }),
+);
+
+// ViewCode: "Show what was sent" reads a handoff's text through the detail path only.
+it.effect("serves what a handoff sent on getTurnItem only when the caller asks as the owner", () =>
+  Effect.gen(function* () {
+    const { services, eventSink } = yield* serveOrchestrationHttp(() => true);
+    const handoffId = ContextHandoffId.make("handoff:http-detail");
+    const itemId = TurnItemId.make("item:http-handoff");
+    const carried = TurnItemId.make("item:http-carried");
+    yield* eventSink.write({
+      events: [
+        {
+          id: EventId.make("handoff-record"),
+          type: "context-handoff.updated" as const,
+          threadId: thread.id,
+          occurredAt: now,
+          payload: {
+            id: handoffId,
+            threadId: thread.id,
+            targetRunId: RunId.make("run:http-handoff"),
+            fromProviderThreadIds: [],
+            toProviderThreadId: ProviderThreadId.make("provider-thread:http-target"),
+            coveredRunOrdinals: { from: 1, to: 1 },
+            strategy: "full_thread_summary" as const,
+            status: "superseded" as const,
+            summaryMessageId: null,
+            summaryText: "PREPARED_TEXT",
+            history: {
+              messages: [
+                {
+                  role: "user" as const,
+                  text: "Carried message",
+                  threadId: thread.id,
+                  runId: null,
+                  itemId: carried,
+                  providerThreadId: null,
+                  status: "completed",
+                  kind: "user_message",
+                },
+              ],
+              coverage: "Earlier conversation.",
+              omittedItems: 4,
+            },
+            delivery: {
+              nativeThreadId: "native:http",
+              status: "injected" as const,
+              itemIds: [carried],
+            },
+            createdByProviderInstanceId: null,
+            createdAt: now,
+            updatedAt: now,
+          },
+        },
+        {
+          id: EventId.make("handoff-item"),
+          type: "turn-item.updated" as const,
+          threadId: thread.id,
+          occurredAt: now,
+          payload: {
+            id: itemId,
+            threadId: thread.id,
+            runId: null,
+            nodeId: null,
+            providerThreadId: null,
+            providerTurnId: null,
+            nativeItemRef: null,
+            parentItemId: null,
+            ordinal: 9_000,
+            status: "completed" as const,
+            title: "Provider handoff",
+            startedAt: now,
+            completedAt: now,
+            updatedAt: now,
+            type: "handoff" as const,
+            contextHandoffId: handoffId,
+            fromProviderThreadIds: [],
+            toProviderThreadId: ProviderThreadId.make("provider-thread:http-target"),
+            fromProviderInstanceIds: [ProviderInstanceId.make("claudeAgent")],
+            toProviderInstanceId: ProviderInstanceId.make("codex"),
+            strategy: "full_thread_summary" as const,
+            summary: "PREPARED_TEXT",
+            sentText: "DELIVERED_TEXT",
+            sentAs: "injected" as const,
+          },
+        },
+      ],
+    });
+    const threadManagement = Context.get(services, ThreadManagementService.ThreadManagementService);
+    const plain = yield* threadManagement.getTurnItem({ threadId: thread.id, itemId });
+    expect(JSON.stringify(plain)).not.toContain("PREPARED_TEXT");
+    expect(JSON.stringify(plain)).not.toContain("DELIVERED_TEXT");
+    const owner = yield* threadManagement.getTurnItem(
+      { threadId: thread.id, itemId },
+      { handoffContext: true },
+    );
+    expect(owner.item).toMatchObject({
+      summary: "PREPARED_TEXT",
+      sentText: "DELIVERED_TEXT",
+      sentAs: "injected",
+      reason: "switch",
+      carriedOver: {
+        messages: [{ role: "user", preview: "Carried message", bytes: 15, sent: true }],
+        omittedItems: 4,
+      },
+    });
+    // The snapshot a thread opens with still carries none of it.
+    const snapshot = yield* threadManagement.getThreadSnapshot(thread.id);
+    const wire = JSON.stringify(projectThreadProjectionForWire(snapshot.projection));
+    expect(wire).not.toContain("PREPARED_TEXT");
+    expect(wire).not.toContain("DELIVERED_TEXT");
+    // The row's count rides along as a number.
+    expect(wire).toContain('"sentWordCount":1');
+  }),
 );

@@ -61,6 +61,12 @@ import {
   prepareImageForAttachment,
 } from "../../lib/imageCompression";
 import { toastManager } from "../ui/toast";
+import {
+  largeFilePathNote,
+  type OversizedFile,
+  type OversizedFilePlace,
+  oversizedFilesMessage,
+} from "./oversizedAttachment.logic";
 import type { RefObject } from "react";
 import { serializeComposerImages } from "./composerImagePersistence";
 import { pendingDraftWork } from "./pendingDraftWork";
@@ -156,8 +162,12 @@ export function useComposerAttachmentIntake(input: {
       readonly originTargetKey: string;
       readonly selection?: { start: number; end: number };
       readonly focus?: boolean;
+      /** Follows each path's chip, such as the size of a file too large to read whole. */
+      readonly notes?: ReadonlyArray<string | null>;
     },
   ) => boolean;
+  /** ViewCode: where this app and the thread's environment run, to say why a large file is refused. */
+  readonly oversizedFilePlace?: () => OversizedFilePlace;
 }) {
   const m = useMessages();
   const {
@@ -191,6 +201,7 @@ export function useComposerAttachmentIntake(input: {
     insertLocalFileFallbackPaths,
     resolveLocalAttachmentPath,
     insertLocalAttachmentPaths,
+    oversizedFilePlace,
   } = input;
   const getComposerDraft = useComposerDraftStore((store) => store.getComposerDraft);
 
@@ -242,6 +253,16 @@ export function useComposerAttachmentIntake(input: {
     const replacedReattachMarkerIds = new Set<string>();
     const localPathFallbacks: LocalFilePathFallbackEntry[] = [];
     const localAttachmentPaths: string[] = [];
+    const localAttachmentNotes: (string | null)[] = [];
+    // ViewCode: files refused for their size share one message that says what works instead.
+    const refusedForSize: OversizedFile[] = [];
+    let place: OversizedFilePlace | undefined;
+    const refusalFor = (file: File, limitBytes: number): OversizedFile | null => {
+      if (!oversizedFilePlace) return null;
+      place ??= oversizedFilePlace();
+      const refusal = { name: file.name, sizeBytes: file.size, limitBytes };
+      return oversizedFilesMessage([refusal], place, m) === null ? null : refusal;
+    };
     let resolveFallbackPath:
       | ((file: File, replacesUpload: boolean) => string | null)
       | null
@@ -288,10 +309,15 @@ export function useComposerAttachmentIntake(input: {
               sizeBytes: file.size,
             }),
         )
-          ? resolveLocalAttachmentPath(file, attachmentKind !== "file")
+          ? // An image too large to compress cannot upload, so it goes in by path like any file.
+            resolveLocalAttachmentPath(
+              file,
+              attachmentKind !== "file" && file.size <= MAX_COMPRESSIBLE_SOURCE_BYTES,
+            )
           : null;
       if (localAttachmentPath !== null) {
         localAttachmentPaths.push(localAttachmentPath);
+        localAttachmentNotes.push(largeFilePathNote(file.size, PROVIDER_SEND_TURN_MAX_FILE_BYTES));
         continue;
       }
       // Rejected before it reserves a slot that a readable image later in the batch needs.
@@ -301,23 +327,40 @@ export function useComposerAttachmentIntake(input: {
       }
       const normalizedImage =
         attachmentKind === "image" ? normalizeComposerImageFileMimeType(file) : null;
+      const routeLimitError =
+        attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
+          ? uploadTooLargeMessage(
+              { name: file.name, sizeBytes: file.size },
+              fileStagingLimit,
+              indirectUploadRoute,
+              m,
+            )
+          : null;
+      // A slower route's own advice (connect directly) already says what works.
+      const sizeRefusal =
+        routeLimitError !== null && fileStagingLimit !== null
+          ? routeLimitError === fileAttachmentTooLargeMessage(file.name, fileStagingLimit, m)
+            ? refusalFor(file, fileStagingLimit)
+            : null
+          : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES
+            ? refusalFor(file, MAX_COMPRESSIBLE_SOURCE_BYTES)
+            : null;
+      const sizeRefusalError =
+        sizeRefusal !== null && place !== undefined
+          ? oversizedFilesMessage([sizeRefusal], place, m, getFormattingLocale())
+          : null;
       const unstageableError =
         attachmentKind === "file" && fileStagingLimit === null
           ? m(msg("This server does not support file attachments."))
-          : attachmentKind === "file" && fileStagingLimit !== null && file.size > fileStagingLimit
-            ? uploadTooLargeMessage(
-                { name: file.name, sizeBytes: file.size },
-                fileStagingLimit,
-                indirectUploadRoute,
-                m,
-              )
-            : attachmentKind === "unsupported-image"
+          : (sizeRefusalError ??
+            routeLimitError ??
+            (attachmentKind === "unsupported-image"
               ? m(
                   msg`'${{ name: file.name }}' is not a supported image type. Attach GIF, HEIC, HEIF, JPEG, PNG, or WebP images.`,
                 )
               : normalizedImage !== null && file.size > MAX_COMPRESSIBLE_SOURCE_BYTES
                 ? m(msg`'${{ name: file.name }}' is too large to attach, even after compression.`)
-                : null;
+                : null));
       const matchingReattachMarker =
         attachmentKind === "file"
           ? reattachMarkers.find(
@@ -362,7 +405,8 @@ export function useComposerAttachmentIntake(input: {
         continue;
       }
       if (attachmentKind !== "file" && unstageableError !== null) {
-        error = unstageableError;
+        if (sizeRefusal !== null) refusedForSize.push(sizeRefusal);
+        else error = unstageableError;
         continue;
       }
       if (normalizedImage !== null) {
@@ -377,7 +421,8 @@ export function useComposerAttachmentIntake(input: {
           continue;
         }
         if (file.size > fileStagingLimit) {
-          error = unstageableError;
+          if (sizeRefusal !== null) refusedForSize.push(sizeRefusal);
+          else error = unstageableError;
           continue;
         }
         acceptedFiles.push(fileAttachment(file));
@@ -385,6 +430,10 @@ export function useComposerAttachmentIntake(input: {
       if (!matchingReattachMarker) {
         reservedCount += 1;
       }
+    }
+    if (refusedForSize.length > 0 && place !== undefined) {
+      const refusedMessage = oversizedFilesMessage(refusedForSize, place, m, getFormattingLocale());
+      error = [error, refusedMessage].filter(Boolean).join("\n");
     }
     setThreadError(threadId, error);
     let insertedAny = false;
@@ -519,6 +568,7 @@ export function useComposerAttachmentIntake(input: {
           ? {}
           : { selection: options.selection }),
         ...(options?.focus === undefined ? {} : { focus: options.focus }),
+        notes: localAttachmentNotes,
       })
     ) {
       insertedAny = true;

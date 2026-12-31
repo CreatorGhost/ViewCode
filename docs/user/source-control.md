@@ -234,7 +234,7 @@ stays on the finding when the review's next findings arrive. While the review wo
 waits for its final findings; a single comment can be posted at any time. To review from the panel, pick the depth, model and
 focus in its empty state, or under **Find issues** for a new review. In a chat with no pull request
 it reviews the chat's own changes, as does **Review my changes** in the command palette: under
-**What to review**, **Auto** reads the uncommitted changes (or the branch when everything is
+**What to review**, **Ask when unsure** reads the uncommitted changes (or the branch when everything is
 committed), **Uncommitted** only those, **Branch** the branch against a base you can change, and
 **Commit** one commit picked from the latest ones or pasted.
 

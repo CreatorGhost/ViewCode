@@ -74,6 +74,17 @@ describe("ViewCode composer wiring", () => {
   it("puts a local file in as its path", () => {
     expect(read("ChatComposer.tsx")).toContain("localFileAttachmentPath({");
     expect(read("useComposerAttachmentIntake.ts")).toContain("resolveLocalAttachmentPath(");
+    // A file too large to upload elsewhere is refused with the reason, not a bare size error.
+    expect(read("ChatComposer.tsx")).toContain("oversizedFilePlace,");
+  });
+
+  it("offers the clock beside send that schedules what is typed", () => {
+    const composer = read("ChatComposer.tsx");
+    expect(composer).toContain("<ComposerScheduleButton");
+    // Plain props only: ChatComposer is compiled by the React Compiler.
+    expect(composer).toContain("prompt={prompt}");
+    // It saves through the same command as the Settings form, never a second path.
+    expect(read("ComposerScheduleButton.tsx")).toContain("serverEnvironment.upsertScheduledTask");
   });
 
   // a8d7dda46

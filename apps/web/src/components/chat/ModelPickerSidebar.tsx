@@ -286,7 +286,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   )}
                   onClick={props.onAddProvider}
                   type="button"
-                  aria-label={m(msg("Add provider"))}
+                  aria-label={m(msg("Add an AI account"))}
                 >
                   <PlusIcon className="size-5 shrink-0" aria-hidden />
                 </Toolbar.Button>
@@ -297,7 +297,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
               align="center"
             >
-              <T>Add provider</T>
+              <T>Add an AI account</T>
             </TooltipPopup>
           </Tooltip>
         </div>

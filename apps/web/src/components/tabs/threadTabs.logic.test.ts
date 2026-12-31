@@ -5,12 +5,9 @@ import {
   adjacentThreadTab,
   closeThreadTab,
   MAX_OPEN_THREAD_TABS,
-  MAX_RECENT_VIEW_CANDIDATES,
   openThreadTab,
   pruneThreadTabs,
-  recentViewCandidates,
   resolveThreadTabCommand,
-  stepRecentSelection,
   threadTabTitle,
   touchRecentView,
   threadTabsThatFit,
@@ -56,26 +53,6 @@ describe("recent views", () => {
   it("keeps most recent first and collapses repeats", () => {
     expect(touchRecentView(["a", "b", "c"], "c")).toEqual(["c", "a", "b"]);
     expect(touchRecentView(["a"], "a")).toEqual(["a"]);
-  });
-
-  it("lists only threads that still exist", () => {
-    expect(recentViewCandidates(["a", "gone", "b"], (key) => key !== "gone")).toEqual(["a", "b"]);
-  });
-
-  it("steps through the list with wrap-around", () => {
-    expect(stepRecentSelection(3, 0, "forward")).toBe(1);
-    expect(stepRecentSelection(3, 2, "forward")).toBe(0);
-    expect(stepRecentSelection(3, 0, "backward")).toBe(2);
-    expect(stepRecentSelection(0, 0, "forward")).toBe(0);
-  });
-});
-
-describe("recentViewCandidates", () => {
-  it("lists no more threads than the overlay shows, so stepping never selects a hidden row", () => {
-    const recent = Array.from({ length: 20 }, (_, i) => `t${i}`);
-    const candidates = recentViewCandidates(recent, (key) => key !== "t1");
-    expect(candidates).toHaveLength(MAX_RECENT_VIEW_CANDIDATES);
-    expect(candidates).not.toContain("t1");
   });
 });
 

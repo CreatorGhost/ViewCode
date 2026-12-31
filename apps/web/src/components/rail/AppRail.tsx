@@ -1,12 +1,14 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
-import { BotIcon, FolderIcon, SettingsIcon, SmartphoneIcon } from "lucide-react";
+import { Link, useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
+import { useGT } from "gt-react";
+import { BotIcon, FolderIcon, MonitorSmartphoneIcon, SettingsIcon } from "lucide-react";
 import { memo } from "react";
 
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
 import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
 
+import { APP_BASE_NAME, APP_VERSION } from "~/branding";
 import { cn } from "~/lib/utils";
 import { useAppSettingsRoute } from "./useAppRailNavigation";
 import {
@@ -19,16 +21,19 @@ import { useMediaQuery } from "../../hooks/useMediaQuery";
 import { readLocalApi } from "../../localApi";
 import { resolveProjectGroupColor } from "../../projectColor.logic";
 import { projectAccentClassName } from "../../projectIconColors";
-import { useEnvironmentSettings } from "../../hooks/useSettings";
+import { isHomeDraftOpen } from "../../homeDraft";
+import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
 import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
 import { useThreadShells } from "../../state/entities";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
-import { openConnectPhoneDialog } from "../connectPhone/ConnectPhoneDialog";
+import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
 import { openProjectColorDialog } from "../ProjectColorPicker";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
+import { useEnvironmentStageLabel } from "../SidebarStageBackdrop";
+import { T3Wordmark } from "../T3Wordmark";
 import { useOpenPullRequests } from "../pullRequest/useOpenPullRequests";
 import { useSidebarProjectGroups } from "../sidebar/useSidebarProjectGroups";
 import { useSwitchProjectScope } from "../sidebar/useSwitchProjectScope";
@@ -270,6 +275,50 @@ const RailUsageRings = memo(function RailUsageRings(props: { environmentId: Envi
   ));
 });
 
+/**
+ * Where am I and a way Home, at the foot of the rail: the desktop sidebar header gave its brand row
+ * to search, and the rail's top is under the window controls. The version is always in the
+ * tooltip; the "Version pill" appearance setting also prints it under the mark.
+ */
+const RailHomeMark = memo(function RailHomeMark() {
+  const gt = useGT();
+  const router = useRouter();
+  const stageLabel = useEnvironmentStageLabel();
+  // The saved choice, not the theme-resolved mode: themes without artwork fall back to "pill".
+  const showVersion =
+    useClientSettings((settings) => settings.environmentIdentificationMode) === "pill";
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Link
+            to="/"
+            aria-label={gt`ViewCode home`}
+            data-rail-home=""
+            className="mt-1 flex w-10 flex-col items-center gap-0.5 rounded-md py-1 text-muted-foreground outline-hidden ring-ring hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset"
+            onClick={(event) => {
+              // Modified clicks open another tab or window.
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              // Home would replace itself with this same draft, leaving a duplicate Back stop.
+              if (isHomeDraftOpen(router)) event.preventDefault();
+            }}
+          />
+        }
+      >
+        <T3Wordmark className="h-4 w-auto shrink-0 opacity-80" aria-hidden />
+        {showVersion ? (
+          <span aria-hidden className="max-w-full truncate text-3xs tabular-nums leading-none">
+            {/^\d+\.\d+\.\d+/.exec(APP_VERSION)?.[0] ?? APP_VERSION}
+          </span>
+        ) : null}
+      </TooltipTrigger>
+      <TooltipPopup side="right">
+        {[`${APP_BASE_NAME} ${APP_VERSION}`, stageLabel].filter(Boolean).join(" · ")}
+      </TooltipPopup>
+    </Tooltip>
+  );
+});
+
 /** Whether the open thread is a RockBot chat. */
 function useRouteIsRockBot(): boolean {
   const routeThreadId = useParams({ strict: false, select: (params) => params.threadId ?? null });
@@ -339,11 +388,12 @@ export const AppRail = memo(function AppRail() {
           <SettingsIcon />
         </RailButton>
         <RailPullRequestsButton active={onPullRequests} />
-        <RailButton label="Connect phone" onClick={() => openConnectPhoneDialog()}>
+        <RailButton label="Connect device" onClick={() => openConnectDeviceDialog()}>
           <span data-rail-phone="" className="contents">
-            <SmartphoneIcon />
+            <MonitorSmartphoneIcon />
           </span>
         </RailButton>
+        <RailHomeMark />
       </div>
     </nav>
   );

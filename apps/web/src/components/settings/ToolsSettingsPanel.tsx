@@ -102,7 +102,7 @@ export function ToolsSettingsPanel() {
   if (environment === null) {
     return (
       <SettingsPageContainer>
-        <SettingsSection id="mcp-servers" title={gt`MCP servers`}>
+        <SettingsSection id="mcp-servers" title={gt`Connected apps`}>
           {null}
         </SettingsSection>
       </SettingsPageContainer>
@@ -302,13 +302,13 @@ function ToolsSections({ environmentId }: { readonly environmentId: EnvironmentI
         signInNext={signInNext}
         onSignInNextHandled={() => setSignInNext(null)}
         sectionId="mcp-servers"
-        title={gt`MCP servers`}
+        title={gt`Connected apps`}
         headerAction={
           canManage ? (
             <EditControl lockedReason={addLockedReason} disabledReason={editDisabledReason}>
               <Button size="sm" variant="outline" disabled={!canEdit} onClick={servers.add}>
                 <PlusIcon aria-hidden />
-                <T>Add server</T>
+                <T>Connect an app</T>
               </Button>
             </EditControl>
           ) : null
@@ -744,8 +744,19 @@ function McpGatewayServerRow({
   }, [signInNext, offersSignIn, canManage, begin, onSignInNextHandled]);
 
   const note = mcpServerNote(server, config);
+  // ViewCode: every row says how it stands in a dot and a word, also when there is no note.
   const noteBadge =
-    note === null ? null : <McpServerNoteBadge note={note} project={projectId !== undefined} />;
+    note !== null ? (
+      <McpServerNoteBadge note={note} project={projectId !== undefined} />
+    ) : server.signIn === "signed-in" ? (
+      <StatusWord dotClassName="bg-success">
+        <T context="app is signed in and ready">Connected</T>
+      </StatusWord>
+    ) : group === "needs-sign-in" ? (
+      <StatusWord dotClassName="bg-warning">
+        <T context="app needs a sign-in before agents can use it">Signed out</T>
+      </StatusWord>
+    ) : null;
   const turnedOff = server.unavailable === "turned-off";
 
   const signInControl =
@@ -878,7 +889,7 @@ function McpGatewayServerRow({
         <div
           className={cn(
             "col-start-1 row-start-2 min-w-0 @min-[42rem]/tools-table:col-start-2 @min-[42rem]/tools-table:row-start-1",
-            note === null && "@min-[42rem]/tools-table:col-span-2",
+            noteBadge === null && "@min-[42rem]/tools-table:col-span-2",
           )}
         >
           <ServerAddressText summary={server.summary} />
@@ -934,6 +945,24 @@ function McpServerNoteBadge({
       />
       <span className="truncate">{label}</span>
     </SharedTooltipTrigger>
+  );
+}
+
+function StatusWord({
+  dotClassName,
+  children,
+}: {
+  readonly dotClassName: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <span
+      data-app-status
+      className="inline-flex max-w-full items-center gap-1.5 text-xs leading-5 text-muted-foreground"
+    >
+      <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClassName)} />
+      <span className="truncate">{children}</span>
+    </span>
   );
 }
 

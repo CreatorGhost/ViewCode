@@ -67,7 +67,7 @@ export function DictationSettings() {
 }
 
 /** The speech model's download: progress, retry, cancel and removal. */
-function DictationModelStatus({ environmentId }: { environmentId: EnvironmentId | null }) {
+export function DictationModelStatus({ environmentId }: { environmentId: EnvironmentId | null }) {
   const { state, unavailable } = useVoiceModels(environmentId);
   const download = useAtomCommand(voiceModelEnvironment.download, { reportFailure: false });
   const cancel = useAtomCommand(voiceModelEnvironment.cancel, { reportFailure: false });

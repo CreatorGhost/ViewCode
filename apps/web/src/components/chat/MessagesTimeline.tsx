@@ -139,6 +139,7 @@ import { useOpenPrLink } from "~/lib/openPullRequestLink";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { cn } from "~/lib/utils";
 import { type TimestampFormat } from "@t3tools/contracts/settings";
+import { CompactionKeptDisclosure } from "./CompactionKeptDisclosure";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
 
 import { TimelineMinimap } from "./TimelineMinimap";
@@ -2398,6 +2399,7 @@ function ContextCompactionTimelineRow({
   row: Extract<TimelineRow, { kind: "context-compaction" }>;
 }) {
   const gt = useGT();
+  const ctx = use(TimelineRowCtx);
   const label =
     row.title && row.compacted
       ? row.tokenCounts
@@ -2451,6 +2453,20 @@ function ContextCompactionTimelineRow({
       wrapLabel
     />
   );
+  // ViewCode: a finished compaction opens what was kept. The row itself is drawn as before.
+  if (row.kept && !row.active) {
+    return (
+      <CompactionKeptDisclosure
+        environmentId={ctx.activeThreadEnvironmentId}
+        kept={row.kept}
+        tokenCounts={row.tokenCounts}
+        label={label}
+        source={ctx.turnItemSource?.detail}
+      >
+        {renderRow(false)}
+      </CompactionKeptDisclosure>
+    );
+  }
   return (
     <div
       role="separator"

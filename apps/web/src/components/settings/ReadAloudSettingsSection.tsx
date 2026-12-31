@@ -22,6 +22,7 @@ import {
   CloudSpeechSynthesisProvider,
   READ_ALOUD_LABELS,
   READ_ALOUD_SPEEDS,
+  DEFAULT_READ_ALOUD_SETTINGS,
   EMPTY_SPEECH_SYNTHESIS_CATALOG,
   WORD_TIMING_MODEL_ID,
   type ReadAloudSettings,
@@ -34,10 +35,11 @@ import { foldSearchText } from "@t3tools/shared/path";
 import {
   getClientSettings,
   useClientSettings,
+  useClientSettingsHydrated,
   updateClientSettings,
 } from "../../hooks/useSettings";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
-import { useEnvironments } from "../../state/environments";
+import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import { useEnvironmentScope, usePreparedConnection } from "../../state/session";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import { readAloudController } from "../../speech/readAloud";
@@ -48,6 +50,7 @@ import {
   StarIcon,
   Trash2Icon,
   UnplugIcon,
+  Volume2Icon,
   XIcon,
 } from "lucide-react";
 import { Badge } from "../ui/badge";
@@ -79,6 +82,30 @@ import { preferredSpeechLanguages } from "../../speech/preferredSpeechLanguages"
 import { ReadAloudKeyDialog } from "./ReadAloudKeyDialog";
 import { SpeechProviderIcon } from "./SpeechProviderIcon";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { NATURAL_VOICE_TIER_BYTES, resolveReadAloudVoice } from "~/lib/readAloud.logic";
+import { isKokoroSupported } from "~/lib/readAloudKokoro";
+import {
+  isReadAloudSupported,
+  speakReadAloud,
+  stopReadAloud,
+  useReadAloudStore,
+} from "~/lib/readAloudPlayer";
+import { useIsClientHostEnvironment } from "../../state/clientHostEnvironment";
+import { useReadAloudEnvironmentId } from "~/state/voiceModels";
+import { AdvancedSettings } from "./AdvancedSettings";
+import { ViewCodeReadAloudRows } from "./ReadAloudSettings";
+import { useOptionalSettingsScope } from "./SettingsScopeContext";
+import {
+  BuiltInModelDownload,
+  VoiceTile,
+  VoiceTiles,
+  VoiceTryIt,
+  type VoicePlace,
+} from "./VoiceTiles";
+import { resolveListenPlace } from "./voicePlaces.logic";
+
+const TRY_KEY = "settings:voice-try-read-aloud";
 
 function LocalSpeechModel({
   prepared,
@@ -686,9 +713,233 @@ export function ReadAloudSettingsSection() {
   const selectedEnvironment = environments.find(
     (entry) => entry.environmentId === settings.environmentId,
   );
+  const { reason: lock } = useSettingsControlLock({ devicePreference: true });
+  const hydrated = useClientSettingsHydrated();
+  const settingsScope = useOptionalSettingsScope();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const primaryIsHost = useIsClientHostEnvironment(primaryEnvironmentId);
+  // ViewCode's own reader: the speaker button on a reply, which always reads on this computer.
+  const builtInEnvironmentId = useReadAloudEnvironmentId();
+  const builtInSaved = useClientSettings((value) => value.readAloudVoice);
+  const builtInRate = useClientSettings((value) => value.readAloudRate);
+  const builtInVoice = resolveReadAloudVoice(builtInSaved);
+  const builtInSupported = isReadAloudSupported();
+  const builtInPlaying = useReadAloudStore((store) => store.playingKey === TRY_KEY);
+  const remoteEnvironments = environments.filter(
+    (entry) => !primaryIsHost || entry.environmentId !== primaryEnvironmentId,
+  );
+  const place = resolveListenPlace(
+    settings.provider,
+    primaryIsHost && settings.environmentId === primaryEnvironmentId,
+  );
+  const [picking, setPicking] = useState<VoicePlace | null>(null);
+  const shownPlace = picking ?? place;
+  const remoteEnvironment =
+    (place === "remote" ? selectedEnvironment : undefined) ?? remoteEnvironments[0];
+  const cloudEnvironment =
+    (cloudProvider ? selectedEnvironment : undefined) ??
+    environments.find((entry) => entry.environmentId === primaryEnvironmentId) ??
+    environments[0];
+  const chooseRemote = (environmentId: EnvironmentId) => {
+    setPicking(null);
+    change({ provider: "local", environmentId, model: "", voice: "" });
+  };
+  const previewing = state.id === "read-aloud-preview" && state.status !== "error";
+  const sample = gt`This is ViewCode. Your agent’s response is ready to read aloud.`;
+  const moreOpen =
+    settings.provider === "system" ||
+    settings.provider === "local" ||
+    settings.model !== "" ||
+    settings.voice !== "" ||
+    settings.speed !== DEFAULT_READ_ALOUD_SETTINGS.speed ||
+    settings.skipCodeBlocks !== DEFAULT_READ_ALOUD_SETTINGS.skipCodeBlocks ||
+    builtInSaved !== DEFAULT_CLIENT_SETTINGS.readAloudVoice ||
+    builtInRate !== DEFAULT_CLIENT_SETTINGS.readAloudRate;
   return (
-    <SettingsSection id="read-aloud-section" title={gt`Read aloud`}>
+    <SettingsSection
+      id="read-aloud-section"
+      title={gt`It talks`}
+      description={gt`Hear replies read aloud.`}
+    >
       <SettingsSearchTarget id="read-aloud">
+        <VoiceTiles label={gt`Where replies are read aloud`}>
+          <VoiceTile
+            place="computer"
+            title={gt`On this computer`}
+            line={gt`Private. Works offline.`}
+            pressed={shownPlace === "computer"}
+            lock={lock ?? (builtInSupported ? undefined : gt`Not available here.`)}
+            onPress={() => {
+              setPicking(null);
+              if (place !== "computer")
+                change({ provider: "off", environmentId: null, model: "", voice: "" });
+            }}
+            footer={
+              shownPlace === "computer" &&
+              builtInVoice.engine === "kokoro" &&
+              isKokoroSupported() ? (
+                <BuiltInModelDownload
+                  environmentId={builtInEnvironmentId}
+                  model={builtInVoice.tier}
+                  name={gt`natural voice`}
+                  fallbackBytes={NATURAL_VOICE_TIER_BYTES[builtInVoice.tier]}
+                  pick={(models) => models.tiers.find((entry) => entry.tier === builtInVoice.tier)}
+                />
+              ) : null
+            }
+          />
+          <VoiceTile
+            place="online"
+            title={gt`Online service`}
+            line={gt`Needs an account.`}
+            pressed={shownPlace === "online"}
+            lock={lock ?? (cloudEnvironment ? undefined : gt`Not available here.`)}
+            onPress={() => setPicking("online")}
+          />
+          {remoteEnvironment || place === "remote" ? (
+            <VoiceTile
+              place="remote"
+              title={
+                remoteEnvironment
+                  ? gt`On ${{ computer: remoteEnvironment.label }}`
+                  : gt`On another computer`
+              }
+              line={gt`Text goes there.`}
+              pressed={shownPlace === "remote"}
+              lock={lock}
+              onPress={() => {
+                if (remoteEnvironment) chooseRemote(remoteEnvironment.environmentId);
+              }}
+            />
+          ) : null}
+        </VoiceTiles>
+      </SettingsSearchTarget>
+      {shownPlace === "online" && cloudEnvironment ? (
+        <SettingsRow
+          title={gt({ context: "online text-to-speech company" })`Service`}
+          devicePreference
+          description={
+            keyMissing && cloudProvider ? (
+              <span className="text-destructive">
+                {gt`No ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[cloudProvider] }} API key yet. Select ${{ service: READ_ALOUD_LABELS[cloudProvider] }} to add one.`}
+              </span>
+            ) : undefined
+          }
+          control={
+            <div className="flex flex-wrap items-center gap-1.5">
+              {CloudSpeechSynthesisProvider.literals.map((provider) => {
+                const chosen =
+                  settings.provider === provider &&
+                  settings.environmentId === cloudEnvironment.environmentId;
+                return (
+                  <Button
+                    key={provider}
+                    type="button"
+                    size="sm"
+                    variant={chosen ? "secondary" : "outline"}
+                    aria-pressed={chosen}
+                    onClick={() =>
+                      setPendingCloud({ provider, environmentId: cloudEnvironment.environmentId })
+                    }
+                  >
+                    <SpeechProviderIcon provider={provider} />
+                    {READ_ALOUD_LABELS[provider]}
+                  </Button>
+                );
+              })}
+            </div>
+          }
+        />
+      ) : null}
+      {shownPlace === "remote" && remoteEnvironments.length > 1 ? (
+        <SettingsRow
+          title={gt`Computer`}
+          devicePreference
+          control={
+            <Select
+              value={remoteEnvironment?.environmentId ?? ""}
+              onValueChange={(value) => {
+                const chosen = remoteEnvironments.find((entry) => entry.environmentId === value);
+                if (chosen) chooseRemote(chosen.environmentId);
+              }}
+            >
+              <SelectTrigger size="sm" aria-label={gt`Computer that reads aloud`}>
+                <SelectValue>{remoteEnvironment?.label}</SelectValue>
+              </SelectTrigger>
+              <SelectPopup align="end" alignItemWithTrigger={false}>
+                {remoteEnvironments.map((entry) => (
+                  <SelectItem key={entry.environmentId} value={entry.environmentId}>
+                    {entry.label}
+                  </SelectItem>
+                ))}
+              </SelectPopup>
+            </Select>
+          }
+        />
+      ) : null}
+      {pendingCloud && pendingEnvironment && (
+        <ReadAloudKeyDialog
+          key={`${pendingCloud.environmentId}:${pendingCloud.provider}`}
+          environment={pendingEnvironment}
+          provider={pendingCloud.provider}
+          active={
+            settings.provider === pendingCloud.provider &&
+            settings.environmentId === pendingCloud.environmentId
+          }
+          onEnable={() =>
+            change({
+              provider: pendingCloud.provider,
+              environmentId: pendingCloud.environmentId,
+              model: "",
+              voice: "",
+            })
+          }
+          close={() => {
+            setPendingCloud(null);
+            refreshCatalog();
+            refreshKeys();
+          }}
+        />
+      )}
+
+      {place !== "computer" ? (
+        <VoiceTryIt
+          label={gt`Try it`}
+          activeLabel={gt({ context: "stop speaking" })`Stop`}
+          active={previewing}
+          icon={<Volume2Icon />}
+          onPress={() =>
+            previewing
+              ? readAloudController.stop()
+              : void readAloudController.start("read-aloud-preview", sample, settings)
+          }
+        >
+          {state.id === "read-aloud-preview" && state.error ? (
+            <p role="alert" className="text-xs text-destructive">
+              {state.error}
+            </p>
+          ) : null}
+        </VoiceTryIt>
+      ) : builtInSupported ? (
+        <VoiceTryIt
+          label={gt`Try it`}
+          activeLabel={gt({ context: "stop speaking" })`Stop`}
+          active={builtInPlaying}
+          icon={<Volume2Icon />}
+          onPress={() =>
+            builtInPlaying ? stopReadAloud() : speakReadAloud(TRY_KEY, sample, getClientSettings())
+          }
+        />
+      ) : null}
+      <AdvancedSettings
+        key={hydrated ? "ready" : "loading"}
+        targetIds={[]}
+        defaultOpen={moreOpen}
+        label={{
+          text: gt({ context: "more settings" })`More`,
+          ariaLabel: gt`More read aloud settings`,
+        }}
+      >
         <SettingsRow
           title={gt`Speech provider`}
           description={
@@ -870,172 +1121,160 @@ export function ReadAloudSettingsSection() {
             </div>
           }
         />
-      </SettingsSearchTarget>
-      {pendingCloud && pendingEnvironment && (
-        <ReadAloudKeyDialog
-          key={`${pendingCloud.environmentId}:${pendingCloud.provider}`}
-          environment={pendingEnvironment}
-          provider={pendingCloud.provider}
-          active={
-            settings.provider === pendingCloud.provider &&
-            settings.environmentId === pendingCloud.environmentId
-          }
-          onEnable={() =>
-            change({
-              provider: pendingCloud.provider,
-              environmentId: pendingCloud.environmentId,
-              model: "",
-              voice: "",
-            })
-          }
-          close={() => {
-            setPendingCloud(null);
-            refreshCatalog();
-            refreshKeys();
-          }}
-        />
-      )}
-      {settings.provider === "off" ? null : (
-        <>
-          {prepared && localModels.length > 0 && (
-            <LocalSpeechModelBrowser
-              prepared={prepared}
-              models={localModels}
-              selectedModel={model}
-              refreshing={catalogState.version !== catalogVersion}
-              onSelect={(id) => change({ model: id, voice: "" })}
-              onChanged={refreshCatalog}
-            />
-          )}
-          {cloudProvider && catalog.supportsModelSelection && catalog.models.length > 0 && (
-            <SettingsRow
-              title={gt({ context: "text-to-speech model setting" })`Model`}
-              devicePreference
-              description={gt`The ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[cloudProvider] }} model that reads replies aloud.`}
-              control={
-                <div className="w-64 max-w-full">
-                  <CatalogCombobox
-                    items={catalog.models}
-                    value={model}
-                    onChange={(next) => {
-                      if (next && next !== model) change({ model: next, voice: "" });
-                    }}
-                    label={gt`Read-aloud model`}
-                    placeholder={gt`Search speech models`}
-                    empty={<T>No speech model matches.</T>}
-                  />
-                </div>
-              }
-            />
-          )}
-          {(settings.provider === "system" ||
-            (catalog.supportsVoiceSelection && catalog.models.length > 0)) && (
-            <SettingsRow
-              title={gt({ context: "the speaker voice used to read text aloud" })`Voice`}
-              devicePreference
-              description={gt`An empty value uses the provider’s default voice.`}
-              control={
-                <div className="w-64 max-w-full">
-                  {voices.length ? (
-                    <CatalogCombobox
-                      items={[
-                        { id: "", name: gt({ context: "default voice" })`Default` },
-                        ...voices,
-                      ]}
-                      value={settings.voice}
-                      onChange={(voice) => {
-                        if (voice !== settings.voice) change({ voice });
-                      }}
-                      label={gt`Read-aloud voice`}
-                      placeholder={gt`Search voices`}
-                      empty={<T>No voice matches.</T>}
-                      showIds={false}
-                    />
-                  ) : (
-                    <Input
-                      aria-label={gt`Read-aloud voice`}
-                      placeholder={gt`Default voice`}
-                      value={settings.voice}
-                      onChange={(event) => change({ voice: event.target.value })}
-                    />
-                  )}
-                </div>
-              }
-            />
-          )}
-          <SettingsRow
-            title={gt`Speed`}
-            devicePreference
-            description={gt`Playback speed.`}
-            control={
-              <Select
-                value={String(settings.speed)}
-                onValueChange={(value) => {
-                  if (value) change({ speed: Number(value) });
-                }}
-              >
-                <SelectTrigger size="sm" aria-label={gt`Read-aloud speed`}>
-                  <SelectValue>{speedFormat.format(settings.speed)}×</SelectValue>
-                </SelectTrigger>
-                <SelectPopup>
-                  {READ_ALOUD_SPEEDS.map((speed) => (
-                    <SelectItem key={speed} value={String(speed)}>
-                      {speedFormat.format(speed)}×
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-          {prepared && catalog.wordTimingModel && (
-            <WordTimingRow
-              prepared={prepared}
-              install={catalog.wordTimingModel}
-              refreshing={catalogState.version !== catalogVersion}
-              onChanged={refreshCatalog}
-            />
-          )}
-          <SettingsRow
-            title={gt`Skip code blocks`}
-            devicePreference
-            description={gt`Read the prose and inline identifiers without narrating fenced code blocks.`}
-            control={
-              <Switch
-                aria-label={gt`Skip code blocks when reading`}
-                checked={settings.skipCodeBlocks}
-                onCheckedChange={(skipCodeBlocks) => change({ skipCodeBlocks })}
+
+        {settings.provider === "off" ? null : (
+          <>
+            {prepared && localModels.length > 0 && (
+              <LocalSpeechModelBrowser
+                prepared={prepared}
+                models={localModels}
+                selectedModel={model}
+                refreshing={catalogState.version !== catalogVersion}
+                onSelect={(id) => change({ model: id, voice: "" })}
+                onChanged={refreshCatalog}
               />
-            }
-          />
-          <SettingsRow
-            title={gt({ context: "noun, a sample of the voice" })`Preview`}
-            description={
-              state.id === "read-aloud-preview" && state.error
-                ? state.error
-                : gt`Play a short sample using the selected speech provider.`
-            }
-            control={
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() =>
-                  state.id === "read-aloud-preview" && state.status !== "error"
-                    ? readAloudController.stop()
-                    : void readAloudController.start(
-                        "read-aloud-preview",
-                        gt`This is ViewCode. Your agent’s response is ready to read aloud.`,
-                        settings,
-                      )
+            )}
+            {cloudProvider && catalog.supportsModelSelection && catalog.models.length > 0 && (
+              <SettingsRow
+                title={gt({ context: "text-to-speech model setting" })`Model`}
+                devicePreference
+                description={gt`The ${{ company: CLOUD_SPEECH_PROVIDER_NAMES[cloudProvider] }} model that reads replies aloud.`}
+                control={
+                  <div className="w-64 max-w-full">
+                    <CatalogCombobox
+                      items={catalog.models}
+                      value={model}
+                      onChange={(next) => {
+                        if (next && next !== model) change({ model: next, voice: "" });
+                      }}
+                      label={gt`Read-aloud model`}
+                      placeholder={gt`Search speech models`}
+                      empty={<T>No speech model matches.</T>}
+                    />
+                  </div>
                 }
-              >
-                {state.id === "read-aloud-preview" && state.status !== "error"
-                  ? gt`Stop preview`
-                  : gt`Play preview`}
-              </Button>
-            }
-          />
-        </>
-      )}
+              />
+            )}
+            {(settings.provider === "system" ||
+              (catalog.supportsVoiceSelection && catalog.models.length > 0)) && (
+              <SettingsRow
+                title={gt({ context: "the speaker voice used to read text aloud" })`Voice`}
+                devicePreference
+                description={gt`An empty value uses the provider’s default voice.`}
+                control={
+                  <div className="w-64 max-w-full">
+                    {voices.length ? (
+                      <CatalogCombobox
+                        items={[
+                          { id: "", name: gt({ context: "default voice" })`Default` },
+                          ...voices,
+                        ]}
+                        value={settings.voice}
+                        onChange={(voice) => {
+                          if (voice !== settings.voice) change({ voice });
+                        }}
+                        label={gt`Read-aloud voice`}
+                        placeholder={gt`Search voices`}
+                        empty={<T>No voice matches.</T>}
+                        showIds={false}
+                      />
+                    ) : (
+                      <Input
+                        aria-label={gt`Read-aloud voice`}
+                        placeholder={gt`Default voice`}
+                        value={settings.voice}
+                        onChange={(event) => change({ voice: event.target.value })}
+                      />
+                    )}
+                  </div>
+                }
+              />
+            )}
+            <SettingsRow
+              title={gt`Speed`}
+              devicePreference
+              description={gt`Playback speed.`}
+              control={
+                <Select
+                  value={String(settings.speed)}
+                  onValueChange={(value) => {
+                    if (value) change({ speed: Number(value) });
+                  }}
+                >
+                  <SelectTrigger size="sm" aria-label={gt`Read-aloud speed`}>
+                    <SelectValue>{speedFormat.format(settings.speed)}×</SelectValue>
+                  </SelectTrigger>
+                  <SelectPopup>
+                    {READ_ALOUD_SPEEDS.map((speed) => (
+                      <SelectItem key={speed} value={String(speed)}>
+                        {speedFormat.format(speed)}×
+                      </SelectItem>
+                    ))}
+                  </SelectPopup>
+                </Select>
+              }
+            />
+            {prepared && catalog.wordTimingModel && (
+              <WordTimingRow
+                prepared={prepared}
+                install={catalog.wordTimingModel}
+                refreshing={catalogState.version !== catalogVersion}
+                onChanged={refreshCatalog}
+              />
+            )}
+            <SettingsRow
+              title={gt`Skip code blocks`}
+              devicePreference
+              description={gt`Read the prose and inline identifiers without narrating fenced code blocks.`}
+              control={
+                <Switch
+                  aria-label={gt`Skip code blocks when reading`}
+                  checked={settings.skipCodeBlocks}
+                  onCheckedChange={(skipCodeBlocks) => change({ skipCodeBlocks })}
+                />
+              }
+            />
+            <SettingsRow
+              title={gt({ context: "noun, a sample of the voice" })`Preview`}
+              description={
+                state.id === "read-aloud-preview" && state.error
+                  ? state.error
+                  : gt`Play a short sample using the selected speech provider.`
+              }
+              control={
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() =>
+                    state.id === "read-aloud-preview" && state.status !== "error"
+                      ? readAloudController.stop()
+                      : void readAloudController.start(
+                          "read-aloud-preview",
+                          gt`This is ViewCode. Your agent’s response is ready to read aloud.`,
+                          settings,
+                        )
+                  }
+                >
+                  {state.id === "read-aloud-preview" && state.status !== "error"
+                    ? gt`Stop preview`
+                    : gt`Play preview`}
+                </Button>
+              }
+            />
+          </>
+        )}
+
+        {settingsScope !== null && builtInSupported ? (
+          <div role="group" aria-label={gt`Speaker button on replies`}>
+            <h3 className="px-3 pt-4 pb-1 text-xs font-semibold text-muted-foreground sm:px-4">
+              {gt`Speaker button on replies`}
+            </h3>
+            <div className="*:not-first:border-t *:not-first:border-border/50">
+              <ViewCodeReadAloudRows />
+            </div>
+          </div>
+        ) : null}
+      </AdvancedSettings>
     </SettingsSection>
   );
 }

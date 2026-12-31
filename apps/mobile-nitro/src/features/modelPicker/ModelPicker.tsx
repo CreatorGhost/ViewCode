@@ -129,10 +129,10 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
   readonly mode: RuntimeMode;
   readonly label: string;
 }> = [
-  { mode: "approval-required", label: msg("Supervised") },
-  { mode: "auto-accept-edits", label: msg("Auto-accept edits") },
-  { mode: "auto", label: msg("Auto") },
-  { mode: "full-access", label: msg("Full access") },
+  { mode: "approval-required", label: msg("Ask me first") },
+  { mode: "auto-accept-edits", label: msg("Edit freely") },
+  { mode: "auto", label: msg("Ask when unsure") },
+  { mode: "full-access", label: msg("Never ask") },
 ];
 
 // The picker is one native sheet, reused: these say which thread or draft it edits and what it shows.

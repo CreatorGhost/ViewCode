@@ -377,7 +377,9 @@ const SETTINGS_ROWS = [
     to: "/settings/threads",
     scope: "project-defaults",
     searchTerms: [
-      msg("new thread default runtime mode supervised approvals auto accept edits full access"),
+      msg(
+        "new thread default runtime mode supervised approvals auto accept edits full access ask me first edit freely ask when unsure never ask",
+      ),
     ],
   },
   {
@@ -1413,12 +1415,14 @@ const SETTINGS_ROWS = [
   },
   {
     id: "mcp-servers",
-    title: msg("MCP servers"),
+    title: msg("Connected apps"),
     to: "/settings/tools",
     scope: "environment",
     // One entry: Found in your agents is hidden from connections that can't add servers.
     searchTerms: [
       msg("Found in your agents"),
+      // ViewCode: the section was "MCP servers", which people still search for.
+      msg("MCP servers connect an app linear sentry custom"),
       msg("tools mcp server add edit remove sign in sign out oauth gateway connector token revoke"),
       msg("import mcp servers claude codex grok cursor kiro antigravity config"),
     ],
@@ -1830,17 +1834,17 @@ const SETTINGS_ROWS = [
   },
   {
     id: "secret-providers",
-    title: msg("Secret providers"),
+    title: msg("Password managers"),
     to: "/settings/secrets",
-    searchTerms: [msg("1password vault credentials api key")],
+    searchTerms: [msg("secret providers 1password bitwarden vault credentials api key")],
     secretProvidersOnly: true,
   },
   {
     id: "secret-providers-add",
-    title: msg("Add secret provider"),
+    title: msg("Add a password manager"),
     to: "/settings/secrets",
     targetId: "secret-providers",
-    searchTerms: [msg("new 1password vault op cli account")],
+    searchTerms: [msg("new secret provider 1password bitwarden vault op bw bws cli account")],
     secretProvidersOnly: true,
   },
   {
@@ -2022,7 +2026,7 @@ const SETTINGS_SUBSECTIONS = {
     ],
   },
   "voice-transcription": {
-    title: msg("Transcription"),
+    title: msg("You talk"),
     rows: [
       "voice-transcription-destination",
       "speech-language",

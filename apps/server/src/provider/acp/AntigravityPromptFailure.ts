@@ -43,13 +43,47 @@ export const diagnoseAntigravityExit = Effect.fnUntraced(function* (
   });
 });
 
+// ViewCode: agy answers every prompt with this once a turn's checkpoint has lost its in-memory
+// channel (seen after a handoff into Antigravity). The process never recovers by itself.
+const ANTIGRAVITY_LOST_CHECKPOINT = "could not find doneCh for checkpoint";
+
+const errorText = (error: unknown): string => {
+  if (typeof error === "string") return error;
+  if (typeof error !== "object" || error === null) return "";
+  const parts: Array<unknown> = [
+    Reflect.get(error, "errorMessage"),
+    Reflect.get(error, "message"),
+    Reflect.get(error, "data"),
+  ];
+  return parts
+    .map((part) => {
+      if (typeof part === "string") return part;
+      if (typeof part !== "object" || part === null) return "";
+      const details = Reflect.get(part, "details") ?? Reflect.get(part, "message");
+      return typeof details === "string" ? details : "";
+    })
+    .join("\n");
+};
+
+/** A prompt failure after which this agy process fails every prompt, so the next turn replaces it. */
+export const isAntigravityLostCheckpointError = (error: unknown): boolean =>
+  errorText(error).includes(ANTIGRAVITY_LOST_CHECKPOINT);
+
 export const antigravityPromptFailure = (cause: unknown) =>
-  isStorageFullExit(cause)
+  isAntigravityLostCheckpointError(cause)
     ? makeProviderFailure({
         class: "provider_error",
-        code: "provider_storage_full",
+        code: "provider_session_lost",
         message:
-          "Antigravity could not save the turn because its disk or database was full. Check free space on the machine running ViewCode before retrying.",
-        retryable: false,
+          "Antigravity lost track of this turn. ViewCode restarted it; send your message again.",
+        retryable: true,
       })
-    : undefined;
+    : isStorageFullExit(cause)
+      ? makeProviderFailure({
+          class: "provider_error",
+          code: "provider_storage_full",
+          message:
+            "Antigravity could not save the turn because its disk or database was full. Check free space on the machine running ViewCode before retrying.",
+          retryable: false,
+        })
+      : undefined;

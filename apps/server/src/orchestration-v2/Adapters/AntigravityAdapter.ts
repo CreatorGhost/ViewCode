@@ -73,6 +73,7 @@ import {
 } from "../../provider/acp/AntigravityProtocol.ts";
 import {
   antigravityPromptFailure,
+  isAntigravityLostCheckpointError,
   diagnoseAntigravityExit,
 } from "../../provider/acp/AntigravityPromptFailure.ts";
 import { isAntigravitySignInRequiredError } from "../../provider/antigravityAuthSupport.ts";
@@ -544,6 +545,8 @@ export function makeAntigravityAcpAdapterFlavor(
     compactViaAdvertisedCommand: true,
     requiresSignIn: isAntigravitySignInRequiredError,
     promptFailure: antigravityPromptFailure,
+    // ViewCode: a lost checkpoint poisons the process; the next turn starts a new one.
+    restartRuntimeAfterPromptError: isAntigravityLostCheckpointError,
     checksVersionAtHandshake: true,
     // Antigravity can leave a prompt open without updates; long tools and approvals pause this.
     promptInactivityTimeout: "15 minutes",

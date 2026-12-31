@@ -23,8 +23,8 @@ test(
       await runPromise(run("git", ["branch", "-m", "remote-base"], { cwd: remoteProject }));
 
       await t3.open();
-      const workspace = screen.getByRole("combobox", "Workspace", { exact: true });
-      await workspace.getByText("Current checkout").waitFor();
+      const workspace = screen.getByRole("button", "Workspace", { exact: true });
+      await workspace.getByText("In my folder").waitFor();
       await screen.getByRole("combobox", "Branch: main", { exact: true }).first().waitFor();
       await screen.getByRole("textbox").fill("Plan the next change");
       const draftPath = new URL(await browser.url()).pathname;
@@ -50,7 +50,7 @@ test(
         .waitFor();
 
       await app.screenshot("workspace-after-first-machine-switch");
-      await expect(workspace).toHaveText("New worktree");
+      await expect(workspace).toHaveText("In a separate copy");
     } finally {
       await server.stop();
     }

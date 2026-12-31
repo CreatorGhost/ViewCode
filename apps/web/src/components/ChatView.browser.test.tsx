@@ -88,6 +88,7 @@ import {
   threadWithHistory,
   type FakeDriver,
 } from "../../test/fakeEnvironment";
+import { COMPACTION_KEPT, handoffThread } from "../../test/fixtures/handoffThread";
 import { openApp } from "../../test/openApp";
 import { trackPendingWorkspaceDefault } from "~/lib/draftWorkspaceDefaults";
 import { act, fakeTimers, stubGlobal } from "../../test/render";
@@ -1312,7 +1313,8 @@ it("pastes oversized local files as path chips, in full access and outside it", 
     expect(dispatchedCommands()).toContainEqual(
       expect.objectContaining({
         type: "message.dispatch",
-        text: "extract this [Fight Night Round 3 (USA).7z](/tmp/Fight%20Night%20Round%203%20%28USA%29.7z) please",
+        // ViewCode: a file too big to upload goes as its path, with its size so the agent knows.
+        text: "extract this [Fight Night Round 3 (USA).7z](/tmp/Fight%20Night%20Round%203%20%28USA%29.7z) (51 MB) please",
       }),
     ),
   );
@@ -1337,7 +1339,7 @@ it("pastes oversized local files as path chips, in full access and outside it", 
   }
   await vi.waitFor(() =>
     expect(readComposerDraftPrompt(threadRef)).toMatch(
-      /^check this \[note\.txt\]\(\/tmp\/note\.txt\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) please$/,
+      /^check this \[note\.txt\]\(\/tmp\/note\.txt\) \[Fight Night Round 3 \(USA\)\.7z\]\(\/tmp\/Fight%20Night%20Round%203%20%28USA%29\.7z\) \(51 MB\) please$/,
     ),
   );
   await act(() => {
@@ -1797,7 +1799,7 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await userEvent.keyboard("{Escape}");
   await expect.element(toggleDetails).toHaveAttribute("aria-pressed", "false");
   await toggleDetails.click();
-  await expect.element(page.getByText("Local checkout", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("In my folder", { exact: true })).toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 
@@ -2121,4 +2123,59 @@ it("keeps an unused side chat with an unsent draft when closing its tab", async 
   await vi.waitFor(() =>
     expect(dispatchedCommands().map((command) => command.type)).toContain("thread.delete"),
   );
+});
+
+// ViewCode: the handoff and compaction rows open what was sent or kept, read only on a click.
+it("shows what a handoff sent and what a compaction kept when their rows are opened", async () => {
+  await page.viewport(1100, 900);
+  const { thread, details } = handoffThread();
+  const asked: Array<string> = [];
+  using _environment = installFakeEnvironment([thread], {
+    providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+  });
+  using _detail = answerRpc(
+    ORCHESTRATION_V2_WS_METHODS.getTurnItem,
+    (input: { readonly itemId: string }) => {
+      asked.push(input.itemId);
+      return Effect.succeed({ item: details[input.itemId] ?? null });
+    },
+  );
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`);
+  const row = page.getByRole("button", { name: /^Context handoff to GPT-5\.4/ });
+  // The row draws as before, with its size, and nothing was fetched to draw it.
+  await expect.element(page.getByText("Context handoff", { exact: true })).toBeVisible();
+  await expect.element(row.getByText("2 messages · 91 words")).toBeVisible();
+  expect(page.getByRole("dialog").elements()).toHaveLength(0);
+  expect(asked).toEqual([]);
+
+  await userEvent.click(row);
+  const dialog = page.getByRole("dialog", { name: "Sent to GPT-5.4" });
+  await expect
+    .element(dialog.getByText(/Added POST \/refunds in api\/refunds\.ts with 6/))
+    .toBeVisible();
+  await expect.element(dialog.getByRole("button", { name: "Show everything" })).toBeVisible();
+  // Reading only: nothing here edits what was sent.
+  expect(dialog.getByRole("button", { name: /Edit|correction/ }).elements()).toHaveLength(0);
+  expect(asked).toEqual(["handoff-view-handoff"]);
+  await userEvent.click(dialog.getByRole("tab", { name: "Left out" }));
+  await expect.element(dialog.getByText(/Kept 25% of the conversation/)).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(dialog).not.toBeInTheDocument();
+
+  const compactions = page.getByRole("button", { name: /Show what was kept/ });
+  await userEvent.click(compactions.first());
+  const kept = page.getByRole("dialog", { name: "What Claude kept" });
+  await expect.element(kept.getByText(COMPACTION_KEPT)).toBeVisible();
+  expect(asked).toEqual(["handoff-view-handoff", "handoff-view-compact-claude"]);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(kept).not.toBeInTheDocument();
+  // A provider that shares no summary says so, with nothing fetched and nothing made up.
+  await userEvent.click(compactions.last());
+  await expect
+    .element(page.getByText(/Codex compacts its own history and does not share the summary/))
+    .toBeVisible();
+  expect(asked).toHaveLength(2);
+  // An open dialog would keep the page inert for the next test.
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });

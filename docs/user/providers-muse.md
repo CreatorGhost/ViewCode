@@ -45,9 +45,9 @@ can use under **Custom models** in the instance settings.
 
 ## Permissions and limitations
 
-Muse offers three [permission modes](./permission-modes.md): **Supervised** asks
-before commands and edits, **Auto** uses Muse's own reviewer, and **Full access**
-runs them without asking. Muse has no equivalent of **Auto-accept edits**, so it
+Muse offers three [permission modes](./permission-modes.md): **Ask me first** asks
+before commands and edits, **Ask when unsure** uses Muse's own reviewer, and **Never ask**
+runs them without asking. Muse has no equivalent of **Edit freely**, so it
 is not offered.
 
 Muse can use ViewCode's tools. If Muse cannot reach them, the turn continues

@@ -1,0 +1,62 @@
+import { expect, it } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
+
+import { render } from "../../../test/render";
+import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
+import { SettingsScopeProvider } from "./SettingsScopeContext";
+import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
+
+it("opens on two cards of picture tiles and keeps every other setting under More", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...previous, dictationEnabled: true });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await expect.element(screen.getByRole("heading", { name: "You talk" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { name: "It talks" })).toBeVisible();
+  const talk = screen.getByRole("group", { name: "Where your speech becomes text" });
+  const listen = screen.getByRole("group", { name: "Where replies are read aloud" });
+  // ViewCode's built-in dictation and reply speaker are the "On this computer" tiles.
+  for (const tiles of [talk, listen])
+    await expect
+      .element(tiles.getByRole("button", { name: /On this computer/ }))
+      .toHaveAttribute("aria-pressed", "true");
+  expect(screen.getByRole("button", { name: "Try it" }).elements()).toHaveLength(2);
+
+  // Closed by default: the old rows are not on the page until asked for.
+  expect(screen.getByText("Your dictionary").query()).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
+  await expect.element(screen.getByText("Your dictionary")).toBeVisible();
+  await expect.element(screen.getByRole("combobox", { name: "Transcribe with" })).toBeVisible();
+  await userEvent.click(screen.getByRole("button", { name: "More read aloud settings" }));
+  await expect.element(screen.getByRole("combobox", { name: "Read-aloud provider" })).toBeVisible();
+  await expect.element(screen.getByRole("combobox", { name: "Speak replies" })).toBeVisible();
+
+  // The card's switch turns voice input off, built-in dictation included.
+  screen.getByRole("switch", { name: "Voice input" }).element().focus();
+  await userEvent.keyboard(" ");
+  await expect.poll(() => getClientSettings().dictationEnabled).toBe(false);
+  await expect
+    .element(talk.getByRole("button", { name: /On this computer/ }))
+    .toHaveAttribute("aria-pressed", "false");
+});
+
+it("opens More when one of its settings is not the default", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...previous, voiceShortcutMode: "hold", readAloudRate: 1.5 });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await expect
+    .element(screen.getByRole("combobox", { name: "Dictation shortcut mode" }))
+    .toBeVisible();
+  await expect.element(screen.getByRole("combobox", { name: "Read aloud speed" })).toBeVisible();
+});

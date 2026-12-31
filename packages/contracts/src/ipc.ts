@@ -882,7 +882,24 @@ export const PreviewAnnotationPointSchema: Schema.Codec<PreviewAnnotationPoint> 
   y: Schema.Number,
 });
 
-export interface PreviewAnnotationElementTarget {
+/**
+ * `pin` is the number drawn on the target in the screenshot, shared across elements, regions
+ * and strokes in the order the user made them. `said` is the tail of the live transcript when
+ * the target was made during dictation.
+ */
+export interface PreviewAnnotationPin {
+  pin?: number;
+  said?: string;
+}
+export const PREVIEW_ANNOTATION_SAID_MAX_CHARS = 200;
+const previewAnnotationPinFields = {
+  pin: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  said: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(PREVIEW_ANNOTATION_SAID_MAX_CHARS)),
+  ),
+};
+
+export interface PreviewAnnotationElementTarget extends PreviewAnnotationPin {
   id: string;
   element: PickedElementPayload;
   rect: PreviewAnnotationRect;
@@ -893,9 +910,10 @@ export const PreviewAnnotationElementTargetSchema: Schema.Codec<PreviewAnnotatio
     id: Schema.String,
     element: PickedElementPayloadSchema,
     rect: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
-export interface PreviewAnnotationRegionTarget {
+export interface PreviewAnnotationRegionTarget extends PreviewAnnotationPin {
   id: string;
   rect: PreviewAnnotationRect;
 }
@@ -904,9 +922,10 @@ export const PreviewAnnotationRegionTargetSchema: Schema.Codec<PreviewAnnotation
   Schema.Struct({
     id: Schema.String,
     rect: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
-export interface PreviewAnnotationStrokeTarget {
+export interface PreviewAnnotationStrokeTarget extends PreviewAnnotationPin {
   id: string;
   color: string;
   width: number;
@@ -921,6 +940,7 @@ export const PreviewAnnotationStrokeTargetSchema: Schema.Codec<PreviewAnnotation
     width: Schema.Number,
     points: Schema.Array(PreviewAnnotationPointSchema),
     bounds: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
 export interface PreviewAnnotationStyleChange {
@@ -1422,6 +1442,8 @@ export const DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER = "__t3DesktopPreviewReco
 export const DesktopPreviewAnnotationVoiceConfigSchema = Schema.Struct({
   sessionId: Schema.String.check(Schema.isMaxLength(64)),
   shortcuts: Schema.Array(KeybindingShortcut).check(Schema.isMaxLength(16)),
+  /** Show and tell: the editor opens before any target and dictation starts by itself. */
+  showAndTell: Schema.optional(Schema.Boolean),
 });
 export type DesktopPreviewAnnotationVoiceConfig =
   typeof DesktopPreviewAnnotationVoiceConfigSchema.Type;

@@ -32,7 +32,7 @@ To switch accounts mid-thread, pick another compatible Codex instance sharing th
 
 ## Connect a ChatGPT account
 
-**Add provider → Codex → Connect a ChatGPT account instead** (**ChatGPT** on mobile) runs a separate copy without CLI features such as image generation, subagents and usage windows. If remote sign-in stalls, paste the full localhost redirect into the sign-in panel.
+**Add an AI account → Codex → Connect a ChatGPT account instead** (**Add provider → ChatGPT** on mobile) runs a separate copy without CLI features such as image generation, subagents and usage windows. If remote sign-in stalls, paste the full localhost redirect into the sign-in panel.
 
 On web or desktop finish work before **Switch to Codex CLI → Switch**. Switching stops running threads and resumes from summaries. Check the CLI login first, especially on the main instance. **Switch back** reverses the choice.
 

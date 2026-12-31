@@ -250,6 +250,11 @@ const guestTurnItem = (item: OrchestrationV2TurnItem): OrchestrationV2TurnItem =
   if (item.type === "command_execution" && item.savedOutputPath) {
     return { ...item, savedOutputPath: null };
   }
+  // ViewCode: a guest never gets what a handoff carried, whatever a projection later allows.
+  if (item.type === "handoff") {
+    const { summary: _summary, sentText: _sent, sentAs: _as, carriedOver: _c, ...shown } = item;
+    return shown;
+  }
   if (item.type !== "file_change") return item;
   const { diffStr: _diff, oldStr: _old, newStr: _new, ...shown } = item;
   return shown;

@@ -21,6 +21,7 @@ import "~/index.css";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { act, render } from "../../../test/render";
 import { ScheduledTasksSettings } from "./ScheduledTasksSettings";
+import { requestScheduledTaskCreate } from "./scheduledTaskCreateRequest";
 import { ConfirmDialogHost } from "../ConfirmDialogHost";
 
 const environmentId = EnvironmentId.make("laptop");
@@ -315,6 +316,7 @@ describe("ScheduledTasksSettings", () => {
     const selection = setupEffortTask();
     await using screen = await render(<ScheduledTasksSettings />);
     await screen.getByRole("button", { name: "New task" }).click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await page.getByRole("combobox", { name: "Workspace" }).click();
     await page.getByRole("option", { name: "Use the project checkout" }).click();
     await fillTitleAndPrompt();
@@ -416,7 +418,9 @@ describe("ScheduledTasksSettings", () => {
     setupEffortTask();
     state.projectScoped = true;
     await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
-    await expect.element(page.getByLabelText("Project", { exact: true })).toBeVisible();
+    // One project in scope, so the form does not ask which.
+    await expect.element(page.getByRole("textbox", { name: "Name" })).toBeVisible();
+    await expect.element(page.getByLabelText("Project", { exact: true })).not.toBeInTheDocument();
     state.tasks = [{ ...state.tasks[0]!, projectId: otherProjectId }];
     await screen.rerender(<ScheduledTasksSettings taskId={task.id} />);
     await userEvent.fill(page.getByRole("textbox", { name: "Name" }), "New title");
@@ -438,7 +442,7 @@ describe("ScheduledTasksSettings", () => {
     state.tasks = [daily];
     await using _screen = await render(<ScheduledTasksSettings taskId={task.id} />);
     await page.getByRole("button", { name: "Once", exact: true }).click();
-    await page.getByRole("button", { name: "At a time", exact: true }).click();
+    await page.getByRole("button", { name: "Every morning", exact: true }).click();
     const schedule = { type: "interval", everyMs: 7_200_000 } as const;
     await act(() => {
       state.tasks = [{ ...daily, schedule }];
@@ -487,6 +491,54 @@ describe("ScheduledTasksSettings", () => {
     await act(() => registry.set(permissions.get(secondaryId)!, true));
     await expect.element(create).toBeEnabled();
     await create.click();
+    await page.getByRole("button", { name: "More", exact: true }).click();
     await expect.element(page.getByLabelText("Runs on")).toHaveTextContent("Secondary");
+  });
+
+  it("asks a new task only for its prompt and schedule, and names it from the prompt", async () => {
+    setupEffortTask();
+    state.tasks = [];
+    await using screen = await render(<ScheduledTasksSettings />);
+    await screen.getByRole("button", { name: "New task" }).click();
+    await expect.element(page.getByRole("button", { name: "Weekdays", exact: true })).toBeVisible();
+    for (const hidden of ["Name", "Gate script"]) {
+      await expect.element(page.getByRole("textbox", { name: hidden })).not.toBeInTheDocument();
+    }
+    await expect.element(page.getByRole("combobox", { name: "Workspace" })).not.toBeInTheDocument();
+    await expect.element(page.getByRole("button", { name: "On webhook" })).not.toBeInTheDocument();
+    await userEvent.fill(
+      page.getByRole("textbox", { name: "Prompt", exact: true }),
+      "Check the build and fix what broke",
+    );
+    await page.getByRole("button", { name: "Every morning", exact: true }).click();
+    // The fixture never answers the branch lookup a new worktree waits for.
+    await page.getByRole("button", { name: "More", exact: true }).click();
+    await page.getByRole("combobox", { name: "Workspace" }).click();
+    await page.getByRole("option", { name: "Use the project checkout" }).click();
+    await page.getByRole("button", { name: "Create task" }).click();
+    await vi.waitFor(() =>
+      expect(state.upsert).toHaveBeenLastCalledWith(expect.anything(), {
+        environmentId,
+        input: expect.objectContaining({
+          title: "Check the build and fix what broke",
+          schedule: { type: "fixed_time", timeOfDay: "09:00" },
+        }),
+      }),
+    );
+  });
+
+  it("opens More for a task that already uses what it hides, and for a request from outside", async () => {
+    setupEffortTask();
+    await using screen = await render(<ScheduledTasksSettings taskId={task.id} />);
+    // The saved task runs on an interval in the project checkout: both live under More.
+    await expect.element(page.getByRole("combobox", { name: "Workspace" })).toBeVisible();
+    await expect.element(page.getByRole("spinbutton", { name: "Run every" })).toBeVisible();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    await act(() => requestScheduledTaskCreate({ template: { prompt: "From the composer" } }));
+    await screen.rerender(<ScheduledTasksSettings />);
+    await expect
+      .element(page.getByRole("textbox", { name: "Prompt", exact: true }))
+      .toHaveValue("From the composer");
+    await expect.element(page.getByRole("textbox", { name: "Name" })).not.toBeInTheDocument();
   });
 });

@@ -86,7 +86,7 @@ test(
     // The draft must land in the reused worktree, confirmed on the request head.
     await expect(
       browser.locator('[data-composer-shortcut~="composer.workspace"]:visible').first(),
-    ).toContainText("Current worktree");
+    ).toContainText("In this copy");
     await expect(
       screen.getByText("Checked out, but not confirmed on the latest commit"),
     ).toHaveCount(0);

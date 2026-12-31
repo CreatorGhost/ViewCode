@@ -1,13 +1,28 @@
-import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
+import { managedCapabilityDenial } from "@t3tools/client-runtime/contract-labels";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import {
+  isAtomCommandInterrupted,
+  settlePromise,
+  squashAtomCommandFailure,
+} from "@t3tools/client-runtime/state/runtime";
 import { AuthAccessWriteScope, type AuthPairingCredentialResult } from "@t3tools/contracts/auth";
 import type { DesktopLanReachability } from "@t3tools/contracts/ipc";
 import * as DateTime from "effect/DateTime";
-import { CheckIcon, CopyIcon, SmartphoneIcon, TriangleAlertIcon } from "lucide-react";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  CheckIcon,
+  ChevronLeftIcon,
+  CopyIcon,
+  LaptopIcon,
+  SmartphoneIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { type FormEvent, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 
 import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
+import { environmentCatalog } from "~/connection/catalog";
+import { connectPairing as connectPairingAtom } from "~/connection/onboarding";
 import { isLoopbackHostname } from "~/environments/primary/target";
 import {
   createServerPairingCredential,
@@ -20,7 +35,11 @@ import {
   refreshDesktopNetworkAccessState,
 } from "~/state/desktopNetworkAccess";
 import { usePrimaryEnvironmentId } from "~/state/environments";
+import { usePrimaryManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentQuery } from "~/state/query";
+import { useAtomCommand } from "~/state/use-atom-command";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { parsePairingUrlFields } from "../settings/ConnectionsSettings.logic";
 import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
@@ -33,23 +52,31 @@ import {
   DialogPopup,
   DialogTitle,
 } from "../ui/dialog";
+import { Input } from "../ui/input";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { QRCodeSvg } from "../ui/qr-code";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
+import { toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { JoinComputerArt, PhoneArt, ShareComputerArt } from "./ConnectDeviceArt";
 import { QuickConnectPhone } from "./QuickConnectPhone";
 import { TailscalePhone } from "./TailscalePhone";
 import {
   CONNECT_PHONE_CODE_TTL_SECONDS,
   CONNECT_PHONE_RESUME_KEY,
   type AnywhereMode,
+  type ComputerDirection,
+  type ConnectDevice,
   type ConnectMode,
   type ConnectPhoneState,
+  type ConnectView,
   ANYWHERE_MODES,
   describeLanReachability,
   formatPairingExpiry,
   isAnywhereMode,
+  parseResumeView,
+  resolveConnectView,
   QUICK_CONNECT_STABLE_NOTE,
   type PhoneEndpoint,
   resolveConnectModes,
@@ -62,13 +89,17 @@ import {
 import { useTailscalePhoneAccess } from "./useTailscalePhoneAccess";
 
 const CONNECT_PHONE_MODE_KEY = "viewcode:connect-phone-mode";
+const CONNECT_PHONE_VIEW_KEY = "viewcode:connect-phone-view";
 const useConnectPhoneDialogStore = create<{
   open: boolean;
+  /** The picker, or the tile that was chosen from it. */
+  view: ConnectView;
   mode: ConnectMode;
   /** The last method picked under Anywhere, restored when switching back from Same Wi-Fi. */
   anywhere: AnywhereMode;
 }>(() => ({
   open: false,
+  view: "home",
   mode: "local",
   anywhere: "quick",
 }));
@@ -77,10 +108,21 @@ function selectConnectMode(mode: ConnectMode): void {
   useConnectPhoneDialogStore.setState(isAnywhereMode(mode) ? { mode, anywhere: mode } : { mode });
 }
 
-/** Opens the Connect phone dialog from anywhere (sidebar, command palette, settings). */
+/** Opens the dialog on the Phone view (settings). */
 export function openConnectPhoneDialog(mode?: ConnectMode): void {
   if (mode !== undefined) selectConnectMode(mode);
-  useConnectPhoneDialogStore.setState({ open: true });
+  useConnectPhoneDialogStore.setState({ open: true, view: "phone" });
+}
+
+/**
+ * Opens "Connect device" from anywhere (rail, sidebar, command palette): on the picker, or
+ * straight on a tile's view when one is named.
+ */
+export function openConnectDeviceDialog(target?: {
+  readonly device: ConnectDevice;
+  readonly direction?: ComputerDirection;
+}): void {
+  useConnectPhoneDialogStore.setState({ open: true, view: resolveConnectView(target) });
 }
 
 export function useConnectPhoneDialogOpen(): boolean {
@@ -90,7 +132,9 @@ export function useConnectPhoneDialogOpen(): boolean {
 function writeResumeFlag(): void {
   try {
     window.localStorage.setItem(CONNECT_PHONE_RESUME_KEY, String(Date.now()));
-    window.localStorage.setItem(CONNECT_PHONE_MODE_KEY, useConnectPhoneDialogStore.getState().mode);
+    const { mode, view } = useConnectPhoneDialogStore.getState();
+    window.localStorage.setItem(CONNECT_PHONE_MODE_KEY, mode);
+    window.localStorage.setItem(CONNECT_PHONE_VIEW_KEY, view);
   } catch {
     // Without storage the relaunched app just doesn't reopen the dialog.
   }
@@ -107,6 +151,13 @@ function takeResumeFlag(): boolean {
       selectConnectMode(storedMode);
     }
     window.localStorage.removeItem(CONNECT_PHONE_MODE_KEY);
+    if (resume) {
+      useConnectPhoneDialogStore.setState({
+        open: true,
+        view: parseResumeView(window.localStorage.getItem(CONNECT_PHONE_VIEW_KEY)),
+      });
+    }
+    window.localStorage.removeItem(CONNECT_PHONE_VIEW_KEY);
     return resume;
   } catch {
     return false;
@@ -117,6 +168,7 @@ function clearResumeFlag(): void {
   try {
     window.localStorage.removeItem(CONNECT_PHONE_RESUME_KEY);
     window.localStorage.removeItem(CONNECT_PHONE_MODE_KEY);
+    window.localStorage.removeItem(CONNECT_PHONE_VIEW_KEY);
   } catch {
     // Nothing to clear.
   }
@@ -126,7 +178,7 @@ function clearResumeFlag(): void {
 export function ConnectPhoneDialogHost() {
   const open = useConnectPhoneDialogStore((state) => state.open);
   useEffect(() => {
-    if (takeResumeFlag()) openConnectPhoneDialog();
+    takeResumeFlag();
   }, []);
   return (
     <Dialog
@@ -134,8 +186,8 @@ export function ConnectPhoneDialogHost() {
       onOpenChange={(next) => useConnectPhoneDialogStore.setState({ open: next })}
     >
       {/* The popup mounts its content only while open, so nothing below runs when closed. */}
-      <DialogPopup className="max-w-md">
-        <ConnectPhoneDialogContent />
+      <DialogPopup className="max-w-lg">
+        <ConnectDeviceDialogContent />
       </DialogPopup>
     </Dialog>
   );
@@ -191,8 +243,101 @@ function useConnectPhoneState(): ConnectPhoneState {
   return resolveConnectPhoneState({ desktop: null, web });
 }
 
-function ConnectPhoneDialogContent() {
+const VIEW_TITLES: Record<Exclude<ConnectView, "home">, string> = {
+  phone: "Phone",
+  join: "Another computer",
+  share: "This computer",
+};
+
+function showConnectView(view: ConnectView): void {
+  useConnectPhoneDialogStore.setState({ view });
+}
+
+function ConnectDeviceDialogContent() {
+  const view = useConnectPhoneDialogStore((value) => value.view);
+  if (view === "home") return <DevicePicker />;
+  if (view === "join") {
+    return (
+      <>
+        <DialogHeader>
+          <BackButton />
+          <DialogTitle>{VIEW_TITLES.join}</DialogTitle>
+          <DialogDescription>Paste its link.</DialogDescription>
+        </DialogHeader>
+        <DialogPanel>
+          <JoinComputerBody />
+        </DialogPanel>
+      </>
+    );
+  }
+  return <HostDeviceContent device={view === "phone" ? "phone" : "computer"} />;
+}
+
+function BackButton({ disabled = false }: { disabled?: boolean }) {
+  return (
+    <Button
+      size="xs"
+      variant="ghost-muted"
+      className="-ms-2 self-start"
+      disabled={disabled}
+      onClick={() => showConnectView("home")}
+    >
+      <ChevronLeftIcon />
+      Back
+    </Button>
+  );
+}
+
+const DEVICE_TILES = [
+  { view: "phone", Art: PhoneArt, name: "Phone", hint: "Use ViewCode on your phone" },
+  {
+    view: "join",
+    Art: JoinComputerArt,
+    name: "Another computer",
+    hint: "Open a laptop or server from here",
+  },
+  {
+    view: "share",
+    Art: ShareComputerArt,
+    name: "This computer",
+    hint: "Make it a server others can use",
+  },
+] as const;
+
+function DevicePicker() {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>Connect device</DialogTitle>
+        <DialogDescription>What do you want to connect?</DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+          {DEVICE_TILES.map(({ view, Art, name, hint }) => (
+            <button
+              key={view}
+              type="button"
+              className="group flex cursor-pointer items-center gap-3 rounded-xl border bg-card p-3 text-start outline-none transition-colors hover:border-primary hover:bg-primary/8 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset sm:flex-col sm:gap-0 sm:px-2.5 sm:pt-4 sm:pb-3.5 sm:text-center"
+              onClick={() => showConnectView(view)}
+            >
+              <Art className="h-12 w-16 shrink-0 text-muted-foreground transition-colors group-hover:text-primary group-focus-visible:text-primary sm:mb-2.5 sm:h-14 sm:w-[4.625rem]" />
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="text-sm font-semibold">{name}</span>
+                <span className="text-xs text-pretty text-muted-foreground">{hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      </DialogPanel>
+    </>
+  );
+}
+
+/** Phone and This computer: both show this computer's own pairing code. */
+function HostDeviceContent({ device }: { device: ConnectDevice }) {
   const state = useConnectPhoneState();
+  // IT can forbid remote clients; the server would refuse, so the button is not offered.
+  const remoteClientsDenial = managedCapabilityDenial(usePrimaryManagedPolicy(), "remoteClients");
   const tailscale = useTailscalePhoneAccess();
   const modes = resolveConnectModes({
     tailscaleInstalled: tailscale.access?.installed === true,
@@ -240,10 +385,13 @@ function ConnectPhoneDialogContent() {
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Connect phone</DialogTitle>
-        <DialogDescription>Control ViewCode from the ViewCode mobile app.</DialogDescription>
+        <BackButton disabled={pendingMode !== null} />
+        <DialogTitle>{VIEW_TITLES[device === "phone" ? "phone" : "share"]}</DialogTitle>
+        {device === "phone" ? (
+          <DialogDescription>Use ViewCode from your phone.</DialogDescription>
+        ) : null}
         <ToggleGroup
-          aria-label="Phone connection"
+          aria-label={device === "phone" ? "Phone connection" : "Computer connection"}
           value={[mode === "local" ? "local" : "anywhere"]}
           disabled={pendingMode !== null}
           onValueChange={(values) => {
@@ -278,12 +426,14 @@ function ConnectPhoneDialogContent() {
       {mode === "quick" ? (
         <DialogPanel>
           {state.kind === "no-server" || state.kind === "no-permission" ? (
-            <NotReadyBody state={state} />
+            <NotReadyBody state={state} device={device} />
           ) : (
             <QuickConnectPhone
+              device={device}
               renderQr={(baseUrl, host) => (
                 <ReadyBody
                   bare
+                  device={device}
                   endpoints={[
                     {
                       id: "quick-connect",
@@ -302,18 +452,24 @@ function ConnectPhoneDialogContent() {
       ) : mode === "tailscale" ? (
         <DialogPanel>
           <TailscalePhone
+            device={device}
             onBeforeRestart={writeResumeFlag}
             renderQr={(endpoint) => (
               <ReadyBody
                 bare
+                device={device}
                 endpoints={[endpoint]}
-                note="Works while this computer and your phone are both on your tailnet."
+                note={
+                  device === "phone"
+                    ? "Works while this computer and your phone are both on your tailnet."
+                    : "Works while both computers are on your tailnet."
+                }
               />
             )}
           />
         </DialogPanel>
       ) : state.kind === "ready" ? (
-        <ReadyBody endpoints={state.endpoints}>
+        <ReadyBody device={device} endpoints={state.endpoints}>
           {exposureError ? (
             <Alert variant="error">
               <AlertDescription>{exposureError}</AlertDescription>
@@ -322,7 +478,13 @@ function ConnectPhoneDialogContent() {
         </ReadyBody>
       ) : (
         <DialogPanel>
-          <NotReadyBody state={state} />
+          <NotReadyBody state={state} device={device} />
+          {state.kind === "needs-network-access" && remoteClientsDenial ? (
+            <Alert variant="warning">
+              <TriangleAlertIcon />
+              <AlertDescription>{remoteClientsDenial}</AlertDescription>
+            </Alert>
+          ) : null}
           {exposureError ? (
             <Alert variant="error">
               <AlertDescription>{exposureError}</AlertDescription>
@@ -331,12 +493,14 @@ function ConnectPhoneDialogContent() {
         </DialogPanel>
       )}
       {mode !== "local" ? null : state.kind === "needs-network-access" ? (
-        <DialogFooter>
-          <Button disabled={pendingMode !== null} onClick={() => void setNetworkAccess(true)}>
-            {pendingMode === "on" ? <Spinner size="sm" /> : null}
-            Turn on and restart
-          </Button>
-        </DialogFooter>
+        remoteClientsDenial ? null : (
+          <DialogFooter>
+            <Button disabled={pendingMode !== null} onClick={() => void setNetworkAccess(true)}>
+              {pendingMode === "on" ? <Spinner size="sm" /> : null}
+              Turn on and restart
+            </Button>
+          </DialogFooter>
+        )
       ) : state.kind === "ready" && state.canTurnOff ? (
         <DialogFooter className="sm:justify-between">
           {confirmingTurnOff ? (
@@ -373,7 +537,21 @@ function ConnectPhoneDialogContent() {
   );
 }
 
-function NotReadyBody({ state }: { state: Exclude<ConnectPhoneState, { kind: "ready" }> }) {
+function NotReadyBody({
+  state,
+  device,
+}: {
+  state: Exclude<ConnectPhoneState, { kind: "ready" }>;
+  device: ConnectDevice;
+}) {
+  if (device === "computer" && state.kind !== "loading") {
+    return (
+      <>
+        <ShareStatus>Sharing is off</ShareStatus>
+        <p className="text-center text-sm text-balance">{SHARE_NOT_READY[state.kind]}</p>
+      </>
+    );
+  }
   switch (state.kind) {
     case "loading":
       return (
@@ -398,17 +576,39 @@ function NotReadyBody({ state }: { state: Exclude<ConnectPhoneState, { kind: "re
       return (
         <p className="text-sm">
           This browser can't create pairing codes for the server it's connected to. Open Connect
-          phone in the ViewCode desktop app on the computer running the server.
+          device in the ViewCode desktop app on the computer running the server.
         </p>
       );
     case "no-server":
       return (
         <p className="text-sm">
-          There is no ViewCode server on this device for a phone to connect to. Open Connect phone
+          There is no ViewCode server on this device for a phone to connect to. Open Connect device
           in the ViewCode desktop app on the computer you want to control.
         </p>
       );
   }
+}
+
+const SHARE_NOT_READY: Record<Exclude<ConnectPhoneState["kind"], "ready" | "loading">, string> = {
+  "needs-network-access":
+    "ViewCode restarts once to listen on your network. Anywhere needs no restart.",
+  "no-address":
+    "This computer has no network address another computer can reach. Join Wi-Fi or Tailscale, then open this again.",
+  "no-permission":
+    "This browser can't make links for its server. Open Connect device in the ViewCode desktop app on that computer.",
+  "no-server": "Nothing to share on this device. Go back and choose Another computer.",
+};
+
+/** The picture and one-line status that head the This computer view. */
+function ShareStatus({ on = false, children }: { on?: boolean; children: string }) {
+  return (
+    <div className="flex flex-col items-center gap-1.5">
+      <ShareComputerArt
+        className={`h-20 w-[6.625rem] ${on ? "text-primary" : "text-muted-foreground"}`}
+      />
+      <p className="text-sm font-semibold">{children}</p>
+    </div>
+  );
 }
 
 type PairingCode = {
@@ -441,10 +641,11 @@ function revokeUnused(code: PairingCode | null): void {
  * Creates a one-time pairing code on mount and on each `createCode`, and
  * tracks it until a device uses it or it expires.
  */
-function usePairingCode(endpointId: string) {
+function usePairingCode(endpointId: string, label: string) {
   const [counter, setCounter] = useState(0);
-  // A new address (the network changed) gets a fresh code, like a manual refresh.
-  const request = `${counter}:${endpointId}`;
+  // A new address (the network changed) gets a fresh code, like a manual refresh. So does
+  // the other device tab: the label is what the host lists the paired device under.
+  const request = `${counter}:${endpointId}:${label}`;
   const [result, setResult] = useState<{
     readonly request: string;
     readonly code: PairingCode | null;
@@ -467,7 +668,7 @@ function usePairingCode(endpointId: string) {
       setResult({ request, code: null, error: CREATE_CODE_TIMEOUT_MESSAGE });
     }, CREATE_CODE_TIMEOUT_MS);
     createServerPairingCredential({
-      label: "Phone",
+      label,
       ttlSeconds: CONNECT_PHONE_CODE_TTL_SECONDS,
     }).then(
       (created) => {
@@ -496,7 +697,7 @@ function usePairingCode(endpointId: string) {
       cancelled = true;
       window.clearTimeout(deadline);
     };
-  }, [request]);
+  }, [request, label]);
 
   useEffect(
     () => () => {
@@ -600,11 +801,14 @@ function useLanSelfTest(endpoint: PhoneEndpoint | undefined) {
 }
 
 function ReadyBody({
+  device,
   endpoints,
   children,
   bare = false,
   note = "Works on the same Wi-Fi as this computer.",
 }: {
+  /** A phone scans the QR; another computer gets the link to paste. */
+  device: ConnectDevice;
   endpoints: ReadonlyArray<PhoneEndpoint>;
   children?: ReactNode;
   /** Render inside a panel the caller already provides. */
@@ -622,7 +826,10 @@ function ReadyBody({
     error,
     isCreating,
     createCode: createFreshCode,
-  } = usePairingCode(endpoint?.id ?? "");
+  } = usePairingCode(endpoint?.id ?? "", device === "phone" ? "Phone" : "Computer");
+  const forComputer = device === "computer";
+  // No QR to reserve room for between computers, so the placeholder is a short strip.
+  const boxSize = forComputer ? "h-14 w-full" : "size-62";
   const lanTest = useLanSelfTest(endpoint);
   const createCode = () => {
     if (window.desktopBridge) refreshDesktopNetworkAccessState();
@@ -632,14 +839,28 @@ function ReadyBody({
   const pairingUrl = code ? resolveDirectPairingUrl(endpoint.httpBaseUrl, code.credential) : null;
   const lanWarning = describeLanReachability(lanTest.result, endpoint.httpBaseUrl);
 
+  const shareOn = pairingUrl !== null && status === "active" && !endpoint.loopback && !error;
+
   const Panel = bare ? Fragment : DialogPanel;
   return (
     <Panel>
-      <ol className="space-y-1.5 text-sm">
-        <Step n={1}>Install ViewCode from the App Store or Google Play.</Step>
-        <Step n={2}>Open it and tap Add environment.</Step>
-        <Step n={3}>Scan this code.</Step>
-      </ol>
+      {forComputer ? (
+        <ShareStatus on={shareOn}>
+          {shareOn
+            ? "Sharing is on"
+            : status === "paired"
+              ? "Computer connected"
+              : status === "expired"
+                ? "This link expired"
+                : "Getting a link…"}
+        </ShareStatus>
+      ) : (
+        <ol className="space-y-1.5 text-sm">
+          <Step n={1}>Install ViewCode from the App Store or Google Play.</Step>
+          <Step n={2}>Open it and tap Add environment.</Step>
+          <Step n={3}>Scan this code.</Step>
+        </ol>
+      )}
 
       <div className="flex flex-col items-center gap-3">
         {endpoint.loopback ? (
@@ -654,6 +875,14 @@ function ReadyBody({
           <Alert variant="error">
             <AlertDescription>{error}</AlertDescription>
           </Alert>
+        ) : pairingUrl && status === "active" && forComputer ? (
+          <div className="flex w-full items-center gap-2.5 rounded-lg border border-dashed border-primary/50 bg-primary/6 py-2 ps-3 pe-2">
+            <span className="min-w-0 flex-1 truncate font-mono text-xs">{pairingUrl}</span>
+            <Button size="sm" onClick={() => copyToClipboard(pairingUrl, undefined)}>
+              {isCopied ? <CheckIcon /> : <CopyIcon />}
+              {isCopied ? "Copied" : "Copy link"}
+            </Button>
+          </div>
         ) : pairingUrl && status === "active" ? (
           <div className="rounded-xl bg-white p-3">
             <QRCodeSvg
@@ -664,8 +893,11 @@ function ReadyBody({
               title="Pairing code for the ViewCode mobile app"
             />
           </div>
-        ) : status === "paired" ? (
-          <div className="flex size-62 flex-col items-center justify-center gap-2 rounded-xl border text-center">
+        ) : forComputer && (status === "paired" || status === "expired") ? null : status ===
+          "paired" ? (
+          <div
+            className={`flex ${boxSize} flex-col items-center justify-center gap-2 rounded-xl border text-center`}
+          >
             <CheckIcon className="size-6 text-success" />
             <p className="text-sm font-medium">Phone connected</p>
             <p className="px-6 text-xs text-muted-foreground">
@@ -673,28 +905,32 @@ function ReadyBody({
             </p>
           </div>
         ) : status === "expired" ? (
-          <div className="flex size-62 flex-col items-center justify-center gap-2 rounded-xl border text-center">
+          <div
+            className={`flex ${boxSize} flex-col items-center justify-center gap-2 rounded-xl border text-center`}
+          >
             <p className="text-sm font-medium">This code expired</p>
           </div>
         ) : (
-          <div className="flex size-62 items-center justify-center rounded-xl border">
+          <div className={`flex ${boxSize} items-center justify-center rounded-xl border`}>
             <Spinner />
           </div>
         )}
 
         {lanTest.checking ? (
-          <p className="text-xs text-muted-foreground">
-            Checking that phones can reach this computer…
-          </p>
+          forComputer ? null : (
+            <p className="text-xs text-muted-foreground">
+              Checking that phones can reach this computer…
+            </p>
+          )
         ) : lanWarning ? (
           <Alert variant="warning">
             <TriangleAlertIcon />
             <AlertDescription>{lanWarning}</AlertDescription>
           </Alert>
-        ) : lanTest.result?.status === "ok" ? (
+        ) : lanTest.result?.status === "ok" && !forComputer ? (
           <p className="text-xs text-muted-foreground">Phones on this network can reach it.</p>
         ) : null}
-        {lanTest.available && !lanTest.checking ? (
+        {lanTest.available && !lanTest.checking && (!forComputer || lanWarning) ? (
           <Button size="xs" variant="ghost" onClick={lanTest.start}>
             {lanTest.result === null ? "Test this network" : "Test again"}
           </Button>
@@ -702,19 +938,22 @@ function ReadyBody({
 
         {code && status === "active" && !endpoint.loopback ? (
           <p className="text-center text-xs text-muted-foreground">
-            This code works once. Expires at {formatPairingExpiry(code.expiresAtMs)}.
+            {forComputer
+              ? "Paste it on the other computer. Works once, until"
+              : "This code works once. Expires at"}{" "}
+            {formatPairingExpiry(code.expiresAtMs)}.
           </p>
         ) : null}
 
         {!endpoint.loopback && (status === "expired" || status === "paired" || error) ? (
           <Button size="sm" disabled={isCreating} onClick={createCode}>
             {isCreating ? <Spinner size="sm" /> : null}
-            New code
+            {forComputer ? "New link" : "New code"}
           </Button>
         ) : null}
       </div>
 
-      {code && pairingUrl && status === "active" && !endpoint.loopback ? (
+      {!forComputer && code && pairingUrl && status === "active" && !endpoint.loopback ? (
         <div className="space-y-1.5">
           <InputGroup>
             <InputGroupInput
@@ -738,9 +977,17 @@ function ReadyBody({
         </div>
       ) : null}
 
-      <div className="space-y-2 text-xs text-muted-foreground">
+      <div
+        className={
+          forComputer && endpoints.length < 2 ? "hidden" : "space-y-2 text-xs text-muted-foreground"
+        }
+      >
         <div className="flex items-center gap-2">
-          <SmartphoneIcon className="size-3.5 shrink-0" />
+          {forComputer ? (
+            <LaptopIcon className="size-3.5 shrink-0" />
+          ) : (
+            <SmartphoneIcon className="size-3.5 shrink-0" />
+          )}
           {endpoints.length > 1 ? (
             <Select
               value={endpoint.id}
@@ -763,10 +1010,75 @@ function ReadyBody({
             <span className="min-w-0 truncate">Uses {describeEndpoint(endpoint)}</span>
           )}
         </div>
-        <p>{note}</p>
+        {forComputer ? null : <p>{note}</p>}
       </div>
       {children}
     </Panel>
+  );
+}
+
+/**
+ * Adds another computer to this app from a pairing link made there. Needs nothing from the
+ * local server, so it also works in an app that has none.
+ */
+function JoinComputerBody() {
+  const [link, setLink] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [connecting, setConnecting] = useState(false);
+  const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+
+  const connect = async (event: FormEvent) => {
+    event.preventDefault();
+    const fields = parsePairingUrlFields(link);
+    if (!fields) {
+      setError("That is not a pairing link.");
+      return;
+    }
+    setConnecting(true);
+    setError(null);
+    const result = await connectPairing(fields);
+    setConnecting(false);
+    if (result._tag === "Failure") {
+      if (isAtomCommandInterrupted(result)) return;
+      const cause = squashAtomCommandFailure(result);
+      setError(thrownErrorMessage(cause) ?? "Could not connect to that computer.");
+      return;
+    }
+    const label = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.get(result.value)
+      ?.target.label;
+    useConnectPhoneDialogStore.setState({ open: false });
+    toastManager.add({
+      type: "success",
+      title: label ? `Connected to ${label}` : "Computer connected",
+      description: "Its projects and chats are now in the sidebar.",
+    });
+  };
+
+  return (
+    <form className="space-y-3" onSubmit={(event) => void connect(event)}>
+      <div className="flex gap-2">
+        <Input
+          autoFocus
+          value={link}
+          aria-label="Pairing link from the other computer"
+          placeholder="Paste link"
+          disabled={connecting}
+          onChange={(event) => {
+            setLink(event.target.value);
+            setError(null);
+          }}
+        />
+        <Button type="submit" disabled={connecting || link.trim() === ""}>
+          {connecting ? <Spinner size="sm" /> : null}
+          Connect
+        </Button>
+      </div>
+      {error ? (
+        <Alert variant="error">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+    </form>
   );
 }
 

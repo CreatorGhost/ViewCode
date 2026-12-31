@@ -53,7 +53,7 @@ export type ViewCodeAcpDriverEnv =
   | McpProviderSessions.McpProviderSessions
   | ProviderEventLoggers.ProviderEventLoggers;
 
-export const ViewCodeAcpCapabilities = {
+const ViewCodeAcpCapabilities = {
   ...AcpProviderCapabilities,
   sessions: { ...AcpProviderCapabilities.sessions, supportsModelSwitchInSession: true },
   tools: { ...AcpProviderCapabilities.tools, supportsMcpTools: true },

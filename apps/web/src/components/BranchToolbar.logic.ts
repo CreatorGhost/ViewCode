@@ -112,7 +112,23 @@ export function resolveContextStripLabelsCompact(input: {
 }
 
 export function resolveEnvModeLabel(mode: EnvMode, resolve: MessageResolver = mSource): string {
-  return mode === "worktree" ? resolve(msg("New worktree")) : resolve(msg("Current checkout"));
+  // ViewCode: plain names. "worktree" and "checkout" stay the technical words in code and docs.
+  return mode === "worktree" ? resolve(msg("In a separate copy")) : resolve(msg("In my folder"));
+}
+
+/**
+ * Whether the workspace popover opens its "More" section by itself: the checkout is off the
+ * default branch, or a new copy starts from a branch other than the one checked out.
+ */
+export function shouldOpenWorkspaceMore(input: {
+  envMode: EnvMode;
+  status: { readonly isDefaultRef: boolean; readonly refName: string | null } | null | undefined;
+  draftBranch: string | null;
+}): boolean {
+  const { envMode, status, draftBranch } = input;
+  if (!status) return false;
+  if (!status.isDefaultRef) return true;
+  return envMode === "worktree" && draftBranch !== null && draftBranch !== status.refName;
 }
 
 export const WORKTREE_SUBMODULES_LABELS: Record<WorktreeSubmodules, string> = {
@@ -125,9 +141,7 @@ export function resolveCurrentWorkspaceLabel(
   activeWorktreePath: string | null,
   resolve: MessageResolver = mSource,
 ): string {
-  return activeWorktreePath
-    ? resolve(msg("Current worktree"))
-    : resolveEnvModeLabel("local", resolve);
+  return activeWorktreePath ? resolve(msg("In this copy")) : resolveEnvModeLabel("local", resolve);
 }
 
 export function resolveLockedWorkspaceLabel(
@@ -139,7 +153,7 @@ export function resolveLockedWorkspaceLabel(
     return activeWorktreePath.split(/[\\/]/).findLast(Boolean) ?? resolve(msg("Worktree"));
   return effectiveEnvMode === "worktree"
     ? resolveEnvModeLabel("worktree", resolve)
-    : resolve(msg("Local checkout"));
+    : resolveEnvModeLabel("local", resolve);
 }
 
 export interface PreviousWorktreeSeed {

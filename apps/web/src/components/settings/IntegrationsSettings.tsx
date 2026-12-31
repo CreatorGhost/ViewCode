@@ -1738,7 +1738,7 @@ export function DevicesSettingsPanel() {
   return (
     <SettingsPageContainer>
       <DeviceIntegrationSettings />
-      <SettingsSection id="computer" title="Computer">
+      <SettingsSection id="computer" title="Let the agent use this computer">
         <ComputerUseSetting />
       </SettingsSection>
     </SettingsPageContainer>

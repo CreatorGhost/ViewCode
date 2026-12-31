@@ -28,22 +28,22 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
 }> = [
   {
     mode: "approval-required",
-    label: msg("Supervised"),
+    label: msg("Ask me first"),
     description: msg("Ask before commands and file changes."),
   },
   {
     mode: "auto-accept-edits",
-    label: msg("Auto-accept edits"),
+    label: msg("Edit freely"),
     description: msg("Auto-approve edits, ask before other actions."),
   },
   {
     mode: "auto",
-    label: msg("Auto"),
+    label: msg("Ask when unsure"),
     description: msg("Supported providers approve routine actions; others still ask."),
   },
   {
     mode: "full-access",
-    label: msg("Full access"),
+    label: msg("Never ask"),
     description: msg("Allow commands and edits without prompts."),
   },
 ];

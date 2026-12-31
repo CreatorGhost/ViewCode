@@ -108,6 +108,7 @@ import {
 } from "@t3tools/provider-core/server/handoffBudget";
 import {
   deliverContextHandoffs,
+  type SentHandoffContext,
   groupedCommandName,
   isSlashCommandMessage,
   scheduledResponseContext,
@@ -3985,6 +3986,42 @@ export const layer: Layer.Layer<
           ],
         });
       });
+      // ViewCode: keeps what the provider was given on the handoff's row, for "Show what was sent".
+      // The text stays out of logs and spans, and a failed write never touches the turn.
+      const recordSentHandoff = Effect.fn("ProviderTurnStartService.recordSentHandoff")(
+        function* (sent: SentHandoffContext) {
+          const { turnItems } = yield* projectionStore.getThreadRecords(
+            projection.thread.id,
+            ["turnItems"],
+            { turnItemTypes: ["handoff"] },
+          );
+          const updatedAt = yield* DateTime.now;
+          const events: Array<OrchestrationV2DomainEvent> = [];
+          for (const item of turnItems) {
+            if (item.type !== "handoff" || !sent.handoffIds.includes(item.contextHandoffId)) {
+              continue;
+            }
+            events.push({
+              id: yield* idAllocator.allocate.event({ threadId: projection.thread.id }),
+              type: "turn-item.updated",
+              threadId: projection.thread.id,
+              ...(item.runId === null ? {} : { runId: item.runId }),
+              ...(item.nodeId === null ? {} : { nodeId: item.nodeId }),
+              providerInstanceId: run.providerInstanceId,
+              occurredAt: updatedAt,
+              payload: {
+                ...item,
+                sentText: sent.text,
+                sentAs: sent.sentAs,
+                carriedMessageCount: sent.messageCount,
+                updatedAt,
+              },
+            });
+          }
+          if (events.length > 0) yield* eventSink.write({ events });
+        },
+        (effect) => Effect.ignoreCause(effect),
+      );
       const isCachedCommand = Effect.fnUntraced(function* (name: string) {
         if (Option.isNone(providerRegistry)) return false;
         const provider = (yield* providerRegistry.value.getProviders).find(
@@ -4032,6 +4069,7 @@ export const layer: Layer.Layer<
               persistHandoff(handoff, unstoredHandoffIds.has(handoff.id)).pipe(
                 Effect.tap(() => Effect.sync(() => unstoredHandoffIds.delete(handoff.id))),
               ),
+            recordSent: recordSentHandoff,
           });
           if (!(yield* isCurrentAttemptInStatus("running"))) return;
           const start = compact ? session.compactThread! : session.startTurn;

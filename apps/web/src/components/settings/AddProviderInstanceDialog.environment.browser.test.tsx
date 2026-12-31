@@ -151,7 +151,7 @@ async function type(selector: string, value: string) {
 }
 const choose = (provider: string) =>
   act(async () =>
-    [...document.querySelectorAll<HTMLElement>('[role="radio"]')]
+    [...document.querySelectorAll<HTMLElement>("[data-provider-tile]")]
       .find((tile) => tile.textContent?.startsWith(provider))!
       .click(),
   );
@@ -174,8 +174,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
     await using _screen = await render(dialog());
     await choose("Codex");
-    await click("Next");
-    await click("Add provider");
+    await click("Add account");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
       instanceId: "codex_3",
@@ -188,19 +187,37 @@ describe("AddProviderInstanceDialog environment routing", () => {
     });
   });
 
+  it("opens at a preselected provider, with its name under More", async () => {
+    setup();
+    await using _screen = await render(
+      <AddProviderInstanceDialog
+        open
+        environmentId={remoteEnvironmentId}
+        environmentLabel="Remote device"
+        initialProvider={ProviderDriverKind.make("claudeAgent")}
+        onOpenChange={actions.onOpenChange}
+      />,
+    );
+    expect(document.querySelector("[data-provider-tile]")).toBeNull();
+    expect(button("More").getAttribute("aria-expanded")).toBe("false");
+    await click("More");
+    expect(input("#add-provider-label").value).toBe("Claude 2");
+    await click("Back");
+    expect(document.querySelector("[data-provider-tile]")).not.toBeNull();
+  });
+
   // regression: #2813 the wizard advanced past an invalid instance id
-  it("opens Advanced on an invalid ID, then keeps a failed save open with its reason", async () => {
+  it("opens More on an invalid ID, then keeps a failed save open with its reason", async () => {
     setup();
     settingsHooks.mutate.mockResolvedValueOnce({ _tag: "Failure" });
     await using _screen = await render(dialog());
     await choose("Claude");
-    await click("Next");
-    await click("Advanced");
+    await click("More");
     await type("#add-provider-instance-id", "1 bad id");
-    await click("Advanced");
-    await click("Add provider");
+    await click("More");
+    await click("Add account");
     expect(settingsHooks.mutate).not.toHaveBeenCalled();
-    expect(button("Advanced").getAttribute("aria-expanded")).toBe("true");
+    expect(button("More").getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(input("#add-provider-instance-id"));
 
     await type("#add-provider-instance-id", "claude_work");
@@ -223,7 +240,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     expect(actions.toast).not.toHaveBeenCalled();
 
     await click("Back");
-    await click("Next");
+    await choose("Claude");
     expect(input("#add-provider-instance-id").value).toBe("claude_work");
   });
 
@@ -232,10 +249,11 @@ describe("AddProviderInstanceDialog environment routing", () => {
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();
     settingsHooks.mutate.mockReturnValueOnce(mutation.promise);
     await using _screen = await render(dialog());
+    await click("Something else");
     await click("Use Kilo Code");
 
     expect(document.body.textContent).toContain("Version 4.2.0");
-    await click("Add provider");
+    await click("Add account");
     expect(settingsHooks.mutate).toHaveBeenCalledWith({
       operation: "create",
       instanceId: "acpRegistry_kilo_code",
@@ -263,9 +281,10 @@ describe("AddProviderInstanceDialog environment routing", () => {
   it("creates a local command in the selected environment without a sign-in step", async () => {
     setup();
     await using _screen = await render(dialog());
+    await click("Something else");
     await click("Use local command");
     await type("#add-provider-label", "Deepseek Harness");
-    await click("Add provider");
+    await click("Add account");
     expect(document.body.textContent).toContain("Enter the command that starts the agent.");
     expect(settingsHooks.mutate).not.toHaveBeenCalled();
 
@@ -275,7 +294,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
       await click("Add argument");
       if (argument) await type(`input[aria-label="Argument ${index + 1}"]`, argument);
     }
-    await click("Advanced");
+    await click("More");
     await click("Add variable");
     await type('input[aria-label="Environment variable name 1"]', "DSH_PROFILE");
     await act(async () =>
@@ -286,7 +305,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
         .click(),
     );
     await type('input[aria-label="Environment variable value 1"]', "work");
-    await click("Add provider");
+    await click("Add account");
 
     expect(settingsHooks.useMutation).toHaveBeenCalledWith(remoteEnvironmentId);
     expect(settingsHooks.mutate).toHaveBeenCalledWith({

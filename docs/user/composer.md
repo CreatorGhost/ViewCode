@@ -2,6 +2,15 @@
 
 Use the composer to send prompts, attach files, reference threads or pull requests, invoke skills, and steer or queue follow-ups.
 
+## Where the agent works
+
+Before the first message, open **Workspace** in the strip above the composer and pick a tile:
+
+- **In my folder**: edits your files directly.
+- **In a separate copy**: works in a Git worktree, so your files stay untouched.
+
+**More** holds the branch; it opens by itself when you are off the default branch. The branch also stays in the strip. The mobile apps still call these **Current checkout** and **New worktree**. To choose how often the agent asks you, see [permission modes](./permission-modes.md).
+
 ## Limits and large pastes
 
 - **Message length**: Up to 120,000 characters.
@@ -36,7 +45,14 @@ in place.
 In the desktop app on its own machine, files other than images aren't uploaded:
 each one goes into the message as its path, so there's no size limit and the
 agent reads it straight from disk. A whole movie works. Images still upload so
-the model can see them, and remote environments upload as described above.
+the model can see them (an image over 50 MiB goes in as its path instead), and
+remote environments upload as described above. A file over 50 MiB is followed by
+its size, such as `(7.2 GB)`, so the agent doesn't try to read it whole.
+
+A file over the upload limit can't go to an environment on another computer, or
+in from a browser tab, which never sees file paths. ViewCode says which applies:
+copy the file to that computer, use a chat that runs on this one in the desktop
+app, or type the file's path.
 
 See [images and videos](#images-and-videos-in-messages) for previewing and saving media.
 
@@ -133,6 +149,8 @@ Rewinding removes later messages from the active thread and provider history (re
 
 When switching providers or resuming a fork without native history, repeat essential constraints and reattach files. The new session gets selected history, prioritizing the original request and recent turns. It can retrieve older messages. Attachments and reasoning traces don't transfer. Set `T3CODE_CONTEXT_HANDOFF_TOKEN_CAP` on the server to change the initial allowance (default 16,000 tokens, range 1,024–64,000). See [Context in portable handoffs](./portable-handoffs.md).
 
+On web and desktop, the **Context handoff** line shows how much was carried over. Click it to see what the new agent was given: the text sent (or, for older chats, the text prepared), the messages carried over and what did not fit. Click **Context compacted** to read the summary a provider kept; Codex and other providers that do not share one show only the before and after sizes. Guest links show neither. Mobile shows the lines but does not open them yet.
+
 ## Prompt stash
 
 On web and desktop, press `Cmd+S` (macOS) or `Ctrl+S` (Windows/Linux) to stash the current draft and its attachments (wait for uploads to finish first). Press the same shortcut in an empty composer to restore the stash (or open the stash menu if you have multiple).
@@ -156,12 +174,20 @@ dictate on, in English; your audio is never sent anywhere.
 
 If the browser or macOS asks, allow the microphone. Once it's blocked, allow it
 again in the browser's site settings or, on the desktop app, in **System
-Settings → Privacy & Security → Microphone**. Turn dictation off, or remove the
-downloaded model, in **Settings → Appearance → Dictation**.
+Settings → Privacy & Security → Microphone**.
+
+This built-in dictation is the **On this computer** tile under **You talk** in
+**Settings → Voice**; the tile shows the model's size and a download button until
+it is ready, and **Try it** shows what it hears. Pick another tile, or turn the
+card's switch off, to stop using it. Remove the downloaded model under **More**
+there, or in **Settings → Appearance → Dictation**.
 
 ## Read replies aloud
 
-Choose a speech provider in **Settings → Voice → Read aloud**, then use **Read aloud**
+In **Settings → Voice**, the **It talks** card picks where replies are read: **On this
+computer** (the speaker button's natural or system voice), an **Online service**, or another
+connected computer. **Try it** speaks a sample sentence; voice, speed, speak mode and the full
+provider list are under **More**. Then use **Read aloud**
 beside a completed assistant reply. Select it again to stop playback. Leaving the
 thread stops it; on mobile, screens opened over the thread, such as a file preview, keep it
 reading. Code blocks are skipped by default.
@@ -169,7 +195,7 @@ reading. Code blocks are skipped by default.
 The paragraph and the word being read are highlighted, and the thread scrolls along until
 you scroll away. ElevenLabs reports when each word is spoken. For Grok TTS, OpenRouter and local
 models, the highlighted word is an estimate unless you download **Word timing** (about 200 MB) in
-**Settings → Voice → Read aloud**. With it, your environment lines the reply's words up with the
+**Settings → Voice → It talks → More**. With it, your environment lines the reply's words up with the
 audio, and reading picked up at a word starts right on it rather than at its sentence. Words not
 written in the Latin alphabet are still estimated.
 
@@ -203,7 +229,7 @@ On mobile, **Background playback** allows speech to continue while the app is in
 
 ## Voice input
 
-Dictate into the composer with the microphone button or `mod+shift+d` (web and desktop). Audio stays on-device or goes only to an environment/provider you explicitly choose in **Settings → Voice**. See [Voice input](./voice-input.md) for setup, mobile dictation, and microphone priority.
+Dictate into the composer with the microphone button or `mod+shift+d` (web and desktop). Audio stays on-device or goes only to the computer or online service you pick under **You talk** in **Settings → Voice**. See [Voice input](./voice-input.md) for setup, mobile dictation, and microphone priority.
 
 ## Queued messages
 

@@ -94,6 +94,7 @@ import {
   type OrchestrationV2IdleCompaction,
   type OrchestrationV2ThreadReference,
   type OrchestrationV2ProjectedTurnItem,
+  type OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import type { ThreadRunSummary } from "@t3tools/client-runtime/state/shell";
@@ -740,6 +741,12 @@ type MessagesTimelineRowContent =
       failed?: true;
       /** The provider's reason, when a failed compaction gave one. */
       failure?: string;
+      /** ViewCode: the finished compaction item, so the row can open what was kept. */
+      kept?: {
+        readonly item: Extract<OrchestrationV2TurnItem, { type: "compaction" }>;
+        readonly sourceThreadId: ThreadId;
+        readonly sourceItemId: TurnItemId;
+      };
     }
   | {
       kind: "message";
@@ -2670,6 +2677,16 @@ export function deriveMessagesTimelineRows(
         ...(compacted ? { compacted: true } : {}),
         ...(failed ? { failed: true } : {}),
         ...(failure ? { failure } : {}),
+        ...(compacted && compaction?.type === "compaction"
+          ? {
+              kept: {
+                item: compaction,
+                sourceThreadId:
+                  timelineEntry.entry.projectedItem?.sourceThreadId ?? compaction.threadId,
+                sourceItemId: timelineEntry.entry.projectedItem?.sourceItemId ?? compaction.id,
+              },
+            }
+          : {}),
         createdAt: timelineEntry.createdAt,
         label:
           active && reason ? resolve(IDLE_COMPACTING_LABELS[reason]) : timelineEntry.entry.label,
@@ -3664,7 +3681,8 @@ function isRowUnchanged(a: MessagesTimelineRow, b: MessagesTimelineRow): boolean
         a.active === bc.active &&
         a.title === bc.title &&
         a.failed === bc.failed &&
-        a.failure === bc.failure
+        a.failure === bc.failure &&
+        a.kept?.item === bc.kept?.item
       );
     }
 

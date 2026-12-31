@@ -154,6 +154,8 @@ interface SelectedElement {
   element: Element;
   outline: HTMLDivElement;
   label: HTMLDivElement;
+  // Number shown on the label; matches `pin` in the submitted payload.
+  pin: number;
   // Inline style before the first edit; null until something is edited.
   baselineCssText: string | null;
   editedProperties: Set<string>;
@@ -468,7 +470,7 @@ function updateSelectedVisual(target: SelectedElement): void {
     target.label.style.display = "none";
     return;
   }
-  target.label.textContent = describeRawElement(target.element);
+  target.label.textContent = `${target.pin} · ${describeRawElement(target.element)}`;
   target.label.style.display = "block";
   target.label.style.transform = `translate(${Math.max(4, rect.x)}px, ${Math.max(4, rect.y - 22)}px)`;
 }
@@ -729,6 +731,11 @@ function startAnnotation(
   let voiceBusy = false;
   let voiceAvailable = false;
   let voiceKeyCode: string | null = null;
+  // Show and tell: the editor is open before any target, and dictation starts once it can.
+  const showAndTell = voice?.showAndTell === true;
+  let voiceAutoStart = showAndTell;
+  // The live transcript while recording; null when the provider does not stream one.
+  let voicePreview: string | null = null;
   let pendingVoiceSubmission: PreviewAnnotationSubmission | null = null;
   let voiceSubmissionReady = false;
   const micIcon: Parameters<typeof createSvg>[1] = [
@@ -896,6 +903,11 @@ function startAnnotation(
     voiceBusy = state.blocksSubmission;
     voiceAvailable = state.available;
     comment.readOnly = state.freezesEditor;
+    voicePreview = state.phase === "recording" ? state.preview : null;
+    if (voiceAutoStart && state.available) {
+      voiceAutoStart = false;
+      if (state.phase === "idle") sendVoice("start");
+    }
     if (state.draft) {
       voiceSubmissionReady = pendingVoiceSubmission !== null;
       comment.value = state.draft.text;
@@ -1027,6 +1039,42 @@ function startAnnotation(
   const strokes: PreviewAnnotationStrokeTarget[] = [];
   const styleChanges = new Map<string, PreviewAnnotationStyleChange>();
   const toolButtons = new Map<AnnotationTool, HTMLButtonElement>();
+  // Target ids in the order they were made. A pin is the position here, so removing one closes
+  // the gap. The badges are overlay marks, so the screenshot shows them.
+  const pinOrder: string[] = [];
+  const saidAtPin = new Map<string, string>();
+  const shapeBadges = new Map<string, HTMLDivElement>();
+  const addPin = (id: string, shape?: PreviewAnnotationRect): number => {
+    pinOrder.push(id);
+    const said = voicePreview?.trim().split(/\s+/).slice(-12).join(" ").slice(-200);
+    if (said) saidAtPin.set(id, said);
+    if (shape) {
+      const badge = createLabel();
+      badge.textContent = String(pinOrder.length);
+      badge.style.transform = `translate(${Math.max(4, shape.x)}px, ${Math.max(4, shape.y - 22)}px)`;
+      root.appendChild(badge);
+      shapeBadges.set(id, badge);
+    }
+    return pinOrder.length;
+  };
+  const removePin = (id: string): void => {
+    const index = pinOrder.indexOf(id);
+    if (index < 0) return;
+    pinOrder.splice(index, 1);
+    saidAtPin.delete(id);
+    shapeBadges.get(id)?.remove();
+    shapeBadges.delete(id);
+    for (const target of selected.values()) {
+      target.pin = pinOrder.indexOf(target.id) + 1;
+      updateSelectedVisual(target);
+    }
+    for (const [shapeId, badge] of shapeBadges)
+      badge.textContent = String(pinOrder.indexOf(shapeId) + 1);
+  };
+  const pinFields = (id: string): { pin: number; said?: string } => {
+    const said = saidAtPin.get(id);
+    return { pin: pinOrder.indexOf(id) + 1, ...(said === undefined ? {} : { said }) };
+  };
   // Chromium draws a PDF in its own viewer frame, so pointer and key input over it
   // never reaches this document. A transparent layer above the viewer catches the
   // pointer and takes focus for Escape and the tool keys. A PDF has no elements to
@@ -1064,21 +1112,26 @@ function startAnnotation(
   comment.addEventListener("input", () => {
     resizeComment();
     sendVoice("sync");
+    if (showAndTell) updateStatus();
   });
 
+  const hasTargets = (): boolean => selected.size > 0 || regions.length > 0 || strokes.length > 0;
+  // Show and tell may submit words alone; a dictation still running counts as words on the way.
+  const canSubmit = (): boolean =>
+    hasTargets() || (showAndTell && (voiceBusy || comment.value.trim().length > 0));
   const updateStatus = (): void => {
-    const hasTargets = selected.size > 0 || regions.length > 0 || strokes.length > 0;
-    if (!hasTargets && voiceBusy) {
+    const editorOpen = hasTargets() || showAndTell;
+    if (!editorOpen && voiceBusy) {
       pendingVoiceSubmission = null;
       sendVoice("cancel");
     }
-    editor.style.display = hasTargets ? "flex" : "none";
-    submit.disabled = !hasTargets || voicePhase === "preparing" || pendingCapture;
-    submit.style.opacity = hasTargets ? "1" : "0.45";
-    adjust.disabled = !hasTargets;
+    editor.style.display = editorOpen ? "flex" : "none";
+    submit.disabled = !canSubmit() || voicePhase === "preparing" || pendingCapture;
+    submit.style.opacity = canSubmit() ? "1" : "0.45";
+    adjust.disabled = selected.size === 0;
     stylePanel.style.display = editorExpanded && selected.size > 0 ? "grid" : "none";
     queueEditorLayout();
-    if (hasTargets && !editorWasShown) {
+    if (editorOpen && !editorWasShown) {
       editorWasShown = true;
       window.setTimeout(() => comment.focus({ preventScroll: true }), 0);
     }
@@ -1123,6 +1176,7 @@ function startAnnotation(
   const removeSelected = (target: SelectedElement): void => {
     restoreBaseline(target);
     selected.delete(target.element);
+    removePin(target.id);
     target.outline.remove();
     target.label.remove();
     for (const [key, change] of styleChanges) {
@@ -1137,11 +1191,13 @@ function startAnnotation(
       element,
       outline: createBox(PRIMARY, PRIMARY_FILL),
       label: createLabel(),
+      pin: 0,
       baselineCssText: null,
       editedProperties: new Set(),
       rect: rectFromDomRect(element.getBoundingClientRect()),
     };
     selected.set(element, target);
+    target.pin = addPin(target.id);
     root.append(target.outline, target.label);
     updateSelectedVisual(target);
     if (editorExpanded) {
@@ -1484,8 +1540,12 @@ function startAnnotation(
 
   const positionCompactEditor = (): void => {
     const bounds = getAnnotationBounds();
-    if (!bounds) return;
     const editorRect = editor.getBoundingClientRect();
+    if (!bounds) {
+      // Show and tell before the first target: under the toolbar.
+      applyEditorPosition({ left: (window.innerWidth - editorRect.width) / 2, top: 56 });
+      return;
+    }
     const gap = 8;
     const candidates = [
       { left: bounds.x + bounds.width + gap, top: bounds.y },
@@ -1623,6 +1683,7 @@ function startAnnotation(
     if (regionIndex >= 0) {
       const [removed] = regions.splice(regionIndex, 1);
       root.querySelector(`[data-region-id="${removed?.id}"]`)?.remove();
+      if (removed) removePin(removed.id);
       updateStatus();
       return true;
     }
@@ -1636,6 +1697,7 @@ function startAnnotation(
     if (strokeIndex >= 0) {
       const [removed] = strokes.splice(strokeIndex, 1);
       svg.querySelector(`[data-stroke-id="${removed?.id}"]`)?.remove();
+      if (removed) removePin(removed.id);
       updateStatus();
       return true;
     }
@@ -1769,11 +1831,14 @@ function startAnnotation(
           regionBox.setAttribute("data-region-id", region.id);
           positionBox(regionBox, rect);
           root.appendChild(regionBox);
+          addPin(region.id, rect);
         }
       }
     } else if (tool === "draw" && activeStroke) {
-      if (activeStroke.target.points.length > 1) strokes.push(activeStroke.target);
-      else activeStroke.group.remove();
+      if (activeStroke.target.points.length > 1) {
+        strokes.push(activeStroke.target);
+        addPin(activeStroke.target.id, activeStroke.target.bounds);
+      } else activeStroke.group.remove();
       activeStroke = null;
     }
     dragStart = null;
@@ -1957,15 +2022,14 @@ function startAnnotation(
       }
       return;
     }
-    if (pendingCapture || (selected.size === 0 && regions.length === 0 && strokes.length === 0))
-      return;
+    if (pendingCapture || !canSubmit()) return;
     pendingCapture = true;
     submit.disabled = true;
     submit.textContent = "Capturing…";
     // Snapshot the submitted comment before context lookup lets the user edit it.
     const submittedComment = comment.value.trim();
-    const submittedRegions = [...regions];
-    const submittedStrokes = [...strokes];
+    const submittedRegions = regions.map((region) => ({ ...region, ...pinFields(region.id) }));
+    const submittedStrokes = strokes.map((stroke) => ({ ...stroke, ...pinFields(stroke.id) }));
     const submittedStyleChanges = Array.from(styleChanges.values(), (change) => ({ ...change }));
     void Promise.all(
       Array.from(selected.values()).map(async (target) => {
@@ -1977,6 +2041,7 @@ function startAnnotation(
         }
         return {
           id: target.id,
+          ...pinFields(target.id),
           element,
           rect: target.element.isConnected
             ? rectFromDomRect(target.element.getBoundingClientRect())

@@ -8,6 +8,7 @@ import {
   COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
+  COMPOSER_CONTEXT_PREVIEW_PINS_MAX,
   COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
@@ -482,6 +483,34 @@ function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): s
   return parts.join(", ");
 }
 
+// Stored in the record and read by the agent, so it stays English. `element N` is the record's
+// own numbering of the element details; the pin is the badge drawn in the screenshot.
+function previewAnnotationPins(
+  annotation: PreviewAnnotationPayload,
+  elementIds: readonly string[],
+): string[] {
+  return [
+    ...annotation.elements.map((target) => {
+      const index = elementIds.indexOf(target.id);
+      const tag = `<${target.element.tagName.toLowerCase()}>`;
+      const text = index < 0 ? `selected element ${tag}` : `element ${index + 1} ${tag}`;
+      return [target, text] as const;
+    }),
+    ...annotation.regions.map((target) => [target, `marked region`] as const),
+    ...annotation.strokes.map((target) => [target, `drawing`] as const),
+  ]
+    .flatMap(([{ pin, said }, text]) => (pin === undefined ? [] : [{ pin, said, text }]))
+    .sort((a, b) => a.pin - b.pin)
+    .slice(0, COMPOSER_CONTEXT_PREVIEW_PINS_MAX)
+    .map(({ pin, said, text }) => {
+      const quote = said?.replace(/\s+/g, " ").replaceAll('"', "'").trim();
+      return truncateString(
+        `${pin}. ${text}${quote ? `, pinned while saying "${quote}"` : ""}`,
+        COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
+      );
+    });
+}
+
 export function previewAnnotationContextRecord(
   annotation: PreviewAnnotationPayload,
   options?: { screenshotContextId?: string | undefined },
@@ -494,6 +523,10 @@ export function previewAnnotationContextRecord(
     })
     .slice(0, COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX);
   const styleChanges = annotation.styleChanges.slice(0, COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX);
+  const pins = previewAnnotationPins(
+    annotation,
+    targets.map((target) => target.id),
+  );
   return {
     version: 1,
     contextId: previewAnnotationContextId(annotation.id),
@@ -533,6 +566,7 @@ export function previewAnnotationContextRecord(
     })),
     ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
     ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
+    ...(pins.length > 0 ? { pins } : {}),
     ...(options?.screenshotContextId !== undefined
       ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
       : {}),

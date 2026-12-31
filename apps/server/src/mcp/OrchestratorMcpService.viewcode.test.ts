@@ -128,6 +128,8 @@ function harness(input: {
   readonly projections: ReadonlyArray<OrchestrationV2ThreadProjection>;
   readonly answer: boolean;
   readonly replayed?: boolean;
+  readonly timelineItems?: ReadonlyArray<unknown>;
+  readonly turnItemDetail?: unknown;
 }) {
   const sent: Array<string> = [];
   const asked: Array<RockBotConfirmation.RockBotConfirmationRequest> = [];
@@ -152,7 +154,13 @@ function harness(input: {
           getProjectThreadRecords: (request) => get(request.threadId),
           getRunCount: () => Effect.succeed(1),
           getTimelinePage: () =>
-            Effect.succeed({ items: [], totalItems: 0, hasMore: false, hasEarlier: false }),
+            Effect.succeed({
+              items: input.timelineItems ?? [],
+              totalItems: input.timelineItems?.length ?? 0,
+              hasMore: false,
+              hasEarlier: false,
+            } as never),
+          getTurnItem: () => Effect.succeed((input.turnItemDetail ?? null) as never),
           sendToThread: (request) => {
             sent.push(request.text);
             return Effect.succeed({
@@ -336,5 +344,37 @@ describe("messages between chats the user started separately", () => {
       }),
     );
     expect(asked).toMatchObject([{ title: "Read other", acceptLabel: "Allow" }]);
+  });
+
+  // The wire leaves a compaction's summary for a click in the app; an agent must still get it.
+  it("gives an agent the compaction summary the wire leaves out", async () => {
+    const compaction = {
+      id: "item-compaction",
+      type: "compaction",
+      threadId: embedded,
+      runId: "run-embedded",
+      status: "completed",
+      ordinal: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const { run } = harness({
+      projections: [projection(embedded, "embedded")],
+      answer: true,
+      timelineItems: [
+        {
+          position: 1,
+          visibility: "local",
+          sourceThreadId: embedded,
+          sourceItemId: compaction.id,
+          item: { ...compaction, summaryOmitted: true },
+        },
+      ],
+      turnItemDetail: { item: { ...compaction, summary: "Refund endpoint exists and is tested." } },
+    });
+    const read = await run((service) =>
+      service.readThread(scope, { threadId: embedded, view: "activity" }),
+    );
+    expect(JSON.stringify(read)).toContain("Refund endpoint exists and is tested.");
   });
 });

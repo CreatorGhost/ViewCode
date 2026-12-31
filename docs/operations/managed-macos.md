@@ -96,9 +96,10 @@ must show no `codex`, no `tailscale` and no `plutil` line, and the server log no
 1. Run the new build on a **copy** of real data, on a spare port.
 2. Remove a copied `userdata/server-runtime.json`; v2 refuses to start if it
    names a live server.
-3. Load the page, open Settings, and send one Cursor message.
+3. Load the page, open Settings, and send one message.
 4. Read `userdata/logs/spawn-trace.log`. It must show no `tailscale`, no
-   `codex`, and no `rg` or `cursorsandbox` (see the Cursor section below). Only
+   `codex`, and no `rg` or `cursorsandbox` (Cursor's SDK runs those from the
+   server, so keep Cursor blocked; see the Cursor section below). Only
    a Tailscale feature runs `tailscale`: opening the **Open in** menu from a
    remote browser runs at most one `tailscale status` (plus
    `tailscale debug prefs` when no local sshd answers) a minute. With
@@ -142,39 +143,18 @@ node scripts/build-cli-archive.ts --platform mac --arch arm64 --version "$(node 
 pnpm dist:desktop:dmg:arm64 --mac-server-runtime release-cli/t3-*-darwin-arm64.tar.gz
 ```
 
-## Cursor runs as `cursor-agent` again (October 2026)
+## `cursor-agent` runtime removed (December 2026)
 
-Measured on 19 October 2026 with the v2 server on a copy of real data: Cursor
-sign-in through the SDK worked, and on the first message the **server process
-itself** spawned the SDK's bundled `@cursor/sdk-darwin-arm64/bin/rg` twice in
-parallel; the server was killed right after. That `rg` is properly signed
-(Developer ID: Anysphere) and identical to the one inside `cursor-agent`, so
-this is not a signature problem. The difference is the parent: v1 ran
-Cursor's own signed `cursor-agent`, which runs `rg` and `cursorsandbox`
-itself, and that runs clean daily; v2 ran Cursor in-process through
-`@cursor/sdk`, so the generic `node` server ran them. Not proven at the rule
-level (only IT's console names the rule), but timing and the v1/v2 difference
-match.
+Measured on 19 October 2026: on the first Cursor message the **server process itself** spawned
+the SDK's bundled `rg`, and endpoint security killed the server. ViewCode then ran Cursor's own
+signed `cursor-agent` CLI as a second runtime, so those tools were the CLI's children.
 
-Cursor now has a **Runtime** setting (Settings → Providers → Cursor):
-
-- **Cursor CLI (`cursor-agent`)**: the server spawns `cursor-agent … acp` and
-  nothing else for Cursor. It uses the CLI's own login (`cursor-agent login`).
-- **Cursor SDK**: the in-process SDK, as before.
-- **Automatic** (default): on macOS the CLI when `cursor-agent` is found on
-  `PATH` (a lookup, never a run), otherwise the SDK.
-
-So a managed Mac with `cursor-agent` installed needs no change; set the runtime
-to the CLI explicitly to be sure, and set **Binary path** if `cursor-agent`
-is not on the server's `PATH`. In `settings.json` that is
-`"runtime": "cursor-agent"` in the Cursor instance's `config`.
-
-**Check:** load the page, send one Cursor message, then read
-`userdata/logs/spawn-trace.log`. Every Cursor line must name `cursor-agent`
-with `provider=cursor` (an `about` health check, then the ACP sessions), and
-there must be no `rg` and no `cursorsandbox` line: those now run under
-`cursor-agent`, and the trace only records the server's own children. An `rg` or `cursorsandbox`
-line means the instance is still on the SDK runtime.
+That runtime and its **Runtime** setting were removed on 31 December 2026, when the company
+stopped using Cursor. Cursor now always runs the in-process SDK, so on such a Mac the server can
+be killed again on the first Cursor message; block Cursor there with the admin policy above
+(`providers.cursor.allowed: false`). To bring the runtime back, restore it from git history at commit
+`4ed6fca722`. A saved `"runtime": "cursor-agent"` is ignored, and old threads continue in a fresh
+Cursor session with their history carried over.
 
 Field report from a locked-down company laptop, checked against ViewCode's
 source. Specifics that identify the machine, user or tenant (names, prevention
@@ -324,38 +304,6 @@ exception, or touches the EDR.
    To skip building on the laptop, pack the same server on another machine
    (`node scripts/pack-viewcode-npm.ts`, see the README) and
    `npm install -g` the tarball here.
-
-## Cursor asks for a login after sleep
-
-Reported October 2026 on a managed Mac, CLI runtime: Cursor worked, the lid closed, and after
-wake and a page reload every message failed with a sign-in error while `cursor-agent` in a
-terminal was signed in. Not reproduced on another managed Mac. Each check below is read-only
-and prints no token; run them while ViewCode is in the failing state.
-
-1. **Same binary?** `command -v cursor-agent` in the terminal, against the executables in
-   `grep cursor-agent ~/.viewcode/userdata/logs/spawn-trace.log | tail -20`. A different path
-   is a second install with its own login.
-2. **Saved login on disk:** `grep -c '"authInfo"' ~/.cursor/cli-config.json` (1 means the CLI
-   has a login; the token itself is in the Keychain and is not read).
-3. **Did ViewCode reuse a process from before the sleep?** Compare the `cursor-agent` start and
-   exit lines in `spawn-trace.log` with the wake time from
-   `pmset -g log | grep -E ' (Sleep|Wake) ' | tail -4`. A Cursor start before the sleep with no
-   exit until after the failures is the stale-process case, which current builds recover from
-   on the next message.
-4. **What ViewCode concluded** (current builds):
-   `cd ~/.viewcode/userdata/logs && grep -h -o -E 'Cursor CLI (reports no sign-in|lost its sign-in)[^]]{0,200}' server-child.log server.trace.ndjson | tail -6`.
-   `"reading": "signed-out"` with `"savedLogin": false` is a real sign-out; any other reading is a
-   login the CLI could not read (Keychain) or confirm (network). The `problem` of "lost its
-   sign-in" lines is what a failed message hit; ViewCode replaced that process.
-5. **What the turns got:** `grep -c 'acp-prompt-failed' ~/.viewcode/userdata/logs/server-child.log`
-   (older builds show these as plain "Provider turn failed."). A turn that spun until
-   "Cursor stopped responding" logs `Cursor CLI stopped responding mid-turn`; status re-checks
-   after a wake or focus log `Re-checking Cursor status` with their trigger. Settings →
-   Providers → refresh re-runs the status check by hand.
-
-If fresh ViewCode-started processes keep failing (step 4 says Keychain, step 3 shows new
-processes) while the terminal works, the Keychain is refusing ViewCode's children; that is the
-case that needs the Mac itself to understand.
 
 ## Cursor Enterprise MCP policy
 

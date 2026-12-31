@@ -79,6 +79,37 @@ export function selectPhoneEndpoints(input: {
     }));
 }
 
+/** Which kind of device the dialog is pairing. Phones scan a QR; computers get the link. */
+export type ConnectDevice = "phone" | "computer";
+
+/** `host` shares this computer, `join` adds another computer to this app. */
+export type ComputerDirection = "host" | "join";
+
+/**
+ * What the dialog shows: the picker, or one of its three tiles. `join` (Another computer) needs
+ * no local server, network access or restart; `phone` and `share` show this computer's own code.
+ */
+export type ConnectView = "home" | "phone" | "join" | "share";
+
+/** The view an entry point lands on: the picker unless it names a device. */
+export function resolveConnectView(
+  target:
+    | { readonly device: ConnectDevice; readonly direction?: ComputerDirection | undefined }
+    | undefined,
+): ConnectView {
+  if (target === undefined) return "home";
+  if (target.device === "phone") return "phone";
+  return target.direction === "join" ? "join" : target.direction === "host" ? "share" : "home";
+}
+
+/**
+ * The view a relaunch reopens on. Only the two views that show this computer's code restart the
+ * app; anything unreadable is the phone view.
+ */
+export function parseResumeView(stored: string | null): ConnectView {
+  return stored === "share" ? "share" : "phone";
+}
+
 /**
  * `quick` and `tailscale` are the ways to reach this computer from anywhere;
  * the dialog shows them under one "Anywhere" tab, Quick connect first. ViewCode

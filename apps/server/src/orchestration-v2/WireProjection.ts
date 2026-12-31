@@ -478,9 +478,13 @@ function projectTurnItemForWireBase(item: OrchestrationV2TurnItem): Orchestratio
     }
     case "checkpoint":
       return capCheckpointFiles(item);
-    case "handoff": {
+    case "handoff":
+      return stripHandoffBody(item);
+    // ViewCode: a finished compaction's summary waits for a click. A failed one's is its reason.
+    case "compaction": {
+      if (item.status === "failed" || !item.summary?.trim()) return item;
       const { summary: _summary, ...projected } = item;
-      return projected;
+      return { ...projected, summaryOmitted: true };
     }
     case "command_execution": {
       const { output, savedOutputPath: _savedOutputPath, ...projected } = item;
@@ -682,11 +686,146 @@ export function projectTurnItemForDetail(item: OrchestrationV2TurnItem): Orchest
           ? { newStr: truncateDetail(item.newStr, MAX_ON_DEMAND_BYTES) }
           : {}),
       };
+    // Guests and every other caller get no handoff text; `projectHandoffForOwnerDetail` adds it.
     case "handoff":
       return projectTurnItemForWire(item);
+    case "compaction":
+      return item.summary === undefined
+        ? item
+        : { ...item, summary: truncateDetail(item.summary, MAX_ON_DEMAND_BYTES) ?? "" };
     default:
       return item;
   }
+}
+
+type HandoffItem = Extract<OrchestrationV2TurnItem, { type: "handoff" }>;
+
+const HANDOFF_REASON_BY_TITLE: Record<string, HandoffItem["reason"]> = {
+  "Recovered context": "resume_fallback",
+  "Fork context": "fork",
+  "Merge-back context": "merge_back",
+  "Imported context": "import",
+  "Provider handoff": "switch",
+};
+
+/** ViewCode: the handoff row without anything the provider was sent. */
+function stripHandoffBody(item: HandoffItem): HandoffItem {
+  const {
+    summary: _summary,
+    sentText: _sentText,
+    sentAs: _sentAs,
+    carriedOver: _carriedOver,
+    detailTruncated: _detailTruncated,
+    delivered: _delivered,
+    ...projected
+  } = item;
+  const shown = item.sentText ?? item.summary;
+  const reason =
+    HANDOFF_REASON_BY_TITLE[item.title ?? ""] ??
+    (item.strategy === "fork_delta_summary"
+      ? "fork"
+      : item.strategy === "manual_context"
+        ? "import"
+        : "switch");
+  return {
+    ...projected,
+    reason,
+    // Numbers only: the row shows a size without the text ever leaving the server.
+    ...(shown === undefined ? {} : { sentWordCount: countWords(shown) }),
+  };
+}
+
+/** Runs of non-whitespace, without allocating: a snapshot counts every handoff row it holds. */
+function countWords(text: string): number {
+  let words = 0;
+  let inWord = false;
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    const space = code === 32 || (code >= 9 && code <= 13) || code === 160;
+    if (!space && !inWord) words += 1;
+    inWord = !space;
+  }
+  return words;
+}
+
+/** A handoff counts as delivered once the provider took it, or once it can no longer be. */
+function handoffWasDelivered(
+  item: Pick<HandoffItem, "sentText">,
+  handoff: OrchestrationV2ContextHandoff | undefined,
+): boolean {
+  if (item.sentText !== undefined || handoff === undefined) return true;
+  if (handoff.status !== "pending" && handoff.status !== "ready") return true;
+  return handoff.delivery !== undefined;
+}
+
+const HANDOFF_DETAIL_TEXT_BYTES = 100 * 1024;
+const HANDOFF_DETAIL_MESSAGES = 200;
+const HANDOFF_PREVIEW_CHARS = 160;
+
+const handoffPreview = (text: string) => {
+  const line = text.trim().replace(/\s+/gu, " ");
+  return line.length <= HANDOFF_PREVIEW_CHARS
+    ? line
+    : `${graphemePrefix(line, HANDOFF_PREVIEW_CHARS)}…`;
+};
+
+/** A short label for an item the handoff left out. */
+function handoffOmittedItemPreview(item: OrchestrationV2TurnItem) {
+  const text =
+    item.type === "user_message" || item.type === "assistant_message"
+      ? item.text
+      : item.type === "command_execution"
+        ? item.input
+        : (item.title ?? "");
+  return { type: item.type, preview: handoffPreview(text) };
+}
+
+/**
+ * ViewCode: what a handoff prepared and sent, for a client already allowed to read the whole
+ * thread. Never call this for a guest share; `projectTurnItemForDetail` is the stripped default.
+ */
+export function projectHandoffForOwnerDetail(input: {
+  readonly item: HandoffItem;
+  readonly handoff: OrchestrationV2ContextHandoff | undefined;
+  readonly firstOmitted?: OrchestrationV2TurnItem | null;
+  readonly lastOmitted?: OrchestrationV2TurnItem | null;
+}): HandoffItem {
+  const { item, handoff } = input;
+  const prepared = item.summary ?? handoff?.summaryText ?? "";
+  const summary = truncateDetail(prepared, HANDOFF_DETAIL_TEXT_BYTES) ?? "";
+  const sentText = truncateDetail(item.sentText, HANDOFF_DETAIL_TEXT_BYTES);
+  const history = handoff?.history;
+  const delivery = handoff?.delivery;
+  const sentIds =
+    delivery === undefined || delivery.status === "pending" ? null : new Set(delivery.itemIds);
+  const droppedIds = new Set(delivery?.omittedItemIds ?? []);
+  const messages = (history?.messages ?? []).slice(0, HANDOFF_DETAIL_MESSAGES).map((message) => ({
+    role: message.role,
+    preview: handoffPreview(message.text),
+    bytes: Buffer.byteLength(message.text, "utf8"),
+    ...(sentIds === null
+      ? {}
+      : { sent: sentIds.has(message.itemId) && !droppedIds.has(message.itemId) }),
+  }));
+  const moreMessages = (history?.messages.length ?? 0) - messages.length;
+  return {
+    ...stripHandoffBody(item),
+    summary,
+    ...(sentText === undefined ? {} : { sentText, sentAs: item.sentAs ?? "inline" }),
+    delivered: handoffWasDelivered(item, handoff),
+    carriedOver: {
+      messages,
+      ...(moreMessages > 0 ? { moreMessages } : {}),
+      ...(history === undefined ? {} : { omittedItems: history.omittedItems }),
+      ...(input.firstOmitted
+        ? { firstOmitted: handoffOmittedItemPreview(input.firstOmitted) }
+        : {}),
+      ...(input.lastOmitted ? { lastOmitted: handoffOmittedItemPreview(input.lastOmitted) } : {}),
+    },
+    ...(summary !== prepared || sentText !== item.sentText || moreMessages > 0
+      ? { detailTruncated: true as const }
+      : {}),
+  };
 }
 
 export function projectContextHandoffForWire(

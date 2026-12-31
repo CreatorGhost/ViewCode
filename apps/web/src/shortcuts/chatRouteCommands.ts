@@ -151,6 +151,7 @@ export function installChatRouteCommands(router: AnyRouter, m: M = mSource): () 
     "preview.zoomIn": previewCommand("zoom-in"),
     "preview.zoomOut": previewCommand("zoom-out"),
     "preview.resetZoom": previewCommand("reset-zoom"),
+    "preview.showAndTell": previewCommand("show-and-tell"),
   };
 
   return registerCommands(

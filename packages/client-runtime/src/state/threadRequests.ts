@@ -330,12 +330,12 @@ export function fullAccessOverrideExplanation(
   return override === "ask_rule"
     ? resolve(
         msg(
-          "Full access skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
+          "Never ask skips approvals, but an ask rule in the agent's own settings matches this action, so it still asks. Remove or narrow that rule to stop these prompts.",
         ),
       )
     : resolve(
         msg(
-          "Full access skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ViewCode can't turn these off, so check the request and approve it if it's what you expect.",
+          "Never ask skips approvals, but the agent still stops for a few safety checks of its own that no setting can skip, such as a delete whose path it can't verify. ViewCode can't turn these off, so check the request and approve it if it's what you expect.",
         ),
       );
 }

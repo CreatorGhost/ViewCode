@@ -3,9 +3,11 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import {
   CommandId,
+  ContextHandoffId,
   EventId,
   MessageId,
   ProjectId,
+  ProviderThreadId,
   RunId,
   ThreadId,
   TurnItemId,
@@ -522,6 +524,21 @@ const ownerRun = Effect.gen(function* () {
   return runs[0]!.id;
 });
 
+type ItemBaseField =
+  | "id"
+  | "threadId"
+  | "runId"
+  | "nodeId"
+  | "providerThreadId"
+  | "providerTurnId"
+  | "nativeItemRef"
+  | "parentItemId"
+  | "ordinal"
+  | "title"
+  | "startedAt"
+  | "completedAt"
+  | "updatedAt";
+
 const writeItem = (
   id: string,
   fields:
@@ -536,7 +553,8 @@ const writeItem = (
     | Pick<
         Extract<OrchestrationV2TurnItem, { type: "dynamic_tool" }>,
         "type" | "status" | "toolName" | "input" | "output"
-      >,
+      >
+    | Omit<Extract<OrchestrationV2TurnItem, { type: "handoff" }>, ItemBaseField>,
 ) =>
   Effect.gen(function* () {
     const runId = yield* ownerRun;
@@ -634,6 +652,34 @@ it.effect("gives the guest a command's detail and output, but no file diffs", ()
     for (const request of refused) {
       assert.isTrue(Exit.isFailure(yield* Effect.exit(request)));
     }
+  }).pipe(Effect.provide(layerTest)),
+);
+
+// ViewCode: the owner can open what a handoff sent; a guest link never can.
+it.effect("gives the guest a handoff row without the context it carried", () =>
+  Effect.gen(function* () {
+    const { guestShares, credential } = yield* shareThread;
+    const { token: session } = yield* guestShares.redeem({ credential, name: "Sam" });
+    const handoff = yield* writeItem("item:handoff", {
+      type: "handoff",
+      status: "completed",
+      contextHandoffId: ContextHandoffId.make("handoff:guest"),
+      fromProviderThreadIds: [],
+      toProviderThreadId: ProviderThreadId.make("provider-thread:guest-target"),
+      fromProviderInstanceIds: [ProviderInstanceId.make("claudeAgent")],
+      toProviderInstanceId: instanceId,
+      strategy: "full_thread_summary",
+      summary: "PREPARED_PRIVATE_TEXT",
+      sentText: "DELIVERED_PRIVATE_TEXT",
+      sentAs: "inline",
+    });
+    const detail = (yield* guestShares.item(session, handoff)).item;
+    assert.deepInclude(detail, { type: "handoff", toProviderInstanceId: instanceId });
+    assert.doesNotHaveAnyKeys(detail, ["summary", "sentText", "sentAs", "carriedOver"]);
+    const stream = Array.from(
+      yield* Stream.runCollect(Stream.take(yield* guestShares.stream(session), 2)),
+    );
+    assert.notInclude(JSON.stringify(stream), "PRIVATE_TEXT");
   }).pipe(Effect.provide(layerTest)),
 );
 

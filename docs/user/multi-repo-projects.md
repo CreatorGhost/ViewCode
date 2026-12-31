@@ -30,7 +30,7 @@ ViewCode automatically discovers every Git repository inside the project folder�
 
 ## Worktree threads
 
-**New worktree** creates a thread folder matching the project layout, giving each selected repository its own worktree on the thread's branch.
+**In a separate copy** creates a thread folder matching the project layout, giving each selected repository its own worktree on the thread's branch.
 
 - Choose repositories from the repositories control next to the workspace picker before sending (all repos are selected by default when there are 8 or fewer; none when more; repos with no commits are excluded).
 - Add more repositories to a running thread from **Other repositories…** (web/desktop) or the mobile Git sheet.
@@ -82,7 +82,7 @@ Example (`sh`) for a single repo that also initializes submodules:
 ViewCode prompts you to approve the exact `create` and `remove` command strings on web/desktop before running them (manage approvals in **Settings → Projects → Worktree layout**; requires `terminal:operate`). Approvals are stored per environment and invalidated if the command string in `t3.json` changes.
 
 - Unapproved commands block worktree creation from mobile, scheduled tasks, and agents.
-- Agents can never approve commands and must be in **Full access** to trigger `worktreeLayout` or worktree-creation setup scripts.
+- Agents can never approve commands and must be in **Never ask** to trigger `worktreeLayout` or worktree-creation setup scripts.
 - Administrators can disable layout commands with [`worktreeLayoutCommands`](./managed-policy.md#other-capabilities).
 
 ## Rewind and limits

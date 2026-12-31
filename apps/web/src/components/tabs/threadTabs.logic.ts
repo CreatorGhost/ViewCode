@@ -115,17 +115,6 @@ export function touchRecentView(
   return [visited, ...recent.filter((key) => key !== visited)].slice(0, limit);
 }
 
-/** Rows the Ctrl-Tab overlay shows; stepping never goes past what is visible. */
-export const MAX_RECENT_VIEW_CANDIDATES = 9;
-
-/** What the Ctrl-Tab overlay lists: recent threads that still exist, current one first. */
-export function recentViewCandidates(
-  recent: ReadonlyArray<string>,
-  exists: (key: string) => boolean,
-): ReadonlyArray<string> {
-  return recent.filter(exists).slice(0, MAX_RECENT_VIEW_CANDIDATES);
-}
-
 /**
  * Drops tabs whose thread is gone, but only in environments whose live thread
  * list has loaded: a remote environment that is offline or still connecting
@@ -145,17 +134,6 @@ export function pruneThreadTabs(
     next[environmentId] = kept;
   }
   return next;
-}
-
-/** Each Tab press steps one entry deeper (shift goes back); the first press lands on the previous thread. */
-export function stepRecentSelection(
-  length: number,
-  selectedIndex: number,
-  direction: "forward" | "backward",
-): number {
-  if (length === 0) return 0;
-  const step = direction === "forward" ? 1 : length - 1;
-  return (selectedIndex + step) % length;
 }
 
 export type ThreadTabCommand = "tab.next" | "tab.previous" | "tab.close";

@@ -775,7 +775,7 @@ export function EnvironmentProviderSettings({
             {canAddProvider ? (
               <Button size="xs" variant="outline" onClick={openAddDialog}>
                 <PlusIcon />
-                <T>Add provider</T>
+                <T>Add an AI account</T>
               </Button>
             ) : null}
           </div>

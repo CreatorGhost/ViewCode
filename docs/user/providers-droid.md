@@ -27,8 +27,8 @@ while it is working, so follow-ups wait for the current turn to finish.
 ## Approvals
 
 ViewCode maps [permission modes](./permission-modes.md) to Droid's autonomy levels:
-**Supervised** auto-approves only reads, **Auto-accept edits** uses low autonomy,
-**Auto** uses medium autonomy, and **Full access** uses high autonomy. If your
+**Ask me first** auto-approves only reads, **Edit freely** uses low autonomy,
+**Ask when unsure** uses medium autonomy, and **Never ask** uses high autonomy. If your
 organization caps autonomy, ViewCode uses the highest level it allows.
 
 Droid threads get ViewCode's agent tools (child agents, agent messaging and reviews).

@@ -274,7 +274,11 @@ export function hydrateQueuedEditContext(input: {
           ...record,
           contextId: previewAnnotationContextId(annotation.id),
         });
-        if (previewAnnotationContextRecord(annotation).targetSummary !== record.targetSummary) {
+        // Pins and what was said at each live only in the record.
+        if (
+          record.pins !== undefined ||
+          previewAnnotationContextRecord(annotation).targetSummary !== record.targetSummary
+        ) {
           lossyAnnotationIds.add(annotation.id);
         }
         break;

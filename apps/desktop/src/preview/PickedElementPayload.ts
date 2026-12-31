@@ -1,4 +1,8 @@
-import type { PickedElementPayload, PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
+import {
+  PREVIEW_ANNOTATION_SAID_MAX_CHARS,
+  type PickedElementPayload,
+  type PreviewAnnotationPayload,
+} from "@t3tools/contracts/ipc";
 
 function isStringOrNull(value: unknown): value is string | null {
   return value === null || typeof value === "string";
@@ -55,6 +59,16 @@ function isPoint(value: unknown): boolean {
   );
 }
 
+// Both are optional; the renderer decodes with `optionalKey`, so an explicit undefined fails too.
+function hasValidPin(target: Record<string, unknown>): boolean {
+  const { pin, said } = target;
+  if ("pin" in target && !(Number.isSafeInteger(pin) && (pin as number) >= 1)) return false;
+  if ("said" in target) {
+    return typeof said === "string" && said.length <= PREVIEW_ANNOTATION_SAID_MAX_CHARS;
+  }
+  return true;
+}
+
 export function isPreviewAnnotationPayload(value: unknown): value is PreviewAnnotationPayload {
   if (typeof value !== "object" || value === null) return false;
   const annotation = value as Record<string, unknown>;
@@ -74,7 +88,8 @@ export function isPreviewAnnotationPayload(value: unknown): value is PreviewAnno
       return (
         typeof target["id"] === "string" &&
         isPickedElementPayload(target["element"]) &&
-        isRect(target["rect"])
+        isRect(target["rect"]) &&
+        hasValidPin(target)
       );
     })
   ) {
@@ -87,7 +102,7 @@ export function isPreviewAnnotationPayload(value: unknown): value is PreviewAnno
     !regions.every((entry) => {
       if (typeof entry !== "object" || entry === null) return false;
       const target = entry as Record<string, unknown>;
-      return typeof target["id"] === "string" && isRect(target["rect"]);
+      return typeof target["id"] === "string" && isRect(target["rect"]) && hasValidPin(target);
     })
   ) {
     return false;
@@ -106,7 +121,8 @@ export function isPreviewAnnotationPayload(value: unknown): value is PreviewAnno
         Number.isFinite(target["width"]) &&
         Array.isArray(target["points"]) &&
         target["points"].every(isPoint) &&
-        isRect(target["bounds"])
+        isRect(target["bounds"]) &&
+        hasValidPin(target)
       );
     })
   ) {

@@ -15,28 +15,32 @@ import {
   ShieldCheckIcon,
 } from "lucide-react";
 
+// ViewCode: plain names for the modes. Model-facing text keeps the technical names
+// (Supervised, Auto-accept edits, Auto, Full access); see docs/internals/viewcode.md.
 export const runtimeModeConfig: Record<
   RuntimeMode,
   { label: string | Msg; description: string; icon: LucideIcon }
 > = {
   "approval-required": {
-    label: msg({ context: "permission mode, agent asks before acting" })`Supervised`,
-    description: msg("Ask before commands and file changes."),
+    label: msg({ context: "permission mode, agent asks before acting" })`Ask me first`,
+    description: msg("Asks before every edit and command."),
     icon: LockIcon,
   },
   "auto-accept-edits": {
-    label: msg("Auto-accept edits"),
-    description: msg("Auto-approve edits, ask before other actions."),
+    label: msg({ context: "permission mode, agent edits files without asking" })`Edit freely`,
+    description: msg("Asks before running commands."),
     icon: PenLineIcon,
   },
   auto: {
-    label: msg({ context: "permission mode, provider approves routine actions" })`Auto`,
-    description: msg("Supported providers approve routine actions; others still ask."),
+    label: msg({ context: "permission mode, provider approves routine actions" })`Ask when unsure`,
+    description: msg(
+      "Asks only about risky actions where the provider can tell; others still ask.",
+    ),
     icon: ShieldCheckIcon,
   },
   "full-access": {
-    label: msg("Full access"),
-    description: msg("Allow commands and edits without prompts."),
+    label: msg({ context: "permission mode, agent never asks for approval" })`Never ask`,
+    description: msg("Runs everything without asking."),
     // ViewCode: the full-access chip is amber, and the alert shield reads as the warning it is.
     icon: ShieldAlertIcon,
   },

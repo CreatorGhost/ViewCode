@@ -77,4 +77,17 @@ describe("isPreviewAnnotationPayload", () => {
       false,
     );
   });
+
+  it("accepts numbered pins and bounds what the guest says was spoken", () => {
+    const withRegion = (region: object) =>
+      validAnnotation({
+        regions: [{ id: "region_1", rect: { x: 0, y: 0, width: 5, height: 5 }, ...region }],
+      });
+    expect(isPreviewAnnotationPayload(withRegion({}))).toBe(true);
+    expect(isPreviewAnnotationPayload(withRegion({ pin: 2, said: "this gap" }))).toBe(true);
+    expect(isPreviewAnnotationPayload(withRegion({ pin: 0 }))).toBe(false);
+    expect(isPreviewAnnotationPayload(withRegion({ pin: "1" }))).toBe(false);
+    expect(isPreviewAnnotationPayload(withRegion({ said: "x".repeat(201) }))).toBe(false);
+    expect(isPreviewAnnotationPayload(withRegion({ said: undefined }))).toBe(false);
+  });
 });

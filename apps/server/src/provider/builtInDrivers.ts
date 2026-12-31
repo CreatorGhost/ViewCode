@@ -6,17 +6,13 @@ import { AntigravityDriver, type AntigravityDriverEnv } from "./Drivers/Antigrav
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import { CopilotDriver, type CopilotDriverEnv } from "@t3tools/provider-copilot/server";
-import type { CursorDriverEnv } from "@t3tools/provider-cursor/server";
+import { CursorDriver, type CursorDriverEnv } from "@t3tools/provider-cursor/server";
 import { FxDriver, type FxDriverEnv } from "@t3tools/provider-fx/server";
 import { OpenCodeDriver, type OpenCodeDriverEnv } from "@t3tools/provider-opencode/server/driver";
 import { MuseDriver, type MuseDriverEnv } from "@t3tools/provider-muse/server/driver";
 import { PiDriver, type PiDriverEnv } from "@t3tools/provider-pi/server/driver";
 import { DroidDriver, DevinDriver, type ViewCodeAcpDriverEnv } from "./viewcode/acpDrivers.ts";
 import { CommandCodeDriver, type CommandCodeDriverEnv } from "./viewcode/commandCodeDriver.ts";
-import {
-  ViewCodeCursorDriver as CursorDriver,
-  type CursorAgentDriverEnv,
-} from "./viewcode/cursorDriver.ts";
 import type {
   AnyProviderDriver,
   ProviderUsageReaderEnv,
@@ -32,7 +28,6 @@ export type BuiltInDriversEnv =
   | CodexDriverEnv
   | CopilotDriverEnv
   | CursorDriverEnv
-  | CursorAgentDriverEnv
   | FxDriverEnv
   | KiroDriverEnv
   | OpenCodeDriverEnv

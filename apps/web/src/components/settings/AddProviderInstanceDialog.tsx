@@ -1,5 +1,4 @@
 import { useAtomValue } from "@effect/atom-react";
-import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { acpRegistryAgentConfig } from "@t3tools/client-runtime/acp-agents";
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import {
@@ -30,7 +29,7 @@ import {
 import type { ProviderClientDefinition } from "@t3tools/provider-core/client";
 import * as Schema from "effect/Schema";
 import { T, useGT, useMessages, Var } from "gt-react";
-import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, ExternalLinkIcon } from "lucide-react";
+import { AlertTriangleIcon, ChevronRightIcon, EllipsisIcon, ExternalLinkIcon } from "lucide-react";
 import { type FormEvent, type KeyboardEvent, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 
@@ -53,10 +52,9 @@ import { Button, InlineButton } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import { Dialog } from "../ui/dialog";
 import { Input } from "../ui/input";
-import { RadioGroup } from "../ui/radio-group";
 import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
-import { WizardFooter, WizardHeader, WizardPanel, WizardPopup, WizardSteps } from "../ui/wizard";
+import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearchStep";
 import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
@@ -125,73 +123,84 @@ const newDraft = (choice: Choice): Draft => ({
   environment: [],
 });
 
-function ProviderOptionGrid({
+const TILE_CLASS_NAME =
+  "group flex min-h-24 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border bg-card px-2 py-3 text-center outline-none transition-colors hover:border-primary hover:bg-primary/8 focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-inset disabled:cursor-default disabled:opacity-60 disabled:hover:border-border disabled:hover:bg-card aria-expanded:border-primary aria-expanded:bg-primary/8";
+
+/** ViewCode: one logo per provider, and a last tile for everything else. A click is the choice. */
+function ProviderTiles({
   options,
   added,
-  value,
   disabled,
-  unavailableReason,
-  onValueChange,
+  providersDisabled,
+  blockedReason,
+  onPick,
+  somethingElseOpen,
+  onSomethingElse,
 }: {
   readonly options: ReadonlyArray<ProviderClientDefinition>;
   readonly added: ReadonlySet<string>;
-  readonly value: ProviderDriverKind | null;
   readonly disabled: boolean;
-  /** ViewCode: why admin policy or permissions keep a provider from being set up here. */
-  readonly unavailableReason: (driver: ProviderDriverKind) => string | null;
-  readonly onValueChange: (value: string) => void;
+  /** No provider can be set up here; the reason is said once, under the tiles. */
+  readonly providersDisabled: boolean;
+  /** Why admin policy keeps this one provider from being set up here. */
+  readonly blockedReason: (driver: ProviderDriverKind) => string | null;
+  readonly onPick: (driver: ProviderDriverKind) => void;
+  /** Null where the agent registry is not offered. */
+  readonly somethingElseOpen: boolean | null;
+  readonly onSomethingElse: () => void;
 }) {
   const gt = useGT();
   return (
-    <RadioGroup
-      aria-label={gt({ context: "wizard step" })`Provider`}
-      disabled={disabled}
-      value={value}
-      onValueChange={(next) => {
-        if (next !== null) onValueChange(next);
-      }}
-      className="grid grid-cols-1 sm:grid-cols-2"
-    >
+    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
       {options.map((option) => {
-        const reason = unavailableReason(option.driverKind);
+        const reason = blockedReason(option.driverKind);
         return (
-          <RadioPrimitive.Root
+          <button
             key={option.driverKind}
-            value={option.driverKind}
-            disabled={reason !== null}
-            className="relative flex min-h-11 cursor-pointer items-center gap-3 rounded-lg bg-card px-3 py-2 text-left text-muted-foreground outline-none ring-1 ring-black/5 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-checked:bg-primary/8 data-checked:text-foreground data-checked:ring-2 data-checked:ring-inset data-checked:ring-primary data-checked:hover:bg-primary/8 dark:bg-white/3 dark:ring-white/5 dark:hover:bg-white/5 dark:data-checked:bg-primary/15 dark:data-checked:ring-primary dark:data-checked:hover:bg-primary/15"
+            type="button"
+            data-provider-tile={option.driverKind}
+            disabled={disabled || providersDisabled || reason !== null}
+            className={TILE_CLASS_NAME}
+            onClick={() => onPick(option.driverKind)}
           >
             <ProviderInstanceIcon
               driverKind={option.driverKind}
               displayName={option.label}
-              iconClassName="size-4"
+              iconClassName="size-7"
             />
-            <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
-              {option.label}
-              {reason ? (
-                <span className="block text-xs font-normal text-muted-foreground">{reason}</span>
-              ) : null}
-            </span>
-            {option.badgeLabel ? (
+            <span className="max-w-full truncate text-sm font-semibold">{option.label}</span>
+            {reason ? (
+              <span className="text-xs text-pretty text-muted-foreground">{reason}</span>
+            ) : option.badgeLabel ? (
               <Badge variant="warning" size="sm">
                 {option.badgeLabel}
               </Badge>
-            ) : null}
-            {added.has(option.driverKind) ? (
+            ) : added.has(option.driverKind) ? (
               <span className="text-xs text-muted-foreground">
                 {gt({ context: "provider is already set up" })`Added`}
               </span>
             ) : null}
-            <RadioPrimitive.Indicator
-              className="grid size-5 shrink-0 place-items-center rounded-full bg-primary text-primary-foreground"
-              aria-hidden
-            >
-              <CheckIcon className="size-3.5 shrink-0" />
-            </RadioPrimitive.Indicator>
-          </RadioPrimitive.Root>
+          </button>
         );
       })}
-    </RadioGroup>
+      {somethingElseOpen === null ? null : (
+        <button
+          type="button"
+          aria-expanded={somethingElseOpen}
+          disabled={disabled}
+          className={TILE_CLASS_NAME}
+          onClick={onSomethingElse}
+        >
+          <EllipsisIcon
+            aria-hidden
+            className="size-7 text-muted-foreground transition-colors group-hover:text-primary group-aria-expanded:text-primary"
+          />
+          <span className="text-sm font-semibold">
+            <T>Something else</T>
+          </span>
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -286,8 +295,10 @@ interface AddProviderInstanceDialogProps {
   readonly environmentLabel: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCreated?: (instanceId: ProviderInstanceId, driver: ProviderDriverKind) => void;
-  /** Opens at the agent search instead of the built-in providers. */
+  /** Opens with Something else already showing the agent search. */
   readonly showMoreProviders?: boolean;
+  /** ViewCode: skips the logo tiles and opens at this provider, when it can be set up here. */
+  readonly initialProvider?: ProviderDriverKind;
   /** False leaves out the choice to connect a ChatGPT account, as the Welcome page does. */
   readonly offerChatGptAccount?: boolean;
   /** False where `onCreated` opens the new provider's page, which has its own sign-in. */
@@ -301,6 +312,7 @@ export function AddProviderInstanceDialog({
   onOpenChange,
   onCreated,
   showMoreProviders = false,
+  initialProvider,
   offerChatGptAccount = true,
   signInAfterAdding = true,
 }: AddProviderInstanceDialogProps) {
@@ -336,19 +348,13 @@ export function AddProviderInstanceDialog({
     ({ driverKind }) => !isAdminBlockedProvider({ driver: driverKind }, adminBlockedDrivers),
   );
 
-  const [step, setStep] = useState(0);
+  const preselected = selectableOptions.find((option) => option.driverKind === initialProvider);
+  const [step, setStep] = useState(preselected ? 1 : 0);
   const [choice, setChoice] = useState<Choice>(() => ({
     kind: "provider",
-    driver:
-      (
-        selectableOptions.find((option) => !addedDrivers.has(option.driverKind)) ??
-        selectableOptions[0]
-      )?.driverKind ?? CODEX_DRIVER_KIND,
+    driver: (preselected ?? selectableOptions[0])?.driverKind ?? CODEX_DRIVER_KIND,
   }));
-  // The tile Back returns to after an agent was opened from the list below the tiles.
-  const [selectedDriver, setSelectedDriver] = useState(
-    choice.kind === "provider" ? choice.driver : CODEX_DRIVER_KIND,
-  );
+  const [somethingElseOpen, setSomethingElseOpen] = useState(showMoreProviders);
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [codexAccount, setCodexAccount] = useState<"cli" | "chatgpt">("cli");
   const [addingChatGptAccount, setAddingChatGptAccount] = useState(false);
@@ -363,6 +369,7 @@ export function AddProviderInstanceDialog({
 
   const popupRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   // Closing doesn't stop a save on its way, so its result then goes to a toast.
@@ -370,7 +377,10 @@ export function AddProviderInstanceDialog({
 
   const registry = useAcpRegistrySearch(
     environmentId,
-    agentsAllowed && step === 0 && !addingChatGptAccount,
+    agentsAllowed &&
+      (somethingElseOpen || options.length === 0) &&
+      step === 0 &&
+      !addingChatGptAccount,
   );
   const isPreparingAgent = registry.preparingId !== null;
 
@@ -387,7 +397,8 @@ export function AddProviderInstanceDialog({
   };
 
   const selectedSetupReason = setupReason(
-    step === 0 ? { driver: selectedDriver } : { driver, config: draft.config },
+    // Step one names no provider: only what holds for all of them is said under the tiles.
+    step === 0 ? { driver: "" } : { driver, config: draft.config },
   );
 
   const taken = takenProviderInstanceIds(settings);
@@ -416,6 +427,8 @@ export function AddProviderInstanceDialog({
         ? gt`Enter a name.`
         : null;
   const shownNameProblem = attempted ? nameProblem : null;
+  // A typed command or agent ID suggests no name, so that one is asked for up front.
+  const asksForName = choice.kind === "command" || choice.kind === "agentId";
   const requiredProblem =
     choice.kind === "command" || choice.kind === "agentId"
       ? acpManualProblems({ config: draft.config }).length === 0
@@ -439,7 +452,7 @@ export function AddProviderInstanceDialog({
   };
 
   const openDetails = (next: Choice) => {
-    // Rendered before focusing: the name field exists only once the step shows.
+    // Rendered before focusing: the step's fields exist only once it shows.
     flushSync(() => {
       setChoice(next);
       if (choiceKey(next) !== key) {
@@ -451,8 +464,12 @@ export function AddProviderInstanceDialog({
     });
     // From the top, so a narrow screen doesn't open past what comes before the name.
     formRef.current?.scrollIntoView({ block: "start" });
-    nameRef.current?.focus({ preventScroll: true });
-    nameRef.current?.select();
+    // The name is asked for only where none can be suggested. Elsewhere it waits under More.
+    if (next.kind === "command" || next.kind === "agentId") {
+      nameRef.current?.focus({ preventScroll: true });
+    } else {
+      submitRef.current?.focus({ preventScroll: true });
+    }
   };
 
   const goBack = () => {
@@ -478,7 +495,13 @@ export function AddProviderInstanceDialog({
     if (hasProblem || firstInvalid() !== null) {
       flushSync(() => {
         setAttempted(true);
-        if (idProblem !== null || firstInvalid()?.closest("[data-advanced]")) setAdvancedOpen(true);
+        // A name that waits under More is not marked invalid until this render.
+        if (
+          idProblem !== null ||
+          (nameProblem !== null && !asksForName) ||
+          firstInvalid()?.closest("[data-advanced]")
+        )
+          setAdvancedOpen(true);
       });
       const requiredInput = formRef.current?.querySelector<HTMLElement>("[data-required] input");
       const target = nameProblem === null && requiredProblem !== null ? requiredInput : null;
@@ -562,6 +585,34 @@ export function AddProviderInstanceDialog({
   const managedFields = driverLocks && { keys: driverLocks.configKeys, reason: driverLocks.reason };
   const setConfig = (config: Record<string, unknown> | undefined) => updateDraft({ config });
 
+  const nameRow = (
+    <SettingsRow
+      title={
+        <label htmlFor="add-provider-label">{gt({ context: "noun, display name" })`Name`}</label>
+      }
+      status={
+        shownNameProblem ? (
+          <span id="add-provider-label-error" role="alert" className="text-destructive">
+            {shownNameProblem}
+          </span>
+        ) : undefined
+      }
+      control={
+        <Input
+          ref={nameRef}
+          id="add-provider-label"
+          aria-describedby={shownNameProblem ? "add-provider-label-error" : undefined}
+          aria-invalid={shownNameProblem !== null}
+          size="sm"
+          className="w-full @min-[32rem]/settings-row:w-56"
+          placeholder={gt`e.g. Work`}
+          value={label}
+          onChange={(event) => updateDraft({ label: event.target.value })}
+        />
+      }
+    />
+  );
+
   return (
     <Dialog
       open={open}
@@ -575,10 +626,7 @@ export function AddProviderInstanceDialog({
         initialFocus={(openType) =>
           openType === "touch"
             ? popupRef.current
-            : ((showMoreProviders
-                ? searchRef.current
-                : popupRef.current?.querySelector<HTMLElement>('[role="radio"][data-checked]')) ??
-              true)
+            : ((showMoreProviders && step === 0 ? searchRef.current : null) ?? true)
         }
       >
         {created ? (
@@ -594,49 +642,57 @@ export function AddProviderInstanceDialog({
         ) : (
           <>
             <WizardHeader
-              title={gt`Add provider`}
-              description={
-                <T>
-                  Add an account or configure a provider on <Var>{environmentLabel}</Var>.
-                </T>
+              title={
+                step === 0 ? (
+                  gt`Add an AI account`
+                ) : (
+                  <span className="flex items-center gap-2.5">
+                    {choice.kind === "provider" ? (
+                      <ProviderInstanceIcon
+                        driverKind={driver}
+                        displayName={definition.label}
+                        iconClassName="size-5"
+                      />
+                    ) : null}
+                    <span dir="auto" className="min-w-0 truncate">
+                      {gt`Add ${{ provider: label.trim() || choiceName }}`}
+                    </span>
+                  </span>
+                )
               }
-            >
-              <WizardSteps
-                steps={[
-                  gt({ context: "wizard step" })`Provider`,
-                  gt({ context: "wizard step" })`Details`,
-                ]}
-                currentStep={step}
-                summaries={[choiceName, null]}
-                showSummaries
-                isStepDisabled={(index) =>
-                  isSaving ||
-                  isPreparingAgent ||
-                  (index === 1 &&
-                    (options.length === 0 || (step === 0 && selectedSetupReason !== null)))
-                }
-                onStepChange={(next) => {
-                  if (next === step) return;
-                  if (next === 0) goBack();
-                  else openDetails({ kind: "provider", driver: selectedDriver });
-                }}
-              />
-            </WizardHeader>
+              description={
+                step === 0 ? (
+                  <T>
+                    Pick one to use on <Var>{environmentLabel}</Var>.
+                  </T>
+                ) : (
+                  <T>
+                    On <Var>{environmentLabel}</Var>.
+                  </T>
+                )
+              }
+            />
 
             <WizardPanel>
               {step === 0 ? (
                 <div className="grid gap-6">
                   {options.length > 0 ? (
-                    <ProviderOptionGrid
+                    <ProviderTiles
                       options={options}
                       added={addedDrivers}
-                      value={selectedDriver}
                       disabled={isPreparingAgent}
-                      unavailableReason={(candidate) => setupReason({ driver: candidate })}
-                      onValueChange={(value) => setSelectedDriver(ProviderDriverKind.make(value))}
+                      providersDisabled={selectedSetupReason !== null}
+                      blockedReason={(candidate) =>
+                        isAdminBlockedProvider({ driver: candidate }, adminBlockedDrivers)
+                          ? setupReason({ driver: candidate })
+                          : null
+                      }
+                      onPick={(picked) => openDetails({ kind: "provider", driver: picked })}
+                      somethingElseOpen={agentsAllowed ? somethingElseOpen : null}
+                      onSomethingElse={() => setSomethingElseOpen((shown) => !shown)}
                     />
                   ) : null}
-                  {agentsAllowed ? (
+                  {agentsAllowed && (somethingElseOpen || options.length === 0) ? (
                     <AcpRegistrySearchStep
                       environmentId={environmentId}
                       registry={registry}
@@ -686,42 +742,10 @@ export function AddProviderInstanceDialog({
 
                 {usesChatGpt ? null : (
                   <>
-                    <SettingsGroup>
-                      <SettingsRow
-                        title={
-                          <label htmlFor="add-provider-label">
-                            {gt({ context: "noun, display name" })`Name`}
-                          </label>
-                        }
-                        status={
-                          shownNameProblem ? (
-                            <span
-                              id="add-provider-label-error"
-                              role="alert"
-                              className="text-destructive"
-                            >
-                              {shownNameProblem}
-                            </span>
-                          ) : undefined
-                        }
-                        control={
-                          <Input
-                            ref={nameRef}
-                            id="add-provider-label"
-                            aria-describedby={
-                              shownNameProblem ? "add-provider-label-error" : undefined
-                            }
-                            aria-invalid={shownNameProblem !== null}
-                            size="sm"
-                            className="w-full @min-[32rem]/settings-row:w-56"
-                            placeholder={gt`e.g. Work`}
-                            value={label}
-                            onChange={(event) => updateDraft({ label: event.target.value })}
-                          />
-                        }
-                      />
-                      {choice.kind === "command" || choice.kind === "agentId" ? (
-                        // The problem goes under the command, above its arguments.
+                    {asksForName ? (
+                      <SettingsGroup>
+                        {nameRow}
+                        {/* The problem goes under the command, above its arguments. */}
                         <div
                           data-required
                           className="flex flex-col [&>[data-slot=settings-row]:nth-child(2)]:order-2 [&>[data-slot=settings-row]:nth-child(2)]:border-t [&>[data-slot=settings-row]:nth-child(2)]:border-border/50"
@@ -742,20 +766,8 @@ export function AddProviderInstanceDialog({
                             </p>
                           ) : null}
                         </div>
-                      ) : null}
-                      <SettingsRow
-                        title={gt`Accent color`}
-                        description={gt`Optional marker shown in the picker.`}
-                        control={
-                          <ProviderAccentColorPicker
-                            displayName={label || definition.label}
-                            value={draft.accentColor || undefined}
-                            onCommit={(accentColor) => updateDraft({ accentColor })}
-                            layout="inline"
-                          />
-                        }
-                      />
-                    </SettingsGroup>
+                      </SettingsGroup>
+                    ) : null}
 
                     <Collapsible
                       data-advanced
@@ -769,11 +781,24 @@ export function AddProviderInstanceDialog({
                           aria-hidden
                           className={cn("transition-transform", advancedOpen && "rotate-90")}
                         />
-                        {gt({ context: "section of optional provider settings" })`Advanced`}
+                        {gt({ context: "section of optional account settings" })`More`}
                       </CollapsibleTrigger>
                       {/* WizardPanel already animates its height, so the fold opens without its own. */}
                       <CollapsiblePanel animate={false} keepMounted>
                         <SettingsGroup className="mt-2">
+                          {asksForName ? null : nameRow}
+                          <SettingsRow
+                            title={gt`Accent color`}
+                            description={gt`Optional marker shown in the picker.`}
+                            control={
+                              <ProviderAccentColorPicker
+                                displayName={label || definition.label}
+                                value={draft.accentColor || undefined}
+                                onCommit={(accentColor) => updateDraft({ accentColor })}
+                                layout="inline"
+                              />
+                            }
+                          />
                           <SettingsRow
                             title={
                               <label htmlFor="add-provider-instance-id">
@@ -884,6 +909,7 @@ export function AddProviderInstanceDialog({
               {step === 1 ? (
                 <Button
                   key="add"
+                  ref={submitRef}
                   type="submit"
                   form={formId}
                   size="sm"
@@ -897,17 +923,8 @@ export function AddProviderInstanceDialog({
                   ) : usesChatGpt ? (
                     <T>Continue</T>
                   ) : (
-                    <T>Add provider</T>
+                    <T>Add account</T>
                   )}
-                </Button>
-              ) : options.length > 0 ? (
-                <Button
-                  key="next"
-                  size="sm"
-                  disabled={isPreparingAgent || selectedSetupReason !== null}
-                  onClick={() => openDetails({ kind: "provider", driver: selectedDriver })}
-                >
-                  <T>Next</T>
                 </Button>
               ) : null}
             </WizardFooter>

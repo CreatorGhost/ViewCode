@@ -30,6 +30,7 @@ import {
   type RebasedDraft,
 } from "@t3tools/client-runtime/scheduled-task-draft-rebase";
 import {
+  nextLocalHour,
   scheduledRunAtDraft,
   scheduleTimeZoneLabel,
   toDateTimeLocalValue,
@@ -163,11 +164,133 @@ export interface DraftState extends WebhookDedupeDraft {
   readonly savedFilters: ReadonlyArray<WebhookFilterDraft>;
 }
 
-export const WEBHOOK_SIGNATURE_DEFAULTS = {
+const WEBHOOK_SIGNATURE_DEFAULTS = {
   signatureHeader: "x-hub-signature-256",
   signatureEncoding: "hex",
   signaturePrefix: "sha256=",
 } as const;
+
+export const EMPTY_DRAFT: DraftState = {
+  editingId: null,
+  title: "",
+  prompt: "",
+  enabled: true,
+  scheduleMode: "fixed",
+  intervalMinutes: "15",
+  timeOfDay: "09:00",
+  ...scheduledRunAtDraft(),
+  weekdays: new Set([1, 2, 3, 4, 5]),
+  projectId: "",
+  threadId: "",
+  threadMode: "new_thread",
+  sendMode: "queue",
+  workspaceMode: "worktree",
+  baseRef: "",
+  startFromOrigin: true,
+  existingWorktreePath: "",
+  modelSelection: null,
+  runtimeMode: "full-access",
+  interactionMode: "default",
+  gateScript: "",
+  signatureEnabled: false,
+  ...WEBHOOK_SIGNATURE_DEFAULTS,
+  signatureSecret: "",
+  maxDeliveryAgeMinutes: "",
+  replayKey: "",
+  coalesceKey: "",
+  coalesceWindowSeconds: "",
+  filters: [],
+  savedFilters: [],
+};
+
+/** The everyday schedules, worded the same on the composer's clock and in the task form. */
+export type SchedulePreset = "once" | "daily" | "weekdays" | "weekly";
+export const SCHEDULE_PRESETS = ["once", "daily", "weekdays", "weekly"] as const;
+export const SCHEDULE_PRESET_LABELS: Record<SchedulePreset, string> = {
+  once: msg("Once"),
+  daily: msg("Every morning"),
+  weekdays: msg("Weekdays"),
+  weekly: msg("Every week"),
+};
+
+type ScheduleDraft = Pick<DraftState, "scheduleMode" | "weekdays">;
+
+/** The preset a draft's schedule reads as; null for an interval or a webhook. */
+export function schedulePresetOf(draft: ScheduleDraft): SchedulePreset | null {
+  if (draft.scheduleMode === "once") return "once";
+  if (draft.scheduleMode !== "fixed") return null;
+  const days = draft.weekdays;
+  if (days.size === 0 || days.size === 7) return "daily";
+  if (days.size === 5 && !days.has(0) && !days.has(6)) return "weekdays";
+  return "weekly";
+}
+
+/** The draft fields a preset sets. Every week keeps a custom set of days and starts on today's. */
+export function schedulePresetDraft(
+  current: Pick<DraftState, "scheduleMode" | "weekdays" | "runAt" | "savedRunAt">,
+  preset: SchedulePreset,
+  now: number = Date.now(),
+): Pick<DraftState, "scheduleMode" | "weekdays" | "runAt" | "savedRunAt"> {
+  const { runAt, savedRunAt } = current;
+  if (preset === "once") {
+    return {
+      scheduleMode: "once",
+      weekdays: current.weekdays,
+      ...(runAt ? { runAt, savedRunAt } : scheduledRunAtDraft(nextLocalHour(now).toISOString())),
+    };
+  }
+  const weekdays =
+    preset === "daily"
+      ? new Set([0, 1, 2, 3, 4, 5, 6])
+      : preset === "weekdays"
+        ? new Set([1, 2, 3, 4, 5])
+        : schedulePresetOf({ scheduleMode: "fixed", weekdays: current.weekdays }) === "weekly"
+          ? current.weekdays
+          : new Set([new Date(now).getDay()]);
+  return { scheduleMode: "fixed", weekdays, runAt, savedRunAt };
+}
+
+/** A task's name when the user gave none: the first words of its prompt. */
+export function scheduledTaskTitleFromPrompt(prompt: string): string {
+  const words = prompt.trim().split(/\s+/u).filter(Boolean);
+  let title = "";
+  for (const word of words.slice(0, 8)) {
+    const next = title ? `${title} ${word}` : word;
+    if (next.length > 48) break;
+    title = next;
+  }
+  // One very long first word (a pasted URL) still needs a name.
+  title ||= (words[0] ?? "").slice(0, 48);
+  return title.length < prompt.trim().length ? `${title}…` : title;
+}
+
+/**
+ * Whether the task form opens with More showing: the draft sets something More hides to
+ * other than what a new task gets. The base branch does not count, since every saved
+ * worktree task names one.
+ */
+export function draftUsesMoreFields(
+  draft: DraftState,
+  defaults: { readonly model: Pick<ModelSelection, "instanceId" | "model"> | null },
+): boolean {
+  const title = draft.title.trim();
+  return (
+    draft.scheduleMode === "interval" ||
+    draft.scheduleMode === "webhook" ||
+    !draft.enabled ||
+    (title !== "" && title !== scheduledTaskTitleFromPrompt(draft.prompt)) ||
+    draft.threadId !== "" ||
+    draft.threadMode !== EMPTY_DRAFT.threadMode ||
+    draft.sendMode !== EMPTY_DRAFT.sendMode ||
+    draft.workspaceMode !== EMPTY_DRAFT.workspaceMode ||
+    !draft.startFromOrigin ||
+    draft.gateScript.trim() !== "" ||
+    (draft.modelSelection !== null &&
+      defaults.model !== null &&
+      (draft.modelSelection.instanceId !== defaults.model.instanceId ||
+        draft.modelSelection.model !== defaults.model.model))
+  );
+}
 
 export function scheduleDraftErrors(draft: DraftState, resolve: MessageResolver = mSource) {
   const invalidRunTime = (description: string) => [

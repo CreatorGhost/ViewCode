@@ -1,12 +1,14 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
 import { part, plural, useGT } from "gt-react";
-import { ServerIcon } from "lucide-react";
+import { PlusIcon, ServerIcon } from "lucide-react";
 
+import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import {
   Menu,
   MenuCheckboxItem,
+  MenuItem,
   MenuItemLabel,
   MenuPopup,
   MenuSeparator,
@@ -16,8 +18,8 @@ import { SidebarHeaderIconButton } from "./SidebarThreadHeader";
 
 /**
  * Which machines' projects and chats the sidebar lists. Upstream keeps this inside its project
- * menu; ViewCode's project filter is the rail, so the title row carries it instead. Hidden with
- * one machine and nothing to undo.
+ * menu; ViewCode's project filter is the rail, so the title row carries it instead. Shown with
+ * one machine too: "Add computer…" is how a second one gets here.
  */
 export function ViewCodeEnvironmentFilter(props: {
   readonly environments: readonly {
@@ -34,7 +36,6 @@ export function ViewCodeEnvironmentFilter(props: {
     (environment) => !props.excludedEnvironmentIds.has(environment.environmentId),
   );
   const filtered = selected.length < props.environments.length;
-  if (props.environments.length <= 1 && !filtered) return null;
   const label = !filtered
     ? gt`All environments`
     : selected.length === 0
@@ -60,7 +61,7 @@ export function ViewCodeEnvironmentFilter(props: {
       >
         <ServerIcon className={filtered ? "text-primary" : undefined} />
       </MenuTrigger>
-      <MenuPopup align="end">
+      <MenuPopup align="end" className="min-w-60">
         <MenuCheckboxItem
           checked={!filtered}
           onCheckedChange={(checked) =>
@@ -85,17 +86,26 @@ export function ViewCodeEnvironmentFilter(props: {
               props.onChange(next);
             }}
           >
-            <EnvironmentMachineIcon
-              aria-hidden
-              kind={props.machineByEnvironmentId.get(environment.environmentId) ?? "server"}
-              className="size-3.5 shrink-0 text-muted-foreground"
-            />
-            <MenuItemLabel dir="auto">{environment.label}</MenuItemLabel>
-            {environment.environmentId === props.primaryEnvironmentId ? (
-              <span className="text-xs text-muted-foreground">{gt`This machine`}</span>
-            ) : null}
+            <span className="flex min-w-0 items-center gap-2">
+              <EnvironmentMachineIcon
+                aria-hidden
+                kind={props.machineByEnvironmentId.get(environment.environmentId) ?? "server"}
+                className="size-3.5 shrink-0 text-muted-foreground"
+              />
+              <MenuItemLabel dir="auto">{environment.label}</MenuItemLabel>
+              {environment.environmentId === props.primaryEnvironmentId ? (
+                <span className="shrink-0 text-xs text-muted-foreground">{gt`This machine`}</span>
+              ) : null}
+            </span>
           </MenuCheckboxItem>
         ))}
+        <MenuSeparator />
+        <MenuItem
+          onClick={() => openConnectDeviceDialog({ device: "computer", direction: "join" })}
+        >
+          <PlusIcon />
+          {gt`Add computer…`}
+        </MenuItem>
       </MenuPopup>
     </Menu>
   );

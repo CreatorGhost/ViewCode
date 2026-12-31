@@ -44,7 +44,7 @@ interface Props {
   onPictureInPicture?: (() => void) | undefined;
   pictureInPicture?: boolean | undefined;
   pictureInPictureDisabled?: boolean | undefined;
-  onPickElement?: (() => void) | undefined;
+  onPickElement?: ((showAndTell: boolean) => void) | undefined;
   pickActive?: boolean | undefined;
   pickDisabled?: boolean | undefined;
   pickDisabledReason?: string | undefined;
@@ -233,7 +233,7 @@ export function PreviewChromeRow({
               <Button
                 variant={pickActive ? "secondary" : "ghost"}
                 size="icon-xs"
-                onClick={pickDisabled ? undefined : onPickElement}
+                onClick={pickDisabled ? undefined : (event) => onPickElement(event.shiftKey)}
                 aria-disabled={pickDisabled || undefined}
                 aria-description={
                   pickDisabled && pickDisabledReason ? pickDisabledReason : undefined
@@ -248,7 +248,7 @@ export function PreviewChromeRow({
                 ? pickDisabledReason
                 : pickActive
                   ? gt`Cancel annotation (Esc)`
-                  : gt`Annotate elements, regions, and drawings`
+                  : gt`Annotate · Shift-click to show and tell with your voice`
             }
           >
             <MousePointerClick className={cn(pickActive && "text-primary")} />

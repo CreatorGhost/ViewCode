@@ -1,7 +1,7 @@
 import * as Result from "effect/Result";
 import { describe, expect, it } from "vite-plus/test";
 
-import { secretProviderFromDraft } from "./SecretProviderDialog.logic";
+import { defaultSecretProviderName, secretProviderFromDraft } from "./SecretProviderDialog.logic";
 
 describe("secretProviderFromDraft", () => {
   it("adds a provider keyed by its name and reports every field that blocks it", () => {
@@ -45,6 +45,13 @@ describe("secretProviderFromDraft", () => {
         id: "ci-secrets",
         config: { kind: "bitwarden_secrets_manager", label: "CI secrets", config: {} },
       }),
+    );
+  });
+
+  it("pre-fills the manager's name, numbered once that name is taken", () => {
+    expect(defaultSecretProviderName("Bitwarden", new Set())).toBe("Bitwarden");
+    expect(defaultSecretProviderName("Bitwarden", new Set(["bitwarden", "bitwarden-2"]))).toBe(
+      "Bitwarden 3",
     );
   });
 });

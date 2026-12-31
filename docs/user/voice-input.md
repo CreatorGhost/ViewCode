@@ -4,11 +4,11 @@ Press the microphone or `mod+shift+d` on web or desktop. **Stop** lets you revie
 
 ## Choose where audio goes
 
-Open **Settings → Voice → Transcribe with** (**Transcribe on** on mobile).
+On web and desktop, open **Settings → Voice** and pick a tile under **You talk**: **On this computer**, **Online service**, or **On** another connected computer. **Try it** records a sentence and shows the text. The full list of destinations is **More → Transcribe with**. On mobile, use **Transcribe on**.
 
 - **On device**. Mobile defaults to local recognition on iOS 26+ or Android 12+ with compatible Google speech services. Keep Android open. macOS 26+ desktop also offers Apple Speech.
 - **Connected environment**. Select the machine and download a model there. The host discards audio after transcription and won't silently switch hosts. M4A needs FFmpeg on the host's `PATH`.
-- **Cloud**. Configure a key or [secret](./secrets.md) on the environment. It forwards audio to OpenAI, Grok, OpenRouter or ElevenLabs.
+- **Cloud**. Configure a key or [secret](./secrets.md) on the environment. It forwards audio to OpenAI, Grok, OpenRouter, ElevenLabs or Deepgram. Deepgram uses its Nova-3 model and transcribes after you stop.
 
 **Clean up transcripts** sends the transcript and surrounding draft to a [text generation model](./text-generation.md), even after local dictation. Leave it off to avoid that extra request.
 
@@ -18,4 +18,4 @@ Enable **Raw audio** for compatible models. Recordings can upload as soon as att
 
 ## Troubleshooting
 
-Under **Settings → Voice → Advanced**, use **Test microphone** for local playback, check microphone priority and choose **Models → Use model** after downloading. Add unusual terms to your dictionary. To hide the microphone turn off both transcription and raw audio, or disable **Enable dictation** on mobile.
+Under **Settings → Voice → You talk → More**, use **Test microphone** for local playback, check microphone priority and choose **Models → Use model** after downloading. Add unusual terms to your dictionary. To hide the microphone turn off the **You talk** switch and raw audio, or disable **Enable dictation** on mobile.

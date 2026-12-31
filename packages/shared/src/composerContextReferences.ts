@@ -465,6 +465,10 @@ export function formatComposerContextProviderPayload(record: KnownComposerContex
       ];
       if (record.comment.trim()) lines.push(`comment: ${record.comment.trim()}`);
       if (record.targetSummary) lines.push(`targets: ${record.targetSummary}`);
+      if (record.pins?.length) {
+        lines.push("pins (each number is the badge on that target in the screenshot):");
+        lines.push(...record.pins);
+      }
       if (record.styleChanges.length > 0) {
         lines.push(
           "requested visual changes:",

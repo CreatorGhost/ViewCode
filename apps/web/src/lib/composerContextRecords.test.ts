@@ -304,6 +304,22 @@ describe("composerContextRecords", () => {
     ]);
   });
 
+  it("lists numbered pins in the order made, with what was said at each", () => {
+    const rect = { x: 0, y: 0, width: 10, height: 10 };
+    const record = previewAnnotationContextRecord({
+      ...annotation,
+      elements: [{ ...annotation.elements[0]!, pin: 2, said: 'this "pay"\nbutton' }],
+      regions: [{ id: "r_1", rect, pin: 1 }],
+      strokes: [{ id: "s_1", color: "", width: 1, points: [], bounds: rect }],
+    });
+    expect(record.pins).toEqual([
+      "1. marked region",
+      "2. element 1 <button>, pinned while saying \"this 'pay' button\"",
+    ]);
+    expect(decodeMessageContext({ version: 1, records: [record] }).records).toHaveLength(1);
+    expect("pins" in previewAnnotationContextRecord(annotation)).toBe(false);
+  });
+
   it("keeps marked regions and drawings that older messages list only in their summary", () => {
     const targetText = (targetSummary: string) =>
       previewAnnotationTargetText({ targetSummary }, mSource);

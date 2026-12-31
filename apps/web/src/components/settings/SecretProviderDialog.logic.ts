@@ -74,10 +74,69 @@ export interface SecretProviderDraft {
   readonly account: string;
 }
 
-export const emptySecretProviderDraft: SecretProviderDraft = {
-  kind: "one_password",
-  name: "",
-  account: "",
+/** The manager's own name, numbered when that name is already taken, so Add works untouched. */
+export function defaultSecretProviderName(
+  managerName: string,
+  existingIds: ReadonlySet<string>,
+): string {
+  for (let n = 1; ; n += 1) {
+    const name = n === 1 ? managerName : `${managerName} ${n}`;
+    const id = secretProviderIdFromName(name);
+    if (id === null || !existingIds.has(id)) return name;
+  }
+}
+
+export interface SecretManagerSetupStep {
+  readonly label: string;
+  /** Run on the server machine; shown verbatim with a copy button. */
+  readonly command: string;
+}
+
+/** What each manager's CLI needs on the server before a reference can be read. */
+export const SECRET_MANAGER_SETUP: Readonly<
+  Record<
+    SupportedSecretProviderKind,
+    {
+      readonly steps: ReadonlyArray<SecretManagerSetupStep>;
+      /** What the server needs in its own environment; said in words so no secret lands in a copied command. */
+      readonly after: string | null;
+      readonly helpUrl: string;
+    }
+  >
+> = {
+  one_password: {
+    steps: [
+      { label: msg("Install"), command: "brew install 1password-cli" },
+      { label: msg("Sign in"), command: "op signin" },
+      { label: msg("Find account"), command: "op account list" },
+    ],
+    after: null,
+    helpUrl: "https://developer.1password.com/docs/cli/get-started/",
+  },
+  bitwarden: {
+    steps: [
+      { label: msg("Install"), command: "npm install -g @bitwarden/cli" },
+      { label: msg("Sign in"), command: "bw login" },
+    ],
+    after: msg("Then start ViewCode there with BW_SESSION set to an unlocked session."),
+    helpUrl: "https://bitwarden.com/help/cli/",
+  },
+  bitwarden_secrets_manager: {
+    steps: [{ label: msg("Install"), command: "cargo install bws" }],
+    after: msg("Then start ViewCode there with BWS_ACCESS_TOKEN set to a machine account token."),
+    helpUrl: "https://bitwarden.com/help/secrets-manager-cli/",
+  },
+};
+
+/** The reference format with one made-up example, shown under an empty reference field. */
+export const SECRET_REFERENCE_HINTS: Readonly<Record<SupportedSecretProviderKind, string>> = {
+  one_password: msg("Vault, item, field. Example: op://Private/OpenAI/credential"),
+  bitwarden: msg(
+    "Item, then password, username, totp, uri, notes or a custom field. Example: bw://OpenAI/password",
+  ),
+  bitwarden_secrets_manager: msg(
+    "The secret's ID from bws secret list. Example: bws://<secret id>",
+  ),
 };
 
 export function draftFromSecretProvider(provider: SecretProviderConfig): SecretProviderDraft {

@@ -1,3 +1,5 @@
+import { LoaderCircleIcon } from "lucide-react";
+
 import { cn } from "~/lib/utils";
 import { Spinner } from "../ui/spinner";
 
@@ -23,9 +25,21 @@ export function SidebarStatusMark(props: {
   kind: SidebarStatusMarkKind;
   label: string;
   size?: "xs" | "sm";
+  /** Draws "working" without motion, beside a mark on the same row that already spins. */
+  still?: boolean;
 }) {
   const { kind, label, size = "sm" } = props;
-  if (kind === "working") return <Spinner size={size} tone="info" aria-label={label} />;
+  if (kind === "working") {
+    return props.still ? (
+      <LoaderCircleIcon
+        role="img"
+        aria-label={label}
+        className={cn("shrink-0 text-info", size === "xs" ? "size-3" : "size-3.5")}
+      />
+    ) : (
+      <Spinner size={size} tone="info" aria-label={label} />
+    );
+  }
   return (
     <svg
       viewBox="0 0 24 24"

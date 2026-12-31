@@ -6,8 +6,8 @@ ViewCode negotiates ACP v2 preview when supported and falls back to ACP v1 autom
 
 ## Add an agent
 
-- **From the ACP Registry**: Open **Settings → Providers → Add provider**, search under **More agents** for an agent compatible with your server, click **Choose**, then **Add provider**. ViewCode then opens its settings, where you sign in. Registry agents are third-party code—review an agent's source and license before adding it. On mobile, choose **Add provider → ACP Registry**; the agent is downloaded onto each environment you chose when you add it.
-- **Local ACP command**: Choose **Add provider → Set up manually → Run a local command**, then enter the command, its literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name. On mobile, choose **Add provider → Enter manually** and set **Agent source** to **Local command**.
+- **From the ACP Registry**: Open **Settings → Providers → Add an AI account**, click **Something else**, search under **More agents** for an agent compatible with your server, click **Choose**, then **Add account**. ViewCode then opens its settings, where you sign in. Registry agents are third-party code—review an agent's source and license before adding it. On mobile, choose **Add provider → ACP Registry**; the agent is downloaded onto each environment you chose when you add it.
+- **Local ACP command**: Choose **Add an AI account → Something else → Set up manually → Run a local command**, then enter the command, its literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name. On mobile, choose **Add provider → Enter manually** and set **Agent source** to **Local command**.
 
 ## Installation and updates
 
@@ -34,9 +34,9 @@ Credentials stay in the agent's own store; changing a shared login stops running
 
 Registry agents enforce their own sandbox and approval rules (switchable via their mode picker in model options). When an agent asks for approval, ViewCode answers according to the thread's [permission mode](./permission-modes.md):
 
-- **Supervised**: Shows approval requests in chat.
-- **Auto-accept edits**: Auto-approves edits inside the thread's folders; asks for everything else.
-- **Auto** and **Full access**: Approves automatically.
+- **Ask me first**: Shows approval requests in chat.
+- **Edit freely**: Auto-approves edits inside the thread's folders; asks for everything else.
+- **Ask when unsure** and **Never ask**: Approves automatically.
 
 File reads and searches never wait for approval. Devin runs commands in ViewCode terminals; other agents run their own terminals and report output/exit status.
 

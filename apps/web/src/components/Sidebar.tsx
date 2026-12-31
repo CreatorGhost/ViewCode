@@ -392,8 +392,8 @@ const AGENT_STATUS_MARK: Record<AgentStatusGroup, SidebarStatusMarkKind> = {
 
 function agentSummaryLabel(counts: AgentGroupCounts): string {
   const parts = [
-    counts.working > 0 ? `${counts.working} working` : null,
     counts["needs-you"] > 0 ? `${counts["needs-you"]} need you` : null,
+    counts.working > 0 ? `${counts.working} working` : null,
     counts.failed > 0 ? `${counts.failed} failed` : null,
     counts.done > 0 ? `${counts.done} done` : null,
   ];
@@ -401,26 +401,53 @@ function agentSummaryLabel(counts: AgentGroupCounts): string {
 }
 
 /**
- * The row's status column: what it wants or is doing, then what is new, else null for its time.
- * A folded chat speaks for the agents inside it, so folding never hides one that waits.
+ * The row's status column: what the chat itself wants or is doing, then what is new, else null
+ * for its time. Its folded agents speak beside their count (`FoldedAgentsMark`).
  */
 function resolveRowStatusMark(input: {
   status: SidebarThreadStatus;
-  foldedAgents: AgentGroupCounts | null;
   isUnread: boolean;
 }): { readonly kind: SidebarStatusMarkKind; readonly label: string } | null {
-  const { foldedAgents, status } = input;
+  const { status } = input;
   if (status === "approval") return { kind: "approval", label: "Needs approval" };
   if (status === "input") return { kind: "question", label: "Needs input" };
-  if (foldedAgents !== null && foldedAgents["needs-you"] > 0) {
-    return { kind: "question", label: "An agent needs you" };
-  }
   if (status === "working") return { kind: "working", label: "Working" };
-  if (foldedAgents !== null && foldedAgents.working > 0) {
-    return { kind: "working", label: "Child agents working" };
-  }
   if (status === "failed") return { kind: "failed", label: "Failed" };
   return input.isUnread ? { kind: "done", label: "Finished, not opened yet" } : null;
+}
+
+/**
+ * The one thing a folded chat's agents most want said, with its count: any that wait on the
+ * user, else any still working. Folding never hides a wait; the rest is in the row's hover card.
+ */
+function FoldedAgentsMark(props: { needYou: number; working: number; still: boolean }) {
+  const urgent =
+    props.needYou > 0
+      ? ({ group: "needs-you", count: props.needYou, tone: "text-warning-foreground" } as const)
+      : props.working > 0
+        ? ({ group: "working", count: props.working, tone: "text-info" } as const)
+        : null;
+  if (urgent === null) return null;
+  return (
+    // The disclosure button beside it already says the counts. No `tabular-nums`: the theme
+    // quiets those as metadata, and a wait must stay at full strength.
+    <span
+      aria-hidden
+      data-folded-agents={urgent.group}
+      className={cn(
+        "-mr-1 inline-flex shrink-0 items-center gap-0.5 font-medium text-2xs",
+        urgent.tone,
+      )}
+    >
+      <SidebarStatusMark
+        kind={AGENT_STATUS_MARK[urgent.group]}
+        label=""
+        size="xs"
+        still={props.still}
+      />
+      {urgent.count}
+    </span>
+  );
 }
 
 function projectExpansionPreferenceKeys(project: SidebarProjectSnapshot): string[] {
@@ -457,6 +484,7 @@ function SidebarThreadTooltip({
   projectDisplayName,
   environmentLabel,
   environmentMachine,
+  agentSummary,
   providerEntry,
   showInstanceBadge,
   modelInstanceId,
@@ -465,6 +493,8 @@ function SidebarThreadTooltip({
   terminalStatus,
   terminalProcessCount,
 }: {
+  /** Its child agents by state ("1 need you, 2 working"), or null without any. */
+  agentSummary: string | null;
   thread: SidebarThreadSummary;
   nowMs: number;
   project: ProjectFaviconProject | null;
@@ -516,6 +546,15 @@ function SidebarThreadTooltip({
                 className="size-3 shrink-0 stroke-muted-foreground"
               />
               <div className="min-w-0 truncate text-foreground/75">{environmentLabel}</div>
+            </div>
+          ) : null}
+          {agentSummary ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <CornerDownRightIcon
+                aria-hidden
+                className="size-3 shrink-0 stroke-muted-foreground"
+              />
+              <div className="min-w-0 truncate text-foreground/75">{agentSummary}</div>
             </div>
           ) : null}
           {thread.branch ? (
@@ -899,6 +938,8 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   openPullRequestsInRightPanel: boolean;
   jumpLabel: string | null;
   currentEnvironmentId: string | null;
+  /** False while every chat in view runs on one computer, so none needs telling apart. */
+  showMachine: boolean;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
@@ -1019,11 +1060,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           kind: AGENT_STATUS_MARK[agentGroup],
           label: `${AGENT_STATUS_GROUP_LABEL[agentGroup]}, ${agentTimeLabel(thread, agentGroup, nowMs)}`,
         }
-      : resolveRowStatusMark({
-          status,
-          foldedAgents: props.childrenExpanded ? null : agentCounts,
-          isUnread,
-        });
+      : resolveRowStatusMark({ status, isUnread });
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1046,9 +1083,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : thread.modelSelection.model;
 
-  // The local environment is "this machine" and needs no marker; every other
-  // one gets its machine glyph.
-  const isRemote = thread.environmentId !== props.currentEnvironmentId;
+  // The local environment is "this machine" and needs no marker; every other one gets its
+  // machine glyph, unless every chat in view runs on the same one.
+  const isRemote = props.showMachine && thread.environmentId !== props.currentEnvironmentId;
+  const machineLabel = `Runs on ${props.environmentLabel ?? "another computer"}`;
 
   const handleClick = (event: ReactMouseEvent) => {
     onThreadClick(event, threadRef);
@@ -1213,9 +1251,11 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     </span>
   ) : isRemote ? (
     <EnvironmentMachineIcon
-      aria-hidden
+      role="img"
+      aria-label={machineLabel}
+      data-sidebar-machine=""
       kind={props.environmentMachine}
-      className="size-3.5 text-sidebar-muted-foreground"
+      className="size-3.5 text-sidebar-muted-foreground/80"
     />
   ) : null;
 
@@ -1336,6 +1376,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             Regenerating title
           </span>
         ) : null}
+        {props.descendantCount > 0 && !props.childrenExpanded ? (
+          <FoldedAgentsMark
+            needYou={props.agentsNeedYou}
+            working={props.agentsWorking}
+            still={status === "working"}
+          />
+        ) : null}
         {props.descendantCount > 0 ? (
           <button
             type="button"
@@ -1357,7 +1404,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
         ) : null}
         {isRemote && props.showProject && !isChild ? (
           <EnvironmentMachineIcon
-            aria-hidden
+            role="img"
+            aria-label={machineLabel}
+            data-sidebar-machine=""
             kind={props.environmentMachine}
             className="size-3 shrink-0 text-sidebar-muted-foreground"
           />
@@ -1436,8 +1485,9 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
         nowMs={nowMs}
         project={props.project}
         projectDisplayName={props.projectDisplayName}
-        environmentLabel={props.environmentLabel}
+        environmentLabel={isRemote ? machineLabel : props.environmentLabel}
         environmentMachine={props.environmentMachine}
+        agentSummary={props.descendantCount > 0 ? agentSummaryLabel(agentCounts) : null}
         providerEntry={providerEntry}
         showInstanceBadge={showInstanceBadge}
         modelInstanceId={modelInstanceId}
@@ -1923,6 +1973,7 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
           projectDisplayName={props.projectDisplayName}
           environmentLabel={props.environmentLabel}
           environmentMachine={props.environmentMachine}
+          agentSummary={null}
           providerEntry={providerEntry}
           showInstanceBadge={showInstanceBadge}
           modelInstanceId={modelInstanceId}
@@ -3855,6 +3906,7 @@ export default function Sidebar() {
         openPullRequestsInRightPanel={routeThreadRef !== null}
         jumpLabel={showThreadJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
         currentEnvironmentId={primaryEnvironmentId}
+        showMachine={showProjectEnvironments}
         environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
         environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
         project={projectOfThread(thread)}

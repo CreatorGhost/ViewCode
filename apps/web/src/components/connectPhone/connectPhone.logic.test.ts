@@ -10,6 +10,8 @@ import {
   minutesSince,
   resolveSetupChecklist,
   formatPairingExpiry,
+  parseResumeView,
+  resolveConnectView,
   LAN_BLOCKED_MESSAGE,
   LAN_UNREACHABLE_MESSAGE,
   resolveConnectModes,
@@ -395,5 +397,22 @@ describe("describeSlowSetupStep", () => {
     // Signing in waits on the person, and verifying explains its own waiting.
     expect(describeSlowSetupStep("signing-in", 9)).toBeNull();
     expect(describeSlowSetupStep("verifying", 9)).toBeNull();
+  });
+});
+
+describe("connect device views", () => {
+  it("reopens on sharing this computer only when the relaunch note says so", () => {
+    expect(parseResumeView("share")).toBe("share");
+    expect(parseResumeView("phone")).toBe("phone");
+    expect(parseResumeView(null)).toBe("phone");
+    expect(parseResumeView("join")).toBe("phone");
+  });
+
+  it("opens the picker unless the entry point names a device", () => {
+    expect(resolveConnectView(undefined)).toBe("home");
+    expect(resolveConnectView({ device: "phone" })).toBe("phone");
+    expect(resolveConnectView({ device: "computer" })).toBe("home");
+    expect(resolveConnectView({ device: "computer", direction: "join" })).toBe("join");
+    expect(resolveConnectView({ device: "computer", direction: "host" })).toBe("share");
   });
 });

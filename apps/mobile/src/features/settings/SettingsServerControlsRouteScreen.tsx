@@ -257,7 +257,7 @@ const COMPUTER_USE_APPROVAL_CHOICES: ReadonlyArray<{
   {
     mode: "thread",
     label: "Follow thread permissions",
-    description: "Full access runs routine input without asking; other modes ask every time.",
+    description: "Never ask runs routine input without asking; other modes ask every time.",
   },
   {
     mode: "risky",

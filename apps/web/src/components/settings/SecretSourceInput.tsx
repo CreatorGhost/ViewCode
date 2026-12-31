@@ -9,9 +9,17 @@ import {
 import { useAtomValue } from "@effect/atom-react";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { useGT, useMessages } from "gt-react";
-import { AlertTriangleIcon, CheckIcon, KeyRoundIcon, RefreshCwIcon, TypeIcon } from "lucide-react";
-import { useId, useState, type ComponentProps, type ComponentType, type ReactNode } from "react";
+import { T, useGT, useMessages } from "gt-react";
+import { KeyRoundIcon, TypeIcon } from "lucide-react";
+import {
+  useId,
+  useState,
+  type ComponentProps,
+  type ComponentType,
+  type Dispatch,
+  type ReactNode,
+  type SetStateAction,
+} from "react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { serverEnvironment } from "../../state/server";
@@ -21,8 +29,8 @@ import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { Spinner } from "../ui/spinner";
 import { SecretInput } from "./SecretInput";
-import { secretProviderKindIcon } from "./secretProviderKinds";
-import { classifySecretProvider } from "./SecretProviderDialog.logic";
+import { secretProviderKindIcon, type SupportedSecretProviderKind } from "./secretProviderKinds";
+import { classifySecretProvider, SECRET_REFERENCE_HINTS } from "./SecretProviderDialog.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 
 export interface SecretSource {
@@ -110,7 +118,7 @@ export function SecretSourceSelect(props: {
         }
         label={
           value === null
-            ? gt`Typed in here. Click to read it from a secret provider.`
+            ? gt`Typed in here. Click to read it from a password manager.`
             : gt`Read from ${{ source: title }}. Click to change.`
         }
       />
@@ -141,29 +149,36 @@ type SecretCheck =
   | { readonly status: "resolved" }
   | { readonly status: "failed"; readonly detail: string };
 
-/** Asks the server to resolve the committed reference, so a typo shows here and not at provider start. */
+interface SecretCheckRun {
+  readonly secretKey: string;
+  readonly state: SecretCheck;
+}
+
+const secretCheckKey = (secret: SecretReference) => `${secret.provider}\u0000${secret.reference}`;
+
+/**
+ * Asks the server to resolve the committed reference, so a typo shows here and not at provider
+ * start. The answer is only found or not; the value never reaches the client.
+ */
 function SecretCheckButton(props: {
   readonly environmentId: EnvironmentId;
   readonly secret: SecretReference;
   readonly label: string;
   readonly disabled?: boolean | undefined;
+  readonly checking: boolean;
+  readonly setCheck: Dispatch<SetStateAction<SecretCheckRun | null>>;
 }) {
   const gt = useGT();
-  const { environmentId, secret } = props;
+  const { environmentId, secret, setCheck } = props;
   const supported = useAtomValue(
     serverEnvironment.configValueAtom(environmentId),
     (config) => config?.environment.capabilities.secretSourceCheck === true,
   );
   const canCheck = useAtomValue(serverEnvironment.checkSecretSource.permissionAtom(environmentId));
   const checkSecretSource = useAtomCommand(serverEnvironment.checkSecretSource);
-  const secretKey = `${secret.provider}\u0000${secret.reference}`;
-  const [check, setCheck] = useState<{
-    readonly secretKey: string;
-    readonly state: SecretCheck;
-  } | null>(null);
-  const state = check?.secretKey === secretKey ? check.state : undefined;
 
   const run = async () => {
+    const secretKey = secretCheckKey(secret);
     const pending = { secretKey, state: { status: "checking" } } as const;
     setCheck(pending);
     const response = await checkSecretSource({ environmentId, input: { source: secret } });
@@ -177,46 +192,28 @@ function SecretCheckButton(props: {
   };
 
   if (!supported) return null;
-  const description = !canCheck
-    ? gt`You cannot check secrets on this environment`
-    : state === undefined
-      ? gt`Check that the secret resolves`
-      : state.status === "checking"
-        ? gt`Checking the secret`
-        : state.status === "resolved"
-          ? gt`Secret resolved`
-          : state.detail;
   return (
     <SharedTooltipTrigger
       render={
         <span className="inline-flex">
           <Button
             type="button"
-            size="icon-micro"
-            variant="ghost-muted"
-            disabled={props.disabled === true || !canCheck || state?.status === "checking"}
+            size="xs"
+            variant="outline"
+            disabled={props.disabled === true || !canCheck || props.checking}
             onClick={() => void run()}
-            aria-label={
-              state?.status === "failed"
-                ? gt`${{ label: props.label }} failed: ${{ detail: state.detail }}`
-                : state?.status === "resolved"
-                  ? gt`${{ label: props.label }} resolved`
-                  : props.label
-            }
+            aria-label={props.label}
           >
-            {state?.status === "checking" ? (
-              <Spinner />
-            ) : state?.status === "resolved" ? (
-              <CheckIcon className="text-success-foreground" />
-            ) : state?.status === "failed" ? (
-              <AlertTriangleIcon className="text-destructive" />
-            ) : (
-              <RefreshCwIcon />
-            )}
+            {props.checking ? <Spinner /> : null}
+            <T>Check</T>
           </Button>
         </span>
       }
-      label={description}
+      label={
+        canCheck
+          ? gt`Check that the secret resolves`
+          : gt`You cannot check secrets on this environment`
+      }
     />
   );
 }
@@ -252,6 +249,8 @@ export function SecretSourceInput({
   const [pendingProvider, setPendingProvider] = useState<SecretProviderId | null>(null);
   const [rejectedReference, setRejectedReference] = useState<string | null>(null);
   const rejectedReferenceErrorId = useId();
+  const referenceHintId = useId();
+  const [check, setCheck] = useState<SecretCheckRun | null>(null);
   const secret = typeof value === "string" ? undefined : value;
   const input = { ...rest, value: typeof value === "string" ? value : "" };
   const provider = pendingProvider ?? secret?.provider ?? null;
@@ -259,6 +258,18 @@ export function SecretSourceInput({
   const providerSource = sources.find((source) => source.id === provider);
   const definition = providerSource && builtInSecretProviderDefinitions.find(providerSource.kind);
   const label = input["aria-label"] ?? gt`Secret`;
+  const checkState =
+    secret !== undefined && pendingProvider === null && check?.secretKey === secretCheckKey(secret)
+      ? check.state
+      : undefined;
+  // The format is only in the way once a reference is in the field.
+  const referenceHint =
+    providerSource !== undefined &&
+    providerSource.kind in SECRET_REFERENCE_HINTS &&
+    reference === "" &&
+    rejectedReference === null
+      ? messages(SECRET_REFERENCE_HINTS[providerSource.kind as SupportedSecretProviderKind])
+      : undefined;
   const source =
     sources.length === 0 && provider === null ? null : (
       <SecretSourceSelect
@@ -321,6 +332,7 @@ export function SecretSourceInput({
               [
                 input["aria-describedby"],
                 rejectedReference !== null ? rejectedReferenceErrorId : null,
+                referenceHint !== undefined ? referenceHintId : null,
               ]
                 .filter(Boolean)
                 .join(" ") || undefined
@@ -335,6 +347,8 @@ export function SecretSourceInput({
               secret={secret}
               label={gt`Check ${{ label }}`}
               disabled={input.disabled}
+              checking={checkState?.status === "checking"}
+              setCheck={setCheck}
             />
           ) : null}
         </div>
@@ -343,6 +357,18 @@ export function SecretSourceInput({
             {definition
               ? invalidSecretReferenceText(definition.invalidReferenceMessage, messages)
               : gt`Enter a valid secret reference.`}
+          </p>
+        ) : referenceHint !== undefined ? (
+          <p id={referenceHintId} className="text-2xs text-pretty text-muted-foreground">
+            {referenceHint}
+          </p>
+        ) : checkState?.status === "resolved" ? (
+          <p role="status" className="text-2xs text-success-foreground">
+            {gt({ context: "the secret reference exists in the password manager" })`Found`}
+          </p>
+        ) : checkState?.status === "failed" ? (
+          <p role="status" className="text-2xs wrap-anywhere text-destructive">
+            {checkState.detail}
           </p>
         ) : null}
       </div>

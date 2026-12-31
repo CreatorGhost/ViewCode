@@ -11,7 +11,7 @@ On the host install OpenCode 2.0.18+ (`npm install -g @opencode/cli`), run `open
 
 ## Approvals and compaction
 
-**Allow for workspace** applies to all sessions sharing it. Prefer **Allow once** on shared servers. Auto behaves like Supervised.
+**Allow for workspace** applies to all sessions sharing it. Prefer **Allow once** on shared servers. Ask when unsure behaves like Ask me first.
 
 Use `/compact` manually. Background compaction can use tokens even for unused summaries. On 2.3.1+ change **Settings → Labs → Background compaction** and restart the managed server. Configure external servers directly.
 

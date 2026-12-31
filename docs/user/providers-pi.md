@@ -22,11 +22,11 @@ Run your existing [Pi](https://pi.dev) (**0.84.3+**, Node.js **22.19+**) install
 
 ## Permission modes
 
-- **Supervised**: Asks before commands, file edits, and extension tools (reads proceed).
-- **Auto-accept edits**: Allows verified workspace edits by Pi's built-in edit and write tools. Other edits, commands, and extension tools ask for approval.
-- **Full access**: Allows all tool calls without prompts.
+- **Ask me first**: Asks before commands, file edits, and extension tools (reads proceed).
+- **Edit freely**: Allows verified workspace edits by Pi's built-in edit and write tools. Other edits, commands, and extension tools ask for approval.
+- **Never ask**: Allows all tool calls without prompts.
 
-**Auto** is not supported (behaves as Supervised). Changing modes restarts the Pi session and resumes the same conversation. Note that permissions govern Pi tool calls—not an OS sandbox.
+**Ask when unsure** is not supported (behaves as Ask me first). Changing modes restarts the Pi session and resumes the same conversation. Note that permissions govern Pi tool calls—not an OS sandbox.
 
 ## Troubleshooting
 

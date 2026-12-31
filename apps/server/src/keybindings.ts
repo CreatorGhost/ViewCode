@@ -116,29 +116,17 @@ const LATE_DEFAULT_KEYBINDINGS: ReadonlyArray<{
   readonly add?: KeybindingRule;
   readonly replaceWith?: KeybindingRule;
 }> = [
+  // ViewCode keeps Ctrl+Tab on the recent-chat switcher. Upstream T3 Code moved it to thread.next
+  // and rewrote saved configs, so the stock rule a build with that migration saved goes back, once.
   {
-    id: "thread.next:ctrl+tab",
-    match: { key: "ctrl+tab", command: "thread.recent.next", when: "isDesktop" },
-    replaceWith: defaultKeybinding("thread.next", "ctrl+tab"),
+    id: "viewcode:thread.recent.next:ctrl+tab",
+    match: { key: "ctrl+tab", command: "thread.next", when: "isDesktop" },
+    replaceWith: defaultKeybinding("thread.recent.next", "ctrl+tab"),
   },
   {
-    id: "thread.previous:ctrl+shift+tab",
-    match: { key: "ctrl+shift+tab", command: "thread.recent.previous", when: "isDesktop" },
-    replaceWith: defaultKeybinding("thread.previous", "ctrl+shift+tab"),
-  },
-  // Stable releases before 0.1.17 never had the thread.recent.* defaults above, and 0.1.17 recorded
-  // those IDs without adding Ctrl+Tab, so these need their own.
-  {
-    id: "thread.next:add-ctrl+tab",
-    match: defaultKeybinding("thread.next", "mod+shift+]"),
-    onlyStock: true,
-    add: defaultKeybinding("thread.next", "ctrl+tab"),
-  },
-  {
-    id: "thread.previous:add-ctrl+shift+tab",
-    match: defaultKeybinding("thread.previous", "mod+shift+["),
-    onlyStock: true,
-    add: defaultKeybinding("thread.previous", "ctrl+shift+tab"),
+    id: "viewcode:thread.recent.previous:ctrl+shift+tab",
+    match: { key: "ctrl+shift+tab", command: "thread.previous", when: "isDesktop" },
+    replaceWith: defaultKeybinding("thread.recent.previous", "ctrl+shift+tab"),
   },
   {
     id: "composer.sendBackground:mod+enter",

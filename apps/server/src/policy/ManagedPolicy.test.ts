@@ -90,13 +90,21 @@ it.layer(layerPolicy)("ManagedPolicy.load", (it) => {
         cloudSpeechCredentials: {
           ...DEFAULT_SERVER_SETTINGS.cloudSpeechCredentials,
           elevenlabs: "saved",
+          deepgram: "saved",
         },
       };
       const effective = policy.settings.applyLocks(saved);
       assert.equal(effective.cloudSpeechCredentials.elevenlabs, "");
+      assert.equal(effective.cloudSpeechCredentials.deepgram, "");
       assert.deepEqual(
         policy.settings.vetWrite(effective, saved, {
           cloudSpeechCredentials: { elevenlabs: "saved" },
+        }),
+        { _tag: "Locked", path: "cloudSpeechCredentials" },
+      );
+      assert.deepEqual(
+        policy.settings.vetWrite(effective, saved, {
+          cloudSpeechCredentials: { deepgram: "saved" },
         }),
         { _tag: "Locked", path: "cloudSpeechCredentials" },
       );

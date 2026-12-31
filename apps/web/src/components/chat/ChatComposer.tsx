@@ -42,7 +42,7 @@ import {
   runtimeModeDenial,
 } from "./runtimeModeConfig";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { usePrimaryEnvironmentId } from "../../state/environments";
+import { useEnvironmentLabel, usePrimaryEnvironmentId } from "../../state/environments";
 import { useRightPanelStore } from "~/rightPanelStore";
 import {
   importPastedComposerText,
@@ -363,6 +363,7 @@ import { Button } from "../ui/button";
 import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
+import { ComposerScheduleButton } from "./ComposerScheduleButton";
 import { hasProviderSetup } from "./ProviderStatusBanner";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
@@ -1204,6 +1205,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     uploadsByImageId,
   });
   const needsReattachFileCount = composerFiles.filter(composerFileNeedsReattach).length;
+  const environmentLabel = useEnvironmentLabel(environmentId);
   const fileStagingLimit = fileAttachmentStagingLimit({
     attachmentUploadsCapabilityKnown,
     supportsAttachmentUploads,
@@ -4016,6 +4018,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       readonly originTargetKey: string;
       readonly selection?: { start: number; end: number };
       readonly focus?: boolean;
+      readonly notes?: ReadonlyArray<string | null>;
     },
   ): boolean => {
     if (
@@ -4027,7 +4030,13 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       return false;
     }
     const text = `${paths
-      .map((path) => (isLiteralPendingAnswer ? path : serializeComposerFileLink(path)))
+      .map((path, index) => {
+        if (isLiteralPendingAnswer) return path;
+        const note = options.notes?.[index];
+        return note
+          ? `${serializeComposerFileLink(path)} ${note}`
+          : serializeComposerFileLink(path);
+      })
       .join(" ")} `;
     const prompt = promptRef.current;
     const selection = options.selection ?? readLiveComposerSelection();
@@ -4050,6 +4059,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       getPathForFile: window.desktopBridge?.getPathForFile,
     });
   const insertLocalFilePathLinksStable = useStableCallback(insertLocalFilePathLinks);
+  const oversizedFilePlace = () => ({
+    isDesktopApp: window.desktopBridge !== undefined,
+    environmentOnThisComputer: resolveFolderTarget() !== "remote",
+    environmentName: environmentLabel,
+  });
 
   const commitLocalFileFallbackPaths = (
     paths: ReadonlyArray<string>,
@@ -4179,6 +4193,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       insertLocalFileFallbackPaths: insertLocalFileFallbackPathsStable,
       resolveLocalAttachmentPath,
       insertLocalAttachmentPaths: insertLocalFilePathLinksStable,
+      oversizedFilePlace,
     });
 
   const addComposerAttachmentsAndFocus = (files: File[]) => {
@@ -5853,6 +5868,21 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       {...(providerSupportsManualCompaction(selectedProviderEntry)
                         ? { onCompact: compactThreadContextStable }
                         : {})}
+                    />
+                  )}
+                  {/* ViewCode: the clock schedules what is typed. Never while the text is an
+                        answer or a queued message being edited, nor where the row is tight. */}
+                  {isComposerPrimaryActionsCompact ||
+                  isEditingQueuedMessage ||
+                  pendingUserInputs.length > 0 ||
+                  showProviderUnavailable ? null : (
+                    <ComposerScheduleButton
+                      environmentId={environmentId}
+                      projectId={activeProjectId}
+                      prompt={prompt}
+                      modelSelection={selectedModelSelection}
+                      runtimeMode={runtimeMode}
+                      worktree={viewcodeDraftThread?.envMode === "worktree"}
                     />
                   )}
                   <ComposerFooterPrimaryActions
