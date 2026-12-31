@@ -1,9 +1,6 @@
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthAccessWriteScope,
-  type AuthPairingCredentialResult,
-  type DesktopLanReachability,
-} from "@t3tools/contracts";
+import { AuthAccessWriteScope, type AuthPairingCredentialResult } from "@t3tools/contracts/auth";
+import type { DesktopLanReachability } from "@t3tools/contracts/ipc";
 import * as DateTime from "effect/DateTime";
 import { CheckIcon, CopyIcon, SmartphoneIcon, TriangleAlertIcon } from "lucide-react";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -11,7 +8,7 @@ import { create } from "zustand";
 
 import { namedClipboardTarget, useCopyToClipboard } from "../../hooks/useCopyToClipboard";
 import { isLocalEnvironmentDisabled } from "../../localEnvironment";
-import { isLoopbackHostname } from "~/environments/primary";
+import { isLoopbackHostname } from "~/environments/primary/target";
 import {
   createServerPairingCredential,
   revokeServerPairingLink,
@@ -24,7 +21,7 @@ import {
 } from "~/state/desktopNetworkAccess";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { useEnvironmentQuery } from "~/state/query";
-import { resolveDesktopPairingUrl } from "../settings/pairingUrls";
+import { resolveDirectPairingUrl } from "@t3tools/client-runtime/environment-access";
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import {
@@ -632,7 +629,7 @@ function ReadyBody({
     createFreshCode();
   };
   if (!endpoint) return null;
-  const pairingUrl = code ? resolveDesktopPairingUrl(endpoint.httpBaseUrl, code.credential) : null;
+  const pairingUrl = code ? resolveDirectPairingUrl(endpoint.httpBaseUrl, code.credential) : null;
   const lanWarning = describeLanReachability(lanTest.result, endpoint.httpBaseUrl);
 
   const Panel = bare ? Fragment : DialogPanel;

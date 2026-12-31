@@ -2,7 +2,9 @@ import {
   memo,
   useEffect,
   useImperativeHandle,
+  useRef,
   useState,
+  type MouseEvent as ReactMouseEvent,
   type MouseEventHandler,
   type PointerEventHandler,
   type ReactNode,
@@ -17,8 +19,9 @@ import {
   CornerUpRightIcon,
   ListPlusIcon,
 } from "lucide-react";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useEnvironmentIdentificationMode } from "~/hooks/useSettings";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import type { MessageResolver } from "~/i18n/messages";
 import { formatContextWindowTokens } from "~/lib/contextWindow";
@@ -33,6 +36,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   alternateComposerDispatchAction,
   resolveComposerDispatchMode,
+  stopPressRepeatsSend,
+  type ComposerPress,
 } from "@t3tools/client-runtime/state/composer-dispatch";
 
 interface PendingActionState {
@@ -117,6 +122,21 @@ const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
 
 type StopPhase = "pending" | "timedOut" | "landed" | null;
 
+/** Where and with what a click was made. Null for the keyboard, which cannot repeat a click. */
+function pointerPress(event: ReactMouseEvent): ComposerPress | null {
+  if (event.detail === 0) return null;
+  const native = event.nativeEvent;
+  return {
+    at: performance.now(),
+    x: event.clientX,
+    y: event.clientY,
+    // Read by shape: a pop-out's events come from another window's PointerEvent, and some
+    // browsers still send a plain MouseEvent for click, which names no input.
+    source:
+      "pointerType" in native && typeof native.pointerType === "string" ? native.pointerType : null,
+  };
+}
+
 /** Lets the stop shortcut go through the same pending Stop state as a click. */
 export interface ComposerStopHandle {
   requestStop: () => void;
@@ -161,7 +181,17 @@ function useStopPhase(input: {
     onInterrupt();
   };
   useImperativeHandle(stopRef, () => ({ requestStop: () => requestStop(false) }));
-  return [stopPhase, requestStop] as const;
+  const sendPress = useRef<ComposerPress | null>(null);
+  // Stop takes the clicked action's place, so the second half of a double click would land on it.
+  const noteSendClick = (event: ReactMouseEvent) => {
+    sendPress.current = pointerPress(event);
+  };
+  const clickStop = (event: ReactMouseEvent) => {
+    const press = pointerPress(event);
+    if (press && sendPress.current && stopPressRepeatsSend(sendPress.current, press)) return;
+    requestStop(true);
+  };
+  return [stopPhase, clickStop, noteSendClick] as const;
 }
 
 function StopGenerationButton({
@@ -179,13 +209,13 @@ function StopGenerationButton({
   insidePendingAction: boolean;
   stopShortcutLabel: string | null;
   preserveComposerFocusOnPointerDown: boolean;
-  onStop: () => void;
+  onStop: MouseEventHandler;
 }) {
   const gt = useGT();
   const isStopDisabled = stopPhase === "pending";
-  const stopThis = () => {
+  const stopThis: MouseEventHandler = (event) => {
     if (!canOperateThread || isStopDisabled) return;
-    onStop();
+    onStop(event);
   };
   // ViewCode: with other agents of this thread's tree running, Stop offers this agent or all.
   return (
@@ -243,7 +273,7 @@ export function CollapsedComposerStopAction({
   onInterrupt: () => void;
   stopRef?: Ref<ComposerStopHandle | null>;
 }) {
-  const [stopPhase, requestStop] = useStopPhase({
+  const [stopPhase, clickStop, noteSendClick] = useStopPhase({
     runId,
     canInterrupt,
     canOperateThread,
@@ -252,6 +282,7 @@ export function CollapsedComposerStopAction({
   });
   const guardLandedClick: MouseEventHandler = (event) => {
     if (stopPhase === "landed") event.stopPropagation();
+    else noteSendClick(event);
   };
   if (
     !(canInterrupt || stopPhase === "pending" || stopPhase === "timedOut") ||
@@ -276,7 +307,7 @@ export function CollapsedComposerStopAction({
         insidePendingAction={false}
         stopShortcutLabel={stopShortcutLabel}
         preserveComposerFocusOnPointerDown
-        onStop={() => requestStop(true)}
+        onStop={clickStop}
       />
     </span>
   );
@@ -319,7 +350,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const gt = useGT();
   const m = useMessages();
   const formattingLocale = useFormattingLocale();
-  const [stopPhase, requestStop] = useStopPhase({
+  const [stopPhase, clickStop, noteSendClick] = useStopPhase({
     runId,
     canInterrupt,
     canOperateThread,
@@ -330,16 +361,43 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
     ? { onPointerDown: preventPointerFocus }
     : undefined;
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
-  const shortcutModifiers = useShortcutModifierState();
+  const isMac = isMacPlatform(navigator.platform);
+  const key = isMac ? "metaKey" : "ctrlKey";
+  const keyboard = useShortcutModifierState()[key];
+  const [pointer, setPointer] = useState<boolean | null>(null);
+
+  // Paste clears shortcut hints for dictation. Over Send, preview what a click would do.
+  const syncPointer: PointerEventHandler<HTMLButtonElement> = (event) => {
+    const override = event[key] === keyboard ? null : event[key];
+    if (override !== pointer) setPointer(override);
+  };
+
+  // Send can be replaced by Stop without a pointerleave or a change to the keyboard snapshot.
+  const watchModifier = useStableCallback((button: HTMLButtonElement | null) => {
+    const view = button?.ownerDocument.defaultView;
+    if (!view) return;
+    const controller = new AbortController();
+    const capture = { capture: true, signal: controller.signal };
+    const clear = () => setPointer(null);
+    const onKey = (event: KeyboardEvent) => {
+      setPointer((current) => (event[key] === current ? current : null));
+    };
+    view.addEventListener("keydown", onKey, capture);
+    view.addEventListener("keyup", onKey, capture);
+    view.addEventListener("paste", clear, capture);
+    view.addEventListener("blur", clear, { signal: controller.signal });
+    return () => {
+      controller.abort();
+      clear();
+    };
+  });
   const isQueuing =
     !isEditingQueuedMessage &&
     resolveComposerDispatchMode({
       running: isRunning,
       activeTurnDefault: followUpBehavior,
       canSteer,
-      alternateModifier: isMacPlatform(navigator.platform)
-        ? shortcutModifiers.metaKey
-        : shortcutModifiers.ctrlKey,
+      alternateModifier: pointer ?? keyboard,
     }) === "queue";
   const alternateAction = alternateComposerDispatchAction(followUpBehavior);
   const isUnavailable = isEnvironmentUnavailable || availabilityDisabledReason !== null;
@@ -355,7 +413,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       insidePendingAction={insidePendingAction}
       stopShortcutLabel={stopShortcutLabel}
       preserveComposerFocusOnPointerDown={preserveComposerFocusOnPointerDown}
-      onStop={() => requestStop(true)}
+      onStop={clickStop}
     />
   );
 
@@ -478,7 +536,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
               ? gt`Updating queued message`
               : gt`Submitting message`
             : null));
-  const modifier = isMacPlatform(navigator.platform) ? "⌘" : "Ctrl";
+  const modifier = isMac ? "⌘" : "Ctrl";
   const dispatchTooltip =
     alternateAction === "queue"
       ? alternateShortcutLabel
@@ -506,11 +564,17 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",
       )}
       {...pointerFocusProps}
+      ref={pointer === null ? undefined : watchModifier}
+      onPointerEnter={syncPointer}
+      onPointerMove={syncPointer}
+      onPointerDownCapture={syncPointer}
+      onPointerLeave={() => setPointer(null)}
       onClick={(event) => {
         if (stopPhase === "landed") {
           event.preventDefault();
           return;
         }
+        noteSendClick(event);
         if (showResume) onResume?.();
         else onSubmitMessage?.(event);
       }}

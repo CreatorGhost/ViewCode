@@ -11,7 +11,7 @@ import {
   type IssueCapabilities,
   type IssueEvent,
   type IssueViewerPermissions,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/issue";
 import {
   IssueTrackerError,
   type IssueInvolvementFilter,
@@ -176,7 +176,20 @@ function reasonFor(error: GitLabCli.GitLabCliError): IssueTrackerError["reason"]
 
 export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = Effect.gen(
   function* () {
-    const gitlab = yield* GitLabCli.GitLabCli;
+    const cli = yield* GitLabCli.GitLabCli;
+
+    const gitlab = {
+      execute: (input: { readonly host: string } & Parameters<typeof cli.execute>[0]) =>
+        input.host.includes(":")
+          ? cli
+              .loginHost(input.host)
+              .pipe(
+                Effect.flatMap((host) =>
+                  cli.execute({ ...input, host, callerNamedHost: input.host }),
+                ),
+              )
+          : cli.execute(input),
+    };
 
     const fail = (operation: string) => (error: GitLabCli.GitLabCliError) =>
       new IssueTrackerError({
@@ -344,8 +357,16 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
           ["per_page", String(PAGE_SIZE)],
           ["page", String(input.page)],
           ["order_by", "created_at"],
-          ["sort", "asc"],
-          ...(input.onlyActivity === true ? [["activity_filter", "only_activity"] as const] : []),
+          // Comments page newest first, so page 1 is the latest and later pages are older.
+          ...(input.onlyActivity === true
+            ? ([
+                ["sort", "asc"],
+                ["activity_filter", "only_activity"],
+              ] as const)
+            : ([
+                ["sort", "desc"],
+                ["activity_filter", "only_comments"],
+              ] as const)),
         ])}`,
         includeHeaders: true,
         decode: (raw) => {
@@ -357,7 +378,11 @@ export const make: Effect.Effect<IssueTrackerApi, never, GitLabCli.GitLabCli> = 
                   ? null
                   : input.page + 1
                 : nextPage;
-            return { ...notes, nextCursor: next === null ? null : String(next) };
+            return {
+              ...notes,
+              comments: notes.comments.toReversed(),
+              nextCursor: next === null ? null : String(next),
+            };
           });
         },
       });

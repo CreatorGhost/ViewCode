@@ -1,45 +1,43 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { readEnvironmentScope, useEnvironmentsWithScope } from "./session";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
+import { CommandId, type MessageId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
 import {
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type MessageId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert } from "react-native";
-
+import {
+  clearPendingThreadCreationOutcome,
+  launchingCreationIds,
+  pendingThreadCreationOutcomesAtom,
+  recordPendingThreadCreationOutcome,
+} from "./pending-thread-creation";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "./session";
 import { createDebugLogger } from "../lib/debugLog";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { buildProjectThreadStartTurnInput } from "../lib/projectThreadStartTurn";
 import { serializeComposerMessageForServer, uploadedComposerContext } from "../lib/composerContext";
-import { prepareTurnAttachments, type PreparedTurnAttachments } from "../lib/attachmentUpload";
+import { type PreparedTurnAttachments, prepareTurnAttachments } from "../lib/attachmentUpload";
 import { uploadComposerAttachmentShared } from "./composer-attachment-uploads";
 import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
 } from "../lib/modelOptions";
 import {
-  retainAcknowledgedThreadMessage,
   forgetAcknowledgedThreadMessage,
+  retainAcknowledgedThreadMessage,
 } from "./acknowledged-thread-messages";
 import { appAtomRegistry } from "./atom-registry";
 import { restoredNewTaskDraftKey } from "./new-task-draft-key";
 import { useProjects, useServerConfigs, useThreadShells } from "./entities";
-import {
-  clearPendingThreadCreationOutcome,
-  pendingThreadCreationOutcomesAtom,
-  recordPendingThreadCreationOutcome,
-} from "./pending-thread-creation";
 import { serverEnvironment } from "./server";
 import { gitEnvironment } from "./git";
 import {
@@ -50,25 +48,25 @@ import {
 } from "./thread-outbox";
 import { removeThreadOutboxMessage } from "./thread-outbox-removal";
 import {
-  isQueuedThreadCreationSendable,
-  modelSelectionsEqual,
-  resolveThreadOutboxDeliveryAction,
-  resolveThreadOutboxDispatchStep,
-  resolveThreadOutboxFailureAction,
-  resolveQueuedThreadSettings,
-  shouldRetryThreadOutboxDelivery,
-  threadOutboxRetryDelayMs,
   type QueuedThreadCreation,
   type QueuedThreadMessage,
   type ThreadOutboxCommandStage,
   type ThreadOutboxFailureAction,
+  isQueuedThreadCreationSendable,
+  modelSelectionsEqual,
+  resolveQueuedThreadSettings,
+  resolveThreadOutboxDeliveryAction,
+  resolveThreadOutboxDispatchStep,
+  resolveThreadOutboxFailureAction,
+  shouldRetryThreadOutboxDelivery,
+  threadOutboxRetryDelayMs,
 } from "./thread-outbox-model";
 import { environmentThreadShells, threadEnvironment } from "./threads";
 import {
+  type ComposerDraft,
   appendComposerDraftAttachments,
   composerDraftsAtom,
   flushComposerDrafts,
-  type ComposerDraft,
   getComposerDraftSnapshot,
   mergeComposerDraftContent,
   replaceComposerDraftAttachments,
@@ -178,6 +176,7 @@ function beginDispatchingQueuedMessage(queuedMessageId: MessageId): void {
 }
 
 function finishDispatchingQueuedMessage(queuedMessageId: MessageId): void {
+  launchingCreationIds.delete(queuedMessageId);
   const current = appAtomRegistry.get(dispatchingQueuedMessageIdAtom);
   appAtomRegistry.set(dispatchingQueuedMessageIdAtom, current === queuedMessageId ? null : current);
 }
@@ -616,6 +615,7 @@ function stampRecoveryDraftProject(queuedMessage: QueuedThreadMessage, draftKey:
       projectId: queuedMessage.creation.projectId,
       createdAt: queuedMessage.createdAt,
     },
+    ...(queuedMessage.creation.group ? { group: queuedMessage.creation.group } : {}),
   });
 }
 
@@ -1098,6 +1098,7 @@ export function useThreadOutboxDrain(): void {
         };
       }
       if (!hasAccess()) return true;
+      launchingCreationIds.add(queuedMessage.messageId);
       const deliveryResult = await startTurn({
         environmentId: queuedMessage.environmentId,
         input: buildProjectThreadStartTurnInput({
@@ -1123,6 +1124,12 @@ export function useThreadOutboxDrain(): void {
           branch: workspace.branch,
           worktreePath: workspace.worktreePath,
           startFromOrigin: workspace.startFromOrigin ?? false,
+          ...(creation.group &&
+          appAtomRegistry.get(
+            serverEnvironment.threadGroupsEnabledAtom(queuedMessage.environmentId),
+          )
+            ? { group: creation.group }
+            : {}),
         }),
       });
       if (AsyncResult.isFailure(deliveryResult) && !hasAccess()) return true;

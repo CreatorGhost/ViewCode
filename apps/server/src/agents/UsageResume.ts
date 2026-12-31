@@ -1,13 +1,10 @@
 import {
-  CommandId,
-  EventId,
-  MessageId,
-  type ModelSelection,
-  type ServerProvider,
-  ThreadId,
   USAGE_RESUME_ACTIVITY_KIND,
   type UsageResumePayload,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentControl";
+import { CommandId, EventId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { makeDrainableWorker } from "@t3tools/shared/DrainableWorker";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";

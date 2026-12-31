@@ -1,17 +1,12 @@
-import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
-import {
-  getQuestionAnswerPreview,
-  hasQuestionAnswer,
-} from "@t3tools/client-runtime/viewcode-work-log/user-input";
-import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
 import { Image } from "expo-image";
-import { type AppSymbolName, SymbolView } from "../../components/AppSymbol";
 import { MaskedView } from "@expo/ui/community/masked-view";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { AnimatedLegendList } from "@legendapp/list/reanimated";
 import { useIsFocused } from "@react-navigation/native";
 import {
+  type ComponentProps,
+  type ReactNode,
   memo,
   useCallback,
   useEffect,
@@ -20,8 +15,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type ComponentProps,
-  type ReactNode,
 } from "react";
 import {
   AccessibilityInfo,
@@ -32,44 +25,25 @@ import {
   StyleSheet,
   View,
 } from "react-native";
-import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import type { EnvironmentId, ToolActivityIcon } from "@t3tools/contracts";
+import Svg from "react-native-svg";
+import { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
+import { useAtomValue } from "@effect/atom-react";
 import { toolActivityFaviconUrl } from "@t3tools/shared/favicon";
-
-import { AppText as Text } from "../../components/AppText";
-import { OffsetMark } from "../../components/OffsetMark";
-import { cn } from "../../lib/cn";
 import {
-  THREAD_WORK_ROW_MIN_HEIGHT,
-  type deriveThreadWorkLogSizing,
-} from "../../lib/viewcodeLayout";
-import {
-  type AgentSpawnSummary,
-  handoffRowLabel,
-  type ThreadFeedActivity,
-  type WorkLogHandoff,
-  workEntryRowLabel,
-} from "../../lib/threadActivity";
-import { environmentServerConfigsAtom } from "../../state/server";
-import {
-  resolveThreadWorkGroupInitialScroll,
-  shouldFollowThreadWorkGroupAppend,
-  type ThreadWorkGroupScrollPosition,
-} from "./thread-feed-live-follow";
-import {
-  resolveWorkEntryToolPresentation,
   type ToolGroupSummaryKind,
+  resolveWorkEntryToolPresentation,
   workEntryViewedImagePath,
 } from "@t3tools/client-runtime/viewcode-work-log/presentation";
-import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/viewcode-work-log/scroll-anchor";
-import type { MarkdownImageRenderer } from "../../native/SelectableMarkdownText";
-import Animated, {
-  cancelAnimation,
+import Animated from "react-native-reanimated";
+import {
   Easing,
   FadeIn,
   FadeOut,
   LinearTransition,
   ReduceMotion,
+  cancelAnimation,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -77,8 +51,36 @@ import Animated, {
   withSequence,
   withTiming,
 } from "react-native-reanimated";
+import {
+  getQuestionAnswerPreview,
+  hasQuestionAnswer,
+} from "@t3tools/client-runtime/viewcode-work-log/user-input";
+import { resolveWorkGroupScrollAnchor } from "@t3tools/client-runtime/viewcode-work-log/scroll-anchor";
+import { QuestionAnswerHistory } from "./QuestionAnswerHistory";
+import { type AppSymbolName, SymbolView } from "../../components/AppSymbol";
+import { AppText as Text } from "../../components/AppText";
+import { cn } from "../../lib/cn";
+import {
+  THREAD_WORK_ROW_MIN_HEIGHT,
+  type deriveThreadWorkLogSizing,
+} from "../../lib/viewcodeLayout";
+import {
+  type AgentSpawnSummary,
+  type ThreadFeedActivity,
+  type WorkLogHandoff,
+  handoffRowLabel,
+  workEntryRowLabel,
+} from "../../lib/threadActivity";
+import {
+  type ThreadWorkGroupScrollPosition,
+  resolveThreadWorkGroupInitialScroll,
+  shouldFollowThreadWorkGroupAppend,
+} from "./thread-feed-live-follow";
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
+import { OffsetMark } from "../../components/OffsetMark";
+import { environmentServerConfigsAtom } from "../../state/server";
+import type { MarkdownImageRenderer } from "../../native/SelectableMarkdownText";
 
 const SHIMMER_WIDTH = 72;
 const SHIMMER_SWEEP_MS = 1_350;
@@ -943,7 +945,7 @@ export function ThreadWorkGroupToggle(props: {
   readonly summaryKind: ToolGroupSummaryKind;
   readonly summaryToolIcon?: "browser" | "device" | "t3-code" | "pull-request" | "brain";
   readonly themeAppearance: "light" | "dark";
-  readonly toolSurface?: import("@t3tools/contracts").ToolActivitySurface;
+  readonly toolSurface?: import("@t3tools/contracts/providerRuntime").ToolActivitySurface;
   readonly toolIcon?: ToolActivityIcon;
   readonly hasFailure: boolean;
   readonly shimmer: boolean;

@@ -9,13 +9,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AuthProvidersManageScope,
-  type DetectedProvider,
-  type EnvironmentId,
-  PROVIDER_DISPLAY_NAMES,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { PROVIDER_DISPLAY_NAMES } from "@t3tools/contracts/model";
+import type { DetectedProvider } from "@t3tools/contracts/providerChoice";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { useEffect, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 

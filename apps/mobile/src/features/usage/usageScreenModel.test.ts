@@ -1,5 +1,6 @@
 // @effect-diagnostics globalDate:off
-import type { AgentControlState, ServerProvider } from "@t3tools/contracts";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import { describe, expect, it } from "vite-plus/test";
 

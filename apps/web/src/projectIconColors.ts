@@ -1,4 +1,4 @@
-import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts";
+import type { ProjectIconColor, ProjectIconOverride } from "@t3tools/contracts/project";
 import { msg, type Msg } from "gt-react";
 
 export const PROJECT_ICON_COLORS: ReadonlyArray<{
@@ -8,7 +8,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
   readonly swatchClassName: string;
   /** Sets `--project-accent` for a project colour's borders, strips and tints. */
   readonly accentClassName: string;
-  readonly tintClassName: string;
 }> = [
   {
     value: "gray",
@@ -17,7 +16,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-gray-500",
     accentClassName:
       "[--project-accent:var(--color-gray-500)] dark:[--project-accent:var(--color-gray-400)]",
-    tintClassName: "before:bg-gray-500/8 dark:before:bg-gray-400/10",
   },
   {
     value: "red",
@@ -26,7 +24,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-red-500",
     accentClassName:
       "[--project-accent:var(--color-red-500)] dark:[--project-accent:var(--color-red-400)]",
-    tintClassName: "before:bg-red-500/8 dark:before:bg-red-400/10",
   },
   {
     value: "orange",
@@ -35,7 +32,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-orange-500",
     accentClassName:
       "[--project-accent:var(--color-orange-500)] dark:[--project-accent:var(--color-orange-400)]",
-    tintClassName: "before:bg-orange-500/8 dark:before:bg-orange-400/10",
   },
   {
     value: "amber",
@@ -44,7 +40,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-amber-500",
     accentClassName:
       "[--project-accent:var(--color-amber-500)] dark:[--project-accent:var(--color-amber-400)]",
-    tintClassName: "before:bg-amber-500/8 dark:before:bg-amber-400/10",
   },
   {
     value: "yellow",
@@ -53,7 +48,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-yellow-500",
     accentClassName:
       "[--project-accent:var(--color-yellow-500)] dark:[--project-accent:var(--color-yellow-400)]",
-    tintClassName: "before:bg-yellow-500/8 dark:before:bg-yellow-400/10",
   },
   {
     value: "lime",
@@ -62,7 +56,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-lime-500",
     accentClassName:
       "[--project-accent:var(--color-lime-500)] dark:[--project-accent:var(--color-lime-400)]",
-    tintClassName: "before:bg-lime-500/8 dark:before:bg-lime-400/10",
   },
   {
     value: "green",
@@ -71,7 +64,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-green-500",
     accentClassName:
       "[--project-accent:var(--color-green-500)] dark:[--project-accent:var(--color-green-400)]",
-    tintClassName: "before:bg-green-500/8 dark:before:bg-green-400/10",
   },
   {
     value: "emerald",
@@ -80,7 +72,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-emerald-500",
     accentClassName:
       "[--project-accent:var(--color-emerald-500)] dark:[--project-accent:var(--color-emerald-400)]",
-    tintClassName: "before:bg-emerald-500/8 dark:before:bg-emerald-400/10",
   },
   {
     value: "teal",
@@ -89,7 +80,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-teal-500",
     accentClassName:
       "[--project-accent:var(--color-teal-500)] dark:[--project-accent:var(--color-teal-400)]",
-    tintClassName: "before:bg-teal-500/8 dark:before:bg-teal-400/10",
   },
   {
     value: "cyan",
@@ -98,7 +88,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-cyan-500",
     accentClassName:
       "[--project-accent:var(--color-cyan-500)] dark:[--project-accent:var(--color-cyan-400)]",
-    tintClassName: "before:bg-cyan-500/8 dark:before:bg-cyan-400/10",
   },
   {
     value: "sky",
@@ -107,7 +96,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-sky-500",
     accentClassName:
       "[--project-accent:var(--color-sky-500)] dark:[--project-accent:var(--color-sky-400)]",
-    tintClassName: "before:bg-sky-500/8 dark:before:bg-sky-400/10",
   },
   {
     value: "blue",
@@ -116,7 +104,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-blue-500",
     accentClassName:
       "[--project-accent:var(--color-blue-500)] dark:[--project-accent:var(--color-blue-400)]",
-    tintClassName: "before:bg-blue-500/8 dark:before:bg-blue-400/10",
   },
   {
     value: "indigo",
@@ -125,7 +112,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-indigo-500",
     accentClassName:
       "[--project-accent:var(--color-indigo-500)] dark:[--project-accent:var(--color-indigo-400)]",
-    tintClassName: "before:bg-indigo-500/8 dark:before:bg-indigo-400/10",
   },
   {
     value: "violet",
@@ -134,7 +120,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-violet-500",
     accentClassName:
       "[--project-accent:var(--color-violet-500)] dark:[--project-accent:var(--color-violet-400)]",
-    tintClassName: "before:bg-violet-500/8 dark:before:bg-violet-400/10",
   },
   {
     value: "purple",
@@ -143,7 +128,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-purple-500",
     accentClassName:
       "[--project-accent:var(--color-purple-500)] dark:[--project-accent:var(--color-purple-400)]",
-    tintClassName: "before:bg-purple-500/8 dark:before:bg-purple-400/10",
   },
   {
     value: "fuchsia",
@@ -152,7 +136,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-fuchsia-500",
     accentClassName:
       "[--project-accent:var(--color-fuchsia-500)] dark:[--project-accent:var(--color-fuchsia-400)]",
-    tintClassName: "before:bg-fuchsia-500/8 dark:before:bg-fuchsia-400/10",
   },
   {
     value: "pink",
@@ -161,7 +144,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-pink-500",
     accentClassName:
       "[--project-accent:var(--color-pink-500)] dark:[--project-accent:var(--color-pink-400)]",
-    tintClassName: "before:bg-pink-500/8 dark:before:bg-pink-400/10",
   },
   {
     value: "rose",
@@ -170,7 +152,6 @@ export const PROJECT_ICON_COLORS: ReadonlyArray<{
     swatchClassName: "bg-rose-500",
     accentClassName:
       "[--project-accent:var(--color-rose-500)] dark:[--project-accent:var(--color-rose-400)]",
-    tintClassName: "before:bg-rose-500/8 dark:before:bg-rose-400/10",
   },
 ];
 
@@ -189,14 +170,6 @@ const PROJECT_ACCENT_CLASSES = Object.fromEntries(
 /** The class that sets `--project-accent` for a project colour, in light and dark themes. */
 export function projectAccentClassName(color: ProjectIconColor): string {
   return PROJECT_ACCENT_CLASSES[color];
-}
-
-const PROJECT_ICON_TINT_CLASSES = Object.fromEntries(
-  PROJECT_ICON_COLORS.map(({ value, tintClassName }) => [value, tintClassName]),
-) as Record<ProjectIconColor, string>;
-
-export function projectIconTintClassName(color: ProjectIconColor): string {
-  return PROJECT_ICON_TINT_CLASSES[color];
 }
 
 /** The color behind a group, or undefined for no icon or an emoji, which have no color. */

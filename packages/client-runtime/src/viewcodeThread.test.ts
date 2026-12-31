@@ -11,9 +11,11 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import { v2Now, v2Projection, v2ThreadShell } from "./state/orchestrationV2TestFixtures.ts";
 import { derivePendingRequests } from "./pendingRequests.ts";
 import { viewCodeThread, viewCodeThreadShell } from "./viewcodeThread.ts";

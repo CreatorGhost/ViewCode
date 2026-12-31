@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ReviewRereviewBasis } from "@t3tools/client-runtime/review-findings";
 import { ChevronDownIcon, ScanSearchIcon } from "lucide-react";
 import { useId, useState } from "react";

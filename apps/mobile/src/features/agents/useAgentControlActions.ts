@@ -3,7 +3,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentControlScope, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AgentControlScope } from "@t3tools/contracts/agentControl";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useCallback, useMemo } from "react";
 import { Alert } from "react-native";
 

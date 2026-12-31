@@ -5,7 +5,7 @@ Muse Code is disabled by default. Install
 environment, then run `muse login` as the account that runs ViewCode.
 
 Open **Settings → Providers** in the web or desktop app, select the environment,
-and enable **Muse Code**. Set **Binary path** if Muse is not on the host's `PATH`.
+and enable **Muse Code**. Set **Command** if Muse is not on the host's `PATH`.
 Refresh provider status after installation or login, then select Muse in a
 thread's model picker.
 

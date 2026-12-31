@@ -6,7 +6,7 @@ import {
   OpenCodeIcon,
   PiIcon,
 } from "./viewcodeProviderSvg";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { AntigravityIcon, ClaudeAI, CursorIcon, Icon, OpenAI } from "../Icons";
 
 export const PROVIDER_ICON_BY_PROVIDER: Partial<Record<ProviderDriverKind, Icon>> = {

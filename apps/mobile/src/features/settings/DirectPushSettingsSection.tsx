@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { PushNotificationCategory } from "@t3tools/contracts";
+import type { PushNotificationCategory } from "@t3tools/contracts/pushNotifications";
 import { settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
 import { Alert, Linking } from "react-native";
 

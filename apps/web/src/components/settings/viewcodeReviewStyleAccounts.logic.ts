@@ -1,4 +1,4 @@
-import type { SourceControlProviderAuth } from "@t3tools/contracts";
+import type { SourceControlProviderAuth } from "@t3tools/contracts/sourceControl";
 import * as Option from "effect/Option";
 
 /** API discovery keeps accounts per host; styles keep the same host/account boundary. */

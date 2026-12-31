@@ -1,42 +1,43 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { readEnvironmentScope } from "./session";
-import type { ComposerTextPaste } from "../native/T3ComposerEditor.types";
-import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Alert } from "react-native";
-
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type EnvironmentId,
   MessageId,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type ModelSelection,
+} from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
   type ProviderInteractionMode,
   type RuntimeMode,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import { useAtomValue } from "@effect/atom-react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type CodexFeedbackSubmission,
+  parseCodexFeedbackCommand,
+  submitCodexFeedback,
+} from "@t3tools/client-runtime/state/threads";
+import { Alert } from "react-native";
 import { safeErrorLogAttributes } from "@t3tools/client-runtime/errors";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { nextPastedTextFileName, pastedTextDisposition } from "@t3tools/client-runtime/text-paste";
-import {
-  parseCodexFeedbackCommand,
-  submitCodexFeedback,
-  type CodexFeedbackSubmission,
-} from "@t3tools/client-runtime/state/threads";
 import { deriveActiveWorkStartedAt } from "@t3tools/client-runtime/viewcodeTiming";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
+import { readEnvironmentScope } from "./session";
 import { composerContextSendBlockReason, reidentifyComposerContext } from "../lib/composerContext";
 import { uuidv4 } from "../lib/uuid";
-
 import { makeQueuedMessageMetadata } from "../lib/commandMetadata";
 import {
   describeUnavailableModelSelection,
   isModelSelectionUnavailable,
 } from "../lib/modelOptions";
-import { resolveProviderInteractionMode } from "./legacy-plan-mode";
 import {
+  type DraftComposerImageAttachment,
   convertPastedImagesToAttachments,
   createPastedTextComposerAttachment,
   pasteComposerClipboard,
@@ -44,25 +45,26 @@ import {
   pickComposerMedia,
   removePersistedComposerAttachmentFile,
 } from "../lib/composerImages";
-import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
-import { buildThreadFeed } from "../lib/threadActivity";
 import { acknowledgedThreadMessagesAtom } from "./acknowledged-thread-messages";
-import { appendPendingThreadMessages } from "../features/threads/pending-thread-feed";
 import { appAtomRegistry } from "../state/atom-registry";
-import { pendingThreadCreationMessage } from "./pending-thread-creation";
+import {
+  composerAttachmentUploadBlockReason,
+  composerAttachmentUploadsAtom,
+} from "./composer-attachment-uploads";
 import {
   appendComposerDraftAttachments,
   captureComposerDraftInsertion,
-  countComposerDraftAttachmentsAfterSelection,
-  insertComposerDraftText,
-  insertComposerDraftContext,
   clearComposerDraftContent,
+  composerContextImportsAtom,
   composerDraftNeedsThreadReconcile,
   composerDraftsAtom,
-  composerContextImportsAtom,
+  countComposerDraftAttachmentsAfterSelection,
   ensureComposerDraftsLoaded,
+  flushComposerDrafts,
   getComposerDraftSnapshot,
+  insertComposerDraftContext,
+  insertComposerDraftText,
   mergeComposerDraftContent,
   reconcileComposerDraftWithThread,
   removeComposerDraftAttachment,
@@ -73,16 +75,17 @@ import {
 } from "./use-composer-drafts";
 import { setPendingConnectionError } from "../state/use-remote-environment-registry";
 import { clearThreadComposerError, setThreadComposerError } from "./thread-composer-error";
-import { useSelectedThreadDetail } from "../state/use-thread-detail";
 import { useThreadSelection } from "../state/use-thread-selection";
 import { enqueueThreadOutboxMessage } from "./thread-outbox";
 import { dispatchingQueuedMessageIdAtom, useThreadOutboxMessages } from "./use-thread-outbox";
 import { threadEnvironment } from "./threads";
 import { useAtomCommand } from "./use-atom-command";
-import {
-  composerAttachmentUploadBlockReason,
-  composerAttachmentUploadsAtom,
-} from "./composer-attachment-uploads";
+import type { ComposerTextPaste } from "../native/T3ComposerEditor.types";
+import { resolveProviderInteractionMode } from "./legacy-plan-mode";
+import { buildThreadFeed } from "../lib/threadActivity";
+import { appendPendingThreadMessages } from "../features/threads/pending-thread-feed";
+import { pendingThreadCreationMessage } from "./pending-thread-creation";
+import { useSelectedThreadDetail } from "../state/use-thread-detail";
 
 export function appendReviewCommentToDraft(
   input: {
@@ -513,6 +516,10 @@ export function useThreadComposerState() {
         // The queued message owns the files now; the sweep sees that and
         // spares them. Deferred to here so a failed write cannot roll the
         // message out of the queue mid-sweep and lose the bytes.
+        // The outbox now holds the message; a kill before the debounced save would bring the draft back.
+        void flushComposerDrafts().catch((error) => {
+          console.warn("[composer-drafts] failed to persist a sent draft", error);
+        });
         scheduleUnusedComposerAttachmentCleanup(attachments);
       },
       (error: unknown) => {

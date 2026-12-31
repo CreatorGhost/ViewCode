@@ -1,4 +1,4 @@
-import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts";
+import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 
 /**
  * What a thread waits on the user for. This is the one "needs you" rule that web,

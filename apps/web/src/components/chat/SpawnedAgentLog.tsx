@@ -12,14 +12,13 @@ import {
   type SubagentRowState,
 } from "@t3tools/client-runtime/state/subagent-display";
 import type { WorkLogMarkerKind } from "@t3tools/client-runtime/work-log/thinking-log";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  AgentControlState,
-  EnvironmentId,
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 import { ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useState, type KeyboardEvent, type ReactNode } from "react";
@@ -274,6 +273,7 @@ function SpawnedAgentRow(props: {
           )}
           <span className="shrink-0 text-muted-foreground text-xs tabular-nums">
             <SubagentElapsed
+              environmentId={props.environmentId}
               agent={{
                 status,
                 startedAt: isoOrNull(live?.startedAt ?? item.startedAt),

@@ -1,24 +1,23 @@
 import { useAtomValue } from "@effect/atom-react";
+import { type ColorValue, Pressable, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { subagentRowState, visibleAgentRows } from "@t3tools/client-runtime/state/subagent-display";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Haptics from "expo-haptics";
 import { memo } from "react";
-import { Pressable, View, type ColorValue } from "react-native";
-
-import { SymbolView } from "../../components/AppSymbol";
 import { AppText as Text } from "../../components/AppText";
+import { environmentThreadDetails } from "../../state/threads";
+import { SymbolView } from "../../components/AppSymbol";
 import { ProviderIcon } from "../../components/ProviderIcon";
 import { cn } from "../../lib/cn";
 import type { SubagentTurnItem } from "../../lib/threadActivity";
 import { environmentAgentControlAtom } from "../../state/agentControl";
-import { environmentThreadDetails } from "../../state/threads";
 import { openThreadFromThread } from "./openThreadFromThread";
 import {
-  presentSpawnedAgents,
   type SpawnedAgentRow,
   type SpawnedAgentTone,
+  presentSpawnedAgents,
 } from "./spawnedAgentsPresentation";
 import { ShimmeringWorkContent, ThreadDisclosureChevron } from "./thread-work-log";
 import { useVisibleSecondClock } from "./use-visible-second-clock";

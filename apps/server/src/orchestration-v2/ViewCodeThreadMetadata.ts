@@ -1,4 +1,4 @@
-import type { ViewCodeThreadMetadata } from "@t3tools/contracts";
+import type { ViewCodeThreadMetadata } from "@t3tools/contracts/viewcodeThreadMetadata";
 
 export function viewCodeThreadMetadata(thread: ViewCodeThreadMetadata): ViewCodeThreadMetadata {
   return {

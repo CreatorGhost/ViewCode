@@ -1,10 +1,10 @@
+import type { DetectedProvider } from "@t3tools/contracts/providerChoice";
 import {
-  type DetectedProvider,
   ProviderDriverKind,
   ProviderInstanceId,
   type ProviderInstanceConfig,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
@@ -22,6 +22,7 @@ const COMMANDS: Readonly<Record<string, string | undefined>> = {
   cursor: "",
   grok: "grok",
   opencode: "opencode",
+  githubCopilot: "copilot",
   antigravity: "",
   pi: "pi",
   muse: "muse",

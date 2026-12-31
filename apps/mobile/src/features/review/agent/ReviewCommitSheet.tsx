@@ -1,7 +1,7 @@
 import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
 import { filterReviewCommits, pastedReviewCommitSha } from "@t3tools/client-runtime/agent-review";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMemo, useState } from "react";
 import {
   ActivityIndicator,

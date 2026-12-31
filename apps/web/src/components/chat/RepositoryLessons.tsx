@@ -2,7 +2,7 @@
  * A project's review skill as the Review panel and Settings show it: the strip of risky parts of
  * a change, and the list of lessons with a switch each.
  */
-import type { ReviewSkillLesson, ReviewSkillLessonSource } from "@t3tools/contracts";
+import type { ReviewSkillLesson, ReviewSkillLessonSource } from "@t3tools/contracts/reviewSkill";
 import { Trash2Icon } from "lucide-react";
 
 import { Badge } from "../ui/badge";

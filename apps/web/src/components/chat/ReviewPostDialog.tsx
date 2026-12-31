@@ -4,14 +4,13 @@ import {
   reviewHeadMoved,
   reviewPostOverallComment,
 } from "@t3tools/client-runtime/review-findings";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef, PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import {
-  type EnvironmentId,
-  type PullRequestRef,
-  type PullRequestReviewVerdict,
   REVIEW_POST_MAX_OVERALL_COMMENT_CHARS,
   type ReviewFindingPlacement,
   type ReviewVerdict,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import {
   reviewFindingCommentBody,
   reviewFindingLocation,

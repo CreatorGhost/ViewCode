@@ -1,9 +1,5 @@
-import type {
-  AgentSessionListResult,
-  AgentSessionSummary,
-  EnvironmentId,
-  ProjectId,
-} from "@t3tools/contracts";
+import type { AgentSessionListResult, AgentSessionSummary } from "@t3tools/contracts/agentSessions";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   importSelection,
   partitionImportableSessions,
@@ -18,7 +14,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { agentSessionImport, agentSessionList } from "../../state/agentSessions";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { ClaudeAI, CursorIcon, OpenAI, type Icon } from "../Icons";
 import { PiIcon } from "../chat/viewcodeProviderSvg";
 import { T3Wordmark } from "../T3Wordmark";
@@ -326,7 +323,7 @@ function SessionRow({
       ) : null}
       <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
         {plural(session.userMessageCount, "message")} ·{" "}
-        {formatRelativeTimeLabel(session.lastActivityAt)}
+        {formatRelativeTimeLabel(session.lastActivityAt, mSource)}
       </span>
     </label>
   );

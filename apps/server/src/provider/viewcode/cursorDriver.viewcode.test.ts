@@ -4,19 +4,18 @@ import * as NodePath from "node:path";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
 import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type HostPowerSnapshot,
-  type ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { CursorSettings } from "@t3tools/provider-cursor/settings";
 import * as CursorKeychain from "@t3tools/provider-cursor/server/CursorKeychain";
 import * as HostProcess from "@t3tools/shared/HostProcess";

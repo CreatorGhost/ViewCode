@@ -1,4 +1,4 @@
-import { EnvironmentAuthInvalidError } from "@t3tools/contracts";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
 import { describe, expect, it } from "vite-plus/test";
 
 import { PrimaryEnvironmentPairingCredentialRejectedError } from "./auth.ts";

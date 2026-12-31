@@ -1,10 +1,7 @@
+import type { EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
 import { splitUpstreamPullRequestGroups } from "@t3tools/client-runtime/pull-request-list-groups";
 
-import {
-  groupPullRequestsByProject,
-  type EnvironmentPullRequestEntry,
-  type PullRequestGroup,
-} from "./pullRequestList.logic";
+import { groupPullRequestsByProject, type PullRequestGroup } from "./pullRequestList.logic";
 
 /** Keep upstream's priority reads, but present their complete answer in ViewCode's folders. */
 export function viewCodePullRequestProjectGroups(

@@ -1,35 +1,30 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 import {
+  QUEUED_TURN_START_GRACE_MS,
+  type SnoozePreset,
   canSnooze,
   effectiveSnoozed,
   hasQueuedTurnStart,
-  QUEUED_TURN_START_GRACE_MS,
   resolveSnoozePresets,
   snoozeWakeLabel,
 } from "@t3tools/client-runtime/state/thread-settled";
-import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
-
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
 import {
-  sortActiveThreadsByOrderKey,
   resolveSettledThreadTimestamp,
+  sortActiveThreadsByOrderKey,
   sortPinnedThreadsByOrderKey,
   sortSettledThreads,
 } from "@t3tools/client-runtime/viewcodeThreadSort";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
-
-import type { ThreadMoveAvailability } from "./threadOrder";
-
-import { relativeTime } from "../../lib/time";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
-
 import {
+  type PendingThreadOrder,
+  type ThreadMoveAvailability,
   applyPendingThreadOrder,
   reconcilePendingThreadOrder,
-  type PendingThreadOrder,
 } from "./threadOrder";
+import { relativeTime } from "../../lib/time";
 
 export { snoozeWakeLabel };
 

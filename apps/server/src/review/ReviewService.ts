@@ -4,10 +4,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Path from "effect/Path";
-
 import {
-  VcsRepositoryDetectionError,
-  VcsUnsupportedOperationError,
   type ReviewBranchCommitsInput,
   type ReviewBranchCommitsResult,
   type ReviewDiffFileContentsInput,
@@ -18,8 +15,8 @@ import {
   REVIEW_LIST_COMMITS_MAX,
   type ReviewListCommitsInput,
   type ReviewListCommitsResult,
-} from "@t3tools/contracts";
-
+} from "@t3tools/contracts/review";
+import { VcsRepositoryDetectionError, VcsUnsupportedOperationError } from "@t3tools/contracts/vcs";
 import * as ServerConfig from "../config.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";

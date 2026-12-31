@@ -1,4 +1,4 @@
-import { RunId } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "vite-plus/test";
 import { deriveMessagesTimelineRows, liveWorkEntryLabel } from "./MessagesTimeline.logic";
 
@@ -33,7 +33,6 @@ describe("long active tool groups", () => {
         expandedWorkGroupIds: new Set(expanded ? ["work-group:work-entry-998"] : []),
       });
       const live = rows.find((row) => row.kind === "work-live");
-      expect(live).toBeDefined();
       expect(live?.entry.id).toBe("work-999");
       expect(live && liveWorkEntryLabel(live.entry, undefined, live.active)).toContain("999");
       // The live row holds the running call and the thought that led into it; the finished calls
@@ -55,4 +54,47 @@ describe("long active tool groups", () => {
       }
     },
   );
+});
+
+it.each([
+  { status: "inProgress", label: "Running pwd" },
+  { status: "completed", label: "Ran pwd" },
+] as const)("labels a $status command in an active turn as $label", ({ status, label }) => {
+  const runId = RunId.make("active-run");
+  const createdAt = "2026-10-12T00:00:00Z";
+  const rows = deriveMessagesTimelineRows({
+    timelineEntries: [
+      {
+        id: "command",
+        kind: "work",
+        createdAt,
+        entry: {
+          id: "command",
+          createdAt,
+          runId,
+          label: "Command",
+          tone: "tool",
+          itemType: "command_execution",
+          command: "pwd",
+          toolLifecycleStatus: status,
+        },
+      },
+    ],
+    isWorking: true,
+    runningRunId: runId,
+    activeTurnStartedAt: createdAt,
+    turnDiffSummaries: [],
+    supportsConversationRollback: false,
+  });
+
+  const row = rows.find((row) => row.kind === "work-live");
+  if (status === "completed") {
+    // ViewCode: only the call running now is the live row; a finished one is a step of its own.
+    expect(row).toBeUndefined();
+    const step = rows.find((row) => row.kind === "work");
+    expect(step && liveWorkEntryLabel(step.groupedEntries[0]!, undefined, false)).toBe(label);
+    return;
+  }
+  expect(row?.active).toBe(true);
+  expect(row && liveWorkEntryLabel(row.entry, undefined, row.active)).toBe(label);
 });

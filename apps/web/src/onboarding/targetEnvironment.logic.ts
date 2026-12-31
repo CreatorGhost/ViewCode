@@ -1,5 +1,5 @@
 import { type ConnectionCatalogEntry, hasRelayRoute } from "@t3tools/client-runtime/connection";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 interface OnboardingEnvironment {
   readonly environmentId: EnvironmentId;

@@ -9,7 +9,9 @@ import {
   summarizeSubagentRowStates,
   type SubagentRowState,
 } from "@t3tools/client-runtime/state/subagent-display";
-import type { AgentControlState, OrchestrationV2Subagent, ThreadId } from "@t3tools/contracts";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2Subagent } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import type { SubagentTurnItem } from "../../lib/threadActivity";

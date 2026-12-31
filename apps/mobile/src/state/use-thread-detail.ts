@@ -1,10 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { PendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
-import type { EnvironmentThread } from "@t3tools/client-runtime/viewcodeThread";
-import { Atom } from "effect/reactivity";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
-
+import * as Atom from "effect/reactivity/Atom";
+import type { EnvironmentThread } from "@t3tools/client-runtime/viewcodeThread";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentThreadOutline } from "@t3tools/client-runtime/state/models";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { environmentThreadDetails, useEnvironmentThread } from "./threads";
 import { useThreadSelection } from "./use-thread-selection";
 
@@ -49,6 +50,17 @@ export function useSelectedThreadProjection() {
     environmentId: ref?.environmentId ?? null,
     threadId: ref?.threadId ?? null,
   });
+}
+
+const EMPTY_THREAD_OUTLINE_ATOM = Atom.make<EnvironmentThreadOutline | null>(null).pipe(
+  Atom.withLabel("mobile-thread-outline:empty"),
+);
+
+/** The structure without rows and nodes, held through tool starts and finishes; see ThreadOutline. */
+export function useThreadOutline(ref: ScopedThreadRef | null): EnvironmentThreadOutline | null {
+  return useAtomValue(
+    ref === null ? EMPTY_THREAD_OUTLINE_ATOM : environmentThreadDetails.threadOutlineAtom(ref),
+  );
 }
 
 const EMPTY_PENDING_REQUESTS_ATOM = Atom.make<PendingThreadRequests | null>(null);

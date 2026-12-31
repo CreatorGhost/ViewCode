@@ -31,7 +31,9 @@ import {
   type AgentStatusGroup,
   type FolderSortOrder,
 } from "@t3tools/client-runtime/state/thread-arrangement";
-import type { AgentControlState, EnvironmentId, ServerConfig } from "@t3tools/contracts";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";

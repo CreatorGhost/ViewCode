@@ -1,9 +1,9 @@
-import {
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ProviderAccountAddResult,
-  type ProviderAccountSignInPlan,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ProviderAccountAddResult,
+  ProviderAccountSignInPlan,
+} from "@t3tools/contracts/providerAccounts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   deriveAccountInstanceId,
   validateAccountInstanceId,

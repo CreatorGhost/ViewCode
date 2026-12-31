@@ -3,7 +3,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { requireNativeModule } from "expo";
 import { useLocale } from "gt-react-native";
 import { useEffect, useRef } from "react";
-import { Platform, StatusBar } from "react-native";
+import { AppState, Platform, processColor, StatusBar } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -16,6 +16,8 @@ import {
 } from "@react-navigation/native";
 
 import { RegistryContext } from "@effect/atom-react";
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import { subscribeMovedThreadDrafts } from "@t3tools/client-runtime/state/peerLinks";
 import { ThreadArrangementHost } from "./features/threads/ThreadArrangementSheet";
 import { ConfirmDialogHost } from "./components/ConfirmDialogHost";
 import * as Dialog from "./components/ui/Dialog";
@@ -38,13 +40,24 @@ import { I18nProvider } from "./i18n/I18nProvider";
 import { DEFAULT_LOCALE } from "./i18n/locales";
 import { appAtomRegistry } from "./state/atom-registry";
 import { environmentCatalog } from "./connection/catalog";
-import { subscribeComposerDraftModelReconciliation } from "./state/use-composer-drafts";
+import {
+  moveComposerDraftContent,
+  subscribeComposerDraftModelReconciliation,
+  unsentComposerDraftKeysAtom,
+} from "./state/use-composer-drafts";
 import { environmentShell } from "./state/shell";
-import { environmentThreadShells, threadEnvironment } from "./state/threads";
+import {
+  appOpenedAtAtom,
+  environmentThreadShells,
+  foregroundReturnsAtom,
+  installIdleThreadPages,
+  threadEnvironment,
+} from "./state/threads";
 import { installComposerAttachmentUploads } from "./state/composer-attachment-uploads";
 import { OverlayPortalHost } from "./components/OverlayPortal";
 import { OverlayPortalHost as UiOverlayPortalHost } from "./components/ui/OverlayPortal";
 import { shouldHandleAppLink } from "./lib/appLinking";
+import { markLaunchSettled } from "./lib/launchSettled";
 import {
   disposeOnFoundationReplace,
   type FoundationHotModule,
@@ -109,6 +122,22 @@ function linkToAppPath(href: string): void {
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
+/** Counts returns from the background, not Control Center or the app switcher. */
+function installForegroundReturns(): () => void {
+  let backgrounded = AppState.currentState === "background";
+  appAtomRegistry.set(appOpenedAtAtom, backgrounded ? null : 0);
+  const subscription = AppState.addEventListener("change", (state) => {
+    appAtomRegistry.update(appOpenedAtAtom, (openedAt) =>
+      state === "background" ? null : (openedAt ?? Date.now()),
+    );
+    if (state === "background") backgrounded = true;
+    if (state !== "active" || !backgrounded) return;
+    backgrounded = false;
+    appAtomRegistry.update(foregroundReturnsAtom, (count) => count + 1);
+  });
+  return () => subscription.remove();
+}
+
 // The queued-message drain is ViewCode's `useThreadOutboxDrain`, mounted in `Stack.tsx`.
 // Upstream's `installThreadOutboxDelivery` must not run beside it, or queued messages send twice.
 const appServiceDisposers = [
@@ -116,6 +145,7 @@ const appServiceDisposers = [
   // handshakes overlap the first render instead of following it.
   appAtomRegistry.mount(environmentCatalog.catalogValueAtom),
   installUiRuntimeMemoryWarningGc(),
+  installForegroundReturns(),
   subscribeComposerDraftModelReconciliation({
     registry: appAtomRegistry,
     threadShellAtom: environmentThreadShells.threadShellAtom,
@@ -123,9 +153,18 @@ const appServiceDisposers = [
     shellStateAtom: environmentShell.stateAtom,
     pendingThreadIdsAtom: threadEnvironment.pendingThreadIdsAtom,
   }),
+  subscribeMovedThreadDrafts({
+    registry: appAtomRegistry,
+    draftKeysAtom: unsentComposerDraftKeysAtom,
+    threadShellAtom: environmentThreadShells.quietThreadShellAtom,
+    threadRefsAtom: environmentThreadShells.threadRefsAtom,
+    catalogValueAtom: environmentCatalog.catalogValueAtom,
+    move: (from, to) => moveComposerDraftContent(scopedThreadKey(from), scopedThreadKey(to)),
+  }),
   installAppearanceRuntime(),
   installSubscriptionUsageRefresh(),
   installPermissionUpdateNotice(),
+  installIdleThreadPages(),
   installComposerAttachmentUploads(),
   installAgentNotificationNavigation(linkToAppPath),
   installAppShortcuts(linkToAppPath),
@@ -139,7 +178,10 @@ function SplashScreenCoordinator() {
   const { isReady } = useAppearancePreferences();
 
   useEffect(() => {
-    if (isReady) void SplashScreen.hide();
+    if (!isReady) return;
+    void SplashScreen.hide();
+    // Voice input and other startup work wait for this; give the first frame a chance to paint.
+    requestAnimationFrame(() => requestAnimationFrame(markLaunchSettled));
   }, [isReady]);
 
   return null;
@@ -171,24 +213,43 @@ export default function App() {
 }
 
 function AppContent() {
-  const { themeAppearance } = useAppearancePreferences();
+  const { themeAppearance, themeMode, isReady } = useAppearancePreferences();
   const navigationTheme = useMobileNavigationTheme();
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Android draws the next launch splash before JS can restore the saved theme.
+  useEffect(() => {
+    if (Platform.OS !== "android" || !isReady) return;
+    void requireNativeModule<{ setApplicationNightMode(mode: string): Promise<void> }>(
+      "T3NativeControls",
+    ).setApplicationNightMode(themeMode);
+  }, [isReady, themeMode]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- matches the Android navigation bar to the app theme, as StatusBar does for the status bar
   useEffect(() => {
     if (Platform.OS !== "android") return;
-    void requireNativeModule<{ setNavigationBarStyle(light: boolean): Promise<void> }>(
-      "T3NativeControls",
-    ).setNavigationBarStyle(themeAppearance === "light");
-  }, [themeAppearance]);
+    const backgroundColor = processColor(navigationTheme.colors.background);
+    void requireNativeModule<{
+      setNavigationBarStyle(light: boolean, backgroundColor: number | null): Promise<void>;
+    }>("T3NativeControls").setNavigationBarStyle(
+      themeAppearance === "light",
+      typeof backgroundColor === "number" ? backgroundColor : null,
+    );
+  }, [navigationTheme.colors.background, themeAppearance]);
 
   return (
     <>
       <SplashScreenCoordinator />
       <SubscriptionUsageCoordinator />
       <QuickActionsLanguage />
-      <GestureHandlerRootView className="flex-1">
-        <KeyboardProvider statusBarTranslucent>
+      <GestureHandlerRootView
+        className="flex-1"
+        style={
+          Platform.OS === "android"
+            ? { flex: 1, backgroundColor: navigationTheme.colors.background }
+            : undefined
+        }
+      >
+        <KeyboardProvider statusBarTranslucent navigationBarTranslucent>
           <SafeAreaProvider>
             <StatusBar barStyle={themeAppearance === "dark" ? "light-content" : "dark-content"} />
             {/* The navigation theme drives the NATIVE header appearance: native-stack

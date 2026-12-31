@@ -3,7 +3,7 @@
  * `protocol.handle` and WebSockets through an IPC `MessagePort`, both carried
  * to the instance's socket by DesktopLocalBackendSocket.
  */
-import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts";
+import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

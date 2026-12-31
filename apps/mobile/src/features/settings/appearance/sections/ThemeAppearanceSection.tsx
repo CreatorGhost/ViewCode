@@ -1,4 +1,5 @@
-import { memo, useCallback, useMemo } from "react";
+import type { ThemeDefinition } from "@t3tools/shared/themePalettes";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
 import { SymbolView } from "../../../../components/AppSymbol";
@@ -6,6 +7,7 @@ import { AppText as Text } from "../../../../components/AppText";
 import { SegmentedControl } from "../../../../components/SegmentedControl";
 import { cn } from "../../../../lib/cn";
 import {
+  customMobileThemeId,
   DEFAULT_MOBILE_THEME_ID,
   getMobileThemeAppearances,
   getMobileThemeCardColors,
@@ -16,6 +18,7 @@ import {
 } from "../../../../lib/mobileTheme";
 import { SettingsSection } from "../../components/SettingsSection";
 import { useAppearancePreferences } from "../AppearancePreferencesProvider";
+import { AddThemeCard, CustomThemeMenu, ThemeEditorSheet } from "../components/CustomThemes";
 
 const APPEARANCE_MODES: ReadonlyArray<{
   readonly value: MobileThemeMode;
@@ -144,8 +147,11 @@ const ThemeCard = memo(function ThemeCard(props: {
   readonly onPick: (themeId: MobileThemeId, appearance: MobileThemeAppearance) => void;
   readonly onSelect: (themeId: MobileThemeId) => void;
   readonly themeId: MobileThemeId;
+  /** Edits and removes a theme the user added. */
+  readonly menu?: ReactNode;
 }) {
-  const appearances = getMobileThemeAppearances(props.themeId);
+  const { customThemes } = useAppearancePreferences();
+  const appearances = getMobileThemeAppearances(props.themeId, customThemes);
   // The card shows the appearance on screen when the theme has it.
   const previewAppearance = appearances.includes(props.appearance)
     ? props.appearance
@@ -158,8 +164,9 @@ const ThemeCard = memo(function ThemeCard(props: {
         : getMobileThemeCardColors(
             themeId === "material-you" ? DEFAULT_MOBILE_THEME_ID : themeId,
             previewAppearance,
+            customThemes,
           ),
-    [materialYouColors, previewAppearance, themeId],
+    [customThemes, materialYouColors, previewAppearance, themeId],
   );
   const showing = props.appearance === "light" ? props.lightPicked : props.darkPicked;
   const twoSided = appearances.length > 1;
@@ -221,6 +228,7 @@ const ThemeCard = memo(function ThemeCard(props: {
         <Text className="min-w-0 flex-1 text-sm font-t3-medium text-foreground" numberOfLines={1}>
           {props.label}
         </Text>
+        {props.menu}
       </View>
     </Pressable>
   );
@@ -245,6 +253,7 @@ function SectionHeading(props: { readonly title: string; readonly detail?: strin
 
 export function ThemeAppearanceSection() {
   const {
+    customThemes,
     isReady,
     selectTheme,
     setThemeIdForAppearance,
@@ -255,6 +264,8 @@ export function ThemeAppearanceSection() {
     themeIds,
     themeMode,
   } = useAppearancePreferences();
+  // What the open editor changes: a theme, or null for a new one.
+  const [editing, setEditing] = useState<{ readonly theme: ThemeDefinition | null } | null>(null);
   const options = MOBILE_THEME_OPTIONS.filter(
     (theme) => theme.id !== "material-you" || systemColorsAvailable,
   );
@@ -299,7 +310,7 @@ export function ThemeAppearanceSection() {
       </SettingsSection>
 
       <View className="gap-3">
-        <SectionHeading detail={`${options.length} themes`} title="Theme" />
+        <SectionHeading detail={`${options.length + customThemes.length} themes`} title="Theme" />
         <View className="flex-row flex-wrap justify-between gap-y-3">
           {options.map((theme) => (
             <ThemeCard
@@ -315,8 +326,30 @@ export function ThemeAppearanceSection() {
               themeId={theme.id}
             />
           ))}
+          {customThemes.map((theme) => {
+            const id = customMobileThemeId(theme);
+            return (
+              <ThemeCard
+                appearance={themeAppearance}
+                darkPicked={id === themeIds.dark}
+                disabled={!isReady}
+                key={id}
+                label={theme.label}
+                lightPicked={id === themeIds.light}
+                materialYouColors={null}
+                menu={<CustomThemeMenu theme={theme} onEdit={() => setEditing({ theme })} />}
+                onPick={pickHalf}
+                onSelect={selectTheme}
+                themeId={id}
+              />
+            );
+          })}
+          <AddThemeCard disabled={!isReady} onCreate={() => setEditing({ theme: null })} />
         </View>
       </View>
+      {editing === null ? null : (
+        <ThemeEditorSheet theme={editing.theme} onClose={() => setEditing(null)} />
+      )}
     </View>
   );
 }

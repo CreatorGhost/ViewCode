@@ -1,5 +1,6 @@
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId, ReviewSkillEdit } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewSkillEdit } from "@t3tools/contracts/reviewSkill";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 

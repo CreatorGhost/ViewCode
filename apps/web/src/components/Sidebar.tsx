@@ -1,7 +1,7 @@
 import { FoldFrame } from "./ui/fold-frame";
 import { SidebarThreadRowControls } from "./sidebar/SidebarThreadRowControls";
 import { readEnvironmentScope } from "../state/session";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   readViewCodeThreadShell as readThreadShell,
   useViewCodeThreadShells as useThreadShells,
@@ -31,6 +31,20 @@ import {
   threadSearchMatchKey,
   type EnvironmentThreadSearchMatch,
 } from "@t3tools/client-runtime/state/thread-search";
+import { searchThreadList } from "@t3tools/client-runtime/state/thread-list";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { useStore } from "zustand";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
+import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
+import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import {
+  activeSearchResultIndex,
+  createSearchHighlight,
+  searchResultElementId,
+  SidebarRecentSearches,
+  type SearchHighlight,
+} from "./sidebar/SidebarSearchResults";
+import { ViewCodeEnvironmentFilter } from "./sidebar/ViewCodeEnvironmentFilter";
 import {
   AGENT_STATUS_GROUP_LABEL,
   countAgentGroups,
@@ -60,13 +74,10 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentMachineKind,
-  type ScopedThreadRef,
-  type ThreadId,
-  type ProjectIconOverride,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   ArchiveIcon,
   BotIcon,
@@ -91,6 +102,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { autoAnimate } from "@formkit/auto-animate";
+import { mSource, useGT } from "gt-react";
 import {
   lazy,
   memo,
@@ -172,7 +184,7 @@ import {
   resolveActiveThreadRouteRef,
   resolveThreadRouteTarget,
 } from "../threadRoutes";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { ViewCodeSidebarThread as SidebarThreadSummary } from "../state/viewcodeThreadShells";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
@@ -317,7 +329,7 @@ function connectorLeftPx(level: number): number {
 
 function threadTimeLabel(thread: SidebarThreadSummary, nowMs: number): string {
   const timestamp = thread.latestUserMessageAt ?? thread.updatedAt;
-  return compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, nowMs));
+  return compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, mSource, nowMs));
 }
 
 // Settled rows read "how long ago did this wrap up", matching the Settled
@@ -326,7 +338,7 @@ function settledTimeLabel(thread: SidebarThreadSummary, nowMs: number): string {
   const timestamp = resolveSettledThreadTimestamp(thread);
   return timestamp === null
     ? ""
-    : compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, nowMs));
+    : compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, mSource, nowMs));
 }
 
 // Working, or waiting on the user: a tree holding such a thread stays active.
@@ -487,7 +499,11 @@ function SidebarThreadTooltip({
             <span className="min-w-0 truncate">
               {threadStatusLabel(resolveSidebarThreadStatus(thread))}
               {" · "}
-              {formatRelativeTimeLabel(thread.latestUserMessageAt ?? thread.updatedAt, nowMs)}
+              {formatRelativeTimeLabel(
+                thread.latestUserMessageAt ?? thread.updatedAt,
+                mSource,
+                nowMs,
+              )}
             </span>
           </div>
           {projectDisplayName ? (
@@ -1797,6 +1813,10 @@ const SidebarRockBotHeader = memo(function SidebarRockBotHeader(props: {
   );
 });
 
+const scrollSearchResultIntoView = (node: HTMLElement | null) => {
+  node?.scrollIntoView({ block: "nearest" });
+};
+
 const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   thread: SidebarThreadSummary;
   nowMinute: string;
@@ -1805,9 +1825,10 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   providerEntryByInstanceId: ReadonlyMap<string, ProviderInstanceEntry>;
-  isHighlighted: boolean;
+  resultIndex: number;
+  resultKeys: ReadonlyArray<string>;
+  highlight: SearchHighlight;
   isRouteActive: boolean;
-  resultId: string;
   searchMatch: EnvironmentThreadSearchMatch | null;
   searchQuery: string;
   onHighlight: () => void;
@@ -1815,6 +1836,16 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
   const { thread } = props;
+  // Rows follow the highlight themselves, so moving it does not render the sidebar.
+  const isHighlighted = useStore(
+    props.highlight,
+    ({ key }) => activeSearchResultIndex(props.resultKeys, key, false) === props.resultIndex,
+  );
+  const isKeyboardHighlighted = useStore(
+    props.highlight,
+    ({ key, scrollIntoView }) =>
+      scrollIntoView && activeSearchResultIndex(props.resultKeys, key, false) === props.resultIndex,
+  );
   const nowMs = Date.parse(`${props.nowMinute}:00.000Z`);
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
@@ -1824,7 +1855,7 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   });
   const threadRef = (() => scopeThreadRef(thread.environmentId, thread.id))();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(
-    props.isHighlighted || props.isRouteActive,
+    isHighlighted || props.isRouteActive,
   );
   // Same details tooltip as the regular rows: a search hit is still a thread,
   // and the hover card is how you disambiguate identically-titled results.
@@ -1879,26 +1910,31 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
     return () => window.removeEventListener("dragend", clearFileDrag);
   }, [isFileDragOver]);
   return (
-    <li role="presentation" className="list-none" {...fileDropHandlers}>
+    <li
+      role="presentation"
+      className="list-none"
+      ref={isKeyboardHighlighted ? scrollSearchResultIntoView : undefined}
+      {...fileDropHandlers}
+    >
       <Tooltip>
         <TooltipTrigger
           render={
             <button
               ref={rowRef}
-              id={props.resultId}
+              id={searchResultElementId(props.resultIndex)}
               type="button"
               role="option"
               // aria-activedescendant options: focus stays on the search input,
               // which owns all keyboard interaction for the listbox.
               tabIndex={-1}
-              aria-selected={props.isHighlighted}
+              aria-selected={isHighlighted}
               aria-current={accessibility.current}
               aria-label={accessibility.label}
               onMouseMove={props.onHighlight}
               onClick={props.onSelect}
               className={cn(
                 "flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-row outline-none",
-                props.isHighlighted || props.isRouteActive
+                isHighlighted || props.isRouteActive
                   ? "bg-sidebar-foreground/12 text-sidebar-foreground"
                   : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/6 hover:text-sidebar-foreground",
                 isFileDragOver && "ring-1 ring-inset ring-primary/70",
@@ -1969,6 +2005,7 @@ type ProjectMenuAction =
   | "project-settings";
 
 export default function Sidebar() {
+  const gt = useGT();
   const projects = useProjects();
   const threads = useThreadShells();
   // Agents their lead runs inside its own provider session read as working from the lead's shell.
@@ -2090,7 +2127,11 @@ export default function Sidebar() {
           ] as const,
       ),
     ))();
-  const projectGroups = useSidebarProjectGroups();
+  // The machines hidden with the title row's environment filter drop out of every list below.
+  const excludedEnvironmentIdList = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedEnvironmentIdList);
+  const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+  const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
   // Rows that move between a folder's groups, arrive or leave glide into place (auto-animate
   // FLIPs the list's children on DOM changes and respects reduced motion on its own).
   const animatedListsRef = useRef(new WeakSet<HTMLElement>());
@@ -2143,6 +2184,10 @@ export default function Sidebar() {
   // sidebar (Settings) and app restarts keep it.
   const projectScopeKey = useUiStateStore((store) => store.sidebarProjectScopeKey);
   const setProjectScopeKey = useUiStateStore((store) => store.setSidebarProjectScopeKey);
+  const changeEnvironmentFilter = (next: ReadonlySet<EnvironmentId>) => {
+    clearSelection();
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [...next] });
+  };
   const switchProject = useSwitchProjectScope();
   // {value, label} items let Base UI drive the combobox selection contract
   // while the popup search filters the same collection.
@@ -2192,10 +2237,22 @@ export default function Sidebar() {
   // only after every catalog environment has a live project snapshot.
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   useEffect(() => {
-    if (projectScopeKey !== null && allProjectSnapshotsReady && scopedProjectGroup === null) {
+    // A project only an excluded machine holds is hidden, not gone.
+    if (
+      projectScopeKey !== null &&
+      allProjectSnapshotsReady &&
+      scopedProjectGroup === null &&
+      !hasEnvironmentFilter
+    ) {
       setProjectScopeKey(null);
     }
-  }, [allProjectSnapshotsReady, projectScopeKey, scopedProjectGroup, setProjectScopeKey]);
+  }, [
+    allProjectSnapshotsReady,
+    hasEnvironmentFilter,
+    projectScopeKey,
+    scopedProjectGroup,
+    setProjectScopeKey,
+  ]);
   // Count-only subscription: the parent needs "are there draft rows" for the
   // empty state, while SidebarDraftBlock owns the per-keystroke content
   // subscription.
@@ -2214,6 +2271,7 @@ export default function Sidebar() {
       if (!composerDraftHasUserContent(store.draftsByThreadKey[draftKey])) {
         continue;
       }
+      if (excludedEnvironmentIds.has(session.environmentId)) continue;
       if (
         scopedProjectKeys !== null &&
         !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)
@@ -2265,6 +2323,7 @@ export default function Sidebar() {
     threads.filter(
       (thread) =>
         thread.archivedAt === null &&
+        !excludedEnvironmentIds.has(thread.environmentId) &&
         // Side chats live in their parent's dock and RockBot behind its rail button.
         thread.kind == null &&
         (scopedProjectKeys === null || scopedProjectKeys.has(physicalProjectKeyOf(thread))),
@@ -2535,39 +2594,49 @@ export default function Sidebar() {
 
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
-  const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const clearSearchHistoryRef = useRef<HTMLButtonElement>(null);
+  const recentSearches = useSearchQueryHistoryStore((state) => state.queries);
+  const [searchHighlight] = useState(createSearchHighlight);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
+  const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const searchEnvironmentIds = (() =>
     environments
-      .filter((environment) => environment.connection.phase === "connected")
+      .filter(
+        (environment) =>
+          environment.connection.phase === "connected" &&
+          !excludedEnvironmentIds.has(environment.environmentId),
+      )
       .map((environment) => environment.environmentId))();
   // useThreadSearch owns the debounce and the two-character floor.
   const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery);
   const threadSearchMatchByKey = (() =>
     new Map(threadSearch.matches.map((match) => [threadSearchMatchKey(match), match] as const)))();
-  const threadSearchResults = (() =>
-    searchSidebarThreads(
-      // Inside RockBot, search finds RockBot chats.
-      rockBotChats ?? visibleThreads,
-      threadSearchQuery,
-      new Set(threadSearchMatchByKey.keys()),
-    ))();
-  const threadSearchResultOrderKey = threadSearchResults.map(threadKeyOf).join("\0");
-
-  const [previousSearchResultOrderKey, setPreviousSearchResultOrderKey] = useState(
-    threadSearchResultOrderKey,
+  // Ranked as the command palette ranks threads: by title, branch, project or pull request, then
+  // threads listed only because their messages match.
+  const { results: threadSearchResults, contentMatches: threadContentResults } = searchThreadList(
+    // Inside RockBot, search finds RockBot chats.
+    rockBotChats ?? visibleThreads,
+    threadSearchQuery,
+    new Map([...threadSearchMatchByKey.keys()].map((key) => [key, { leads: false }])),
+    undefined,
+    {
+      projectTitleOf: projectNameOfThread,
+      // Keeps the unvirtualized list bounded when a query matches a large project's name.
+      titleLimit: 50,
+    },
   );
-  if (previousSearchResultOrderKey !== threadSearchResultOrderKey) {
-    setPreviousSearchResultOrderKey(threadSearchResultOrderKey);
-    setActiveSearchResultIndex(0);
-  }
-
-  useEffect(() => {
-    if (!isSearchingThreads || threadSearchResultOrderKey.length === 0) return;
-    document
-      .getElementById(`sidebar-thread-search-result-${activeSearchResultIndex}`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [activeSearchResultIndex, isSearchingThreads, threadSearchResultOrderKey]);
+  const searchResultKeys = showRecentSearches
+    ? recentSearches
+    : threadSearchResults.map(threadKeyOf);
+  const readActiveSearchResultIndex = () =>
+    activeSearchResultIndex(searchResultKeys, searchHighlight.getState().key, showRecentSearches);
+  const highlightSearchResult = (index: number, isKeyboard: boolean) =>
+    searchHighlight.setState({
+      key: searchResultKeys[index] ?? null,
+      isKeyboard,
+      scrollIntoView: isKeyboard,
+    });
 
   // One folder search at a time. It filters that folder's active and settled
   // threads (child agents included) by title, PR, and message text, reusing
@@ -2816,44 +2885,76 @@ export default function Sidebar() {
     void router.navigate({ to: "/draft/$draftId", params: { draftId } });
   };
 
+  const changeThreadSearch = (query: string) => {
+    setThreadSearchQuery(query);
+    searchHighlight.setState({ key: null, isKeyboard: false, scrollIntoView: true });
+  };
   const clearThreadSearch = () => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    setThreadSearchQuery("");
-    setActiveSearchResultIndex(0);
+    changeThreadSearch("");
   };
   // The query and its results stay, so the next result is one click away.
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    // A row listed for a message match opens find on it, as the palette does.
+    const match = threadContentResults.includes(thread)
+      ? threadSearchMatchByKey.get(
+          threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+        )
+      : undefined;
+    const query = threadSearch.query;
+    void navigateToThread(ref);
+    if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
   };
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     // IME composition uses the same keys; committing a candidate must not
     // move the highlight or navigate away mid-compose.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter" && threadSearchResults.length === 0)
-      useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    if (event.key === "Escape" && isSearchingThreads) {
-      event.preventDefault();
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      if (event.key === "Escape") event.stopPropagation();
+      return;
+    }
+    if (event.key === "Escape") {
+      const hasQuery = threadSearchQuery.length > 0;
+      const isModified = event.metaKey || event.ctrlKey || event.altKey || event.shiftKey;
+      // After a held Escape clears the field, its repeats must not close the sheet or page behind it.
+      if (
+        !isSearchingThreads &&
+        !showRecentSearches &&
+        !hasQuery &&
+        (isModified || !event.repeat)
+      ) {
+        return;
+      }
       event.stopPropagation();
-      clearThreadSearch();
+      if (isModified) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (hasQuery) clearThreadSearch();
+      else event.currentTarget.blur();
       return;
     }
-    if (threadSearchResults.length === 0) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveSearchResultIndex((index) => (index + 1) % threadSearchResults.length);
+    const count = searchResultKeys.length;
+    if (count === 0) {
+      if (event.key === "Enter" && isSearchingThreads)
+        useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
       return;
     }
-    if (event.key === "ArrowUp") {
+    const activeIndex = readActiveSearchResultIndex();
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveSearchResultIndex(
-        (index) => (index - 1 + threadSearchResults.length) % threadSearchResults.length,
-      );
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const from = activeIndex < 0 && step < 0 ? 0 : activeIndex;
+      highlightSearchResult((from + step + count) % count, true);
       return;
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault();
-      const result = threadSearchResults[activeSearchResultIndex];
+      if (showRecentSearches) {
+        changeThreadSearch(recentSearches[activeIndex]!);
+        return;
+      }
+      const result = threadSearchResults[activeIndex];
       if (result) selectThreadSearchResult(result);
     }
   };
@@ -3331,6 +3432,10 @@ export default function Sidebar() {
               isSnoozed: false,
               canSnoozeNow: false,
               isRegeneratingTitle,
+              canMoveWorkspace: canMoveThreadWorkspace(thread),
+              canContinueElsewhere:
+                threadCanStartHandoff(thread.handoff) &&
+                readCanMoveThreads(threadRef.environmentId),
               isRunning:
                 thread.session?.status === "running" && thread.session.activeTurnId != null,
               hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
@@ -3420,6 +3525,12 @@ export default function Sidebar() {
         }
         case "rename":
           startThreadRename(threadRef, thread.title);
+          return;
+        case "move-workspace":
+          openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "continue-elsewhere":
+          openThreadHandoffDialog(threadRef);
           return;
         case "regenerate-title": {
           if (isRegeneratingTitle) return;
@@ -3698,8 +3809,9 @@ export default function Sidebar() {
     // One project: nothing to pick, create immediately. Shift+click creates
     // directly in the current project even with several projects.
     if (
+      event?.shiftKey ||
       shouldCreateNewThreadInCurrentProject(
-        event?.shiftKey ?? false,
+        hasEnvironmentFilter,
         projectGroups.length,
         projectGroups.length,
       )
@@ -3990,6 +4102,13 @@ export default function Sidebar() {
             {projectGroups.length > 0 ? (
               <div className="md:hidden">{projectScopePicker}</div>
             ) : null}
+            <ViewCodeEnvironmentFilter
+              environments={environments}
+              excludedEnvironmentIds={excludedEnvironmentIds}
+              machineByEnvironmentId={environmentMachineById}
+              primaryEnvironmentId={primaryEnvironmentId}
+              onChange={changeEnvironmentFilter}
+            />
             <SidebarNewMenu
               onNewChat={handleNewThreadClick}
               newChatDisabled={projects.length === 0}
@@ -4003,24 +4122,35 @@ export default function Sidebar() {
       <SidebarContent
         className="min-h-full"
         fixedHeader={
-          <SidebarGroup className="z-[1]">
+          <SidebarGroup
+            className="z-[1]"
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (
+                next &&
+                (event.currentTarget.contains(next) || next === clearSearchHistoryRef.current)
+              ) {
+                return;
+              }
+              setSearchFocused(false);
+              if (showRecentSearches) searchHighlight.setState({ key: null, scrollIntoView: true });
+            }}
+          >
             <div className="flex flex-col gap-2">
               <SidebarThreadHeader
                 searchFieldRef={headerSearchRef}
                 paletteShortcutLabel={paletteShortcutLabel}
                 searchInputRef={threadSearchInputRef}
                 searchQuery={threadSearchQuery}
-                onSearchQueryChange={(value) => {
-                  setThreadSearchQuery(value);
-                  setActiveSearchResultIndex(0);
-                }}
+                onSearchQueryChange={changeThreadSearch}
+                onSearchFocus={() => setSearchFocused(true)}
                 onSearchKeyDown={handleThreadSearchKeyDown}
                 isSearching={isSearchingThreads}
-                searchResultCount={threadSearchResults.length}
-                activeSearchResultIndex={activeSearchResultIndex}
+                searchResultKeys={searchResultKeys}
+                searchHighlight={searchHighlight}
                 onClearSearch={clearThreadSearch}
               />
-              {isSearchingThreads || rockBotChats !== null ? null : (
+              {isSearchingThreads || showRecentSearches || rockBotChats !== null ? null : (
                 <SidebarAttentionStrip
                   needsYou={attentionCounts["needs-you"]}
                   working={attentionCounts.working}
@@ -4034,7 +4164,40 @@ export default function Sidebar() {
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          {isSearchingThreads ? (
+          {showRecentSearches ? (
+            <>
+              <SidebarRecentSearches
+                queries={recentSearches}
+                highlight={searchHighlight}
+                onHighlight={(index) => {
+                  if (readActiveSearchResultIndex() !== index) highlightSearchResult(index, false);
+                }}
+                onSelect={(query) => {
+                  changeThreadSearch(query);
+                  threadSearchInputRef.current?.focus();
+                }}
+              />
+              <div className="mt-2 pl-0.5">
+                <Button
+                  ref={clearSearchHistoryRef}
+                  size="xs-multiline"
+                  variant="ghost-muted"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onBlur={() => {
+                    setSearchFocused(false);
+                    searchHighlight.setState({ key: null, scrollIntoView: true });
+                  }}
+                  onClick={() => {
+                    changeThreadSearch("");
+                    useSearchQueryHistoryStore.getState().clear();
+                    threadSearchInputRef.current?.focus();
+                  }}
+                >
+                  <span className="text-xs font-normal opacity-75">{gt`Clear search history`}</span>
+                </Button>
+              </div>
+            </>
+          ) : isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <TooltipProvider
                 key="sidebar-thread-search-tooltips-150"
@@ -4065,9 +4228,10 @@ export default function Sidebar() {
                           providerEntriesByEnvironment.get(thread.environmentId) ??
                           EMPTY_PROVIDER_ENTRIES
                         }
-                        isHighlighted={activeSearchResultIndex === index}
+                        resultIndex={index}
+                        resultKeys={searchResultKeys}
+                        highlight={searchHighlight}
                         isRouteActive={routeThreadKey === threadKey}
-                        resultId={`sidebar-thread-search-result-${index}`}
                         searchMatch={
                           threadSearchMatchByKey.get(
                             threadSearchMatchKey({
@@ -4076,8 +4240,8 @@ export default function Sidebar() {
                             }),
                           ) ?? null
                         }
-                        searchQuery={threadSearchQuery}
-                        onHighlight={() => setActiveSearchResultIndex(index)}
+                        searchQuery={threadSearch.query}
+                        onHighlight={() => highlightSearchResult(index, false)}
                         onSelect={() => selectThreadSearchResult(thread)}
                         onFileDropThreads={handleThreadFileDrop}
                       />
@@ -4090,7 +4254,11 @@ export default function Sidebar() {
                 role="status"
                 className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
               >
-                {threadSearch.isPending ? "Searching thread messages…" : "No threads found"}
+                {threadSearch.isPending
+                  ? gt`Searching thread messages…`
+                  : threadSearch.failed
+                    ? gt`Couldn't search thread messages`
+                    : gt`No threads found`}
               </p>
             )
           ) : rockBotChats !== null ? (
@@ -4317,6 +4485,7 @@ export default function Sidebar() {
             </TooltipProvider>
           )}
           {!isSearchingThreads &&
+          !showRecentSearches &&
           rockBotChats === null &&
           attentionFilter !== null &&
           orderedThreadKeys.length === 0 ? (
@@ -4327,7 +4496,7 @@ export default function Sidebar() {
               Nothing here right now
             </p>
           ) : null}
-          {!isSearchingThreads && rockBotChats === null && !hasAnyRows ? (
+          {!isSearchingThreads && !showRecentSearches && rockBotChats === null && !hasAnyRows ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -4339,6 +4508,17 @@ export default function Sidebar() {
                   >
                     <PlusIcon className="-mx-0.5 size-3" />
                     Add project
+                  </button>
+                </>
+              ) : hasEnvironmentFilter ? (
+                <>
+                  <span>{gt`No threads in the selected environments`}</span>
+                  <button
+                    type="button"
+                    onClick={() => changeEnvironmentFilter(new Set())}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-foreground/6 hover:text-sidebar-foreground"
+                  >
+                    {gt`Show all environments`}
                   </button>
                 </>
               ) : (

@@ -1,4 +1,4 @@
-import { AgentReviewMode } from "@t3tools/contracts";
+import { AgentReviewMode } from "@t3tools/contracts/reviewFindings";
 import * as Schema from "effect/Schema";
 
 /**

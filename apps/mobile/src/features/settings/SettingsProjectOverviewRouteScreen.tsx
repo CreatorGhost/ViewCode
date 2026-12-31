@@ -3,7 +3,7 @@ import { AppText as Text, AppTextInput } from "../../components/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { deriveProjectGroupLabel } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { ProjectIconColor } from "@t3tools/contracts";
+import type { ProjectIconColor } from "@t3tools/contracts/project";
 import { useNavigation } from "@react-navigation/native";
 import { useState, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";

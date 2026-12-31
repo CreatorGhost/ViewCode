@@ -1,14 +1,14 @@
 import {
-  combineTerminalSessionState,
   EMPTY_TERMINAL_BUFFER_STATE,
   EMPTY_TERMINAL_SESSION_STATE,
-  terminalOutputReplay,
   type KnownTerminalSession,
   type TerminalSessionState,
+  combineTerminalSessionState,
+  terminalOutputReplay,
 } from "@t3tools/client-runtime/state/terminal";
-import { ThreadId, type EnvironmentId, type TerminalAttachInput } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { TerminalAttachInput } from "@t3tools/contracts/terminal";
 import { useMemo } from "react";
-
 import { useEnvironmentQuery } from "./query";
 import { terminalEnvironment } from "./terminal";
 

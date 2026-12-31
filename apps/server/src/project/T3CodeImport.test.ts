@@ -8,16 +8,10 @@ import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterAll, expect, it } from "@effect/vitest";
-import {
-  CommandId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 
@@ -307,22 +301,22 @@ it.layer(integrationLayer)("T3 Code import", (it) => {
         ["user", "Please fix it and add a test for the expiry.", "2026-02-01T00:03:00.000Z"],
       ]);
       // T3's Claude session carries over, so the next message resumes it natively.
-      expect(
-        Option.getOrThrow(yield* runtimes.getByThreadId({ threadId: claudeThreadId })),
-      ).toMatchObject({
-        providerName: "claudeAgent",
-        providerInstanceId: "claudeAgent",
-        resumeCursor: {
-          threadId: claudeThreadId,
-          resume: CLAUDE_SESSION,
-          resumeSessionAt: "msg-uuid",
+      expect((yield* runtimes.list()).find((row) => row.threadId === claudeThreadId)).toMatchObject(
+        {
+          providerName: "claudeAgent",
+          providerInstanceId: "claudeAgent",
+          resumeCursor: {
+            threadId: claudeThreadId,
+            resume: CLAUDE_SESSION,
+            resumeSessionAt: "msg-uuid",
+          },
         },
-      });
+      );
       // A thread with no carried session continues with a recap instead.
       expect(
-        Option.getOrThrow(
-          yield* runtimes.getByThreadId({ threadId: ThreadId.make("import:t3code:t-cursor") }),
-        ).resumeCursor,
+        (yield* runtimes.list()).find(
+          (row) => row.threadId === ThreadId.make("import:t3code:t-cursor"),
+        )?.resumeCursor,
       ).toBeNull();
 
       const sequence = yield* harness.sequence;

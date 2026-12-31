@@ -1,9 +1,6 @@
 import type { ReviewFindingEntry, ReviewFindingKey } from "@t3tools/client-runtime/review-findings";
-import type {
-  ReviewFindingRating,
-  ReviewFindingSeverity,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewFindingRating, ReviewFindingSeverity } from "@t3tools/contracts/reviewFindings";
 import {
   fencedCode,
   type PostedReviewFinding,

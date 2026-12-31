@@ -1,5 +1,5 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 /** Two server threads shown side by side; index 0 is the left pane. */
 export type SplitPair = readonly [ScopedThreadRef, ScopedThreadRef];

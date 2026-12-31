@@ -1,5 +1,6 @@
 import { executeAtomQuery } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectEntry } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectEntry } from "@t3tools/contracts/project";
 import * as Cause from "effect/Cause";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 
@@ -16,7 +17,7 @@ export function useFileTreeEntries(input: {
   const { cwd, environmentId } = input;
   const searching = input.searchQuery.trim().length > 0;
   const query = input.searchQuery.trim().slice(0, 256);
-  const debouncedQuery = useDebouncedValue(query, 200);
+  const debouncedQuery = useDebouncedValue(query, 200, (value) => !value);
   const root = useEnvironmentQuery(
     cwd !== null && environmentId !== null
       ? projectEnvironment.listEntries({ environmentId, input: { cwd, directoryPath: "" } })

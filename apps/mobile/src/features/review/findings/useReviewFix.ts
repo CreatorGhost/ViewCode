@@ -9,9 +9,9 @@ import {
   type EnvironmentId,
   MessageId,
   type ProjectId,
-  type ReviewFindingsTarget,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ReviewFindingsTarget } from "@t3tools/contracts/reviewFindings";
 import { buildReviewFixMessage } from "@t3tools/shared/reviewFindings";
 import * as Haptics from "expo-haptics";
 import { useCallback, useMemo } from "react";

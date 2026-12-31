@@ -1,5 +1,5 @@
 // @effect-diagnostics globalDate:off -- Builds local wall-clock times to check zone-relative wording.
-import { USAGE_RESUME_ACTIVITY_KIND } from "@t3tools/contracts";
+import { USAGE_RESUME_ACTIVITY_KIND } from "@t3tools/contracts/agentControl";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

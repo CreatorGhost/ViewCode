@@ -1,5 +1,5 @@
 import { reviewFixUndo } from "@t3tools/client-runtime/review-findings";
-import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 
 /** Deduplicate native notices; inherited fork history does not transfer ownership of a fix. */
 export function viewCodeReviewFixUndo(projection: OrchestrationV2ThreadProjection | null) {

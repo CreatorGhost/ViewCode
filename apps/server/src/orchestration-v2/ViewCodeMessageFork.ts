@@ -1,15 +1,13 @@
-import {
-  MessageId,
-  TurnItemId,
-  type ContextTransferId,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2Command,
-  type OrchestrationV2ContextTransfer,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2Run,
-  type OrchestrationV2TurnItem,
-} from "@t3tools/contracts";
+import { MessageId, TurnItemId, type ContextTransferId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2Command,
+  OrchestrationV2ContextTransfer,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2Run,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
 import type * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import { ThreadForkPlanError, isForkableSourceRunStatus } from "./ThreadForkService.ts";

@@ -1,17 +1,17 @@
 import {
-  worktreeSetupStageLabel,
   type WorktreeSetupSnapshot,
   type WorktreeSetupStage,
-} from "@t3tools/contracts";
+  worktreeSetupStageLabel,
+} from "@t3tools/contracts/worktreeSetup";
 import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
 import { formatDuration } from "@t3tools/client-runtime/viewcodeTiming";
-import { useEffect, useState } from "react";
 import { ActivityIndicator, AppState, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useEffect, useState } from "react";
 import { AppText as Text } from "../../components/AppText";
-import { SymbolView, type AppSymbolName } from "../../components/AppSymbol";
-import { WorktreeSetupSheet } from "./worktree-setup-sheet";
+import { type AppSymbolName, SymbolView } from "../../components/AppSymbol";
 import { ShimmeringWorkContent } from "./thread-work-log";
+import { WorktreeSetupSheet } from "./worktree-setup-sheet";
 
 export interface WorktreeSetupCardProps {
   snapshot: WorktreeSetupSnapshot;

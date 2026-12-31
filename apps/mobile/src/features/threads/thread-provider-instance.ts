@@ -1,13 +1,13 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
 import { useMemo } from "react";
-
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   normalizeProviderAccentColor,
   resolveProviderInstanceDisplayName,
   shouldShowInstanceBadge,
 } from "@t3tools/client-runtime/state/provider-instance-display";
-import type { EnvironmentId, ProviderDriverKind, ServerConfig } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerConfig } from "@t3tools/contracts/server";
 
 /** What a thread row needs to draw the provider glyph and its account badge. */
 export interface ThreadRowProviderInstance {

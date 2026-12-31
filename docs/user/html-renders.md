@@ -8,6 +8,7 @@ Ask an agent for a visual (e.g. "show this as a chart" or "make a collage of the
 
 Pages use your current theme and follow light and dark mode as you switch. Scripts run inside the page, but it is sandboxed away from ViewCode and your session. Links you click in a page open in your browser. Use the expand button to open a page full size; from there you can save it.
 
+- **Find in thread** searches the text saved when a visual is published. It jumps to the matching visual and outlines it. You cannot search visuals published before this version or on a server without the headless browser.
 - **Local images**: ViewCode embeds them when the page is published (up to 10 MB per image and 25 MB per page), so the page keeps working after the original files move or are deleted. Only threads with Full access can reference a local image by path; other threads embed it as a `data:` URI.
 - **Preview browser**: Before publishing, agents verify their visual with ViewCode's bundled headless Chromium (~120 MB one-time download, shared with [remote browser tabs](./remote-access.md#browser-host-setup)).
 - **Network restrictions**: Previews can load public CDN assets but block private/local-network IPs. If Clash/Mihomo fake-IP DNS causes CDN loads to fail, inline the resource, add the host to `fake-ip-filter`, or switch proxy DNS to `redir-host`.

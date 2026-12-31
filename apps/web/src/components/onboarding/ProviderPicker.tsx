@@ -1,10 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
-import {
-  AuthProvidersManageScope,
-  type DetectedProvider,
-  type EnvironmentId,
-  type ProviderDriverKind,
-} from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DetectedProvider } from "@t3tools/contracts/providerChoice";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,

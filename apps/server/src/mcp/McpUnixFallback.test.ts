@@ -3,14 +3,12 @@ import * as NodeHttp from "node:http";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
-import * as NodeVM from "node:vm";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeURL from "node:url";
 import { describe, it, expect } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import { callAcpMcpTool } from "./AcpMcpStdioBridge.ts";
-import { fetchMcpEndpoint } from "./fetchMcpEndpoint.ts";
-import { PI_MCP_FETCH_SOURCE } from "../../../../packages/provider-pi/src/server/mcpExtensionSource.ts";
+import { fetchMcpEndpoint as piFetch } from "../../../../packages/provider-pi/src/server/mcpExtension.ts";
 
 describe("MCP fallback over a socket-only listener", () => {
   it.live("runs ACP tool calls and Pi extension requests with scoped credentials over Unix", () =>
@@ -62,9 +60,6 @@ describe("MCP fallback over a socket-only listener", () => {
           arguments: {},
         });
         expect(result).toEqual({ content: [{ type: "text", text: "socket tool succeeded" }] });
-        const piFetch = new NodeVM.Script(
-          `${PI_MCP_FETCH_SOURCE}; fetchMcpEndpoint`,
-        ).runInNewContext({ NodeHttp, Buffer, Headers, Response }) as typeof fetchMcpEndpoint;
         const response = yield* Effect.promise(() =>
           piFetch(`unix:${socketPath}`, {
             method: "POST",

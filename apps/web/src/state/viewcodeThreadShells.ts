@@ -5,7 +5,7 @@ import {
   useThreadShell as useNativeThreadShell,
   useThreadShells as useNativeThreadShells,
 } from "./entities";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 type LegacyShell = ReturnType<typeof scopeThreadShell>;
 export type ViewCodeSidebarThread = NativeThreadShell &

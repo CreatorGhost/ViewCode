@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useLocation, useNavigate, useParams } from "@tanstack/react-router";
 import { BotIcon, FolderIcon, SettingsIcon, SmartphoneIcon } from "lucide-react";
 import { memo } from "react";

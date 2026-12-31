@@ -1,23 +1,19 @@
-import { MaterialListRow } from "../../components/MaterialListRow";
-import { ScreenHeader } from "../../components/ScreenHeader";
 import {
   StackActions,
+  type StaticScreenProps,
   useIsFocused,
   useNavigation,
-  type StaticScreenProps,
 } from "@react-navigation/native";
-import { SymbolView } from "../../components/AppSymbol";
-import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import { SymbolView } from "../../components/AppSymbol";
 import { cn } from "../../lib/cn";
-import { MaterialScreenContent } from "../../components/MaterialScreenContent";
-import { MaterialButton } from "../../components/MaterialButton";
 import { ScreenScrollView as ScrollView } from "../../components/ScreenScrollView";
 import { AppText as Text } from "../../components/AppText";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
@@ -27,13 +23,17 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
 import type { WorkspaceState } from "../../state/workspaceModel";
 import { useWorkspaceState } from "../../state/workspace";
-import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { useNewTaskFlow } from "./new-task-flow-provider";
 import {
   filterProjectScopes,
   viewCodeProjectScopeSelectionTarget,
 } from "./new-task-project-selection";
+import { MaterialListRow } from "../../components/MaterialListRow";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { MaterialScreenContent } from "../../components/MaterialScreenContent";
+import { MaterialButton } from "../../components/MaterialButton";
+import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
 
 type NewTaskRouteParams = {
   readonly incomingShareId?: string | string[];

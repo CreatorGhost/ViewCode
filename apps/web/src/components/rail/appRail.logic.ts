@@ -1,4 +1,5 @@
-import type { EnvironmentId, ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
 import { CURSOR_KEYCHAIN_USAGE_OFF_MESSAGE } from "@t3tools/shared/usageLimits";
 

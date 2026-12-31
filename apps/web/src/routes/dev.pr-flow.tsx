@@ -1,4 +1,5 @@
-import type { GitGraphCommit, GitPullRequestGraph, PullRequestCheck } from "@t3tools/contracts";
+import type { GitGraphCommit, GitPullRequestGraph } from "@t3tools/contracts/git";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 

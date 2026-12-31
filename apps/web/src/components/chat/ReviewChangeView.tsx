@@ -1,5 +1,6 @@
 import { reviewedChangeLabel, reviewNoChangesText } from "@t3tools/client-runtime/agent-review";
-import type { EnvironmentId, LocalReviewScope, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { LocalReviewScope } from "@t3tools/contracts/reviewFindings";
 
 import { useClientSettings } from "~/hooks/useSettings";
 import { useTheme } from "~/hooks/useTheme";

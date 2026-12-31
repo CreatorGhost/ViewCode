@@ -110,7 +110,8 @@ describe("thread details motion", () => {
   it("blurs a pull request row's state icon, label and action into their new value", () => {
     const row = read("chat/ThreadDetailsPrRow.tsx");
     expect(row).toContain("swapKey={statePresentation?.label ?? pr?.state}");
-    expect(row.match(/swapKey=\{text\}/g)).toHaveLength(2);
+    // Upstream 0.1.18 merged the heading and the label into one element.
+    expect(row.match(/swapKey=\{text\}/g)).toHaveLength(1);
     expect(row).toContain("trailingAction.pending ? trailingAction.pendingLabel");
     expect(row).toMatch(/<BlurSwap\s+swapKey=\{\s+trailingAction\.pending/);
   });

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-
-import { ProviderInstanceId, type ProviderOptionSelection } from "@t3tools/contracts";
-
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ModelOption } from "../../lib/modelOptions";
 import {
   canCommitPendingModel,

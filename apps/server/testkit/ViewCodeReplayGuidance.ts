@@ -1,4 +1,4 @@
-import type { ProviderReplayTranscript } from "@t3tools/contracts";
+import type { ProviderReplayTranscript } from "@t3tools/contracts/orchestrationV2";
 import { buildRuntimeInstructions } from "@t3tools/provider-core/server/runtimeInstructions";
 import { withViewCodeTurnGuidance } from "../src/orchestration-v2/ViewCodeTurnGuidance.ts";
 

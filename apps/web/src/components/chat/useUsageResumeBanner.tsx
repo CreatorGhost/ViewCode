@@ -1,7 +1,8 @@
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { OrchestrationLatestTurn } from "@t3tools/client-runtime/viewcodeThread";
 import { deriveUsageResumeNotice } from "@t3tools/client-runtime/usage-resume";
-import type { OrchestrationThreadActivity, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { AlarmClockIcon } from "lucide-react";
 import { useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";

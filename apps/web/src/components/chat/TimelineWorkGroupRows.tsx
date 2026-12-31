@@ -1,5 +1,9 @@
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import {
+  toolGroupSummaryIconName,
+  workEntryIconName,
+} from "@t3tools/client-runtime/work-log/entry-icon";
+import {
   WorkLogChips,
   WorkLogList,
   WorkLogMarker,
@@ -21,7 +25,7 @@ import {
   WorkLogToolGlyph,
   useWorkLogFileOpener,
 } from "./viewcodeWorkLogRows";
-import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
+import type { WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import {
   liveThoughtLine,
   resolveViewedImageAsset,
@@ -47,6 +51,7 @@ import {
   liveWorkEntryLabel,
   resolveWorkGroupScrollIndex,
   shouldFollowWorkGroupAppend,
+  timelineRowSpanIndices,
   workEntryIsVisibleInGroup,
   type MessagesTimelineRow,
 } from "./MessagesTimeline.logic";
@@ -54,7 +59,9 @@ import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { Spinner } from "../ui/spinner";
 import { WorktreeSetupCard } from "./WorktreeSetupCard";
 import { cn } from "~/lib/utils";
+import { textDirection, type TextDirection } from "~/textDirection";
 import {
+  SelectedTimelineRowIdsCtx,
   TimelineRowCtx,
   TimelineRowActivityCtx,
   WorkGroupViewCtx,
@@ -73,9 +80,8 @@ import {
 } from "./TimelineWorkEntryRow";
 import {
   sliceThoughtPreviewSource,
+  thoughtPreviewDirection,
   thoughtPreviewMarkdown,
-  toolGroupSummaryIconName,
-  workEntryIconName,
 } from "./TimelineWorkEntryRow.logic";
 import { formatWorkingTimerNow } from "./TimelineWorkGroupRows.logic";
 import { useMcpServerIcon } from "./McpServerIconsContext";
@@ -211,6 +217,12 @@ function ExpandedWorkGroupEntries({
     resolveWorkGroupScrollIndex(entries, viewState.scrollPositions.get(anchorKey)),
   );
   const [restoringPosition, setRestoringPosition] = useState(initialScrollIndex !== undefined);
+  const alwaysRenderIndices = [
+    // Measure the restored row even when an intra-row offset puts its
+    // estimated bounds outside the list's small bootstrap render window.
+    ...(restoringPosition && initialScrollIndex ? [initialScrollIndex.index] : []),
+    ...timelineRowSpanIndices(entries, use(SelectedTimelineRowIdsCtx)),
+  ];
   const listRef = useRef<LegendListRef>(null);
   const [expandedContentHeight, setExpandedContentHeight] = useState(0);
   const [fades, setFades] = useState({ top: false, bottom: false, viewportHeight: 0 });
@@ -342,10 +354,8 @@ function ExpandedWorkGroupEntries({
             appendState.follow ? { animated: false, on: { dataChange: true } } : false
           }
           maintainScrollAtEndThreshold={1 / Math.max(1, fades.viewportHeight)}
-          // Measure the restored row even when an intra-row offset puts its
-          // estimated bounds outside the list's small bootstrap render window.
-          {...(restoringPosition && initialScrollIndex
-            ? { alwaysRender: { indices: [initialScrollIndex.index] } }
+          {...(alwaysRenderIndices.length > 0
+            ? { alwaysRender: { indices: alwaysRenderIndices } }
             : {})}
           maintainVisibleContentPosition
           onLoad={handleLoad}
@@ -355,6 +365,7 @@ function ExpandedWorkGroupEntries({
           tabIndex={0}
           role="region"
           aria-label={gt`Tool calls`}
+          aria-keyshortcuts="Space Shift+Space"
           data-tool-group-scroll
           style={{
             maxHeight: `calc(min(18rem, 50dvh) + ${expandedContentHeight}px + var(${workGroupOverflowAllowanceVar}, 0px))`,
@@ -498,6 +509,7 @@ function BackgroundWorktreeSetupChip({ snapshot }: { snapshot: WorktreeSetupSnap
       </PopoverTrigger>
       <PopoverPopup side="bottom" align="end" width="lg" padding="compact">
         <WorktreeSetupCard
+          environmentId={ctx.activeThreadEnvironmentId}
           snapshot={snapshot}
           embedded
           onCancel={null}
@@ -540,14 +552,15 @@ export function ThinkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind:
   if (isPreparingWorktree || isCompacting) return <WorkLogRow label="" />;
   // A failed group keeps this disclosure while an approval waits, but nothing is thinking then.
   const live = ctx.pendingApprovals.size === 0;
+  const label =
+    (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
+    row.label ??
+    liveAnswerPreview ??
+    gt`Thinking`;
   const activity = (
     <LiveActivityRow
-      label={
-        (providerStartingLabel === null ? null : m(providerStartingLabel)) ??
-        row.label ??
-        liveAnswerPreview ??
-        gt`Thinking`
-      }
+      label={label}
+      dir={textDirection(label)}
       marker="dot"
       iconNode={
         providerStarting === null ? undefined : (
@@ -581,6 +594,7 @@ const LIVE_SHIMMER_BAND = "text-muted-foreground";
 /** ViewCode thinking log: the step running now, a spinner on the rail and a shimmer on its label. */
 function LiveActivityRow({
   label,
+  dir,
   marker,
   toolGlyph,
   iconNode,
@@ -589,6 +603,8 @@ function LiveActivityRow({
   active = false,
 }: {
   label: ReactNode;
+  /** The direction of a label the agent wrote. */
+  dir?: TextDirection | undefined;
   marker: WorkLogMarkerKind;
   /** An integration's own icon, shown in place of the marker once the step settles. */
   toolGlyph?: ReactNode;
@@ -625,7 +641,12 @@ function LiveActivityRow({
         label={
           <BlurSwap
             swapKey={swapKey ?? ""}
-            render={<span className="relative block w-fit max-w-full overflow-hidden truncate" />}
+            render={
+              <span
+                className="relative block w-fit max-w-full overflow-hidden truncate"
+                dir={dir}
+              />
+            }
           >
             {label}
             {animated ? (
@@ -665,9 +686,13 @@ export function LiveWorkEntryTimelineRow({
   const failed = workEntryDisplayIndicatesToolFailure(row.entry);
   const thoughtLine =
     row.thought && !row.expanded
-      ? liveThoughtLine(sliceThoughtPreviewSource(row.thought.detail ?? ""))
+      ? liveThoughtLine(row.thought.detail ?? "", sliceThoughtPreviewSource)
       : "";
   const thoughtIsStatus = thoughtLine !== "" && row.entry === row.thought;
+  const thoughtPreview =
+    !thoughtIsStatus && row.entry.itemType === "reasoning"
+      ? sliceThoughtPreviewSource(row.entry.detail ?? label)
+      : null;
   const toolIcon = row.entry.toolIcon ?? row.entry.toolSource?.icon ?? serverIcon;
 
   return (
@@ -691,13 +716,13 @@ export function LiveWorkEntryTimelineRow({
             <WorkLogRow
               marker="dot"
               label={
-                <span className="line-clamp-4">
+                <span className="line-clamp-4 w-fit text-start" dir={textDirection(thoughtLine)}>
                   <ChatMarkdown
                     inline
                     text={escapeAsterisksOutsideMath(thoughtLine)}
                     cwd={ctx.markdownCwd}
                     parseRawHtml={false}
-                    extensions={thoughtPreviewMarkdown(gt`Thought`)}
+                    extensions={thoughtPreviewMarkdown(gt`Thought`, "text")}
                   />
                 </span>
               }
@@ -714,10 +739,10 @@ export function LiveWorkEntryTimelineRow({
                 ) : (
                   gt`Thought`
                 )
-              ) : row.entry.itemType === "reasoning" ? (
+              ) : thoughtPreview !== null ? (
                 <ChatMarkdown
                   inline
-                  text={sliceThoughtPreviewSource(row.entry.detail ?? label)}
+                  text={thoughtPreview}
                   cwd={ctx.markdownCwd}
                   parseRawHtml={false}
                   extensions={
@@ -732,10 +757,11 @@ export function LiveWorkEntryTimelineRow({
                 label
               )
             }
+            dir={thoughtPreview === null ? undefined : thoughtPreviewDirection(thoughtPreview)}
             marker={workLogEntryMarker(row.entry)}
             toolGlyph={
               toolIcon ? (
-                <WorkLogToolGlyph icon={toolIcon} fallbackName={workEntryIconName(row.entry, m)} />
+                <WorkLogToolGlyph icon={toolIcon} fallbackName={workEntryIconName(row.entry)} />
               ) : undefined
             }
             swapKey={row.entry.id}

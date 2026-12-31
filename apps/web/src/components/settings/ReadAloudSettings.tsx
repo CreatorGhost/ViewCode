@@ -1,11 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
   type VoiceModelTier,
   type VoiceModelTierState,
   VOICE_MODEL_TIERS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/voiceModels";
 import { useState } from "react";
 
 import {

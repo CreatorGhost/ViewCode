@@ -1,18 +1,15 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
-  EventId,
-  ProjectId,
   PullRequestOperationError,
   PullRequestUnavailableError,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
   type PullRequestDetail,
   type PullRequestDiffInput,
   type PullRequestDiffResult,
-  type ReviewFinding,
-  type ReviewPostFindingsInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { ReviewFinding, ReviewPostFindingsInput } from "@t3tools/contracts/reviewFindings";
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -154,6 +151,7 @@ const makeHarness = (
         append: (command) => Ref.update(commands, (all) => [...all, command]),
       }),
       Layer.mock(PullRequestService.PullRequestService)({
+        pollsChecks: () => false,
         withRoutingCredential: (_reference, operation) => operation,
         detail: () =>
           options.currentHeadSha === undefined

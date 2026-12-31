@@ -1,60 +1,58 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
+import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import { canSnooze, resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
+import type { MenuAction } from "@react-native-menu/menu";
+import { type ComponentProps, memo, useCallback, useEffect, useMemo, useState } from "react";
+import { Alert, Platform, Pressable, View, useWindowDimensions } from "react-native";
+import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
+import { THREAD_LIST_SETTLED_PAGE_COUNT } from "@t3tools/client-runtime/state/thread-list";
+import { type ThreadSwipeAccessibility, ThreadSwipeable } from "../home/thread-swipe-actions";
 import {
+  type ThreadListStatus,
+  resolveThreadListSnoozeGateExpiryMs,
+  resolveThreadListSnoozeMenuSelection,
+  resolveThreadListStatus,
+  resolveThreadListSwipeActions,
+} from "./threadList";
+import type { ThreadRowProviderInstance } from "./thread-provider-instance";
+import {
+  THREAD_LIST_META_ICONS,
   THREAD_LIST_MONO_FONT as MONO_FONT,
+  THREAD_LIST_PROVIDER_LEADS_TITLE,
   THREAD_LIST_ROW_CONTENT_CLASS_NAME,
   THREAD_LIST_ROW_DIVIDERS,
-  THREAD_LIST_PROVIDER_LEADS_TITLE,
-  THREAD_LIST_META_ICONS,
-  selectedThreadRowColors,
   getThreadListNewBranchMenuTitle,
   getThreadListRowAppearance,
+  selectedThreadRowColors,
 } from "./thread-list-row-appearance";
 import { RowPressable } from "../../components/RowPressable";
 import { CustomSnoozeSheet } from "./CustomSnoozeSheet";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { threadArrangementOpenAtom } from "../../state/thread-order";
 import type { ThreadMoveDestination } from "./threadOrder";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
-import type { EnvironmentMachineKind } from "@t3tools/contracts";
-import { canSnooze, resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
-import type { MenuAction } from "@react-native-menu/menu";
-import { memo, useCallback, useEffect, useMemo, useState, type ComponentProps } from "react";
-import { Alert, Platform, Pressable, useWindowDimensions, View } from "react-native";
-import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
-
 import { SymbolView } from "../../components/AppSymbol";
 import { AppText as Text } from "../../components/AppText";
-import { ControlPillMenu } from "../../components/ControlPill";
 import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import { ProjectFavicon } from "../../components/ProjectFavicon";
 import { ProviderInstanceIcon } from "../../components/ProviderIcon";
-import type { ThreadRowProviderInstance } from "./thread-provider-instance";
 import { cn } from "../../lib/cn";
 import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import {
-  resolveThreadPrBadgeAction,
   type ThreadPrPresentation,
+  resolveThreadPrBadgeAction,
 } from "../../state/thread-pr-presentation";
 import { useThreadPr } from "../../state/use-thread-pr";
 import { useSwipeRowDormant } from "../home/swipe-row-activation";
-import { ThreadSwipeable } from "../home/thread-swipe-actions";
 import { buildThreadTitleRegenerationMenuItems } from "./thread-title-regeneration-menu";
-import {
-  THREAD_LIST_SETTLED_PAGE_COUNT,
-  resolveThreadListSnoozeMenuSelection,
-  resolveThreadListSnoozeGateExpiryMs,
-  resolveThreadListStatus,
-  resolveThreadListSwipeActions,
-  type ThreadListStatus,
-} from "./threadList";
 import { QueuedMessageIcon } from "./queued-message-icon";
 import { ThreadSearchMatchExcerpt } from "./thread-search-match";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { pullRequestStatus } from "../pull-requests/pullRequestStatus";
+import { ControlPillMenu } from "../../components/ControlPill";
 
 /**
  * Thread List v2 renders one flat native list: rich edge-to-edge rows for
@@ -1273,7 +1271,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     </>
   );
 
-  const rowContent = (close: () => void) =>
+  const rowContent = (close: () => void, swipe: ThreadSwipeAccessibility) =>
     variant === "card" ? (
       <RowPressable
         key={`${thread.environmentId}:${thread.id}`}
@@ -1286,9 +1284,10 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        accessibilityActions={rowAccessibilityActions}
+        accessibilityActions={[...(rowAccessibilityActions ?? []), ...swipe.accessibilityActions]}
         onAccessibilityAction={(event) => {
           if (event.nativeEvent.actionName === "openPullRequests") handleOpenPullRequests();
+          else swipe.onAccessibilityAction(event);
         }}
         onPress={() => {
           close();
@@ -1322,6 +1321,8 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         }
         accessibilityRole="button"
         accessibilityState={{ selected }}
+        accessibilityActions={swipe.accessibilityActions}
+        onAccessibilityAction={swipe.onAccessibilityAction}
         className={rowAppearance.className}
         onPress={() => {
           close();
@@ -1445,7 +1446,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
         simultaneousWith={props.simultaneousSwipeGesture}
         threadTitle={thread.title}
       >
-        {(close) => (
+        {(close, swipe) => (
           <ControlPillMenu
             actions={[
               ...(props.leadingMenuActions ?? []),
@@ -1472,7 +1473,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
             onPressAction={handleMenuAction}
             shouldOpenOnLongPress
           >
-            {rowContent(close)}
+            {rowContent(close, swipe)}
           </ControlPillMenu>
         )}
       </ThreadSwipeable>

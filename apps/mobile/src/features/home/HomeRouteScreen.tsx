@@ -1,36 +1,36 @@
+import { useEffect, useMemo, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import { Platform } from "react-native";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { useNavigation } from "@react-navigation/native";
-import { useEffect, useMemo, useState } from "react";
-import { Platform } from "react-native";
-
-import { NativeHeaderToolbar, NativeStackScreenOptions } from "../../native/StackHeader";
+import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
 import { useProjects } from "../../state/entities";
-import { environmentThreadShells } from "../../state/threads";
 import { usePendingNewTasks } from "../../state/use-pending-new-tasks";
 import { useWorkspaceState } from "../../state/workspace";
-import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 import { useAdaptiveWorkspaceLayout } from "../layout/AdaptiveWorkspaceLayout";
-import { WorkspaceEmptyDetail } from "../layout/WorkspaceEmptyDetail";
-import { AndroidScreenHeader } from "../../components/AndroidScreenHeader";
-import { AndroidHomeFabLayout } from "./AndroidHomeFab";
 import { HomeScreen } from "./HomeScreen";
-import { HomeHeader } from "./HomeHeader";
 import { useHomeListOptions } from "./home-list-options";
 import { useAtomValueWhileVisible, useHomeRouteVisible } from "./home-route-visibility";
-import { useHomeThreadSelection } from "./home-thread-navigation";
-import {
-  buildHomeTerminalTargets,
-  findSelectedTerminalTarget,
-  type HomeTerminalTarget,
-} from "./homeTerminalTargets";
 import { buildHomeProjectScopes, sortHomeProjectScopes } from "./homeThreadList";
 import { usePendingTaskListActions } from "./usePendingTaskListActions";
 import { useThreadListActions } from "./useThreadListActions";
+import { NativeHeaderToolbar, NativeStackScreenOptions } from "../../native/StackHeader";
+import { environmentThreadShells } from "../../state/threads";
+import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { WorkspaceEmptyDetail } from "../layout/WorkspaceEmptyDetail";
+import { AndroidScreenHeader } from "../../components/AndroidScreenHeader";
+import { AndroidHomeFabLayout } from "./AndroidHomeFab";
+import { HomeHeader } from "./HomeHeader";
+import { useHomeThreadSelection } from "./home-thread-navigation";
+import {
+  type HomeTerminalTarget,
+  buildHomeTerminalTargets,
+  findSelectedTerminalTarget,
+} from "./homeTerminalTargets";
 import { HomeScopeFilters } from "./HomeScopeFilters";
 import type { HomeHeaderProps } from "./HomeHeader.types";
 import { useRockBotMenu } from "../rockbot/useRockBotMenu";
-import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
+import { readNewThreadProject } from "../../state/new-thread-project";
 
 /* ─── Route screen ───────────────────────────────────────────────────── */
 
@@ -283,7 +283,8 @@ export function HomeRouteScreen() {
               },
             });
           }}
-          onNewThreadInProject={(project) => {
+          onNewThreadInProject={(folderProject) => {
+            const project = readNewThreadProject(folderProject);
             navigation.navigate("NewTaskSheet", {
               screen: "NewTaskDraft",
               params: {

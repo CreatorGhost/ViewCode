@@ -10,11 +10,9 @@ import {
   type ReviewStartedRecord,
 } from "@t3tools/client-runtime/review-findings";
 
-import type {
-  OrchestrationThreadActivity,
-  ReviewFindingRating,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewFindingRating } from "@t3tools/contracts/reviewFindings";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import {
   type PostedReviewFinding,
   postedReviewFindings,

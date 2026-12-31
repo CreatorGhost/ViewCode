@@ -23,17 +23,16 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestReviewVerdict,
   ReviewFindingRating,
   ReviewFindingSeverity,
   ReviewRateFindingInput,
-  ReviewSkillLessonId,
   ReviewVerdict,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { ReviewSkillLessonId } from "@t3tools/contracts/reviewSkill";
 import {
   type PostedReviewFinding,
   REVIEW_FINDING_SEVERITY_LABELS,
@@ -61,7 +60,8 @@ import { PREFERRED_HIGHLIGHTER } from "~/lib/syntaxHighlighting";
 import { useServerConfigs, useThreadShell } from "../../state/entities";
 import { reviewEnvironment } from "../../state/review";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { StyledDiffCodeView } from "../diffs/StyledDiffCodeView";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -768,7 +768,7 @@ function ReviewFindingsViewContent({
           trailing={
             <>
               <span className="text-muted-foreground text-xs">
-                {formatRelativeTimeLabel(source.createdAt)}
+                {formatRelativeTimeLabel(source.createdAt, mSource)}
               </span>
               {source.threadId === threadRef?.threadId ? null : (
                 <Tooltip>

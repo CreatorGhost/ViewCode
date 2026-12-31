@@ -1,4 +1,4 @@
-import type { SourceControlProviderAuth } from "@t3tools/contracts";
+import type { SourceControlProviderAuth } from "@t3tools/contracts/sourceControl";
 import * as Option from "effect/Option";
 import { expect, it } from "vite-plus/test";
 import { viewCodeReviewStyleAccounts } from "./viewcodeReviewStyleAccounts.logic";

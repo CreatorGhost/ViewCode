@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { useStableCallback } from "./useStableCallback";
 import { type ResizableWidthHandlers, useResizableWidth } from "./useResizableWidth";
+import { THREAD_MAIN_CONTENT_MIN_WIDTH } from "../components/threadSidebarWidth";
 import { observeResize } from "../lib/observeResize";
 
 export interface PreviewPanelInlineSize {
@@ -30,63 +32,86 @@ export function usePreviewPanelInlineSize(
   const [maxWidth, setMaxWidth] = useState(() =>
     getPreviewPanelMaxWidth(typeof window === "undefined" ? 1280 : window.innerWidth),
   );
+  const [comfortableWidth, setComfortableWidth] = useState(Infinity);
+  // A default that follows the window may shrink with it, but not grow.
+  const nextDefaultWidth = options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH;
+  const [defaultWidth, setDefaultWidth] = useState(nextDefaultWidth);
+  if (nextDefaultWidth < defaultWidth) setDefaultWidth(nextDefaultWidth);
   const size = useResizableWidth({
     storageKey: options.widthStorageKey ?? PREVIEW_PANEL_WIDTH_STORAGE_KEY,
-    defaultWidth: options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
+    defaultWidth,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth,
+    // A narrow row still fits the default beside a smaller column.
+    softMaxWidth: Math.max(defaultWidth, comfortableWidth),
     edge: "left",
   });
-  const rowRef = useRef<HTMLElement | null>(null);
+  const { keepWidth } = size;
+  const measured = useRef<{ readonly view: Window; readonly rowWidth: number | undefined } | null>(
+    null,
+  );
   const dragging = useRef(false);
   // The row observer outlives the render that attached it, so it reads the stored width here.
   const desiredWidth = useRef(size.desiredWidth);
-  const remeasure = () =>
-    setMaxWidth(getPreviewPanelMaxWidth(window.innerWidth, rowRef.current?.clientWidth));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a newly stored width (a thread switch, a drag) is clamped against the live cap before paint
+  // The row and its caps change every frame of a sidebar slide, and storing a cap re-renders the
+  // panel's owner (ChatView). So a cap is stored only when it clamps the stored width: not the
+  // clamped one, or a cap that once bit could never let go. A drag's width is not stored yet.
+  const storeCaps = useStableCallback((storeAll: boolean) => {
+    if (measured.current === null) return;
+    const { view, rowWidth } = measured.current;
+    const store = (next: number) => (current: number) =>
+      !storeAll && keepsPanelUnclamped(current, next, desiredWidth.current) ? current : next;
+    const nextMaxWidth = getPreviewPanelMaxWidth(view.innerWidth, rowWidth);
+    setMaxWidth(store(nextMaxWidth));
+    if (rowWidth === undefined) return;
+    // Past the hard cap it changes nothing.
+    setComfortableWidth(
+      store(Math.min(nextMaxWidth, Math.floor(rowWidth) - THREAD_MAIN_CONTENT_MIN_WIDTH)),
+    );
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a newly stored width (a thread switch, a drag) is clamped against the live caps before paint
   useLayoutEffect(() => {
     desiredWidth.current = size.desiredWidth;
-    if (rowRef.current !== null) {
-      setMaxWidth(getPreviewPanelMaxWidth(window.innerWidth, rowRef.current.clientWidth));
-    }
-  }, [size.desiredWidth]);
+    storeCaps(true);
+  }, [size.desiredWidth, storeCaps]);
   const observeRow = (host: HTMLElement) => {
     const row = container ?? (enabled ? host.parentElement : null) ?? null;
     // The panel's own window: a thread pop-out has its own width.
     const view = host.ownerDocument.defaultView ?? window;
-    rowRef.current = row;
-    const cap = () => getPreviewPanelMaxWidth(view.innerWidth, row?.clientWidth);
-    // The row resizes every frame of a sidebar slide, and so does the cap once the row is the
-    // binding limit. The cap only matters when it clamps the panel's stored width, so a move
-    // that leaves that width unclamped either way is not stored: storing it re-rendered the
-    // panel's owner (ChatView) on every frame. Compared against the stored width, not the
-    // clamped one: a cap that once bit would otherwise never be allowed to let go.
-    const measure = () => {
-      const next = cap();
-      setMaxWidth((current) =>
-        !dragging.current && keepsPanelUnclamped(current, next, desiredWidth.current)
-          ? current
-          : next,
-      );
+    let viewportWidth = Infinity;
+    const update = (rowWidth: number | undefined) => {
+      viewportWidth = view.innerWidth;
+      measured.current = { view, rowWidth };
+      storeCaps(dragging.current);
     };
-    // Ref callbacks run before paint, so the persisted width is clamped without an over-wide
-    // flash on mount.
-    setMaxWidth(cap());
     let frame = 0;
     const onResize = () => {
+      // Runs before the wider row is measured, while the old width is still rendered.
+      if (view.innerWidth > viewportWidth) keepWidth();
       if (frame !== 0) return;
-      frame = window.requestAnimationFrame(() => {
+      frame = view.requestAnimationFrame(() => {
         frame = 0;
-        measure();
+        update(measured.current?.rowWidth);
       });
     };
     view.addEventListener("resize", onResize);
-    const stopObserving = row ? observeResize(row, measure) : undefined;
+    // The first observation is flushed before paint, so the width is clamped without an
+    // over-wide flash and without forcing layout from the ref callback (a row clientWidth read).
+    let stopObserving: (() => void) | undefined;
+    if (row) {
+      stopObserving = observeResize(row, (entries) => {
+        const entry = entries.at(-1);
+        if (!entry) return;
+        update(entry.contentRect.width);
+      });
+    } else {
+      update(undefined);
+    }
     return () => {
       view.removeEventListener("resize", onResize);
-      if (frame !== 0) window.cancelAnimationFrame(frame);
+      if (frame !== 0) view.cancelAnimationFrame(frame);
       stopObserving?.();
-      if (rowRef.current === row) rowRef.current = null;
+      measured.current = null;
     };
   };
   const endDrag =
@@ -100,10 +125,9 @@ export function usePreviewPanelInlineSize(
     handlers: {
       ...size.handlers,
       onPointerDown: (event) => {
-        // A skipped cap (above) is caught up before the drag's clamp reads it, and every cap
-        // is stored while the drag lasts: the dragged width is not the stored one.
+        // A skipped cap (above) is caught up before the drag's clamp reads it.
         dragging.current = true;
-        remeasure();
+        storeCaps(true);
         size.handlers.onPointerDown(event);
       },
       onPointerUp: endDrag(size.handlers.onPointerUp),

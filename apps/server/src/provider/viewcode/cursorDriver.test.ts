@@ -8,14 +8,13 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type ModelSelection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { CursorSettings } from "@t3tools/provider-cursor/settings";
 import * as CursorKeychain from "@t3tools/provider-cursor/server/CursorKeychain";
 import * as HostProcess from "@t3tools/shared/HostProcess";

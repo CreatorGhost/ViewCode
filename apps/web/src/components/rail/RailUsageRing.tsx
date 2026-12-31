@@ -1,4 +1,5 @@
-import { AuthProvidersManageScope, type EnvironmentId } from "@t3tools/contracts";
+import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT, useMessages } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
@@ -316,12 +317,12 @@ function UsageCardBody({
                         <Button
                           size="xs"
                           variant="outline"
-                          disabled={reset.busy}
+                          disabled={reset.busyKey !== null}
                           onClick={() => {
                             if (resetChoice) reset.confirm(resetChoice);
                           }}
                         >
-                          {reset.busy ? "Using…" : "Use reset"}
+                          {reset.busyKey !== null ? "Using…" : "Use reset"}
                         </Button>
                       ) : null}
                     </div>

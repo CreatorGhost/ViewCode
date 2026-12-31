@@ -7,7 +7,7 @@ import {
   type VoiceModelKey,
   type VoiceModelRemoveInput,
   type VoiceModelsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/voiceModels";
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -22,7 +22,9 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as NodeCrypto from "node:crypto";
 
 import { ServerConfig } from "../config.ts";

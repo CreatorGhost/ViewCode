@@ -23,7 +23,9 @@
  * @module CursorAgentAcpSupport
  */
 import type { CursorSettings } from "@t3tools/provider-cursor/settings";
-import type { ModelCapabilities, RuntimeMode, ServerProviderModel } from "@t3tools/contracts";
+import type { ModelCapabilities } from "@t3tools/contracts/model";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as Clock from "effect/Clock";
 import * as SecureRandom from "effect/crypto/SecureRandom";

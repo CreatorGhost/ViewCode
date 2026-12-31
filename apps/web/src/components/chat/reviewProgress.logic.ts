@@ -1,9 +1,7 @@
 import { reviewFindingsSentText } from "@t3tools/client-runtime/agent-review";
 import { normalizeCompactToolLabel } from "@t3tools/client-runtime/work-log/presentation";
-import {
-  REVIEW_FINDINGS_ACTIVITY_KIND,
-  type OrchestrationThreadActivity,
-} from "@t3tools/contracts";
+import { REVIEW_FINDINGS_ACTIVITY_KIND } from "@t3tools/contracts/reviewFindings";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { readReviewFindings } from "@t3tools/shared/reviewFindings";
 
 import { workLogEntryIsToolLike, type WorkLogEntry } from "../../session-logic";

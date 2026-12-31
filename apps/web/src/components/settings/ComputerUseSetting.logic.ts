@@ -3,7 +3,7 @@ import type {
   ComputerUseMode,
   ComputerUseScreen,
   ComputerUseStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 
 export const COMPUTER_USE_MODES: ReadonlyArray<ComputerUseMode> = ["off", "observe", "control"];
 

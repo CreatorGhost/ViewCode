@@ -1,16 +1,15 @@
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  type EnvironmentId,
-  type ModelSelection,
   REVIEW_FINDING_RATING_ACTIVITY_KIND,
   REVIEW_FINDINGS_ACTIVITY_KIND,
   REVIEW_FINDINGS_POSTED_ACTIVITY_KIND,
   REVIEW_STARTED_ACTIVITY_KIND,
-  type OrchestrationThreadActivity,
-  type ScopedThreadRef,
-  ThreadId,
-  type ThreadPullRequestKey,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/reviewFindings";
+import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { scopeThreadShell } from "../viewcodeThread.ts";
 import { scopeThreadRef } from "../environment/scoped.ts";

@@ -1,5 +1,5 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-import type { OrchestrationV2AppThreadLineage } from "@t3tools/contracts";
+import type { OrchestrationV2AppThreadLineage } from "@t3tools/contracts/orchestrationV2";
 
 type WatchThread = Pick<
   EnvironmentThreadShell,

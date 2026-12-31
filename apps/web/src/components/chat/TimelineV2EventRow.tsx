@@ -1,7 +1,7 @@
 import { WorkLogBlock, WorkLogRailThrough } from "./WorkLog";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useAtomValue } from "@effect/atom-react";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { environmentThreadDetails } from "../../state/threads";
 import { useAgentControl } from "../../state/agentControl";
 import { useAgentControlActions } from "../agents/useAgentControlActions";
@@ -70,6 +70,7 @@ export function V2EventTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
       environmentId={ctx.activeThreadEnvironmentId}
       item={item}
       resourceSummary={row.resourceSummary}
+      stoppedBy={row.stoppedBy}
       runs={ctx.runs}
       onOpenThread={ctx.onOpenThread}
       onRetryWorkspacePreparation={
@@ -135,6 +136,7 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
           agents={agents}
           elapsed={
             <SubagentElapsed
+              environmentId={ctx.activeThreadEnvironmentId}
               agent={subagentGroupTiming(
                 agents.map(({ item, live }) => ({
                   status: live?.status ?? item.status,

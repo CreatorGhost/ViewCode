@@ -1,30 +1,29 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-import type {
-  EnvironmentId,
-  ModelSelection,
-  ProjectReadFileResult,
-  ProviderInteractionMode,
-  ProviderOptionSelection,
-  RuntimeMode,
-  ServerProvider,
-} from "@t3tools/contracts";
+import { Alert } from "react-native";
+import React from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CommandId, type EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { repositoryGroupingKeyOf } from "@t3tools/contracts/environment";
+import type { ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
   DEFAULT_RUNTIME_MODE,
-  DEFAULT_SERVER_SETTINGS,
-  MessageId,
-  repositoryGroupingKeyOf,
-  T3_PROJECT_FILE_NAME,
-  ThreadId,
-} from "@t3tools/contracts";
+  type ProviderInteractionMode,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import * as Arr from "effect/Array";
+import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { VcsRef } from "@t3tools/client-runtime/state/vcs";
+import type { ProjectReadFileResult } from "@t3tools/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
 import { sanitizeNewRefName } from "@t3tools/shared/git";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { parseT3ProjectFile } from "@t3tools/shared/t3ProjectFile";
-import * as Arr from "effect/Array";
-import { pipe } from "effect/Function";
-
+import * as Function from "effect/Function";
+import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
+import { isScratchProject } from "@t3tools/client-runtime/state/projects";
 import {
   useEnvironmentServerConfig,
   useProjects,
@@ -33,8 +32,9 @@ import {
 } from "../../state/entities";
 import type { TurnCommandMetadata } from "../../lib/commandMetadata";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
-import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
 import {
+  type ModelOption,
+  type ProviderGroup,
   buildModelOptions,
   groupByProvider,
   resolveDefaultableModelSelection,
@@ -46,8 +46,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { projectEnvironment } from "../../state/projects";
 import { useEnvironmentQuery } from "../../state/query";
 import {
-  appendComposerDraftAttachments,
   type ComposerDraftInsertion,
+  appendComposerDraftAttachments,
   clearComposerDraft,
   composerDraftsAtom,
   createNewTaskDraft,
@@ -58,49 +58,31 @@ import {
   replaceComposerDraftAttachments,
   retargetNewTaskDraft,
   scheduleUnusedComposerAttachmentCleanup,
-  setComposerDraftText,
   setComposerDraftContext,
+  setComposerDraftText,
   setStickyComposerModelSelection,
   updateComposerDraftSettings,
   useComposerDraft,
   useStickyComposerModelSelection,
 } from "../../state/use-composer-drafts";
-import {
-  capturePendingTaskEditorWriteBaseline,
-  flushPendingTaskEditorWrite,
-} from "../../state/pending-task-editor-writes";
 import { useDebouncedValue, usePaginatedBranches } from "../../state/queries";
 import { vcsEnvironment } from "../../state/vcs";
 import {
+  type QueuedThreadMessage,
   flattenQueuedThreadMessages,
   threadOutboxManager,
-  type QueuedThreadMessage,
 } from "../../state/thread-outbox";
-import {
-  holdEditingQueuedMessage,
-  releaseEditingQueuedMessage,
-  useThreadOutboxMessages,
-} from "../../state/use-thread-outbox";
 import {
   setPendingConnectionError,
   useRemoteConnectionStatus,
   useSavedRemoteConnections,
 } from "../../state/use-remote-environment-registry";
-import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
-import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { type VcsRef } from "@t3tools/client-runtime/state/vcs";
 import {
+  type HomeProjectScope,
   buildHomeProjectScopes,
   sortHomeProjectScopes,
-  type HomeProjectScope,
 } from "../home/homeThreadList";
 import { useMobileProjectGroupingSettings } from "../../state/project-grouping";
-import {
-  resolvePendingTaskInteractionMode,
-  resolveProviderInteractionMode,
-} from "../../state/legacy-plan-mode";
-import { useLegacyPlanModeState } from "./use-legacy-plan-mode-enabled";
 import {
   filterNewTaskBranches,
   resolveNewTaskBranchWorktreePath,
@@ -108,6 +90,20 @@ import {
 } from "./new-task-context-presentation";
 import { resolveEnvironmentProjectMatch } from "./new-task-project-selection";
 import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
+import {
+  capturePendingTaskEditorWriteBaseline,
+  flushPendingTaskEditorWrite,
+} from "../../state/pending-task-editor-writes";
+import {
+  holdEditingQueuedMessage,
+  releaseEditingQueuedMessage,
+  useThreadOutboxMessages,
+} from "../../state/use-thread-outbox";
+import {
+  resolvePendingTaskInteractionMode,
+  resolveProviderInteractionMode,
+} from "../../state/legacy-plan-mode";
+import { useLegacyPlanModeState } from "./use-legacy-plan-mode-enabled";
 
 type WorkspaceMode = "local" | "worktree";
 
@@ -306,7 +302,7 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
 
   const projectsForEnvironment = useMemo(
     () =>
-      pipe(
+      Function.pipe(
         projects,
         Arr.filter((project) => project.environmentId === selectedEnvironmentId),
       ),
@@ -708,7 +704,7 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
   const allBranchRefs = branchState.refs;
   const availableBranches = useMemo(
     () =>
-      pipe(
+      Function.pipe(
         allBranchRefs,
         Arr.filter((branch) => !branch.isRemote),
       ),
@@ -740,20 +736,27 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
   // mid-compose keeps the same draft and moves it, so typed text follows the
   // user. A pending-task edit owns its own key and is untouched here.
   const carryDraftContentTo = useCallback(
-    (project: EnvironmentProject) => {
+    (project: EnvironmentProject): boolean => {
       const target = { environmentId: project.environmentId, projectId: project.id };
       if (activeDraftKey !== null && isNewTaskDraftKey(activeDraftKey)) {
-        retargetNewTaskDraft(activeDraftKey, target);
+        if (!retargetNewTaskDraft(activeDraftKey, target)) {
+          Alert.alert(
+            "This draft stays on its computer",
+            "It holds a saved key that only that computer has. Remove the key to move the draft.",
+          );
+          return false;
+        }
       } else if (!editingPendingTaskRef.current) {
         setActiveDraftKey(createNewTaskDraft(target));
       }
+      return true;
     },
     [activeDraftKey],
   );
 
   const setProject = useCallback(
     (project: EnvironmentProject) => {
-      carryDraftContentTo(project);
+      if (!carryDraftContentTo(project)) return;
       setSelectedEnvironmentId(project.environmentId);
       setSelectedProjectKey(scopedProjectKey(project.environmentId, project.id));
     },
@@ -791,9 +794,7 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
         projects.filter((project) => project.environmentId === environmentId),
         selectedProject,
       );
-      if (match) {
-        carryDraftContentTo(match);
-      }
+      if (match && !carryDraftContentTo(match)) return;
       setSelectedEnvironmentId(environmentId);
       setSelectedProjectKey(match ? scopedProjectKey(match.environmentId, match.id) : null);
     },
@@ -810,7 +811,6 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
       }
       const localSelection = resolveNewTaskLocalWorkspaceSelection({
         branches: availableBranches,
-        projectCwd: selectedProject.workspaceRoot,
       });
       if (mode === "local" && localSelection.awaitsCurrentBranch) {
         pendingLocalBranchSyncDraftKeysRef.current.add(selectedProjectDraftKey);
@@ -845,10 +845,7 @@ export function NewTaskFlowProvider(props: React.PropsWithChildren) {
     ) {
       return;
     }
-    const localSelection = resolveNewTaskLocalWorkspaceSelection({
-      branches: availableBranches,
-      projectCwd: selectedProject.workspaceRoot,
-    });
+    const localSelection = resolveNewTaskLocalWorkspaceSelection({ branches: availableBranches });
     if (localSelection.awaitsCurrentBranch) {
       return;
     }

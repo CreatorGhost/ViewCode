@@ -74,6 +74,12 @@ function SettingsHomeScreen() {
             valuePosition="trailing"
             target="SettingsEnvironments"
           />
+          <SettingsRow
+            icon="person.2"
+            label={gt`Sharing & access`}
+            target="SettingsAccess"
+            disabled={environmentCount === 0}
+          />
           <SettingsRow icon="bell.badge" label={gt`Notifications`} target="SettingsNotifications" />
         </SettingsSection>
 
@@ -107,6 +113,7 @@ function SettingsIndexSections() {
     <>
       <SettingsSection title={gt`Interface`}>
         <SettingsRow icon="paintbrush" label={gt`Appearance`} target="SettingsAppearance" />
+        <SettingsRow icon="file.diff" label={gt`Diffs`} target="SettingsDiffs" />
         <SettingsRow icon="globe" label={gt`Language`} target="SettingsLanguage" />
         {Platform.OS === "ios" ? (
           <SettingsRow icon="keyboard" label={gt`Keyboard`} target="SettingsKeyboard" />
@@ -139,6 +146,18 @@ function SettingsIndexSections() {
 
       <SettingsSection title={gt`Server settings`}>
         <SettingsRow
+          icon="person.crop.circle"
+          label={gt`Providers`}
+          target="SettingsProviderAccounts"
+          disabled={noServerTargets}
+        />
+        <SettingsRow
+          icon="wrench.and.screwdriver"
+          label={gt`Tools`}
+          target="SettingsTools"
+          disabled={noServerTargets}
+        />
+        <SettingsRow
           icon="text.bubble"
           label={gt`Threads`}
           target="SettingsThreads"
@@ -146,7 +165,7 @@ function SettingsIndexSections() {
         />
         <SettingsRow
           icon="arrow.triangle.branch"
-          label={gt`Source control`}
+          label={gt`Source control & issues`}
           target="SettingsEnvironmentSourceControl"
           disabled={noServerTargets}
         />

@@ -39,6 +39,7 @@ it("shows a repository read failure instead of claiming that a failed search had
       query="author:me"
       filtered
       searching={false}
+      listErrors={[]}
       hasProjects
       canLoadMore={false}
       loadingMore={false}

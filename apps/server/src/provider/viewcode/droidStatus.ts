@@ -9,10 +9,9 @@ import {
   type CustomModelSetting,
   DROID_DEFAULT_MODEL,
   type ModelCapabilities,
-  type DroidSettings,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@t3tools/contracts/server";
+import type { DroidSettings } from "@t3tools/contracts/settings";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

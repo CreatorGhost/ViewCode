@@ -1,10 +1,6 @@
-import type {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  ProviderOptionDescriptor,
-  ProviderOptionSelection,
-  ServerProviderModel,
-} from "@t3tools/contracts";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { buildProviderOptionSelectionsFromDescriptors } from "@t3tools/shared/model";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import {

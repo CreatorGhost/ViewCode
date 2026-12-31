@@ -1,5 +1,6 @@
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, LearnedReviewStyleSample } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LearnedReviewStyleSample } from "@t3tools/contracts/reviewFindings";
 import { reviewStyleKey } from "@t3tools/shared/reviewFindings";
 import { ChevronDownIcon } from "lucide-react";
 import { useId, useState } from "react";

@@ -11,9 +11,9 @@ import * as NodeStream from "node:stream";
 import * as NodeWS from "@effect/platform-node/NodeWS";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
 import * as Undici from "@effect/platform-node/Undici";
-import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts";
+import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts/ipc";
 import * as Effect from "effect/Effect";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 /** The base URL the renderer uses for a socket-backed local instance. */
 export const localBackendHttpBaseUrl = (instanceId: string): URL =>

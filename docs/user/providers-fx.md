@@ -1,6 +1,6 @@
 # fx
 
-Run [fx](https://fx.sh) in T3 Code using the fx login and backends configured on your server machine. Requires **fx 0.0.13+** (macOS 15+ for releases after 0.0.13).
+Run [fx](https://fx.sh) in ViewCode using the fx login and backends configured on your server machine. Requires **fx 0.0.13+** (macOS 15+ for releases after 0.0.13).
 
 ## Set up and update
 
@@ -9,11 +9,11 @@ Run [fx](https://fx.sh) in T3 Code using the fx login and backends configured on
    curl -fsSL https://fx.sh/setup.sh | bash
    ```
 2. Run `fx login` on that machine.
-3. Enable **fx** in **Settings → Providers** and refresh (set **Binary path** if `fx` isn't on `PATH`).
+3. Enable **fx** in **Settings → Providers** and refresh (set **Command** if `fx` isn't on `PATH`).
 
 All fx instances on a machine share that machine's fx login.
 
-- **Updates**: Click **Update now** in **Settings → Providers** for standalone (`fx upgrade`) or Homebrew (`fx-agent`) installs. Update mise, MacPorts, Nix, or dev-channel installs manually.
+- **Updates**: Click **Update** in **Settings → Providers** for standalone (`fx upgrade`) or Homebrew (`fx-agent`) installs. Update mise, MacPorts, Nix, or dev-channel installs manually.
 
 ## Backends, models, skills, and MCP
 
@@ -30,10 +30,10 @@ All fx instances on a machine share that machine's fx login.
 | **Full access** | Runs all actions without asking (requires **fx 0.0.14+**; refresh provider after upgrading). |
 
 - **Auto-accept edits** is not supported (falls back to Supervised). Changing modes reloads the fx session.
-- On fx 0.0.14+, setting a mode in T3 Code also updates fx's saved default permission mode.
+- On fx 0.0.14+, setting a mode in ViewCode also updates fx's saved default permission mode.
 - Steering into a running turn stops that turn and answers the new message in the same session.
 
 ## Sub-agents and limitations
 
 - **Sub-agents**: Shown as child threads with their task and summarized reply (individual steps are hidden). fx does not forward sub-agent permission prompts—use **Auto** or **Full access** so sub-agents don't stall waiting for approval.
-- **Not supported**: **Auto-accept edits**, and T3 Code text generation (titles, commit messages, PR descriptions, branch names)—pick another provider for those.
+- **Not supported**: **Auto-accept edits**, and ViewCode text generation (titles, commit messages, PR descriptions, branch names)—pick another provider for those.

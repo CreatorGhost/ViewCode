@@ -7,7 +7,7 @@ import * as SshAuth from "@t3tools/ssh/auth";
 import * as SshTunnel from "@t3tools/ssh/tunnel";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { resolveViewCodeSshCliRunner } from "./ViewCodeSshRuntimePolicy.ts";
 
 const configuration = {

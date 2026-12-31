@@ -1,12 +1,9 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { BotIcon, ChevronDownIcon, CornerUpLeftIcon, InboxIcon, SendIcon } from "lucide-react";
-import {
-  ThreadId,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ServerProviderSkill,
-} from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProviderMentionSkill } from "@t3tools/client-runtime/providerSkills";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { AgentMessageEnvelope, AgentMessageSentPayload } from "@t3tools/shared/agentMessages";
 import ChatMarkdown from "../ChatMarkdown";
@@ -21,7 +18,7 @@ export interface AgentMessageRenderContext {
   readonly environmentId: EnvironmentId;
   readonly markdownCwd: string | undefined;
   readonly threadRef: ScopedThreadRef | null;
-  readonly skills: ReadonlyArray<ServerProviderSkill>;
+  readonly skills: ReadonlyArray<ProviderMentionSkill>;
 }
 
 /** The other agent's name; links to its thread when that thread exists here. */

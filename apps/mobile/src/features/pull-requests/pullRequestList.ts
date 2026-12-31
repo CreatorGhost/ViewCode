@@ -1,6 +1,7 @@
 import {
   projectViewerKey,
   pullRequestListKey,
+  sortByUpdatedAtDesc,
   type PullRequestListControls,
 } from "@t3tools/client-runtime/pull-request-list";
 import {
@@ -8,18 +9,16 @@ import {
   combinePullRequestFilters,
   parsePullRequestQuery,
 } from "@t3tools/client-runtime/pull-request-query";
-import {
-  ProjectId,
-  type EnvironmentId,
-  type PullRequestDiffStat,
-  type PullRequestListEntry,
-  type PullRequestListInput,
-  type PullRequestListResult,
-  type PullRequestListStatsInput,
-} from "@t3tools/contracts";
+import { ProjectId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  PullRequestDiffStat,
+  PullRequestListEntry,
+  PullRequestListInput,
+  PullRequestListResult,
+  PullRequestListStatsInput,
+} from "@t3tools/contracts/pullRequest";
 import { mSource, msg, plural, part } from "gt-react-native";
 import { splitUpstreamPullRequestGroups } from "@t3tools/client-runtime/pull-request-list-groups";
-import { compareTimestamps } from "../../lib/time";
 import type { MessageResolver } from "../../i18n/messages";
 
 // ViewCode: a smaller first page paints sooner on a phone.
@@ -197,7 +196,7 @@ export function mergePullRequestListEntries(
     const held = entries.get(key);
     if (!held || (entry.observedAt ?? 0) >= (held.observedAt ?? 0)) entries.set(key, entry);
   }
-  return [...entries.values()].sort((a, b) => compareTimestamps(b.updatedAt, a.updatedAt));
+  return sortByUpdatedAtDesc([...entries.values()]);
 }
 
 export interface PullRequestListPages {

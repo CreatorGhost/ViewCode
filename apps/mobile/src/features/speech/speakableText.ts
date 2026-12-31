@@ -1,4 +1,4 @@
-import type { SpeakMode } from "@t3tools/contracts";
+import type { SpeakMode } from "@t3tools/contracts/settings";
 
 const SKIPPED_CODE_BLOCK = "Code block skipped.";
 const FENCE = /^[ \t]*(`{3,}|~{3,})/;

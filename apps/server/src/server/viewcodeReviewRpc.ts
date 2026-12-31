@@ -1,19 +1,23 @@
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
+import type { ReviewListCommitsInput } from "@t3tools/contracts/review";
 import {
-  PullRequestOperationError,
   ReviewStartError,
-  WS_METHODS,
-  type PullRequestStartReviewInput,
-  type ReviewStartLocalInput,
   type ReviewStartFixThreadInput,
   type ReviewUndoFixesInput,
   type ReviewPostFindingsInput,
   type ReviewRateFindingInput,
   type LearnedReviewStyleAccount,
-  type ReviewListCommitsInput,
-  type ReviewEditSkillInput,
-  type ReviewLearnSkillInput,
-  type ReviewSkillProjectInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type {
+  ReviewEditSkillInput,
+  ReviewLearnSkillInput,
+  ReviewSkillProjectInput,
+} from "@t3tools/contracts/reviewSkill";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import type {
+  PullRequestStartReviewInput,
+  ReviewStartLocalInput,
+} from "@t3tools/contracts/viewcodeReview";
 import * as Effect from "effect/Effect";
 
 import * as PullRequestAgentReview from "../pullRequest/PullRequestAgentReview.ts";

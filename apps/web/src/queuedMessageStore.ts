@@ -1,9 +1,6 @@
-import type {
-  ModelSelection,
-  PreviewAnnotationPayload,
-  ProviderInteractionMode,
-  RuntimeMode,
-} from "@t3tools/contracts";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { create } from "zustand";
 
 import type { LocalDispatchSnapshot } from "./components/ChatView.logic";

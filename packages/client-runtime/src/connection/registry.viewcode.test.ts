@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -85,6 +85,7 @@ const makeHarness = Effect.gen(function* () {
           list: Ref.get(targets),
           listDisabled: Effect.succeed([]),
           listRemoved: Effect.succeed([]),
+          listUnlisted: Effect.succeed([]),
           listPinned: Effect.succeed([]),
           listLastConnectedRoutes: Effect.succeed(new Map()),
         }),
@@ -119,6 +120,7 @@ const makeHarness = Effect.gen(function* () {
           saveShell: () => Effect.void,
           loadThread: () => Effect.succeedNone,
           saveThread: () => Effect.void,
+          saveThreadIfNewer: () => Effect.succeed(false),
           removeThread: () => Effect.void,
           loadServerConfig: () => Effect.succeedNone,
           saveServerConfig: () => Effect.void,
@@ -144,6 +146,7 @@ const makeHarness = Effect.gen(function* () {
           get: () => Effect.succeedNone,
           put: () => Effect.void,
           remove: () => Effect.void,
+          markTunnelFailed: () => Effect.void,
         }),
         Layer.succeed(ClientCapabilities.SshEnvironmentGateway, {
           provision: () => Effect.die(new Error("unused")),

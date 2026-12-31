@@ -1,11 +1,10 @@
 import type { OrchestrationThreadShell } from "../viewcodeThread.ts";
-import {
-  AgentControlState,
-  EnvironmentId,
-  ThreadId,
-  type OrchestrationV2PendingBackgroundTask,
-  type OrchestrationV2TurnItemStatus,
-} from "@t3tools/contracts";
+import { AgentControlState } from "@t3tools/contracts/agentControl";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2PendingBackgroundTask,
+  OrchestrationV2TurnItemStatus,
+} from "@t3tools/contracts/orchestrationV2";
 import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
 
 /**

@@ -1,4 +1,6 @@
-import { ThreadId, ProviderInstanceId, type UsageResumePayload } from "@t3tools/contracts";
+import type { UsageResumePayload } from "@t3tools/contracts/agentControl";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Clock from "effect/Clock";

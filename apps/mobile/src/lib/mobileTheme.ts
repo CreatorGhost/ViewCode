@@ -1,4 +1,13 @@
 import {
+  customMobileThemeId,
+  findCustomMobileTheme,
+  getCustomMobileThemeVariables as sharedCustomThemeVariables,
+  isMobileThemeId,
+  mobileThemeAppearances,
+  themeColorWithAlpha,
+  type CustomMobileThemeId,
+} from "@t3tools/shared/mobileTheme";
+import {
   T3_CHAT_THEME,
   T3_CODE_LIGHT_THEME_COLORS,
   T3_CODE_DARK_THEME_COLORS,
@@ -17,23 +26,35 @@ import {
   type ThemeDefinition,
 } from "@t3tools/shared/themePalettes";
 
+export {
+  PROJECT_ICON_COLORS,
+  customMobileThemeId,
+  findCustomMobileTheme,
+  isMobileThemeId,
+  mobileThemeAppearances,
+  readSavedMobileThemes,
+  themeColorWithAlpha,
+  type CustomMobileThemeId,
+} from "@t3tools/shared/mobileTheme";
+
+type CustomThemes = ReadonlyArray<ThemeDefinition>;
+const NO_CUSTOM_THEMES: CustomThemes = [];
+
+function isCustomMobileThemeId(value: MobileThemeId): value is CustomMobileThemeId {
+  return value.startsWith("custom:");
+}
+
 /** The standard T3 Code palette: the base Uniwind `light` and `dark` themes. */
 export const DEFAULT_MOBILE_THEME_ID = MOBILE_DEFAULT_THEME_ID;
 /** What a phone wears until it picks a theme, and in place of one that no longer exists. */
 export const INITIAL_MOBILE_THEME_ID: MobileThemeId = VIEWCODE_TEAL_THEME_ID;
 export const MOBILE_THEME_IDS = [...SHARED_MOBILE_THEME_IDS, "material-you"] as const;
-export type MobileThemeId = SharedMobileThemeId | "material-you";
+export type MobileThemeId = SharedMobileThemeId | "material-you" | CustomMobileThemeId;
 export type MobileThemeAppearance = ThemeAppearance;
 export type MobileThemeMode = MobileThemeAppearance | "system";
 export type MobileThemeIds = Readonly<Record<MobileThemeAppearance, MobileThemeId>>;
 
 const MOBILE_THEME_APPEARANCES = ["light", "dark"] as const;
-
-function themeAppearances(theme: ThemeDefinition): ReadonlyArray<MobileThemeAppearance> {
-  return MOBILE_THEME_APPEARANCES.filter(
-    (appearance) => getThemeColorsForAppearance(theme, appearance) !== null,
-  );
-}
 
 /**
  * The appearances a theme has. Like desktop, a theme with one appearance can only take that half
@@ -41,15 +62,21 @@ function themeAppearances(theme: ThemeDefinition): ReadonlyArray<MobileThemeAppe
  */
 export function getMobileThemeAppearances(
   themeId: MobileThemeId,
+  customThemes: CustomThemes = NO_CUSTOM_THEMES,
 ): ReadonlyArray<MobileThemeAppearance> {
+  if (isCustomMobileThemeId(themeId)) {
+    const custom = findCustomMobileTheme(themeId, customThemes);
+    // A removed theme has none, so both halves fall back to the initial theme.
+    return custom ? mobileThemeAppearances(custom) : [];
+  }
   const theme = WEB_BUILT_IN_THEMES.find((candidate) => candidate.id === themeId);
-  return theme ? themeAppearances(theme) : MOBILE_THEME_APPEARANCES;
+  return theme ? mobileThemeAppearances(theme) : MOBILE_THEME_APPEARANCES;
 }
 
 /** Uniwind themes registered beside the base `light` and `dark`: one per palette appearance. */
 export const MOBILE_PALETTE_UNIWIND_THEME_NAMES: ReadonlyArray<`${MobilePaletteThemeId}-${MobileThemeAppearance}`> =
   WEB_BUILT_IN_THEMES.flatMap((theme) =>
-    themeAppearances(theme).map(
+    mobileThemeAppearances(theme).map(
       (appearance) => `${theme.id as MobilePaletteThemeId}-${appearance}` as const,
     ),
   );
@@ -78,9 +105,7 @@ export type MobileThemeVariable = keyof ReturnType<typeof createMobileThemeVaria
 export type MobileThemeVariables = Readonly<Record<MobileThemeVariable, string>>;
 
 export function normalizeMobileThemeId(value: unknown): MobileThemeId {
-  return typeof value === "string" && (MOBILE_THEME_IDS as readonly string[]).includes(value)
-    ? (value as MobileThemeId)
-    : INITIAL_MOBILE_THEME_ID;
+  return isMobileThemeId(value) ? value : INITIAL_MOBILE_THEME_ID;
 }
 
 export function normalizeMobileThemeMode(value: unknown): MobileThemeMode {
@@ -91,6 +116,7 @@ export function resolveMobileThemeIds(preferences: {
   readonly themeId?: unknown;
   readonly lightThemeId?: unknown;
   readonly darkThemeId?: unknown;
+  readonly customThemes?: CustomThemes;
 }): MobileThemeIds {
   // ViewCode: a phone that never chose a theme wears the initial theme, and so does a half
   // whose theme no longer exists or lacks that appearance.
@@ -100,13 +126,31 @@ export function resolveMobileThemeIds(preferences: {
       : normalizeMobileThemeId(preferences.themeId);
   const resolve = (appearance: MobileThemeAppearance, stored: unknown) => {
     const themeId = stored === undefined ? legacyThemeId : normalizeMobileThemeId(stored);
-    return getMobileThemeAppearances(themeId).includes(appearance)
+    return getMobileThemeAppearances(themeId, preferences.customThemes).includes(appearance)
       ? themeId
       : INITIAL_MOBILE_THEME_ID;
   };
   return {
     light: resolve("light", preferences.lightThemeId),
     dark: resolve("dark", preferences.darkThemeId),
+  };
+}
+
+/** Saves the added themes, uses `selected` where it has a palette, and leaves removed ones. */
+export function customThemesPatch(
+  preferences: Parameters<typeof resolveMobileThemeIds>[0],
+  customThemes: CustomThemes,
+  selected?: ThemeDefinition,
+) {
+  const themeIds = resolveMobileThemeIds({ ...preferences, customThemes });
+  const themeIdFor = (appearance: MobileThemeAppearance) =>
+    selected && mobileThemeAppearances(selected).includes(appearance)
+      ? customMobileThemeId(selected)
+      : themeIds[appearance];
+  return {
+    customThemes,
+    lightThemeId: themeIdFor("light"),
+    darkThemeId: themeIdFor("dark"),
   };
 }
 
@@ -144,8 +188,9 @@ export function createMobileThemeCardPatch(
   themeIds: MobileThemeIds,
   activeAppearance: MobileThemeAppearance,
   value: MobileThemeId,
+  customThemes: CustomThemes = NO_CUSTOM_THEMES,
 ) {
-  const appearances = getMobileThemeAppearances(value);
+  const appearances = getMobileThemeAppearances(value, customThemes);
   return appearances.length === 1
     ? createMobileThemeSelectionPatch(themeIds, activeAppearance, appearances[0]!, value)
     : createMobileThemePairPatch(value);
@@ -417,15 +462,6 @@ export function themeAccentWithContrast(
   return lighten ? "#ffffff" : "#000000";
 }
 
-export function themeColorWithAlpha(color: string, alpha: number): string {
-  const channels = rgbChannels(color);
-  if (channels) {
-    return `rgba(${channels[0]}, ${channels[1]}, ${channels[2]}, ${alpha})`;
-  }
-  const rgb = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(color);
-  return rgb ? `rgba(${rgb[1]}, ${rgb[2]}, ${rgb[3]}, ${alpha})` : color;
-}
-
 export function createMobileThemeVariables(
   colors: ThemeColors,
   appearance: MobileThemeAppearance,
@@ -479,6 +515,7 @@ export function createMobileThemeVariables(
     "--color-separator": withAlpha(c.border, 0.55),
     "--color-subtle": c.muted,
     "--color-subtle-strong": c.secondary,
+    "--color-icon-tile": iconTileColor(groupedCard, c.secondary),
     "--color-inline-skill-background": c.accentSurface,
     "--color-inline-skill-border": withAlpha(c.accent, 0.42),
     "--color-inline-skill-foreground": c.accentSurfaceForeground,
@@ -560,10 +597,23 @@ export const MOBILE_THEME_VARIABLE_NAMES = Object.keys(
   createMobileThemeVariables(T3_CHAT_THEME.colors, "light"),
 ) as ReadonlyArray<MobileThemeVariable>;
 
+/** The tile behind a row's icon. In tinted themes the fills are close to the card's own color. */
+export function iconTileColor(card: string, fill: string): string {
+  return themeColorWithContrast(flattenThemeColor(fill, card), card, 1.3);
+}
+
 export function getMobileThemeColors(
-  themeId: SharedMobileThemeId,
+  themeId: Exclude<MobileThemeId, "material-you">,
   appearance: MobileThemeAppearance,
+  customThemes: CustomThemes = NO_CUSTOM_THEMES,
 ): ThemeColors {
+  if (isCustomMobileThemeId(themeId)) {
+    const custom = findCustomMobileTheme(themeId, customThemes);
+    const colors = custom ? getThemeColorsForAppearance(custom, appearance) : null;
+    return colors === null
+      ? getMobileThemeColors(VIEWCODE_TEAL_THEME_ID, appearance)
+      : flattenMobileThemeColors(colors);
+  }
   if (themeId === DEFAULT_MOBILE_THEME_ID) {
     return appearance === "dark" ? T3_CODE_DARK_THEME_COLORS : T3_CODE_LIGHT_THEME_COLORS;
   }
@@ -571,11 +621,25 @@ export function getMobileThemeColors(
   return flattenMobileThemeColors(getThemeColorsForAppearance(theme, appearance) ?? theme.colors);
 }
 
-export function getMobileThemeVariables(
-  themeId: SharedMobileThemeId,
+export function getCustomMobileThemeVariables(
+  colors: ThemeColors,
   appearance: MobileThemeAppearance,
-  overrides: Partial<MobileThemeVariables> | null = null,
 ): MobileThemeVariables {
+  return sharedCustomThemeVariables(flattenMobileThemeColors(colors), appearance);
+}
+
+export function getMobileThemeVariables(
+  themeId: Exclude<MobileThemeId, "material-you">,
+  appearance: MobileThemeAppearance,
+  customThemes: CustomThemes = NO_CUSTOM_THEMES,
+): MobileThemeVariables {
+  if (isCustomMobileThemeId(themeId)) {
+    const custom = findCustomMobileTheme(themeId, customThemes);
+    const customColors = custom ? getThemeColorsForAppearance(custom, appearance) : null;
+    return customColors === null
+      ? getMobileThemeVariables(VIEWCODE_TEAL_THEME_ID, appearance)
+      : getCustomMobileThemeVariables(customColors, appearance);
+  }
   const colors = getMobileThemeColors(themeId, appearance);
   // Mobile settings groups and fallback materials use tonal fills where desktop
   // uses outlined cards. Raise flat or near-flat desktop surfaces above the sheet so grouped
@@ -604,7 +668,7 @@ export function getMobileThemeVariables(
           ),
         }
       : colors;
-  const baseVariables = createMobileThemeVariables(
+  return createMobileThemeVariables(
     mobileColors,
     appearance,
     groupedCard,
@@ -614,17 +678,15 @@ export function getMobileThemeVariables(
         ? [colors.messageAction, colors.messageActionForeground]
         : undefined,
   );
-
-  // The complete base record guarantees that optional overrides cannot leave a token undefined.
-  return overrides ? ({ ...baseVariables, ...overrides } as MobileThemeVariables) : baseVariables;
 }
 
 /** The colours a theme card's mini picture of the app paints. */
 export function getMobileThemeCardColors(
-  themeId: SharedMobileThemeId,
+  themeId: Exclude<MobileThemeId, "material-you">,
   appearance: MobileThemeAppearance,
+  customThemes: CustomThemes = NO_CUSTOM_THEMES,
 ) {
-  const colors = getMobileThemeColors(themeId, appearance);
+  const colors = getMobileThemeColors(themeId, appearance, customThemes);
   return {
     canvas: colors.canvas,
     sidebar: colors.sidebar,

@@ -2,7 +2,8 @@ import { ChevronDownIcon, ChevronUpIcon, MinusIcon, TriangleAlertIcon, XIcon } f
 import { createContext, type CSSProperties, type ReactNode, use, useState } from "react";
 
 import { useNowMinute } from "~/hooks/useNowMinute";
-import { formatRelativeElapsed } from "~/timestampFormat";
+import { formatRelativeElapsed } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 import { cn } from "~/lib/utils";
 import { getSourceControlPresentationForKind } from "../../../sourceControlPresentation";
@@ -487,7 +488,7 @@ function CommitRowContent({
   const conflictPhase = flow.phase === "conflicts" || flow.phase === "resolving";
   const conflicting = conflictPhase && row.conflicts > 0 && !row.resolved;
   const merged = flow.phase === "merged" && row.lane === "head";
-  const age = formatRelativeElapsed(Math.max(0, nowMs - Date.parse(row.authoredAt)));
+  const age = formatRelativeElapsed(Math.max(0, nowMs - Date.parse(row.authoredAt)), mSource);
   return (
     <>
       <span

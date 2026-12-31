@@ -1,4 +1,7 @@
-import { AcpRegistryOperationError, type AcpRegistryPrepareInput } from "@t3tools/contracts";
+import {
+  AcpRegistryOperationError,
+  type AcpRegistryPrepareInput,
+} from "@t3tools/contracts/acpRegistry";
 import * as Effect from "effect/Effect";
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import { driverForRegistryAgent } from "./providerPolicyDrivers.ts";

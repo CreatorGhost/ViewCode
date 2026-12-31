@@ -4,7 +4,7 @@
  * "off" Cursor ring with an Enable action; any other wording drops Cursor from the rail unexplained.
  */
 import { describe, expect, it } from "@effect/vitest";
-import { NodeServices } from "@effect/platform-node";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { CURSOR_KEYCHAIN_USAGE_OFF_MESSAGE } from "@t3tools/shared/usageLimits";
 import * as Effect from "effect/Effect";

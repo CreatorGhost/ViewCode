@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { cn } from "~/lib/utils";
 import { useProjectIconCandidates } from "../files/projectFilesQueryState";

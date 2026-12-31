@@ -2,7 +2,7 @@ import { expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { McpServer } from "effect/ai";
+import * as McpServer from "effect/ai/McpServer";
 import * as Importer from "../../../project/AgentSessionImporter.ts";
 import * as Scanner from "../../../project/AgentSessionScanner.ts";
 import * as Threads from "../../../orchestration-v2/ThreadManagementService.ts";

@@ -5,16 +5,18 @@
  */
 import {
   REVIEW_FINDING_RATING_ACTIVITY_KIND,
+  ReviewFindingRatingActivityPayload,
+} from "@t3tools/contracts/reviewFindings";
+import {
   REVIEW_SKILL_MAX_LESSONS,
   REVIEW_SKILL_UNHELPFUL_LIMIT,
-  ReviewFindingRatingActivityPayload,
-  type OrchestrationThreadActivity,
   type ReviewSkill,
   type ReviewSkillEdit,
   type ReviewSkillLearnedLesson,
   type ReviewSkillLesson,
   type SubmitReviewSkillInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewSkill";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

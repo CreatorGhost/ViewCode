@@ -3,7 +3,7 @@ import type { FileDiffMetadata } from "@pierre/diffs";
 import { fencedCode, type PostedReviewFinding } from "@t3tools/shared/reviewFindings";
 
 import { reviewCommentContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   inferReviewCommentFenceLanguage,
   type ReviewCommentContext,

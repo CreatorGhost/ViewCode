@@ -16,7 +16,7 @@ import {
   type ComputerUseEffect,
   type ComputerUseError,
   type ComputerUseErrorCode,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 import * as Exit from "effect/Exit";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";

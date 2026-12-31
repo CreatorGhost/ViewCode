@@ -10,7 +10,7 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
@@ -100,6 +100,7 @@ function PairingForm({
     };
   }, []);
   const [scannerLocked, setScannerLocked] = useState(false);
+  const addsRoute = routeFor !== undefined && linked === null;
   // A good scan parks the camera so it can't re-read the code over later edits.
   const [scanComplete, setScanComplete] = useState(false);
 
@@ -112,19 +113,22 @@ function PairingForm({
     setOwnAttempt(true);
   };
 
-  const handleHostChange = (value: string) => {
+  // A pasted pairing link fills both fields, whichever one it lands in.
+  const fillFromPairingLink = (value: string): boolean => {
     const pairing = parsePairingUrl(value);
-    if (pairing.code) {
-      setHostInput(pairing.host);
-      setCodeInput(pairing.code);
-    } else {
-      setHostInput(value);
-    }
+    if (!pairing.code) return false;
+    setHostInput(pairing.host);
+    setCodeInput(pairing.code);
+    return true;
+  };
+
+  const handleHostChange = (value: string) => {
+    if (!fillFromPairingLink(value)) setHostInput(value);
     clearError();
   };
 
   const handleCodeChange = (value: string) => {
-    setCodeInput(value);
+    if (!fillFromPairingLink(value)) setCodeInput(value);
     clearError();
   };
 
@@ -203,12 +207,20 @@ function PairingForm({
 
   return (
     <SettingsScreen
-      title={linked ? gt`Connect to ${{ environment: linked.label }}` : gt`Add environment`}
+      title={
+        linked
+          ? gt`Connect to ${{ environment: linked.label }}`
+          : addsRoute
+            ? gt`Add route`
+            : gt`Add environment`
+      }
       actions={[
         {
           accessibilityLabel: connecting
             ? gt({ context: "connection status" })`Connecting`
-            : gt`Add environment`,
+            : addsRoute
+              ? gt`Add route`
+              : gt`Add environment`,
           loading: connecting,
           icon: "checkmark",
           tintColor: headerIconColor,

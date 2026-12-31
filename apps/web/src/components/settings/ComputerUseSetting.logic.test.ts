@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ComputerUseStatus } from "@t3tools/contracts";
+import type { ComputerUseStatus } from "@t3tools/contracts/computerUse";
 
 import {
   describeComputerUseApprovals,

@@ -11,7 +11,8 @@
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 /** The folder under the app's resources; the server looks for the helper here. */
 export const COMPUTER_DRIVER_RESOURCE_DIR = "computer-driver";

@@ -1,29 +1,26 @@
-import { useOpenPullRequest } from "../../native/useOpenPullRequest";
-import { createNativeHeaderMenu } from "../../components/nativeHeaderMenu.ios";
-import type { ScreenHeaderMenu } from "../../components/ScreenHeader.types";
-import {
-  EnvironmentId,
-  type GitRunStackedActionResult,
-  type ProjectScript,
-  ThreadId,
-  type VcsStatusResult,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { GitRunStackedActionResult, VcsStatusResult } from "@t3tools/contracts/git";
+import type { ProjectScript } from "@t3tools/contracts/project";
 import {
   type GitActionRequestInput,
   requiresDefaultBranchConfirmation,
   resolveQuickAction,
 } from "@t3tools/client-runtime/state/vcs";
 import { useNavigation } from "@react-navigation/native";
-import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
 import { useCallback, useMemo } from "react";
 import { Alert } from "react-native";
+import { resolveCheckoutBranch } from "@t3tools/client-runtime/checkout-branch";
+import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import {
+  type TerminalMenuSession,
   basename,
   getTerminalStatusLabel,
   projectScriptMenuIcon,
   projectScriptMenuLabel,
-  type TerminalMenuSession,
 } from "../terminal/terminalMenu";
+import { createNativeHeaderMenu } from "../../components/nativeHeaderMenu.ios";
+import type { ScreenHeaderMenu } from "../../components/ScreenHeader.types";
+import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
 
 function truncateMiddle(value: string, maxLength: number): string {
   if (value.length <= maxLength) {
@@ -35,7 +32,7 @@ function truncateMiddle(value: string, maxLength: number): string {
   return `${value.slice(0, headLength)}…${value.slice(value.length - tailLength)}`;
 }
 
-function compactMenuBranchLabel(branch: string): string {
+function compactBranchLabel(branch: string): string {
   return truncateMiddle(branch, 24);
 }
 
@@ -116,7 +113,8 @@ function useThreadGitControlModel(props: ThreadGitMenuProps) {
   const threadId = props.threadId;
   const { gitStatus, gitOperationLabel, onPull, onRunAction } = props;
 
-  const currentBranchLabel = gitStatus?.refName ?? props.currentBranch ?? "Detached HEAD";
+  const currentBranchLabel =
+    resolveCheckoutBranch(gitStatus, props.currentBranch) ?? "Detached HEAD";
   const busy = gitOperationLabel !== null;
   const isRepo = gitStatus?.isRepo ?? true;
   const hasPrimaryRemote = gitStatus?.hasPrimaryRemote ?? false;
@@ -332,7 +330,7 @@ function useThreadGitHeaderActionItems(props: ThreadGitControlsProps): ThreadGit
                 name: "point.topleft.down.curvedto.point.bottomright.up",
                 type: "sfSymbol",
               },
-              label: compactMenuBranchLabel(model.currentBranchLabel),
+              label: compactBranchLabel(model.currentBranchLabel),
               onPress: (): void => {},
               type: "action",
             },
@@ -528,7 +526,7 @@ function threadGitMenuDefinition(
     items: [
       {
         id: "git-status",
-        title: compactMenuBranchLabel(model.currentBranchLabel),
+        title: compactBranchLabel(model.currentBranchLabel),
         icon: "point.topleft.down.curvedto.point.bottomright.up",
         disabled: true,
         subtitle: compactMenuStatus(props.gitStatus),

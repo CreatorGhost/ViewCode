@@ -8,7 +8,7 @@
  * gold, sparks, streaks, big lightning, a sweeping sheen and a flare at the
  * knob).
  */
-import type { ProviderDriverKind } from "@t3tools/contracts";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 
 export type Rgb = readonly [number, number, number];
 

@@ -1,5 +1,5 @@
 import type { OrchestrationLatestTurn } from "@t3tools/client-runtime/viewcodeThread";
-import type { TurnId } from "@t3tools/contracts";
+import type { TurnId } from "@t3tools/contracts/baseSchemas";
 export function deriveUnsettledTurnId(
   latestTurn: OrchestrationLatestTurn | null,
   runningTurnId: TurnId | null,

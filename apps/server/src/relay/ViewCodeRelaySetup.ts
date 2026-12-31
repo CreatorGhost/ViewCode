@@ -22,7 +22,7 @@ import {
   type ViewCodeRelaySetupStartInput,
   type ViewCodeRelaySetupState,
   type ViewCodeRelaySetupStep,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/remoteAccess";
 import { RELAY_HOST_PATH, RELAY_HOST_SECRET_NAME } from "@t3tools/shared/viewcodeRelayProtocol";
 import {
   classifyProbeError,
@@ -60,7 +60,7 @@ import * as Queue from "effect/Queue";
 import type * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import { ServerConfig } from "../config.ts";

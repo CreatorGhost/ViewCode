@@ -3,17 +3,21 @@ import {
   type AgentControlInput,
   type AgentControlResult,
   type AgentControlSnapshot,
+} from "@t3tools/contracts/agentControl";
+import {
   CommandId,
   EventId,
   MessageId,
-  type ModelSelection,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  ProviderInstanceId,
   type RunId,
   ThreadId,
-  isProviderAvailable,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { isProviderAvailable } from "@t3tools/contracts/server";
 import {
   AGENT_MESSAGE_SENT_ACTIVITY_KIND,
   formatAgentMessage,

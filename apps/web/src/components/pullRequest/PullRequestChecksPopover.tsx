@@ -1,11 +1,11 @@
 import type * as React from "react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
-  EnvironmentId,
   PullRequestCheck,
   PullRequestChecksState,
   PullRequestRef,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { useState } from "react";
 
@@ -99,7 +99,11 @@ function ChecksBody({
               >
                 <PullRequestCheckStatusIcon status={check.status} />
                 <SharedTooltipTrigger
-                  render={<span className="min-w-0 truncate">{check.name}</span>}
+                  render={
+                    <span dir="auto" className="min-w-0 truncate">
+                      {check.name}
+                    </span>
+                  }
                   label={check.description ?? check.name}
                 />
                 <span className="justify-self-end whitespace-nowrap text-muted-foreground">
@@ -162,7 +166,7 @@ export function PullRequestChecksPopover({
   reference?: PullRequestRef;
   threadRef?: ScopedThreadRef | null;
   align?: "start" | "end";
-  variant?: "icon" | "count" | "summary";
+  variant?: "icon" | "count";
   /** Words beside the icon, for a list row that states its status instead of only showing it. */
   label?: React.ReactNode;
   className?: string;
@@ -174,12 +178,10 @@ export function PullRequestChecksPopover({
   const presentation = pullRequestChecksStatePresentation(checksState, resolve);
   const summary =
     checks === undefined || stale ? null : summarizePullRequestChecks(checks, resolve);
-  const variantLabel =
+  const countLabel =
     variant === "count" && checks !== undefined
       ? pullRequestChecksCountLabel(checks, resolve)
-      : variant === "summary"
-        ? summary
-        : null;
+      : null;
   return (
     <Popover
       onOpenChange={(open, details) => {
@@ -221,50 +223,46 @@ export function PullRequestChecksPopover({
       >
         {variant === "count" ? (
           <>
-            <BlurSwap
-              swapKey={checksState}
-              render={
-                <presentation.Icon
-                  aria-hidden
-                  className={cn("size-3.5", presentation.toneClassName)}
-                />
-              }
-            />
-            {variantLabel === null ? null : (
-              <BlurSwap
-                swapKey={`${checksState}:${variantLabel}`}
-                render={<span className="min-w-0 truncate tabular-nums" />}
-              >
-                {variantLabel}
-              </BlurSwap>
-            )}
-          </>
-        ) : (
-          <>
-            {variant === "summary" &&
-            checksState === "pending" &&
+            {checksState === "pending" &&
             !stale &&
             checks !== undefined &&
             !checks.some((check) => check.status === "action-required") ? (
               <PullRequestCheckStatusIcon status="pending" />
             ) : (
-              <presentation.Icon
-                aria-hidden
-                className={cn(
-                  label === undefined || variant !== "icon" ? "size-3.5" : "size-3 shrink-0",
-                  presentation.toneClassName,
-                )}
+              <BlurSwap
+                swapKey={checksState}
+                render={
+                  <presentation.Icon
+                    aria-hidden
+                    className={cn("size-3.5", presentation.toneClassName)}
+                  />
+                }
               />
             )}
-            {label !== undefined && variant === "icon" ? (
+            {countLabel === null ? null : (
+              <BlurSwap
+                swapKey={`${checksState}:${countLabel}`}
+                render={<span className="min-w-0 truncate tabular-nums" />}
+              >
+                {countLabel}
+              </BlurSwap>
+            )}
+          </>
+        ) : (
+          <>
+            <presentation.Icon
+              aria-hidden
+              className={cn(
+                label === undefined ? "size-3.5" : "size-3 shrink-0",
+                presentation.toneClassName,
+              )}
+            />
+            {label === undefined ? null : (
               <>
                 {label}
                 <span className="sr-only">{gt`Checks: ${{ summary: presentation.label }}`}</span>
               </>
-            ) : null}
-            {variantLabel !== null ? (
-              <span className="min-w-0 truncate tabular-nums">{variantLabel}</span>
-            ) : null}
+            )}
           </>
         )}
       </PopoverTrigger>

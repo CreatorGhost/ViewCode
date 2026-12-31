@@ -7,13 +7,9 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 
-import {
-  CommandId,
-  MessageId,
-  ORCHESTRATION_V2_WS_METHODS,
-  ThreadId,
-  type ModelSelection,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ORCHESTRATION_V2_WS_METHODS } from "@t3tools/contracts/orchestrationV2";
 import { useRef, useState } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";

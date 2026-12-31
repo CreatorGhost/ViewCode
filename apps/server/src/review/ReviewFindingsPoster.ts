@@ -1,14 +1,13 @@
+import { CommandId, EventId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
-  CommandId,
-  EventId,
   REVIEW_FINDINGS_ACTIVITY_KIND,
   REVIEW_FINDINGS_POSTED_ACTIVITY_KIND,
   ReviewPostFindingsError,
-  type PullRequestRef,
   type ReviewFindingsPostedActivityPayload,
   type ReviewPostFindingsInput,
   type ReviewPostFindingsResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import {
   type ReviewCommentableLines,
   buildReviewFromFindings,
@@ -60,7 +59,7 @@ const make = Effect.gen(function* () {
   const activities = yield* ReviewActivityStore.ReviewActivityStoreV2;
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const readThread = (
-    threadId: import("@t3tools/contracts").ThreadId,
+    threadId: import("@t3tools/contracts/baseSchemas").ThreadId,
     options?: { readonly activityKinds?: ReadonlyArray<string>; readonly allActivities?: boolean },
   ) =>
     ReviewThreadContext.read(threadId, options?.activityKinds).pipe(

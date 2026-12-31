@@ -1,51 +1,30 @@
 import {
-  WorktreeWorkingHeader,
-  WorktreeSetupCard,
-  type WorktreeSetupCardProps,
-} from "./worktree-setup-card";
-import {
-  AgentChatterHeaderRow,
-  IncomingAgentMessageCard,
-  OutgoingAgentMessageCard,
-} from "./AgentMessageCard";
-import {
-  findLastUserMessageIndex,
-  groupAgentChatter,
-  isAgentMessageEntry,
-  readAgentEnvelope,
-  type AgentChatterHeaderEntry,
-} from "./agentChatter";
-import * as Haptics from "expo-haptics";
-import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
-import { KeyboardStickyView } from "react-native-keyboard-controller";
-import { useViewabilityAmount, type LegendListRef } from "@legendapp/list/react-native";
+  type EnvironmentId,
+  MessageId,
+  type ThreadId,
+  type TurnId,
+} from "@t3tools/contracts/baseSchemas";
 import type {
   ChatAttachment,
   ChatFileAttachment,
   ChatImageAttachment,
-  EnvironmentId,
-  MessageId,
-  OrchestrationMessageContext,
-  ThreadId,
-  TurnId,
-} from "@t3tools/contracts";
-import { renderAssistantCitationsAsText } from "@t3tools/shared/assistantCitations";
-import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
+} from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import * as Haptics from "expo-haptics";
+import { KeyboardAwareLegendList } from "@legendapp/list/keyboard";
+import { type LegendListRef, useViewabilityAmount } from "@legendapp/list/react-native";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
+import { parseThreadLinkHref } from "@t3tools/shared/threadLinks";
 import {
-  parseComposerContextHref,
   collectComposerContextReferences,
+  parseComposerContextHref,
   replaceComposerContextReferences,
 } from "@t3tools/shared/composerContextReferences";
-import { ComposerContextSheet } from "../../components/ComposerContextSheet";
-import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
 import {
-  codexArtifactTemplatePresentationLabel,
   type CodexArtifactTemplate,
+  codexArtifactTemplatePresentationLabel,
 } from "@t3tools/client-runtime/codex-artifact-templates";
 import { resolveAssetUrl } from "@t3tools/client-runtime/state/assets";
-import { isMarkdownFileLinkLabel } from "@t3tools/client-runtime/markdown-links";
-import { getTextContent, type MarkdownNode } from "react-native-nitro-markdown/headless";
 import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import {
@@ -60,149 +39,151 @@ import {
 import { CHAT_LIST_ANCHOR_OFFSET, resolveChatListAnchoredEndSpace } from "@t3tools/shared/chatList";
 import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
-import { SymbolView, type AppSymbolName } from "../../components/AppSymbol";
-import { HeaderHeightContext } from "@react-navigation/elements";
 import { useFocusEffect, useNavigation } from "@react-navigation/native";
 import {
+  type ReactNode,
+  type RefObject,
   createContext,
   memo,
   useCallback,
   useContext,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
-  useId,
-  type ReactNode,
-  type RefObject,
 } from "react";
-import {
-  Markdown,
-  type CustomRenderers,
-  type NodeStyleOverrides,
-  type PartialMarkdownTheme,
-} from "react-native-nitro-markdown";
 import {
   ActivityIndicator,
   Alert,
+  type ColorValue,
   Image,
-  Platform,
   type LayoutChangeEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text as NativeText,
-  type ColorValue,
-  useWindowDimensions,
   View,
+  useWindowDimensions,
 } from "react-native";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
-import { isPdfFile } from "../../lib/filePreview";
-import { flattenThemeColor } from "../../lib/mobileTheme";
-import { PresentationSource } from "../../components/NativePresentation";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Animated, { FadeIn, FadeOut, ReduceMotion, type SharedValue } from "react-native-reanimated";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
-import { scopedThreadKey } from "../../lib/scopedEntities";
-import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
-import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
-import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
-import { hasWideMarkdownBlock } from "../../lib/wideMarkdownBlocks";
-import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
-import {
-  hasNativeSelectableMarkdownText,
-  SelectableMarkdownText,
-  type MarkdownFileContextMenu,
-  type MarkdownImageRenderer,
-  type NativeMarkdownTextStyle,
-  type SelectableMarkdownSkill,
-} from "../../native/SelectableMarkdownText";
-
-import { AppText as Text } from "../../components/AppText";
-import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
-import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
-import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
-import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
-import {
-  attachmentVideoPreviewSource,
-  mediaVideoPreviewUri,
-  mediaVideoThumbnailKey,
-  type MediaVideoPreviewSource,
-} from "../../lib/videoPreviewSource";
-import { CopyTextButton } from "../../components/CopyTextButton";
-import { ReadAloudButton, readAloudKey } from "../speech/ReadAloudButton";
-import { parseReviewCommentMessageSegments } from "../review/reviewCommentSelection";
-import type { ReviewDiffTheme } from "../review/shikiReviewHighlighter";
-import {
-  ReviewCommentCard,
-  useReviewCommentColors,
-  type ReviewCommentColors,
-} from "../review/ReviewCommentCard";
-import { cn } from "../../lib/cn";
-import {
-  deriveCenteredContentHorizontalPadding,
-  deriveThreadFeedInitialContentInset,
-  deriveThreadWorkLogSizing,
-  type LayoutVariant,
-} from "../../lib/viewcodeLayout";
-import {
-  resolveMarkdownFontSizes,
-  resolveNativeMarkdownTypography,
-} from "../../lib/appearancePreferences";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { markdownFileIconSource } from "@t3tools/mobile-markdown-text/file-icons";
-import { PierreEntryIcon } from "../../components/PierreEntryIcon";
-import { markdownLinkIconSource } from "@t3tools/mobile-markdown-text/link-icons";
+import Animated from "react-native-reanimated";
+import { FadeIn, FadeOut, ReduceMotion, type SharedValue } from "react-native-reanimated";
 import {
   normalizeNativeMarkdownUrl,
   resolveMarkdownInlineCodePresentation,
   resolveMarkdownLinkIcon,
   resolveMarkdownLinkPresentation,
 } from "@t3tools/mobile-markdown-text/links";
+import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
+import * as Option from "effect/Option";
+import { KeyboardStickyView } from "react-native-keyboard-controller";
+import { isMarkdownFileLinkLabel } from "@t3tools/client-runtime/markdown-links";
+import { type MarkdownNode, getTextContent } from "react-native-nitro-markdown/headless";
+import { HeaderHeightContext } from "@react-navigation/elements";
 import {
+  type CustomRenderers,
+  Markdown,
+  type NodeStyleOverrides,
+  type PartialMarkdownTheme,
+} from "react-native-nitro-markdown";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { faviconUrlForOrigin } from "@t3tools/shared/favicon";
+import { markdownFileIconSource } from "@t3tools/mobile-markdown-text/file-icons";
+import { markdownLinkIconSource } from "@t3tools/mobile-markdown-text/link-icons";
+import {
+  linkPastedSecretReferences,
+  secretRequestPrivacyNote,
+} from "@t3tools/client-runtime/secret-request";
+import { blankCodexQuestionFences } from "@t3tools/shared/codexQuestionBlocks";
+import { findLatestTurnChangingFile } from "@t3tools/client-runtime/state/thread-checkpoints";
+import { renderAssistantCitationsAsText } from "../../lib/assistantCitationText";
+import { ReadAloudButton, readAloudKey } from "../speech/ReadAloudButton";
+import {
+  WorktreeSetupCard,
+  type WorktreeSetupCardProps,
+  WorktreeWorkingHeader,
+} from "./worktree-setup-card";
+import { ComposerContextSheet } from "../../components/ComposerContextSheet";
+import { writeComposerContextClipboard } from "../../lib/composerContextClipboard";
+import { type AppSymbolName, SymbolView } from "../../components/AppSymbol";
+import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import { isPdfFile } from "../../lib/filePreview";
+import { flattenThemeColor } from "../../lib/mobileTheme";
+import { PresentationSource } from "../../components/NativePresentation";
+import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { copyTextWithHaptic } from "../../lib/copyTextWithHaptic";
+import { downloadAndShareAttachment } from "../../lib/attachmentDownload";
+import { hasWideMarkdownBlock } from "../../lib/wideMarkdownBlocks";
+import {
+  type MarkdownFileContextMenu,
+  type MarkdownImageRenderer,
+  type NativeMarkdownTextStyle,
+  type SelectableMarkdownSkill,
+  SelectableMarkdownText,
+  hasNativeSelectableMarkdownText,
+} from "../../native/SelectableMarkdownText";
+import { AppText as Text } from "../../components/AppText";
+import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
+import { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
+import {
+  type MediaVideoPreviewSource,
+  attachmentVideoPreviewSource,
+  mediaVideoPreviewUri,
+  mediaVideoThumbnailKey,
+} from "../../lib/videoPreviewSource";
+import { CopyTextButton } from "../../components/CopyTextButton";
+import { parseReviewCommentMessageSegments } from "../review/reviewCommentSelection";
+import {
+  ReviewCommentCard,
+  type ReviewCommentColors,
+  useReviewCommentColors,
+} from "../review/ReviewCommentCard";
+import { cn } from "../../lib/cn";
+import {
+  type LayoutVariant,
+  deriveCenteredContentHorizontalPadding,
+  deriveThreadFeedInitialContentInset,
+  deriveThreadWorkLogSizing,
+} from "../../lib/viewcodeLayout";
+import {
+  resolveMarkdownFontSizes,
+  resolveNativeMarkdownTypography,
+} from "../../lib/appearancePreferences";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { PierreEntryIcon } from "../../components/PierreEntryIcon";
+import {
+  type ThreadFeedEntry,
+  type ThreadFeedLatestTurn,
   deriveThreadFeedPresentation,
   deriveUnsettledTurnId,
   isContextCompactionActivityGroup,
-  type ThreadFeedEntry,
-  type ThreadFeedLatestTurn,
 } from "../../lib/threadActivity";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import {
-  resolveThreadFeedLiveFollow,
   type ThreadFeedLiveFollowEvent,
   type ThreadWorkGroupScrollPosition,
+  resolveThreadFeedLiveFollow,
 } from "./thread-feed-live-follow";
 import {
-  collapsedWorkLogHeight,
+  THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadAgentSpawnCard,
   ThreadDisclosureChevron,
   ThreadReasoningRow,
-  ThreadWorkGroupToggle,
   ThreadThinkingRow,
+  ThreadWorkGroupToggle,
   ThreadWorkLog,
-  THREAD_DISCLOSURE_TRANSITION_MS,
   WORK_GROUP_TOGGLE_HEIGHT,
+  collapsedWorkLogHeight,
 } from "./thread-work-log";
 import { ThreadSubagentGroup } from "./thread-subagent-group";
-import { appendPendingThreadMessages, type PendingThreadFeedEntry } from "./pending-thread-feed";
-import { insertPullRequestFeedEntries, type PullRequestFeedEntry } from "./pull-request-feed";
-import { ThreadPullRequestFeedCard } from "./ThreadPullRequestFeedCard";
-import { useThreadFeedPullRequests } from "./useThreadPullRequestFlow";
-
-/**
- * What the list renders: the presented feed with agent chatter folded behind headers, and the
- * thread's pull request cards where it got each one.
- */
-type RenderedFeedEntry = PendingThreadFeedEntry | AgentChatterHeaderEntry | PullRequestFeedEntry;
-import { htmlRenderFrameHeight } from "@t3tools/shared/htmlRender";
-import { htmlRenderRowHeight, ThreadHtmlRender } from "./HtmlRenderWebView";
-import { ReviewFindingsFeedCard } from "../review/findings/ReviewFindingsFeedCard";
+import { type PendingThreadFeedEntry, appendPendingThreadMessages } from "./pending-thread-feed";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
-import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
+import { ThreadHtmlRender, htmlRenderRowHeight } from "./HtmlRenderWebView";
 import {
   assetEnvironment,
   useAssetUrl,
@@ -211,18 +192,17 @@ import {
 } from "../../state/assets";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
 import { usePreparedConnection } from "../../state/session";
+import { useLiveThreadLinkLabels } from "./useLiveThreadLinkLabels";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import { useLiveThreadLinkLabels } from "../../state/entities";
 import { composerDocumentAttachmentRecord } from "../../lib/composerContext";
-import * as Option from "effect/Option";
 import {
   basename,
   fileRoutePathSegments,
   isAbsolutePath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
-import { fileChipMenu, resolveFileChipTarget, type FileChipAction } from "./fileChipMenu";
+import { type FileChipAction, fileChipMenu, resolveFileChipTarget } from "./fileChipMenu";
 import { useFileChipShare } from "./useFileChipShare";
 import {
   MarkdownImageAvailableWidthContext,
@@ -230,6 +210,38 @@ import {
   ThreadMarkdownImageUnavailable,
   ThreadMarkdownImageView,
 } from "./ThreadMarkdownImage";
+import {
+  AgentChatterHeaderRow,
+  IncomingAgentMessageCard,
+  OutgoingAgentMessageCard,
+} from "./AgentMessageCard";
+import {
+  type AgentChatterHeaderEntry,
+  findLastUserMessageIndex,
+  groupAgentChatter,
+  isAgentMessageEntry,
+  readAgentEnvelope,
+} from "./agentChatter";
+import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
+import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
+import { VideoAttachmentTile } from "../../components/VideoAttachmentTile";
+import { MediaVideoPlayer } from "../../components/MediaVideoPlayer";
+import type { ReviewDiffTheme } from "../review/shikiReviewHighlighter";
+import { type PullRequestFeedEntry, insertPullRequestFeedEntries } from "./pull-request-feed";
+import { ThreadPullRequestFeedCard } from "./ThreadPullRequestFeedCard";
+import { useThreadFeedPullRequests } from "./useThreadPullRequestFlow";
+import { ReviewFindingsFeedCard } from "../review/findings/ReviewFindingsFeedCard";
+import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { environmentThreadDetails } from "../../state/threads";
+import { getReviewSectionIdForCheckpoint } from "../review/reviewModel";
+import { setReviewSelectedSectionIdForThread } from "../review/reviewState";
+
+/**
+ * What the list renders: the presented feed with agent chatter folded behind headers, and the
+ * thread's pull request cards where it got each one.
+ */
+type RenderedFeedEntry = PendingThreadFeedEntry | AgentChatterHeaderEntry | PullRequestFeedEntry;
 
 /** `ml-7` gutter plus the `px-3` padding of the expanded reasoning container. */
 const REASONING_CONTENT_INSET = 52;
@@ -1545,6 +1557,7 @@ function renderFeedEntry(
   if (entry.type === "html-render") {
     return (
       <ThreadHtmlRender
+        citeItemId={undefined}
         environmentId={props.environmentId}
         threadId={props.threadId}
         render={entry.render}
@@ -1891,7 +1904,7 @@ function renderFeedEntry(
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
             <AssistantMarkdownContent
-              markdown={renderedText}
+              markdown={blankCodexQuestionFences(renderedText)}
               environmentId={props.environmentId}
               markdownStyles={styles}
               linkHandlers={props.markdownLinkHandlers}
@@ -1989,16 +2002,22 @@ function UserMessageContent(props: UserMessageContentProps) {
   const [selected, setSelected] = useState<{ contextId: string; label: string } | null>(null);
   const navigation = useNavigation();
   const { selectedThread } = useThreadSelection();
-  const text = useLiveThreadLinkLabels(
+  const labelled = useLiveThreadLinkLabels(
     replaceComposerContextReferences(props.text, (ref) => {
       const available = props.context?.records.some((record) => record.contextId === ref.contextId);
       return `[${ref.label}${available ? "" : " (unavailable)"}](t3-context://v1/${ref.kind}/${ref.contextId})`;
     }),
     props.environmentId,
   );
+  const { text, secrets } = linkPastedSecretReferences(labelled);
   const onLinkPress = (href: string) => {
     const reference = parseComposerContextHref(href);
     if (!reference) return props.linkHandlers.onLinkPress?.(href);
+    if (reference.kind === "secret") {
+      const secret = secrets[Number(reference.contextId)];
+      if (secret) Alert.alert(secret.name, secretRequestPrivacyNote({ delivery: "file" }));
+      return;
+    }
     const record = props.context?.records.find(
       (record) => record.contextId === reference.contextId,
     );
@@ -2390,12 +2409,29 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     },
     [props.environmentId, props.threadId, props.workspaceRoot, navigation],
   );
+  const latestTurnChangingFile = useCallback(
+    (relativePath: string | null | undefined) =>
+      relativePath
+        ? findLatestTurnChangingFile(
+            appAtomRegistry.get(
+              environmentThreadDetails.checkpointSummariesAtom({
+                environmentId: props.environmentId,
+                threadId: props.threadId,
+              }),
+            ),
+            relativePath,
+          )
+        : null,
+    [props.environmentId, props.threadId],
+  );
   const markdownLinkHandlers = useMemo<MarkdownLinkHandlers>(
     () => ({
       onLinkPress: onMarkdownLinkPress,
       fileContextMenu: (href) => {
         const target = resolveFileChipTarget(href, props.workspaceRoot);
-        return target ? fileChipMenu(target) : undefined;
+        return target
+          ? fileChipMenu(target, latestTurnChangingFile(target.relativePath) !== null)
+          : undefined;
       },
       onFileContextMenuAction: (href, actionId) => {
         const target = resolveFileChipTarget(href, props.workspaceRoot);
@@ -2407,6 +2443,22 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
           case "copy-relative-path":
             if (target.relativePath) copyTextWithHaptic(target.relativePath);
             return;
+          case "open-in-diff": {
+            const found = latestTurnChangingFile(target.relativePath);
+            if (!found) return;
+            const ref = { environmentId: props.environmentId, threadId: props.threadId };
+            void Haptics.selectionAsync();
+            setReviewSelectedSectionIdForThread(
+              ref,
+              getReviewSectionIdForCheckpoint(found.summary),
+            );
+            navigation.navigate("ThreadReview", {
+              ...ref,
+              turnCount: found.summary.checkpointTurnCount,
+              path: found.path,
+            });
+            return;
+          }
           case "open-file":
             onMarkdownLinkPress(href);
             return;
@@ -2416,7 +2468,15 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         }
       },
     }),
-    [onMarkdownLinkPress, props.workspaceRoot, shareFileChip],
+    [
+      latestTurnChangingFile,
+      navigation,
+      onMarkdownLinkPress,
+      props.environmentId,
+      props.threadId,
+      props.workspaceRoot,
+      shareFileChip,
+    ],
   );
   const renderMarkdownImage = useCallback<MarkdownImageRenderer>(
     (image) => {

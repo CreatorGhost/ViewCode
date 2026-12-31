@@ -1,19 +1,20 @@
 import { StackActions, useFocusEffect, useRoute } from "@react-navigation/native";
 import { useAtomValue } from "@effect/atom-react";
+import { useGT } from "gt-react-native";
 import { useCallback, useEffect, useRef } from "react";
 import {
-  voiceInputBlocksSubmission,
   type VoiceInputState,
+  voiceInputBlocksSubmission,
 } from "@t3tools/client-runtime/voice-input";
-
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
+import * as Dialog from "../../components/ui/Dialog";
 import { rootNavigationRef } from "../../lib/rootNavigation";
 import { isNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { selectedIssueKeyOf } from "../issues/issueParams";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useGlobalVoiceInput, voiceInputAvailableAtom } from "./VoiceInputProvider";
 import { prewarmVoiceDestination, voicePrewarmConnectionAtom } from "./voiceDestination";
-import { createVoiceInputTarget, type VoiceInputTarget } from "./voiceInputSession";
+import { type VoiceInputTarget, createVoiceInputTarget } from "./voiceInputSession";
 
 const IDLE_STATE: VoiceInputState = { phase: "idle", error: null, errorAction: null };
 
@@ -32,8 +33,9 @@ export function useVoiceInputController(input: {
   readonly onChangeSelection: (selection: ComposerEditorSelection) => void;
 }) {
   const global = useGlobalVoiceInput();
-  const { session } = global;
+  const { session, disconnectedDestination } = global;
   const route = useRoute();
+  const gt = useGT();
   const latestInput = useRef(input);
   // oxlint-disable-next-line react/refs -- Transcription finishes asynchronously and must reach the composer's current selection setter, not the one captured at start.
   latestInput.current = input;
@@ -67,6 +69,14 @@ export function useVoiceInputController(input: {
       !session.getSnapshot().focusedOwners.has(ownerKey)
     )
       return;
+    if (!captured.recordingHandler && disconnectedDestination !== null) {
+      // Never another machine or this device: the person chose where their audio goes.
+      Dialog.alert(
+        gt`${{ environment: disconnectedDestination }} is not connected.`,
+        gt`Reconnect it and try again.`,
+      );
+      return;
+    }
     const ownsDraft = () => mounted.current && latestInput.current.ownerKey === ownerKey;
     void session.start({
       ...createVoiceInputTarget(
@@ -127,7 +137,7 @@ export function useVoiceInputController(input: {
         rootNavigationRef.dispatch(StackActions.push(route.name, params));
       },
     });
-  }, [input.ownerKey, route.key, route.name, route.params, session]);
+  }, [disconnectedDestination, gt, input.ownerKey, route.key, route.name, route.params, session]);
   const owns = global.ownerKey === input.ownerKey;
   const globalNote = !global.ownerFocused && global.state.errorCode === "no-speech";
   const state = owns && !globalNote ? global.state : IDLE_STATE;
@@ -135,7 +145,9 @@ export function useVoiceInputController(input: {
   const sendPending =
     global.pendingSendOwnerKey !== null && global.pendingSendOwnerKey === input.ownerKey;
   const isAvailable =
-    isBusy || ((global.isAvailable || !!input.recordingHandler) && !global.isBusy);
+    isBusy ||
+    ((global.isAvailable || disconnectedDestination !== null || !!input.recordingHandler) &&
+      !global.isBusy);
   const micVisible =
     isAvailable && !isBusy && input.ownerKey !== null && !input.hidden && !input.recordingHandler;
   const prewarmConnection = useAtomValue(voicePrewarmConnectionAtom);

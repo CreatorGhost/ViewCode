@@ -1,4 +1,22 @@
-import { requestOlderThreadTurns } from "../../state/threads";
+import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
+import {
+  StackActions,
+  type StaticScreenProps,
+  useFocusEffect,
+  useNavigation,
+} from "@react-navigation/native";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import * as Option from "effect/Option";
+import { CommandId, EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectScript } from "@t3tools/contracts/project";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import {
+  projectScriptCwd,
+  projectScriptRuntimeEnv,
+  resolveProjectScripts,
+} from "@t3tools/shared/projectScripts";
+import { Alert, Platform, ScrollView, View } from "react-native";
+import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import {
   threadHasOlderTurns,
   undeliveredRunMessages,
@@ -7,62 +25,27 @@ import type {
   EnvironmentThread,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/viewcodeThread";
-
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { deriveUsageResumeNotice } from "@t3tools/client-runtime/usage-resume";
+import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { m } from "../../i18n/messages";
 import { useOpenPullRequest } from "../../native/useOpenPullRequest";
 import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
-import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
-import {
-  getComposerDraftSnapshot,
-  clearComposerDraftContent,
-} from "../../state/use-composer-drafts";
 import { useWorktreeSetup } from "./use-worktree-setup";
-import { useAutoLearnReviewSkill } from "../review/skill/useAutoLearnReviewSkill";
-
-import { worktreeSetupAgentStarted } from "@t3tools/client-runtime/worktree-setup";
-import { ScreenHeader } from "../../components/ScreenHeader";
-import { ScreenHeaderButton } from "../../components/ScreenHeaderButton";
-import type { ScreenHeaderAction } from "../../components/ScreenHeader.types";
-import { useThreadHeaderOptions } from "./useThreadHeaderOptions";
-import {
-  StackActions,
-  useFocusEffect,
-  useNavigation,
-  type StaticScreenProps,
-} from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import * as Option from "effect/Option";
-import {
-  CommandId,
-  MessageId,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ThreadId,
-  type ProjectScript,
-} from "@t3tools/contracts";
-
-import {
-  projectScriptCwd,
-  projectScriptRuntimeEnv,
-  resolveProjectScripts,
-} from "@t3tools/shared/projectScripts";
-import { Alert, Platform, ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useWorkspaceState } from "../../state/workspace";
-import { useEnvironmentShellState } from "../../state/shell";
 import { restoredNewTaskDraftKey } from "../../state/new-task-draft-key";
 import { clearPendingThreadCreationOutcome } from "../../state/pending-thread-creation";
 import { recoverFailedThreadDraft } from "../../state/recover-failed-thread-draft";
 import { useEnvironmentQuery } from "../../state/query";
 import { dismissGitActionResult, useGitActionProgress } from "../../state/use-vcs-action-state";
 import { vcsEnvironment } from "../../state/vcs";
-import { EmptyState } from "../../components/EmptyState";
 import { LoadingScreen } from "../../components/LoadingScreen";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
 import {
-  useRemoteConnections,
   useRemoteConnectionStatus,
+  useRemoteConnections,
   useRemoteEnvironmentRuntime,
 } from "../../state/use-remote-environment-registry";
 import { useKnownTerminalSessions } from "../../state/use-terminal-session";
@@ -81,35 +64,46 @@ import {
   resolvePreferredThreadWorktreePath,
   stagePendingTerminalLaunch,
 } from "../terminal/terminalLaunchContext";
-import { terminalDebugLog } from "../terminal/terminalDebugLog";
 import { ThreadDetailScreen, type ThreadDetailScreenProps } from "./ThreadDetailScreen";
-import { resolveComposerCheckout } from "./composerChrome";
 import { GitOverviewSheet } from "./git/GitOverviewSheet";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { useThreadUsageResume } from "./useThreadUsageResume";
-import { deriveUsageResumeNotice } from "@t3tools/client-runtime/usage-resume";
 import { useSelectedThreadGitActions } from "../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../state/use-selected-thread-git-state";
 import { useSelectedThreadRequests } from "../../state/use-selected-thread-requests";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useThreadComposerState } from "../../state/use-thread-composer-state";
-import { threadEnvironment } from "../../state/threads";
+import { requestOlderThreadTurns, threadEnvironment } from "../../state/threads";
 import { projectThreadContentPresentation } from "./threadContentPresentation";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import {
   useAdaptiveWorkspaceLayout,
   useAdaptiveWorkspacePaneRole,
   useRegisterWorkspaceInspector,
 } from "../layout/AdaptiveWorkspaceLayout";
 import { ThreadFileNavigatorPane } from "../files/thread-file-navigator-pane";
+import { threadRouteIsHydrating } from "./thread-route-hydration";
 import {
   ThreadInspectorContentStack,
   type ThreadInspectorMode,
 } from "./thread-inspector-content-stack";
-import { threadRouteIsHydrating } from "./thread-route-hydration";
+import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import {
+  clearComposerDraftContent,
+  getComposerDraftSnapshot,
+} from "../../state/use-composer-drafts";
+import { useAutoLearnReviewSkill } from "../review/skill/useAutoLearnReviewSkill";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { ScreenHeaderButton } from "../../components/ScreenHeaderButton";
+import type { ScreenHeaderAction } from "../../components/ScreenHeader.types";
+import { useThreadHeaderOptions } from "./useThreadHeaderOptions";
+import { useWorkspaceState } from "../../state/workspace";
+import { useEnvironmentShellState } from "../../state/shell";
+import { EmptyState } from "../../components/EmptyState";
+import { terminalDebugLog } from "../terminal/terminalDebugLog";
+import { resolveComposerCheckout } from "./composerChrome";
+import { useThreadUsageResume } from "./useThreadUsageResume";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { openThreadFromThread } from "./openThreadFromThread";
 import { useDetailBack } from "../../native/useDetailBack";
-import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
 import { useOpenRockBotChat } from "../rockbot/useRockBotMenu";
 
 function ThreadHeader(
@@ -353,6 +347,10 @@ export function ThreadRouteScreen(props: ThreadRouteScreenProps) {
       }}
     />
   );
+}
+
+function threadSyncErrorText(error: Option.Option<ThreadSyncError>): string | null {
+  return errorDisplayMessage(Option.getOrNull(error), m);
 }
 
 function undeliveredMessagesSignature(thread: EnvironmentThread | null): string | null {
@@ -1028,6 +1026,14 @@ function ThreadRouteContent(
     if (selectedThreadCreation === null) {
       return awaitingBootstrapTurn ? { kind: "preparing", preparingWorktree: true } : null;
     }
+    // The creation is held until its detail loads, so a failed load would read as preparing forever.
+    if (
+      selectedThreadCreation.outcome?.kind === "delivered" &&
+      selectedThreadDetail === null &&
+      Option.isSome(selectedThreadDetailState.error)
+    ) {
+      return null;
+    }
     if (selectedThreadCreation.outcome?.kind === "failed") {
       return {
         kind: "failed",
@@ -1056,7 +1062,7 @@ function ThreadRouteContent(
       ? { kind: "ready" as const }
       : projectThreadContentPresentation({
           hasDetail: selectedThreadDetail !== null,
-          detailError: Option.getOrNull(selectedThreadDetailState.error),
+          detailError: threadSyncErrorText(selectedThreadDetailState.error),
           detailDeleted: selectedThreadDetailState.status === "deleted",
           connectionState: routeConnectionState,
         });

@@ -1,19 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
-
+import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
+import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 import {
   EMPTY_TERMINAL_BUFFER_STATE,
   type KnownTerminalSession,
 } from "@t3tools/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, EnvironmentId, ThreadId } from "@t3tools/contracts";
-
-import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
-
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
+  type TerminalMenuSession,
   buildTerminalMenuSessions,
   nextOpenTerminalId,
   previousLiveTerminalId,
   resolveProjectScriptTerminalId,
-  type TerminalMenuSession,
 } from "./terminalMenu";
 
 function makeMenuSession(input: {

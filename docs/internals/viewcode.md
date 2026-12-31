@@ -864,6 +864,9 @@ send as usual. There is no loop or queue behind it.
   isolating only the server database still lets concurrent desktop runs share
   IndexedDB and authentication state. The default home uses its installed v2 profile; native first-run local-storage
   migration reads the v1 profile without sharing its locked Chromium databases.
+- Mac packaging has two `afterPack` hooks: upstream's `macos-after-pack.ts`, and
+  `mac-local-sign-after-pack.ts`, which runs upstream's first and then signs with the local
+  identity. The mac branch of `createBuildConfig` must not overwrite the local one.
 - Managed runtimes under `<home>/tools` are never reused from or migrated out of
   `~/.t3`: T3 Code may still run them, and it pins different releases. When
   Antigravity does not resolve, `AntigravityInstallation.ts` only reads T3's
@@ -1168,6 +1171,9 @@ send as usual. There is no loop or queue behind it.
   824px-on-1024 grid with a baked shadow; `.icns` is built from the PNG at package
   time. Android production layers are separate from development/preview so a
   production redraw cannot replace those channels' artwork.
+- The Mac build leaves out upstream's `assets/{prod,nightly}/Assets.car` and its
+  `CFBundleIconName`: those compiled catalogs hold T3 Code's icon, and macOS 26 draws them
+  instead of `icon.icns`. Shipping one needs a catalog compiled from ViewCode's own art.
 - In the UI the mark is `T3Wordmark.tsx` (T3's name kept for the same reason).
   The mark is flat everywhere: white on dark surfaces, near-black on light ones,
   with teal ring centres in both. Brand colors stay fixed rather than following

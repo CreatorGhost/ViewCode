@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -69,6 +69,7 @@ const makeSupervisor = Effect.fnUntraced(function* (probe: Effect.Effect<void>) 
                   initialConfig: Effect.never,
                   subscribeServerConfig: () => Stream.never,
                   ready: Effect.void,
+                  socketOpened: Effect.void,
                   probe: Ref.update(probes, (count) => count + 1).pipe(Effect.andThen(probe)),
                   inboundFrames: Effect.succeed(0),
                   awaitingReply: Effect.succeed(false),

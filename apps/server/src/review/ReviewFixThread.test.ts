@@ -2,20 +2,21 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EventId,
-  GitManagerError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   RunId,
   CheckpointId,
   CheckpointScopeId,
-  type GitPreparePullRequestThreadInput,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationProjectShell,
-  type OrchestrationThreadActivity,
-  type OrchestrationV2ThreadShell,
-  type ReviewFindingToFix,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { GitManagerError, type GitPreparePullRequestThreadInput } from "@t3tools/contracts/git";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ReviewFindingToFix } from "@t3tools/contracts/reviewFindings";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";

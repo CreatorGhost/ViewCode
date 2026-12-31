@@ -1,20 +1,19 @@
 import {
   CommandId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
-
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import {
+  type PendingThreadCreation,
   isPendingThreadCreationVisible,
   pendingThreadCreationMessage,
   pendingThreadCreationShell,
   resolvePendingThreadCreation,
-  type PendingThreadCreation,
 } from "./pending-thread-creation";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
 

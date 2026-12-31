@@ -1,12 +1,12 @@
-import {
-  DEFAULT_SERVER_SETTINGS,
-  type ComputerUseActivityEntry,
-  type ComputerUseApprovals,
-  type ComputerUseScreen,
-  type ComputerUseMode,
-  type ComputerUseStatus,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ComputerUseActivityEntry,
+  ComputerUseApprovals,
+  ComputerUseScreen,
+  ComputerUseMode,
+  ComputerUseStatus,
+} from "@t3tools/contracts/computerUse";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -21,7 +21,8 @@ import { useThreadShell } from "~/state/entities";
 import { usePrimaryEnvironmentId } from "~/state/environments";
 import { serverEnvironment } from "~/state/server";
 import { toastManager } from "../ui/toast";
-import { formatRelativeTimeLabel } from "~/timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { Button } from "../ui/button";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
@@ -213,7 +214,7 @@ function ComputerUseActivityRow({
   return (
     <li className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-1.5">
       <span className="w-16 shrink-0 text-muted-foreground">
-        {formatRelativeTimeLabel(entry.at)}
+        {formatRelativeTimeLabel(entry.at, mSource)}
       </span>
       <span className="font-mono text-foreground">{entry.command}</span>
       <span className={entry.outcome === "ok" ? "text-muted-foreground" : "font-mono"}>

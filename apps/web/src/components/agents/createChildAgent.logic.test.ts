@@ -1,11 +1,8 @@
-import {
-  CommandId,
-  MessageId,
-  NodeId,
-  RunId,
-  type OrchestrationV2Run,
-  type OrchestrationV2Subagent,
-} from "@t3tools/contracts";
+import { CommandId, MessageId, NodeId, RunId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Run,
+  OrchestrationV2Subagent,
+} from "@t3tools/contracts/orchestrationV2";
 import { describe, expect, it } from "vite-plus/test";
 import { makeThreadProjectionFixture } from "../../test-fixtures";
 import { createdManualChild, manualChildAgentCommand } from "./createChildAgent.logic";

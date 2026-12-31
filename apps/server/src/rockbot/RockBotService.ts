@@ -1,10 +1,7 @@
-import {
-  CommandId,
-  OrchestrationDispatchCommandError,
-  ThreadId,
-  type OrchestrationV2ThreadShell,
-  type RockBotOpenInput,
-} from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import type { RockBotOpenInput } from "@t3tools/contracts/rockbot";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

@@ -2,21 +2,42 @@ import { describe, expect, it } from "@effect/vitest";
 import { EnvironmentNotRegisteredError } from "@t3tools/client-runtime/connection";
 import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
 import { EnvironmentRpcUnavailableError } from "@t3tools/client-runtime/rpc";
+import { EnvironmentAuthorizationError } from "@t3tools/contracts/auth";
 import {
   CommandId,
-  ComposerContextId,
-  EnvironmentAuthorizationError,
   EnvironmentId,
   MessageId,
-  OrchestrationDispatchCommandError,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationDispatchCommandError } from "@t3tools/contracts/orchestrationDispatch";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
 import { onTestFinished, vi } from "vite-plus/test";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import {
+  type QueuedThreadMessage,
+  decodeQueuedThreadMessage,
+  encodeQueuedThreadMessage,
+  groupQueuedThreadMessages,
+  isQueuedThreadCreationSendable,
+  modelSelectionsEqual,
+  resolveQueuedThreadSettings,
+  resolveThreadOutboxDeliveryAction,
+  resolveThreadOutboxDispatchStep,
+  resolveThreadOutboxFailureAction,
+  shouldRetryThreadOutboxDelivery,
+  threadOutboxRetryDelayMs,
+} from "./thread-outbox-model";
+import { ThreadOutboxManagerError, createThreadOutboxManager } from "./thread-outbox-manager";
+import {
+  type ThreadOutboxLoadResult,
+  type ThreadOutboxStorage,
+  ThreadOutboxStorageError,
+  expoThreadOutboxStorage,
+} from "./thread-outbox-storage";
 
 const outboxFiles = vi.hoisted(() => new Map<string, string | Error>());
 
@@ -74,28 +95,6 @@ vi.mock("expo-file-system", () => {
     Paths: { document: "/documents" },
   };
 });
-
-import {
-  decodeQueuedThreadMessage,
-  encodeQueuedThreadMessage,
-  groupQueuedThreadMessages,
-  isQueuedThreadCreationSendable,
-  modelSelectionsEqual,
-  resolveThreadOutboxDeliveryAction,
-  resolveThreadOutboxDispatchStep,
-  resolveThreadOutboxFailureAction,
-  resolveQueuedThreadSettings,
-  shouldRetryThreadOutboxDelivery,
-  threadOutboxRetryDelayMs,
-  type QueuedThreadMessage,
-} from "./thread-outbox-model";
-import { createThreadOutboxManager, ThreadOutboxManagerError } from "./thread-outbox-manager";
-import {
-  expoThreadOutboxStorage,
-  ThreadOutboxStorageError,
-  type ThreadOutboxLoadResult,
-  type ThreadOutboxStorage,
-} from "./thread-outbox-storage";
 
 function queuedMessage(input: {
   readonly environmentId?: string;

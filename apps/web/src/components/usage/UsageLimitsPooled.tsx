@@ -25,14 +25,19 @@ import {
   railTokenRows,
   usageProviderForDriver,
 } from "@t3tools/shared/usagePace";
-import type { ServerProviderUsageWindow } from "@t3tools/contracts";
+import type { ServerProviderUsageWindow } from "@t3tools/contracts/providerUsageLimits";
 import { AlertTriangleIcon, ExternalLinkIcon, TicketIcon } from "lucide-react";
-import { Fragment, type ReactNode, useState } from "react";
+import { createContext, Fragment, type ReactNode, use, useState } from "react";
 
 import { m } from "../../i18n/messages";
 import { ensureLocalApi } from "../../localApi";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
+import {
+  deriveProviderInstanceEntries,
+  resolveProviderInstanceInitials,
+  sortProviderInstanceEntries,
+} from "../../providerInstances";
 import { formatUpcomingTimestamp } from "../../timestampFormat";
 import { ProviderInstanceIcon } from "../chat/ProviderInstanceIcon";
 import { providerClients } from "../settings/providerDriverMeta";
@@ -85,6 +90,24 @@ export function AccountChip({ email }: { readonly email: string }) {
   );
 }
 
+type LimitPresentations = Parameters<typeof collectLimitAccounts>[0];
+
+/** The model picker's initials for the instance that names this account. */
+function pickerInitials(account: LimitAccount, presentations: LimitPresentations) {
+  if (!account.namedBy) return undefined;
+  const { environmentId, instanceId } = account.namedBy;
+  const entries = sortProviderInstanceEntries(
+    deriveProviderInstanceEntries(presentations.get(environmentId)?.serverConfig?.providers ?? []),
+  );
+  const entry = entries.find((candidate) => candidate.instanceId === instanceId);
+  return entry && resolveProviderInstanceInitials(entry, entries);
+}
+
+/** Names an account's badge as the model picker does; needs the page's server configs. */
+const BadgeTextContext = createContext<(account: LimitAccount) => string | undefined>(
+  () => undefined,
+);
+
 function AccountAvatar({
   account,
   className,
@@ -92,6 +115,7 @@ function AccountAvatar({
   readonly account: LimitAccount;
   readonly className?: string;
 }) {
+  const badgeText = use(BadgeTextContext)(account);
   if (account.redeem) {
     return (
       <ProviderInstanceIcon
@@ -103,6 +127,7 @@ function AccountAvatar({
         }
         accentColor={account.accentColor}
         showBadge={Boolean(account.displayName)}
+        badgeText={badgeText}
         indicatorBackground="var(--popover)"
         className={cn("size-5", className)}
         iconClassName="size-4 text-foreground/80"
@@ -177,7 +202,7 @@ function SegmentPopover({
       <div className="flex min-w-0 flex-col gap-0.5">
         <span className="flex items-center gap-2 text-sm font-medium text-foreground">
           <AccountAvatar account={account} />
-          <span className="truncate">
+          <span dir="auto" className="truncate">
             {account.displayName ?? providerClients.get(account.driver)?.label ?? account.driver}
           </span>
         </span>
@@ -219,11 +244,11 @@ function SegmentPopover({
               <Button
                 size="xs"
                 variant="outline"
-                disabled={redeem.busy || !redeem.canManageProviders}
+                disabled={redeem.busyKey !== null || !redeem.canManageProviders}
                 className="ms-auto"
                 onClick={() => onRedeem(choice)}
               >
-                {redeem.busy ? "Using…" : choice.actionLabel}
+                {redeem.busyKey === choice.key ? "Using…" : choice.actionLabel}
               </Button>
             </span>
           ))}
@@ -390,10 +415,10 @@ function RedeemableSegmentPopup({
         disabled={!redeem.canManageProviders}
       />
       {/* The popover closed before the confirm, so progress and the outcome need a home outside it. */}
-      {redeem.busy || redeem.status ? (
+      {redeem.busyKey !== null || redeem.status ? (
         <span role="status" className="col-span-full text-xs text-muted-foreground">
           <AccountName account={account} className="font-medium text-foreground" />{" "}
-          {redeem.busy ? "Using reset credit…" : redeem.status}
+          {redeem.busyKey !== null ? "Using reset credit…" : redeem.status}
         </span>
       ) : null}
     </>
@@ -570,7 +595,7 @@ export function UsageLimitsPooled({
   cursorPrompt,
   tokenUsage,
 }: {
-  readonly presentations: Parameters<typeof collectLimitAccounts>[0];
+  readonly presentations: LimitPresentations;
   readonly now: number;
   readonly cursorPrompt?: ReactNode;
   /** One 24h / 7d / 30d read shared by every card (`useTokenUsageWindows`), never one per provider. */
@@ -594,7 +619,9 @@ export function UsageLimitsPooled({
       {pools.map((pool, index) => (
         <Fragment key={pool.driver}>
           {index === cursorPromptAt ? cursorPrompt : null}
-          <PoolSection pool={pool} now={now} tokenUsage={tokenUsage} />
+          <BadgeTextContext value={(account) => pickerInitials(account, presentations)}>
+            <PoolSection pool={pool} now={now} tokenUsage={tokenUsage} />
+          </BadgeTextContext>
         </Fragment>
       ))}
       {cursorPromptAt === pools.length ? cursorPrompt : null}

@@ -107,24 +107,25 @@ see the reason and to install or update in place. One-click install covers the
 providers that ship as npm packages (Claude, Codex, OpenCode, Pi and Command
 Code) and needs `npm` on that machine; the others show the command to run.
 
-| Provider     | Install and authenticate                                                                                                                                              |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex        | [Connect with ChatGPT](./providers-codex.md#connect-with-chatgpt), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.             |
-| Claude       | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                                          |
-| Grok Build   | Enable Grok Build (Cursor) and sign in in Settings, or set `CURSOR_API_KEY`. For its CLI runtime, install [Cursor CLI](https://cursor.com/cli) and run `agent login`. |
-| Kiro         | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                            |
-| fx           | Install [fx](https://fx.sh), then run `fx login`.                                                                                                                     |
-| ACP Registry | Add GitHub Copilot and other agents in **Settings → Providers → Add provider → Show more**.                                                                           |
-| OpenCode     | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                              |
-| Antigravity  | Install and sign in with Google from ViewCode's provider settings.                                                                                                    |
-| Command Code | Install [Command Code](https://commandcode.ai) (`npm i -g command-code`), then run `cmd login`.                                                                       |
-| Droid        | Install [Droid](https://docs.factory.ai/cli/getting-started/quickstart), then run `droid` and log in, or set `FACTORY_API_KEY`.                                       |
-| Devin        | Install the [Devin CLI](https://docs.devin.ai/cli), then run `devin auth login`, or set `WINDSURF_API_KEY`.                                                           |
-| Muse Code    | Install [Muse Code](https://dev.meta.ai/docs/muse-code), then run `muse login`.                                                                                       |
-| Pi           | Install [Pi](https://pi.dev) (`npm i -g @earendil-works/pi-coding-agent`), then run `pi` and use `/login`.                                                            |
+| Provider       | Install and authenticate                                                                                                                                              |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Codex          | [Connect with ChatGPT](./providers-codex.md#connect-a-chatgpt-account), or install [Codex CLI](https://developers.openai.com/codex/cli) and run `codex login`.        |
+| Claude         | Install [Claude Code](https://claude.com/product/claude-code), then run `claude auth login`.                                                                          |
+| Grok Build     | Enable Grok Build (Cursor) and sign in in Settings, or set `CURSOR_API_KEY`. For its CLI runtime, install [Cursor CLI](https://cursor.com/cli) and run `agent login`. |
+| Kiro           | Install [Kiro CLI](https://kiro.dev/docs/cli/), then run `kiro-cli login`.                                                                                            |
+| fx             | Install [fx](https://fx.sh), then run `fx login`.                                                                                                                     |
+| GitHub Copilot | Install the [Copilot CLI](./providers-copilot.md) (`npm install -g @github/copilot`), then sign in from the welcome screen or Settings.                               |
+| ACP Registry   | Add other agents in **Settings → Providers → Add provider → Show more**.                                                                                              |
+| OpenCode       | Install [OpenCode](https://opencode.ai), then run `opencode auth login`.                                                                                              |
+| Antigravity    | Install and sign in with Google from ViewCode's provider settings.                                                                                                    |
+| Command Code   | Install [Command Code](https://commandcode.ai) (`npm i -g command-code`), then run `cmd login`.                                                                       |
+| Droid          | Install [Droid](https://docs.factory.ai/cli/getting-started/quickstart), then run `droid` and log in, or set `FACTORY_API_KEY`.                                       |
+| Devin          | Install the [Devin CLI](https://docs.devin.ai/cli), then run `devin auth login`, or set `WINDSURF_API_KEY`.                                                           |
+| Muse Code      | Install [Muse Code](https://dev.meta.ai/docs/muse-code), then run `muse login`.                                                                                       |
+| Pi             | Install [Pi](https://pi.dev) (`npm i -g @earendil-works/pi-coding-agent`), then run `pi` and use `/login`.                                                            |
 
 Provider CLIs must be on the server's `PATH`. If ViewCode cannot find one, set its
-**Binary path** in provider settings, especially when using a version manager.
+**Command** in provider settings, especially when using a version manager.
 The Grok Build (Cursor) CLI runtime's executable is `cursor-agent`, although its login command
 is `agent login`. Codex connected through ChatGPT and Antigravity can use their
 managed runtimes without a `PATH` entry.
@@ -158,7 +159,7 @@ For provider-specific setup and accounts, see [Codex](./providers-codex.md),
 [Claude](./providers-claude.md), [OpenCode](./providers-opencode.md),
 [Grok Build](./providers-grok.md), [Antigravity](./providers-antigravity.md),
 [Kiro](./providers-kiro.md), [Muse Code](./providers-muse.md), [fx](./providers-fx.md),
-[Droid](./providers-droid.md), [Devin](./providers-devin.md), [Pi](./providers-pi.md), and
+[Droid](./providers-droid.md), [Devin](./providers-devin.md), [Pi](./providers-pi.md), [GitHub Copilot](./providers-copilot.md), and
 [ACP providers](./providers-acp.md).
 
 ### Provider check timeouts
@@ -182,6 +183,12 @@ T3CODE_CODEX_PROBE_TIMEOUT_MS=60000 T3CODE_CLAUDE_PROBE_TIMEOUT_MS=60000 viewcod
 | Muse Code    | `T3CODE_MUSE_PROBE_TIMEOUT_MS`         |
 | OpenCode     | `T3CODE_OPENCODE_PROBE_TIMEOUT_MS`     |
 | ACP Registry | `T3CODE_ACP_REGISTRY_PROBE_TIMEOUT_MS` |
+
+## Import projects and conversations
+
+Open **Settings → Projects → Import projects and their threads** on the right environment. Choose **Review all** for Claude Code, Codex and Pi sessions active in the last 30 days. Enable Pi under **Add more agents** first. For your home, Downloads or temp directory, add the folder as a project first.
+
+Repeat for more than 100 conversations or 4 GiB per project. Import skips duplicates and inactive sessions older than 30 days. It also skips sessions over 4 GiB, 100,000 records or 32 MiB of retained history. Imported threads keep the first prompt and recent messages (200 total), omitting attachments and tool activity. For an old database, see [Upgrading older threads](./thread-migration.md).
 
 ## Company policy
 

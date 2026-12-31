@@ -1,4 +1,5 @@
-import type { EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { useMemo, useState } from "react";
 
@@ -6,7 +7,8 @@ import { refreshArchivedThreadsForEnvironment } from "../../lib/archivedThreadsS
 import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -151,7 +153,7 @@ function RemoveImportedSessionsPopup({
                   <span className="min-w-0 flex-1 truncate text-sm">{thread.title}</span>
                   {untouched ? null : <Badge variant="info">Continued</Badge>}
                   <span className="shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                    {formatRelativeTimeLabel(thread.updatedAt)}
+                    {formatRelativeTimeLabel(thread.updatedAt, mSource)}
                   </span>
                 </label>
               );

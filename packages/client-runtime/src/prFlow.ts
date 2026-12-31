@@ -1,11 +1,6 @@
-import type {
-  GitConflictHunk,
-  GitGraphLane,
-  GitPullRequestGraph,
-  PullRequestCheck,
-  PullRequestReviewDecision,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import type { GitConflictHunk, GitGraphLane, GitPullRequestGraph } from "@t3tools/contracts/git";
+import type { PullRequestCheck, PullRequestReviewDecision } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   resolveThreadCurrentPullRequestLink,
   threadPullRequestKeyOf,

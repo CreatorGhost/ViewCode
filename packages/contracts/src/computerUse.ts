@@ -10,7 +10,7 @@
  *
  * @module ComputerUse
  */
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 
 import { ThreadId } from "./baseSchemas.ts";
 

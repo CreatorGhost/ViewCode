@@ -1,4 +1,4 @@
-import type { AdvertisedEndpoint, ViewCodeRelayState } from "@t3tools/contracts";
+import type { AdvertisedEndpoint, ViewCodeRelayState } from "@t3tools/contracts/remoteAccess";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

@@ -14,19 +14,19 @@ import {
   type LinkedReviewsKey,
   type LinkedReviewThread,
 } from "@t3tools/client-runtime/state/review-findings";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
   AgentReviewMode,
-  EnvironmentId,
   LocalReviewScope,
-  ModelSelection,
-  OrchestrationThreadActivity,
-  ProjectId,
   ReviewFindingRating,
-  ScopedThreadRef,
-  ThreadId,
+} from "@t3tools/contracts/reviewFindings";
+import type {
   ThreadPullRequestKey,
   ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/threadPullRequest";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import {
   type PostedReviewFinding,
   postedReviewFindings,

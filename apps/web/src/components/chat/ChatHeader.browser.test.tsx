@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -18,7 +18,11 @@ vi.mock(import("../../state/use-orchestration-command"), async (importOriginal) 
     }) as never,
 }));
 vi.mock(import("~/hooks/useThreadActionMenu"), () => ({
-  useThreadActionMenu: () => ({ openMenu, closeMenu: () => {}, readMenu: () => null }),
+  useThreadActionMenu: ({ threadRef }) => ({
+    openMenu: () => openMenu(threadRef?.threadId),
+    closeMenu: () => {},
+    readMenu: () => null,
+  }),
 }));
 
 import { render } from "../../../test/render";
@@ -33,8 +37,6 @@ function header(title: string) {
         activeThreadTitle={title}
         isServerThread
         activeProject={null}
-        parentThreadLink={null}
-        onOpenThread={() => {}}
         rightPanelOpen={false}
         onNewThreadInProject={() => {}}
       />

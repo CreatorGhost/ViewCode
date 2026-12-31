@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { ViewCodeRelaySetupState } from "@t3tools/contracts";
+import type { ViewCodeRelaySetupState } from "@t3tools/contracts/remoteAccess";
 import type { RelayProbeOutcome, RelayState } from "@t3tools/shared/viewcodeRelaySetup";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";
@@ -10,7 +10,8 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import {
   makeRelaySetup,

@@ -6,7 +6,7 @@ import type {
   GitGraphLane,
   GitPullRequestGraph,
   GitPullRequestGraphInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
 import * as Effect from "effect/Effect";
 
 import type * as GitVcsDriver from "../vcs/GitVcsDriver.ts";

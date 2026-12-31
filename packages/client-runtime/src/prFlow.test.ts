@@ -1,9 +1,6 @@
-import type {
-  GitGraphCommit,
-  GitPullRequestGraph,
-  PullRequestCheck,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import type { GitGraphCommit, GitPullRequestGraph } from "@t3tools/contracts/git";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

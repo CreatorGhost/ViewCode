@@ -1,4 +1,4 @@
-import { AgentReviewMode, LocalReviewScope } from "@t3tools/contracts";
+import { AgentReviewMode, LocalReviewScope } from "@t3tools/contracts/reviewFindings";
 import * as Schema from "effect/Schema";
 
 /**

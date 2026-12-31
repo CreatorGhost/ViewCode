@@ -1,11 +1,7 @@
-import {
-  DEFAULT_MODEL,
-  DEFAULT_MODEL_BY_PROVIDER,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type AgentSessionHiddenReason,
-  type ServerSettings as ServerSettingsValue,
-} from "@t3tools/contracts";
+import type { AgentSessionHiddenReason } from "@t3tools/contracts/agentSessions";
+import { DEFAULT_MODEL, DEFAULT_MODEL_BY_PROVIDER } from "@t3tools/contracts/model";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings as ServerSettingsValue } from "@t3tools/contracts/settings";
 import { AGENT_MESSAGE_TAG } from "@t3tools/shared/agentMessages";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
@@ -232,6 +228,7 @@ export function t3CodeThreadToAgentSession(
     createdAt: normalizeTimestamp(thread.createdAt, messages[0]?.createdAt ?? fallback),
     updatedAt: fallback,
     messages,
+    contextTokens: null,
     omittedMessageCount: all.length - messages.length,
     ...(thread.parentThreadId === null ? {} : { parentProviderSessionId: thread.parentThreadId }),
     userMessageCount: classification.userMessageCount,
@@ -276,6 +273,7 @@ export function cursorThreadToAgentSession(
     createdAt: normalizeTimestamp(thread.createdAt, messages[0]?.createdAt ?? fallback),
     updatedAt: fallback,
     messages,
+    contextTokens: null,
     omittedMessageCount: all.length - messages.length,
     userMessageCount: classification.userMessageCount,
     // A single prompt is mostly a one-off Cursor CLI command, not a conversation.

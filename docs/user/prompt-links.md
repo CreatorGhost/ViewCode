@@ -38,7 +38,8 @@ Encode the prompt for a URL. In JavaScript, use `encodeURIComponent`.
 
 On the configured hosted web app, the link first asks where to open it: the desktop or mobile app, this browser
 when it is connected to a machine, or the download page. Select **Remember my choice** to skip
-this step next time.
+this step next time. If links always open the app, clear **Remember my choice** on that page to be
+asked again. Reloading the page or going back to it doesn't open the app a second time.
 
 - **No `repo`**: the draft opens without a project, on the machine you used last.
 - **`repo`**: the draft opens in your most recently used project for that repository. A fork

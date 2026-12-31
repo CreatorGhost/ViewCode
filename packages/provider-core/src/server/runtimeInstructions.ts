@@ -1,12 +1,12 @@
 // oxlint-disable effecttsgo/node-builtin-import -- a constant path computed at load, no Effect runtime.
-import type { AgentFeedbackMode } from "@t3tools/contracts";
+import type { AgentFeedbackMode } from "@t3tools/contracts/settings";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
 import type { ProviderAdapterRuntimePolicy } from "./ProviderAdapter.ts";
 
-/** None while agent feedback is off, so users who never opt in pay no context for it. */
-const AGENT_FEEDBACK_INSTRUCTIONS = {
+/** Omit feedback instructions when the tool is disabled. */
+export const AGENT_FEEDBACK_INSTRUCTIONS = {
   off: "",
   "on-request": "Use `t3_feedback` only when the user asks you to send T3 feedback.",
   auto: "`t3_feedback` reports are wanted and cheap. Send one, then continue, when a T3 tool or `t3` command fails or gives a wrong result, the user corrects how you use T3 Code, or a T3 capability you looked for is missing. Once per problem; also when the user asks. Only about T3 Code, never the user's code or other tools.",
@@ -14,8 +14,8 @@ const AGENT_FEEDBACK_INSTRUCTIONS = {
 
 /** Session-invariant; harnesses with a native system-prompt append can carry it once per session. */
 export const PULL_REQUEST_LINKING_INSTRUCTIONS = `<pull_request_linking>
-Link each PR you create, take over, or push to: link_pull_request, or link_pull_requests for several, full URL, every stack layer, as your next call. Host tools don't link for you. If linking fails, say so. Skip PRs you only read or review and PRs named only as background. Call watch_pull_request when asked to monitor or babysit, or when work you were asked to do, such as a merge, still waits on checks or reviews, even after an earlier unwatch. Finish any needed branch update and push first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if the brief says babysit. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. Links and watches persist across pushes. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, call unwatch_pull_request on any PR you watch. When pull_request_* tools are listed, use them, ci_logs and ci_rerun for PRs and checks, not forge CLIs, unless the user asks. pull_request_create links for you.
-If available, call link_issue for each issue you take on or file, even via CLI; skip issues you only read.
+If asked for no PR links, never link, unlink_pull_request each PR you open (even via CLI), watch only if asked. Otherwise link each PR you create, take over or push to: link_pull_request, full URL, every stack layer. Report failures. Skip PRs only read, reviewed or mentioned. To keep this thread open, pass settleThread:false on pull_request_merge or t3_thread_organize unsettle before a CLI merge. Call watch_pull_request when asked to monitor or babysit, or when your work, such as a merge, waits on checks or reviews, even after an earlier unwatch. Update and push the branch first, then watch and end your turn. Otherwise act now or hand back. Delegated children never watch, even if told to. After PR work, a child's last line is: PR <full URL>, head <SHA>, checks and reviews <state>. For PR waits, no sleep, loops, gh --watch, Monitor or ScheduleWakeup. Before handback, unwatch_pull_request any you watch. Use listed pull_request_* tools, ci_logs and ci_rerun, not forge CLIs, unless asked. pull_request_create links for you.
+If available, link_issue each issue you take on or file, even via CLI; skip ones you only read.
 </pull_request_linking>`;
 
 /**
@@ -50,7 +50,7 @@ export const VIEWCODE_DRAFTS_GUIDANCE = `When you draft a message for the user t
 export const BROWSER_CLI_GUIDANCE = `ViewCode's collaborative browser, which the user sees in their ViewCode window, is also available from your shell as the viewcode-browser command. Run \`viewcode-browser help\` before first use; its output is the manual. When the t3-code MCP server's preview_* tools are in your tool list, prefer them: they drive the same browser and tab. Either way, open, inspect and test web pages and local dev servers in this browser, which the user can watch. Do not launch Playwright (with any engine, including its Firefox), Puppeteer, agent-browser, a headless Chrome or another browser window unless viewcode-browser reports that no browser is available, the user asks for a different browser, or you are running the project's own end-to-end tests.`;
 
 /**
- * Omit model and effort when the harness manages them dynamically. `separateEntries` leaves out
+ * Omit model and effort when the harness can change them without resending this text. `separateEntries` leaves out
  * the diagrams, drafts and browser blocks, for a caller that sends each as its own entry (Codex).
  */
 export function buildRuntimeInstructions(
@@ -75,8 +75,8 @@ export function buildRuntimeInstructions(
   const effort = toSingleLine(runtime.reasoningEffort ?? "");
   const modelLabel =
     modelName && modelName !== model ? `${modelName} (model slug: ${model})` : model;
-  const modelInfo = model && model !== "auto" && model !== "default" ? `, as ${modelLabel}` : "";
-  const effortInfo = effort ? ` with ${effort} reasoning effort` : "";
+  const modelInfo = model && !isUnnamedSetting(model) ? `, as ${modelLabel}` : "";
+  const effortInfo = effort && !isUnnamedSetting(effort) ? ` with ${effort} reasoning effort` : "";
   const runtimeInfo = `<runtime_info>In case you're asked: you are running in ViewCode through the ${harness} harness${modelInfo}${effortInfo}. No need to mention this otherwise. You can embed images, video, and audio using Markdown image syntax with absolute file paths. Link every other file you cite or produce by its absolute path, as in [http.ts:42](/abs/path/http.ts:42), so the user can open it in ViewCode's files viewer.</runtime_info>`;
   const guidance =
     options.separateEntries === true
@@ -97,6 +97,8 @@ export function buildRuntimeInstructions(
     runtime.pullRequestLinking === false ? info : `${info}\n\n${PULL_REQUEST_LINKING_INSTRUCTIONS}`;
   return [linked + feedback, ...(workspace === "" ? [] : [workspace])].join("\n\n");
 }
+
+const isUnnamedSetting = (value: string) => /^(auto|default)$/i.test(value);
 
 function toSingleLine(value: string): string {
   return value.replaceAll(/\s+/g, " ").trim();

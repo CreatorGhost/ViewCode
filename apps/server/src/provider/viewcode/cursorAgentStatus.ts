@@ -6,12 +6,12 @@
  * @module CursorAgentStatus
  */
 import type { CursorSettings } from "@t3tools/provider-cursor/settings";
+import type { ModelCapabilities } from "@t3tools/contracts/model";
 import type {
-  ModelCapabilities,
   ServerProviderAuth,
   ServerProviderModel,
   ServerProviderState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";

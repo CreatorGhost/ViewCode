@@ -8,12 +8,9 @@ Secret providers are configured per environment in **Settings → Secrets → Ad
 
 ## Connect 1Password
 
-Install and sign in to the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) on the server machine. On headless or remote servers, use a [1Password service account](./secrets-1password-service-account.md) or [1Password Connect](./secrets-1password-connect.md) so `op` doesn't wait for desktop approval.
+Install the [1Password CLI](https://developer.1password.com/docs/cli/) (`op`) on the host. Sign in there or configure headless access below. In **Settings → Secrets → Add provider** choose **1Password** and enter a name and account ID or sign-in address without `https://`. This preview setting may be unavailable in some builds.
 
-1. Open **Settings → Secrets → Add provider** and choose **1Password**.
-2. Enter a name and the 1Password account shorthand, sign-in address (without `https://`), or ID from `op account list`.
-
-References look like `op://vault/item/field`.
+Choose that provider in a credential field and enter `op://vault/item/field`. Use item IDs for titles with special characters. Click the check button to verify. If locked, unlock on the server and refresh the provider. Removing a provider clears references in ViewCode.
 
 ## Connect Bitwarden Secrets Manager
 
@@ -41,9 +38,28 @@ Credential fields in Settings (provider env vars, source control tokens, usage k
 - ViewCode reads secrets on demand (e.g. when starting a provider). If the password manager is locked, unlock it on the server and click **Refresh** in **Settings → Providers**.
 - Removing a secret provider clears fields referencing it in ViewCode without touching the password manager.
 
+## Headless 1Password
+
+**Agents can read vaults accessible to the server token.** Grant only necessary vaults. Choose one method in the [server's environment](./background-service.md#configure-the-service-environment). Keep any file that holds the token readable only by you.
+
+- **Service account**. In 1Password → **Developer → Service Accounts** create a read-only account and save the one-time token as `OP_SERVICE_ACCOUNT_TOKEN`. Personal, Private and Employee vaults aren't available.
+- **1Password Connect**. Deploy the API and sync containers. Set `OP_CONNECT_HOST` to the reachable HTTPS URL and `OP_CONNECT_TOKEN` to the scoped token. Leave `OP_SERVICE_ACCOUNT_TOKEN` unset. Test `curl -fsS "$OP_CONNECT_HOST/health"`.
+
+Restart the server. Add the provider as above using `my.1password.com` (ignored for token access). In a shell with the same variables, verify a real reference without printing it:
+
+```sh
+op read "op://Automation/provider-token/credential" >/dev/null && echo "Secret read"
+```
+
 ## When an agent asks for a secret
 
 When an agent calls `request_secret`, ViewCode displays a private card in the thread (web, desktop, and mobile) instead of asking you to paste into chat.
 
 - Enter a value (or pick a reference if a secret provider is configured and permitted) and click **Save securely**, or **Decline**.
 - Values never appear in conversation history. For ViewCode tools, the secret is passed directly without exposing it to the agent; for shell commands, the card tells you that the value is written to a private temporary file readable by the agent's commands for ~24 hours.
+
+## Pasting API keys
+
+On web and desktop paste one key per line or `NAME=value`. Review every line before sending. Detection can miss keys and older servers paste plain text. `Cmd/Ctrl+Shift+V` bypasses detection.
+
+Choose **Secure key** or **Secure all** to give the agent file references for about 24 hours. Secure them again when switching machines. **Paste as is** puts the key in your message.

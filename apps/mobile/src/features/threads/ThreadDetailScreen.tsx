@@ -1,39 +1,30 @@
-import type {
-  OrchestrationThreadShell,
-  EnvironmentThreadShell,
-} from "@t3tools/client-runtime/viewcodeThread";
-import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
-
+import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { useAtomValue } from "@effect/atom-react";
-import type { WorktreeSetupCardProps } from "./worktree-setup-card";
-import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
-import { type EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import {
-  appendCodexArtifactTemplateUsePrompt,
-  type CodexArtifactTemplate,
-} from "@t3tools/client-runtime/codex-artifact-templates";
+import { useNavigation } from "@react-navigation/native";
+import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
+import type {
+  EnvironmentThreadShell,
+  OrchestrationThreadShell,
+} from "@t3tools/client-runtime/viewcodeThread";
 import type {
   CodexFeedbackSubmission,
   EnvironmentThreadStatus,
 } from "@t3tools/client-runtime/state/threads";
 import { useKeyboardChatComposerInset, useKeyboardScrollToEnd } from "@legendapp/list/keyboard";
-import { resolveProviderSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
+import { resolveProviderMentionSkillsForCwd } from "@t3tools/client-runtime/providerSkills";
 import type { LegendListRef } from "@legendapp/list/react-native";
-import { HeaderHeightContext } from "@react-navigation/elements";
-import { useNavigation } from "@react-navigation/native";
 import type {
   ApprovalRequestId,
   EnvironmentId,
   MessageId,
-  ModelSelection,
-  ProviderApprovalDecision,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ServerConfig as T3ServerConfig,
   ThreadId,
-  UsageLimitsReport,
-  UserInputQuestion,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
+import {
+  type CodexArtifactTemplate,
+  appendCodexArtifactTemplateUsePrompt,
+} from "@t3tools/client-runtime/codex-artifact-templates";
 import * as Haptics from "expo-haptics";
 import {
   memo,
@@ -48,19 +39,20 @@ import {
 import {
   Alert,
   AppState,
+  type GestureResponderEvent,
   Keyboard,
   Platform,
-  useWindowDimensions,
   View,
-  type GestureResponderEvent,
   type ViewInstance,
+  useWindowDimensions,
 } from "react-native";
 import {
   KeyboardController,
   KeyboardStickyView,
   useKeyboardState,
 } from "react-native-keyboard-controller";
-import Animated, {
+import Animated from "react-native-reanimated";
+import {
   Easing,
   FadeInDown,
   FadeOut,
@@ -70,28 +62,32 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
+import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
+import { HeaderHeightContext } from "@react-navigation/elements";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  ProviderApprovalDecision,
+  ProviderInteractionMode,
+  RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import type { WorktreeSetupCardProps } from "./worktree-setup-card";
+import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
 import { useWorkspaceContentWidth } from "../layout/workspace-content-width";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { collectProviderUsageLimits } from "@t3tools/shared/usageLimits";
 import type { ComposerEditorHandle } from "../../components/ComposerEditor";
 import type { StatusTone } from "../../components/StatusPill";
-import type { DraftComposerAttachment } from "../../lib/composerImages";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import { CHAT_CONTENT_MAX_WIDTH, type LayoutVariant } from "../../lib/viewcodeLayout";
-import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
-import { deviceEnvironment } from "../../state/device";
-import { useEnvironmentQuery } from "../../state/query";
-import { threadDevicePreviews } from "../devices/threadDevicePreviews";
 import type { QueuedThreadMessage } from "../../state/thread-outbox-model";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
   clearThreadComposerError,
   threadComposerErrorsAtom,
 } from "../../state/thread-composer-error";
-import { useDelayedStatus } from "../../lib/useDelayedStatus";
-import { useDelayedConnectionStatus } from "./useDelayedConnectionStatus";
 import type {
   PendingApproval,
   PendingUserInput,
@@ -104,37 +100,43 @@ import { ComposerFeedback } from "./ComposerFeedback";
 import { ComposerUsageLimits } from "./ComposerUsageLimits";
 import { PendingUserInputCard } from "./PendingUserInputCard";
 import { ThreadCreationFailedCard } from "./ThreadCreationFailedCard";
-import { UsageResumeCard } from "./UsageResumeCard";
-
-import { ActiveAgentsStrip } from "../agents/ActiveAgentsStrip";
-import { ComposerPullRequestChips } from "./ComposerPullRequestChips";
 import {
   FLOATING_WORKING_CONTROL_COVERAGE,
   FloatingWorkingControl,
 } from "./floating-working-control";
 import {
+  type FloatingWorkingStatus,
   connectionFloatingStatus,
   threadSyncNoticeStatus,
-  type FloatingWorkingStatus,
 } from "./floating-working-status";
 import {
-  derivePendingUserInputMaxHeight,
   ESTIMATED_KEYBOARD_HEIGHT,
   USER_INPUT_TOGGLE_DURATION_MS,
+  derivePendingUserInputMaxHeight,
 } from "./pendingUserInputLayout";
 import {
   COMPOSER_COLLAPSED_CHROME,
   COMPOSER_EXPANDED_CHROME,
   COMPOSER_LAYOUT_TRANSITION,
-  COMPOSER_TRANSITION_DURATION_MS,
   ThreadComposer,
 } from "./ThreadComposer";
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
-import type { ComposerCheckout } from "./composerChrome";
-import { useSpokenReplies } from "../speech/useSpokenReplies";
 import { ThreadFeed } from "./ThreadFeed";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-live-follow";
+import type { DraftComposerAttachment } from "../../lib/composerImages";
+import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
+import { deviceEnvironment } from "../../state/device";
+import { useEnvironmentQuery } from "../../state/query";
+import { threadDevicePreviews } from "../devices/threadDevicePreviews";
+import { useDelayedStatus } from "../../lib/useDelayedStatus";
+import { useDelayedConnectionStatus } from "./useDelayedConnectionStatus";
+import { UsageResumeCard } from "./UsageResumeCard";
+import { ActiveAgentsStrip } from "../agents/ActiveAgentsStrip";
+import { ComposerPullRequestChips } from "./ComposerPullRequestChips";
+import type { ComposerCheckout } from "./composerChrome";
+import { useSpokenReplies } from "../speech/useSpokenReplies";
+import { serverEnvironment } from "../../state/server";
 
 export interface ThreadDetailScreenProps {
   readonly worktreeSetup?: WorktreeSetupCardProps | null;
@@ -184,7 +186,7 @@ export interface ThreadDetailScreenProps {
   /** Message sync status for the selected thread (drives the composer status pill). */
   readonly threadSyncStatus?: EnvironmentThreadStatus;
   /** The thread subscription's last error, if any. */
-  readonly threadSyncError?: string | null;
+  readonly threadSyncError?: ThreadSyncError | null;
   /** Non-null when older turns exist beyond the loaded window. */
   readonly loadEarlier?: { readonly loading: boolean; readonly onLoadEarlier: () => void } | null;
   readonly environmentId: EnvironmentId;
@@ -483,7 +485,7 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
     }
     const syncNotice = threadSyncNoticeStatus({
       threadSyncError: props.threadSyncError ?? null,
-      onPress: () => Alert.alert("Can't load this chat", props.threadSyncError ?? ""),
+      onPress: () => Alert.alert("Can't load this chat", props.threadSyncError?.message ?? ""),
     });
     if (syncNotice !== null) {
       return syncNotice;
@@ -800,14 +802,27 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
     feed: props.selectedThreadFeed,
     latestTurn: props.selectedThread.latestTurn ?? null,
   });
+  const retainedSkillMentions = useAtomValue(
+    serverEnvironment.skillMentionsAtom(props.environmentId),
+  );
   const selectedProviderSkills = useMemo(() => {
     const provider = props.serverConfig?.providers.find(
       (candidate) => candidate.instanceId === selectedInstanceId,
     );
     return provider
-      ? resolveProviderSkillsForCwd(provider, props.threadCwd ?? props.projectWorkspaceRoot)
+      ? resolveProviderMentionSkillsForCwd(
+          provider,
+          props.threadCwd ?? props.projectWorkspaceRoot,
+          retainedSkillMentions,
+        )
       : [];
-  }, [props.projectWorkspaceRoot, props.serverConfig, props.threadCwd, selectedInstanceId]);
+  }, [
+    props.projectWorkspaceRoot,
+    props.serverConfig,
+    props.threadCwd,
+    retainedSkillMentions,
+    selectedInstanceId,
+  ]);
 
   useLayoutEffect(() => {
     selectedThreadKeyRef.current = selectedThreadKey;

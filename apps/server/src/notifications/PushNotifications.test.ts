@@ -1,17 +1,23 @@
 import {
+  USAGE_RESUME_ACTIVITY_KIND,
+  type UsageResumePayload,
+} from "@t3tools/contracts/agentControl";
+import {
   AuthSessionId,
   EnvironmentId,
   EventId,
   RunId,
   RuntimeRequestId,
   ThreadId,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type PushNotificationCategories,
-  type PushRegisterInput,
-  USAGE_RESUME_ACTIVITY_KIND,
-  type UsageResumePayload,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type {
+  PushNotificationCategories,
+  PushRegisterInput,
+} from "@t3tools/contracts/pushNotifications";
 import { assert, describe, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as Effect from "effect/Effect";

@@ -3,13 +3,15 @@ import {
   localReviewScopeLabel,
   pastedReviewCommitSha,
 } from "@t3tools/client-runtime/agent-review";
-import type { EnvironmentId, LocalReviewScope } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { LocalReviewScope } from "@t3tools/contracts/reviewFindings";
 import { GitCommitHorizontalIcon } from "lucide-react";
 import { useId, useState } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";
 import { reviewEnvironment } from "../../state/review";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
 import { Command, CommandInput, CommandItem, CommandList } from "../ui/command";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -147,7 +149,7 @@ function ReviewCommitPicker({
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="truncate">{commit.subject || "(no subject)"}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {commit.author} · {formatRelativeTimeLabel(commit.committedAt)}
+                  {commit.author} · {formatRelativeTimeLabel(commit.committedAt, mSource)}
                 </span>
               </span>
               {commit.sha === selectedSha ? (

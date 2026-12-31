@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vite-plus/test";
-import { ProviderDriverKind } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import {
+  buildComposerSlashCommandItems,
+  resolveComposerCommandSelection,
+} from "./use-composer-command-menu";
+
 vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 
 vi.mock("../../state/queries", () => ({
@@ -17,11 +22,6 @@ vi.mock("../../state/server", () => ({
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: () => vi.fn(),
 }));
-
-import {
-  buildComposerSlashCommandItems,
-  resolveComposerCommandSelection,
-} from "./use-composer-command-menu";
 
 describe("mobile slash commands", () => {
   const antigravity = {

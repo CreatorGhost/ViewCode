@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { PROVIDER_SEND_TURN_MAX_INPUT_CHARS } from "@t3tools/contracts/chatAttachment";
 import {
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   REVIEW_FINDING_MAX_DETAIL_CHARS,
   REVIEW_FINDING_MAX_PATH_CHARS,
   REVIEW_FINDING_MAX_RULE_CHARS,
@@ -10,7 +10,7 @@ import {
   REVIEW_FINDINGS_MAX_FINDINGS,
   REVIEW_FINDINGS_MAX_NEEDS_CHECKING,
   ReviewFindingsToFix,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import * as Schema from "effect/Schema";
 
 import {

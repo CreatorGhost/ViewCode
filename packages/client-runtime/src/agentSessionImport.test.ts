@@ -1,4 +1,5 @@
-import { ProviderInstanceId, type AgentSessionSummary } from "@t3tools/contracts";
+import type { AgentSessionSummary } from "@t3tools/contracts/agentSessions";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

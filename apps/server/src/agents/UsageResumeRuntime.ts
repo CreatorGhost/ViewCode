@@ -1,11 +1,11 @@
-import {
-  type ModelSelection,
-  type OrchestrationThreadActivity,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadShell,
-  type ProviderInstanceId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -46,14 +46,14 @@ export class UsageResumeRuntime extends Context.Service<
     readonly append: (activity: {
       readonly threadId: ThreadId;
       readonly activity: OrchestrationThreadActivity;
-      readonly commandId: import("@t3tools/contracts").CommandId;
+      readonly commandId: import("@t3tools/contracts/baseSchemas").CommandId;
     }) => Effect.Effect<void>;
     readonly events: Effect.Effect<Stream.Stream<UsageResumeEvent>, never, Scope.Scope>;
     /** What the thread's next turn runs on; the orchestrator plans the handoff. */
     readonly setModelSelection: (input: {
       readonly threadId: ThreadId;
       readonly modelSelection: ModelSelection;
-      readonly commandId: import("@t3tools/contracts").CommandId;
+      readonly commandId: import("@t3tools/contracts/baseSchemas").CommandId;
     }) => Effect.Effect<void>;
   }
 >()("t3/agents/UsageResumeRuntime") {}

@@ -2,18 +2,17 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
   type ProviderRuntimeModeLimit,
-  providerRuntimeModeLimit,
   type ProviderRuntimeModeLimits,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+  providerRuntimeModeLimit,
+} from "@t3tools/contracts/server";
 import { mSource, msg } from "gt-react-native";
-
-import { m, type MessageResolver } from "../../i18n/messages";
+import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type MessageResolver, m } from "../../i18n/messages";
 
 /**
  * Desktop-oriented effort keywords that don't belong in the phone picker.

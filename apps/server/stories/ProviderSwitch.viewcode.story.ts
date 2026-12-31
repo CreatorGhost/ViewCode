@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as Effect from "effect/Effect";
 import { Provider, Story, Thread } from "../testkit/story/Story.ts";
 
 describe("ViewCode: access mode after a handoff", () => {
@@ -15,7 +16,7 @@ describe("ViewCode: access mode after a handoff", () => {
     providers: {
       claude: {
         driver: "claudeAgent",
-        hasPendingBackgroundWork: true,
+        hasPendingBackgroundWork: Effect.succeed(true),
         capabilities: {
           sessions: {
             supportsMultipleProviderThreadsPerSession: false,
@@ -29,7 +30,7 @@ describe("ViewCode: access mode after a handoff", () => {
   const { antigravity, claude } = story.providers;
   const refused = Story.rejected(
     "OrchestratorDispatchError",
-    /still running background agents or commands/,
+    /has an active turn/,
   );
 
   it.effect.each([

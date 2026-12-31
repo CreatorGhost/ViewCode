@@ -8,11 +8,10 @@
 import {
   type CustomModelSetting,
   DEVIN_DEFAULT_MODEL,
-  type DevinSettings,
   type ModelCapabilities,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@t3tools/contracts/server";
+import type { DevinSettings } from "@t3tools/contracts/settings";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";
 import * as DateTime from "effect/DateTime";

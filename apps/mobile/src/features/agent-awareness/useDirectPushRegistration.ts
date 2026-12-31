@@ -1,8 +1,8 @@
 import { useAtomValue } from "@effect/atom-react";
 import { settleAsyncResult } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import * as Notifications from "expo-notifications";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useEffect, useEffectEvent, useRef } from "react";
 
 import { runtime } from "../../lib/runtime";

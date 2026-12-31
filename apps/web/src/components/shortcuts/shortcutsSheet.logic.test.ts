@@ -1,4 +1,4 @@
-import type { ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildShortcutSheetRows, filterShortcutSheetRows } from "./shortcutsSheet.logic";

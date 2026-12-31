@@ -2,25 +2,26 @@ import {
   EventId,
   MessageId,
   TurnId,
-  type ChatAttachment,
   type CheckpointRef,
   type EnvironmentId,
-  type ModelSelection,
-  type OrchestrationMessageContext,
-  type OrchestrationThreadActivity,
-  type OrchestrationV2AppThread,
-  type OrchestrationV2ConversationMessage,
-  type OrchestrationV2Run,
-  type OrchestrationV2RunStatus,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
-  type OrchestrationV2TurnItem,
-  type ProviderInstanceId,
-  type ThreadGoal,
   type ThreadId,
-  type ThreadKind,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { ChatAttachment } from "@t3tools/contracts/chatAttachment";
+import type { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ConversationMessage,
+  OrchestrationV2Run,
+  OrchestrationV2RunStatus,
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+  OrchestrationV2TurnItem,
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
+import type { ThreadGoal, ThreadKind } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { runtimeRequestNeed } from "@t3tools/shared/threadNeedsYou";
 import * as DateTime from "effect/DateTime";
 

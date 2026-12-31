@@ -1,8 +1,8 @@
-import {
-  CommandId,
-  type OrchestrationV2Command,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2Command,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
 
 export function manualChildAgentCommand(input: {
   parent: Pick<OrchestrationV2ThreadProjection, "thread" | "runs">;

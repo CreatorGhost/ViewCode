@@ -1,10 +1,9 @@
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type {
-  ProviderDriverKind,
-  ProviderInstanceId,
   ServerProviderResetCredits,
   ServerProviderUsageLimits,
   ServerProviderUsageWindow,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
 import { limitsNotice, usageRefreshNotice } from "@t3tools/shared/usageLimits";
 
 const MINUTE = 60_000;

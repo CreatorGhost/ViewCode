@@ -1,8 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off globalConsole:off
-import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 
 import { sign } from "@electron/osx-sign";
+
+import macosAfterPack from "./macos-after-pack.ts";
 
 interface AfterPackContext {
   readonly appOutDir: string;
@@ -15,9 +16,6 @@ interface AfterPackContext {
   };
 }
 
-const prepareServerCompileCache: (context: AfterPackContext) => Promise<void> =
-  NodeModule.createRequire(import.meta.url)("./prepare-server-compile-cache.cjs");
-
 /**
  * Signs a local macOS build with a fixed self-signed identity instead of ad hoc. macOS keys
  * Accessibility and Screen Recording to the signature, so a stable one keeps those grants
@@ -25,7 +23,7 @@ const prepareServerCompileCache: (context: AfterPackContext) => Promise<void> =
  * (identity: null) and this hook signs before the DMG is made.
  */
 export default async function afterPack(context: AfterPackContext): Promise<void> {
-  await prepareServerCompileCache(context);
+  await macosAfterPack(context);
   const identity = process.env.VIEWCODE_MAC_LOCAL_SIGN_IDENTITY?.trim();
   if (context.electronPlatformName !== "darwin" || !identity) return;
   const app = NodePath.join(context.appOutDir, `${context.packager.appInfo.productFilename}.app`);

@@ -1,26 +1,26 @@
-import type { OrchestrationV2ThreadProjection, ScopedThreadRef } from "@t3tools/contracts";
-import { viewCodeThread } from "@t3tools/client-runtime/viewcodeThread";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ContextWindowSnapshot } from "~/lib/contextWindow";
-import type { WorkLogEntry } from "../../session-logic";
 import { useClaudeCacheBanner } from "./useClaudeCacheBanner";
 import { useImagePayloadBanner } from "./useImagePayloadBanner";
 import { liveEditedFilesBanner } from "./useLiveEditedFilesBanner";
 import { useUsageResumeBanner } from "./useUsageResumeBanner";
 import { useViewcodeToolsBanner } from "./useViewcodeToolsBanner";
+import type { ViewCodeBannerThread } from "./viewcodeChatView";
 
 export function useViewCodeThreadBanners(input: {
   threadRef: ScopedThreadRef | null;
-  projection: OrchestrationV2ThreadProjection | null;
+  thread: ViewCodeBannerThread;
   provider: string | null | undefined;
   running: boolean;
-  entries: ReadonlyArray<WorkLogEntry>;
+  /** Files the running turn has edited so far. */
+  editedFiles: ReadonlyArray<string>;
   runningRunId: string | null;
   workspaceRoot: string | undefined;
   contextWindow: ContextWindowSnapshot | null;
   onCompact: (() => void) | null;
   onOpenWorkingTreeDiff: (filePath?: string) => void;
 }) {
-  const thread = input.projection === null ? null : viewCodeThread(input.projection);
+  const { thread } = input;
   const threadId = input.threadRef?.threadId ?? null;
   const usage = useUsageResumeBanner({
     threadRef: input.threadRef,
@@ -30,7 +30,7 @@ export function useViewCodeThreadBanners(input: {
   });
   const images = useImagePayloadBanner({
     threadId,
-    messages: thread?.messages ?? [],
+    messages: thread?.imageMessages ?? [],
     providerName: input.provider,
   });
   const tools = useViewcodeToolsBanner({
@@ -42,12 +42,12 @@ export function useViewCodeThreadBanners(input: {
     threadId,
     isClaude: input.provider === "claudeAgent" && thread?.session?.providerName === "claudeAgent",
     running: input.running,
-    model: input.projection?.thread.modelSelection.model,
+    model: thread?.model,
     contextWindow: input.contextWindow,
     onCompact: input.onCompact,
   });
   const files = liveEditedFilesBanner({
-    entries: input.entries,
+    files: input.editedFiles,
     runningTurnId: input.runningRunId,
     workspaceRoot: input.workspaceRoot,
     onOpenWorkingTreeDiff: input.onOpenWorkingTreeDiff,

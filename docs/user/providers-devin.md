@@ -9,7 +9,7 @@ own model catalog.
 Install the [Devin CLI](https://docs.devin.ai/cli) on the machine running your
 environment, then run `devin auth login` there. To use an API key instead, set
 `WINDSURF_API_KEY` in the provider instance's environment variables in
-**Settings > Providers**. Turn Devin on there, and set **Binary path** if
+**Settings > Providers**. Turn Devin on there, and set **Command** if
 `devin` is not on the server's `PATH`.
 
 The provider card shows whether Devin is signed in. A thread started without a login

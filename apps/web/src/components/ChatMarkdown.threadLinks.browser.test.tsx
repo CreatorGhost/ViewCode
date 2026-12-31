@@ -1,5 +1,7 @@
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
-import { AsyncResult, Atom } from "effect/reactivity";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";
 
@@ -35,6 +37,8 @@ vi.mock(import("../state/entities"), async (original) => ({
 }));
 vi.mock(import("../state/environments"), async (original) => ({
   ...(await original()),
+  useEnvironmentSaved: (() => true) as never,
+  useEnvironmentConnected: (() => true) as never,
   useEnvironmentIdentities: (() => [
     { environmentId: EnvironmentId.make("environment-1"), label: "Here" },
   ]) as never,

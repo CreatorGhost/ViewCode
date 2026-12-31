@@ -1,5 +1,5 @@
 import type { Wakeups } from "@t3tools/client-runtime/connection";
-import type { AuthClientMetadataDeviceType } from "@t3tools/contracts";
+import type { AuthClientMetadataDeviceType } from "@t3tools/contracts/auth";
 
 const PHONE_BROWSER_RECONNECT_AFTER_MS = 10_000;
 

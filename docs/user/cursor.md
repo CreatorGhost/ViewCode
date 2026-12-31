@@ -17,7 +17,7 @@ otherwise. On Linux and Windows it uses the SDK, and the CLI only where the SDK 
 (for example Windows on Arm). Choose the CLI on a company-managed Mac whose security software stops
 ViewCode when it runs Cursor's tools itself; see
 [managed Macs](../operations/managed-macos.md#cursor-runs-as-cursor-agent-again-october-2026).
-**Binary path** points ViewCode at a `cursor-agent` that is not on `PATH`.
+**Command** points ViewCode at a `cursor-agent` that is not on `PATH`.
 
 Switching the runtime of an instance starts a fresh Cursor conversation for existing threads; their
 history carries over as context.

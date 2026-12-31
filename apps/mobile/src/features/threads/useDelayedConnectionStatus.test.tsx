@@ -8,6 +8,9 @@ import {
   useDelayedConnectionStatus,
 } from "./useDelayedConnectionStatus";
 
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- AppState needs the native react-native module, which does not load here.
+vi.mock("../../lib/appState", () => ({ useAppForeground: () => true }));
+
 interface Pill {
   readonly label: string;
 }

@@ -1,21 +1,16 @@
 // @effect-diagnostics nodeBuiltinImport:off - exercises the IPC client with a synthetic worker.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  EventId,
-  RuntimeRequestId,
-  ProviderInstanceId,
-  ProviderDriverKind,
-  ThreadId,
-  TurnId,
-  type ComputerUseApprovals,
-  type ComputerUseMode,
-  type ComputerUseRect,
-  type ComputerUseResponse,
-  type ProviderApprovalDecision,
-  type ProviderRuntimeEvent,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import { EventId, RuntimeRequestId, ThreadId, TurnId } from "@t3tools/contracts/baseSchemas";
+import type {
+  ComputerUseApprovals,
+  ComputerUseMode,
+  ComputerUseRect,
+  ComputerUseResponse,
+} from "@t3tools/contracts/computerUse";
+import { ProviderInstanceId, ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ProviderApprovalDecision, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProviderRuntimeEvent } from "@t3tools/contracts/providerRuntime";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Duration from "effect/Duration";

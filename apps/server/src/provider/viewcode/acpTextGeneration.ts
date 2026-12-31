@@ -11,7 +11,8 @@ import * as Ref from "effect/Ref";
 import * as Scope from "effect/Scope";
 import type * as EffectAcpErrors from "effect-acp/errors";
 
-import { type ModelSelection, TextGenerationError } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import type * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import * as Schema from "effect/Schema";

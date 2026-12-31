@@ -1,5 +1,7 @@
 import type { OrchestrationThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-import type { AgentSessionHiddenReason, EnvironmentId, ScopedProjectRef } from "@t3tools/contracts";
+import type { AgentSessionHiddenReason } from "@t3tools/contracts/agentSessions";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
 
 export const HIDDEN_REASON_LABELS: Record<AgentSessionHiddenReason, string> = {
   subagent: "Sub-agent",

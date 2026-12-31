@@ -5,7 +5,7 @@ import {
   reviewFindingMarksByKey,
   reviewFixAllInitiallyTicked,
 } from "@t3tools/client-runtime/review-findings";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   REVIEW_FINDING_SEVERITY_LABELS,
   reviewFindingLocation,

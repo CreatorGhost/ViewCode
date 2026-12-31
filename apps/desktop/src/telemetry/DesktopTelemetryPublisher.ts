@@ -1,3 +1,4 @@
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
 import {
   DesktopHostTelemetryMessage,
   type DesktopHostTelemetrySnapshot,
@@ -6,8 +7,7 @@ import {
   type DesktopTelemetryCommitDesktopUpdate,
   type DesktopTelemetryRequestDesktopUpdate,
   type DesktopUpdateStatusReport,
-  type HostPowerSnapshot,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/resourceTelemetry";
 import * as Cause from "effect/Cause";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -26,6 +26,7 @@ import * as ElectronPowerMonitor from "../electron/ElectronPowerMonitor.ts";
 import { AgentCursor } from "../computerUse/AgentCursor.ts";
 import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
 import * as ElectronShell from "../electron/ElectronShell.ts";
+import * as DesktopLowPowerMode from "./DesktopLowPowerMode.ts";
 import * as DesktopRendererHistory from "./DesktopRendererHistory.ts";
 import * as DesktopShellEnvironment from "../shell/DesktopShellEnvironment.ts";
 
@@ -42,6 +43,7 @@ type PowerEvent =
   | { readonly type: "locked"; readonly value: boolean }
   | { readonly type: "suspended"; readonly value: boolean }
   | { readonly type: "onBattery"; readonly value: boolean }
+  | { readonly type: "lowPowerMode"; readonly value: HostPowerSnapshot["lowPowerMode"] }
   | { readonly type: "thermal"; readonly value: HostPowerSnapshot["thermalState"] }
   | { readonly type: "speedLimit"; readonly value: number };
 
@@ -53,6 +55,7 @@ interface PowerState {
   readonly suspendedEventPending: boolean;
   readonly onBattery: HostPowerSnapshot["onBattery"];
   readonly onBatteryEventPending: boolean;
+  readonly lowPowerMode: HostPowerSnapshot["lowPowerMode"];
   readonly thermalState: HostPowerSnapshot["thermalState"];
   readonly speedLimitPercent: Option.Option<number>;
 }
@@ -116,6 +119,8 @@ function updatePowerState(state: PowerState, event: PowerEvent): PowerState {
         onBattery: booleanState(event.value),
         onBatteryEventPending: true,
       };
+    case "lowPowerMode":
+      return { ...state, lowPowerMode: event.value };
     case "thermal":
       return { ...state, thermalState: event.value };
     case "speedLimit":
@@ -136,6 +141,7 @@ function sampleInterval(
   if (
     power.suspended ||
     power.locked === "true" ||
+    power.lowPowerMode === "true" ||
     power.thermalState === "serious" ||
     power.thermalState === "critical"
   ) {
@@ -153,6 +159,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const cursor = yield* AgentCursor;
   const platform = yield* HostProcessPlatform;
   yield* Effect.addFinalizer(() => Effect.sync(cursor.close));
+  const lowPowerMode = yield* DesktopLowPowerMode.DesktopLowPowerMode;
   const shell = yield* ElectronShell.ElectronShell;
   const shellEnvironment = yield* DesktopShellEnvironment.DesktopShellEnvironment;
   yield* electronApp.whenReady;
@@ -165,6 +172,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
     suspendedEventPending: false,
     onBattery: booleanState(yield* powerMonitor.isOnBatteryPower),
     onBatteryEventPending: false,
+    lowPowerMode: "unknown",
     thermalState: yield* powerMonitor.getCurrentThermalState,
     speedLimitPercent: Option.none(),
   };
@@ -175,6 +183,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   });
   const powerEvents = yield* Queue.unbounded<PowerEvent>();
   const sampleTriggers = yield* Queue.sliding<void>(1);
+  const lowPowerTriggers = yield* Queue.sliding<void>(1);
   const diagnosticsDemandSources = yield* Ref.make<ReadonlySet<string>>(new Set());
   // Backends that asked the computer to stay awake for a scheduled usage-limit resume.
   const keepAwakeSources = yield* Ref.make<ReadonlySet<string>>(new Set());
@@ -184,7 +193,9 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   const latestUpdateReport = yield* Ref.make(Option.none<DesktopUpdateStatusReport>());
   const updateReportChanges = yield* PubSub.sliding<DesktopUpdateStatusReport>(16);
   const cursorReports =
-    yield* PubSub.unbounded<import("@t3tools/contracts").DesktopComputerUseCursorReady>();
+    yield* PubSub.unbounded<
+      import("@t3tools/contracts/resourceTelemetry").DesktopComputerUseCursorReady
+    >();
   const updateRequestQueue = yield* Queue.unbounded<DesktopTelemetryRequestDesktopUpdate>();
   const updateCommitQueue = yield* Queue.unbounded<DesktopTelemetryCommitDesktopUpdate>();
   const updateCancellationQueue = yield* Queue.unbounded<DesktopTelemetryCancelDesktopUpdate>();
@@ -207,10 +218,29 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
   );
   yield* Effect.forever(
     Queue.take(powerEvents).pipe(
-      Effect.flatMap((event) => Ref.update(powerState, (state) => updatePowerState(state, event))),
-      Effect.andThen(Queue.offer(sampleTriggers, undefined)),
+      Effect.tap((event) => Ref.update(powerState, (state) => updatePowerState(state, event))),
+      Effect.tap(() => Queue.offer(sampleTriggers, undefined)),
+      Effect.tap((event) =>
+        event.type === "onBattery" || (event.type === "suspended" && !event.value)
+          ? Queue.offer(lowPowerTriggers, undefined)
+          : Effect.void,
+      ),
     ),
   ).pipe(Effect.forkScoped);
+
+  // Separate from sampling: a stalled system bus must not hold back suspend or lock snapshots.
+  yield* Effect.gen(function* () {
+    while (true) {
+      const value = yield* lowPowerMode.read;
+      const currentPower = yield* Ref.get(powerState);
+      if (value !== currentPower.lowPowerMode) offer({ type: "lowPowerMode", value });
+      const interval = sampleInterval(currentPower, false, yield* Ref.get(hostPowerIntervals));
+      yield* Effect.raceFirst(
+        Queue.take(lowPowerTriggers),
+        Effect.sleep(Duration.max(interval, CONSTRAINED_SAMPLE_INTERVAL)),
+      );
+    }
+  }).pipe(Effect.forkScoped);
 
   const sampleOnce =
     /* Periodic telemetry sampling should not generate its own tracing traffic. */
@@ -279,7 +309,7 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
             locked: observedPower.locked,
             suspended: observedPower.suspended,
             onBattery: observedPower.onBattery,
-            lowPowerMode: "unknown",
+            lowPowerMode: observedPower.lowPowerMode,
             thermalState: observedPower.thermalState,
             stale: false,
             updatedAt: sampledAt,
@@ -467,7 +497,14 @@ export const make = Effect.fn("desktop.telemetryPublisher.make")(function* () {
         } as const),
         Stream.merge(
           Stream.merge(Stream.merge(snapshots, updateReports), shellEnvironment.updates),
-          Stream.fromSubscription(cursorSubscription),
+          Stream.merge(
+            rendererHistory.mainRendererGone.pipe(
+              Stream.map(
+                (reason) => ({ version: 1, type: "desktopRendererGone", reason }) as const,
+              ),
+            ),
+            Stream.fromSubscription(cursorSubscription),
+          ),
         ),
       ).pipe(Stream.map((message) => textEncoder.encode(`${encodeMessage(message)}\n`)));
     }),

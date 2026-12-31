@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { ApprovalRequestId, type UserInputAttachmentAnswerPayload } from "@t3tools/contracts";
+import { ApprovalRequestId } from "@t3tools/contracts/baseSchemas";
+import type { UserInputAttachmentAnswerPayload } from "@t3tools/contracts/providerPolicy";
 import { getQuestionTextPreview } from "./userInput.ts";
 
 function answer(

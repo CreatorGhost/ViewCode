@@ -1,20 +1,26 @@
-import { TextInputWrapper } from "expo-paste-input";
-import { AppTextInput as TextInput } from "../../components/AppText";
-import { useNativePaste } from "../../lib/useNativePaste";
-import { convertPastedImagesToAttachments } from "../../lib/composerImages";
 import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  type ApprovalRequestId,
-  type UserInputQuestion,
-} from "@t3tools/contracts";
+  type AttachmentAddition,
+  beginAttachmentAddition,
+  endAttachmentAddition,
+} from "@t3tools/client-runtime/state/attachments";
+import { TextInputWrapper } from "expo-paste-input";
+import { PROVIDER_SEND_TURN_MAX_ATTACHMENTS } from "@t3tools/contracts/chatAttachment";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import { useAtomValue } from "@effect/atom-react";
 import { Alert, View } from "react-native";
 import { useEffect, useRef, useState } from "react";
+import { useNavigation } from "@react-navigation/native";
+import type { ApprovalRequestId } from "@t3tools/contracts/baseSchemas";
+import { AppTextInput as TextInput } from "../../components/AppText";
+import { useNativePaste } from "../../lib/useNativePaste";
+import {
+  convertPastedImagesToAttachments,
+  pickComposerFiles,
+  pickComposerMedia,
+} from "../../lib/composerImages";
 import { ComposerAttachmentButton } from "../../components/ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
-import { pickComposerFiles, pickComposerMedia } from "../../lib/composerImages";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import { useNavigation } from "@react-navigation/native";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { useServerConfigs } from "../../state/entities";
@@ -22,8 +28,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import {
   appendComposerDraftAttachments,
   composerDraftsAtom,
-  removeComposerDraftAttachment,
   releaseUnusedComposerAttachmentFiles,
+  removeComposerDraftAttachment,
 } from "../../state/use-composer-drafts";
 import {
   changeQuestionAttachmentPreparation,
@@ -63,6 +69,7 @@ export function QuestionAttachments(props: {
   const append = (
     key: string,
     attachments: Parameters<typeof appendComposerDraftAttachments>[1],
+    addition?: AttachmentAddition,
   ) => {
     if (!selectedThread) return 0;
     const current = appAtomRegistry.get(composerDraftsAtom);
@@ -77,6 +84,7 @@ export function QuestionAttachments(props: {
     }, 0);
     return appendComposerDraftAttachments(key, attachments, {
       maxAttachments: Math.max(0, PROVIDER_SEND_TURN_MAX_ATTACHMENTS - otherCount),
+      ...(addition ? { addition } : {}),
     });
   };
   const paste = useNativePaste((uris) => {
@@ -94,6 +102,7 @@ export function QuestionAttachments(props: {
       props.question.id,
     );
     changeQuestionAttachmentPreparation(key, 1);
+    const addition = beginAttachmentAddition();
     void convertPastedImagesToAttachments({
       uris,
       existingCount: appAtomRegistry.get(composerDraftsAtom)[key]?.attachments.length ?? 0,
@@ -103,7 +112,7 @@ export function QuestionAttachments(props: {
           scope?.active &&
           (appAtomRegistry.get(questionAttachmentPreparationAtom)[key] ?? 0) > 0
         ) {
-          if (append(key, images) > 0)
+          if (append(key, images, addition) > 0)
             Alert.alert("Could not paste image", "Too many attachments.");
           else if (error) Alert.alert("Could not paste image", error);
         } else await releaseUnusedComposerAttachmentFiles(images);
@@ -111,7 +120,10 @@ export function QuestionAttachments(props: {
       .catch((error) =>
         Alert.alert("Could not paste image", error instanceof Error ? error.message : "Try again."),
       )
-      .finally(() => changeQuestionAttachmentPreparation(key, -1));
+      .finally(() => {
+        endAttachmentAddition(addition);
+        changeQuestionAttachmentPreparation(key, -1);
+      });
   });
   if (!selectedThread || props.question.allowCustomAnswer === false) return null;
   const { environmentId, id: threadId } = selectedThread;
@@ -127,6 +139,7 @@ export function QuestionAttachments(props: {
   const pick = async (kind: "media" | "files") => {
     const scope = pickerScope.current;
     changeQuestionAttachmentPreparation(key, 1);
+    const addition = beginAttachmentAddition();
     try {
       const existingCount = appAtomRegistry.get(composerDraftsAtom)[key]?.attachments.length ?? 0;
       const result =
@@ -148,12 +161,13 @@ export function QuestionAttachments(props: {
         await releaseUnusedComposerAttachmentFiles(picked);
         return;
       }
-      const rejected = append(key, picked);
+      const rejected = append(key, picked, addition);
       if (result.error || rejected > 0)
         Alert.alert("Could not attach file", result.error ?? "Too many attachments.");
     } catch (error) {
       Alert.alert("Could not attach file", error instanceof Error ? error.message : "Try again.");
     } finally {
+      endAttachmentAddition(addition);
       changeQuestionAttachmentPreparation(key, -1);
     }
   };
@@ -198,7 +212,9 @@ export function QuestionAttachments(props: {
           onChangeText={props.onChangeText}
           onFocus={() => props.onInputFocusChange?.(true)}
           onBlur={() => props.onInputFocusChange?.(false)}
-          placeholder="Or type a custom answer"
+          placeholder={
+            props.question.options.length === 0 ? "Type your answer" : "Or type a custom answer"
+          }
           className="min-h-[54px] rounded-2xl border border-input-border bg-input px-3.5 py-3 font-sans text-base text-foreground"
         />
       </TextInputWrapper>

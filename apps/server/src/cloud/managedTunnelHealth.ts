@@ -1,4 +1,4 @@
-import type { ManagedTunnelStatus } from "@t3tools/contracts";
+import type { ManagedTunnelStatus } from "@t3tools/contracts/remoteAccess";
 
 /**
  * ViewCode: what cloudflared's output says about whether a phone could use the

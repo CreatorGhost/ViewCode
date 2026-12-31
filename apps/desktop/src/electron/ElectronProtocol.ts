@@ -9,7 +9,7 @@ import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 
-import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts";
+import { DESKTOP_LOCAL_BACKEND_SCHEME } from "@t3tools/contracts/ipc";
 import * as Electron from "electron";
 
 import type { CustomFrontendSource } from "../app/DesktopCustomFrontend.ts";

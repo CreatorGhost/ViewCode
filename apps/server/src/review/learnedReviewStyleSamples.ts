@@ -2,7 +2,10 @@
  * The samples an account's review style is learned from: its own recent review writing on
  * GitHub, read from one GraphQL answer and filtered down to text worth imitating. Pure.
  */
-import type { LearnedReviewStyleSample, LearnedReviewStyleSampleState } from "@t3tools/contracts";
+import type {
+  LearnedReviewStyleSample,
+  LearnedReviewStyleSampleState,
+} from "@t3tools/contracts/reviewFindings";
 import { decodeJsonResult } from "@t3tools/shared/schemaJson";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";

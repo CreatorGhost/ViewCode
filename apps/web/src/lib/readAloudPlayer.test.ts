@@ -1,4 +1,4 @@
-import type { VoiceModelsState } from "@t3tools/contracts";
+import type { VoiceModelsState } from "@t3tools/contracts/voiceModels";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import { speakReadAloud, stopReadAloud, useReadAloudStore } from "./readAloudPlayer";

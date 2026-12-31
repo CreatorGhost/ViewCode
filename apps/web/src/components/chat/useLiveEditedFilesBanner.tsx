@@ -1,13 +1,8 @@
 import { FileDiffIcon } from "lucide-react";
 
-import type { WorkLogEntry } from "../../session-logic";
 import { Button } from "../ui/button";
 import type { ComposerBannerStackItem } from "./ComposerBannerStack";
-import {
-  deriveLiveEditedFiles,
-  LIVE_EDITED_FILES_INLINE_LIMIT,
-  toWorkspaceRelativePath,
-} from "./liveEditedFiles.logic";
+import { LIVE_EDITED_FILES_INLINE_LIMIT, toWorkspaceRelativePath } from "./liveEditedFiles.logic";
 
 const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
 
@@ -18,13 +13,12 @@ const baseName = (path: string) => path.split(/[\\/]/).pop() ?? path;
  * past a few files it collapses to a count that opens the whole working tree.
  */
 export function liveEditedFilesBanner(input: {
-  readonly entries: ReadonlyArray<WorkLogEntry>;
+  readonly files: ReadonlyArray<string>;
   readonly runningTurnId: string | null;
   readonly workspaceRoot: string | undefined;
   readonly onOpenWorkingTreeDiff: (filePath?: string) => void;
 }): ComposerBannerStackItem | null {
-  const { entries, runningTurnId, workspaceRoot, onOpenWorkingTreeDiff } = input;
-  const files = (() => deriveLiveEditedFiles(entries, runningTurnId))();
+  const { files, runningTurnId, workspaceRoot, onOpenWorkingTreeDiff } = input;
 
   return (() => {
     if (runningTurnId === null || files.length === 0) return null;

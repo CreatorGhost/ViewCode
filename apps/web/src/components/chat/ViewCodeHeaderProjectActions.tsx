@@ -2,7 +2,7 @@ import { EllipsisIcon, PanelsTopLeftIcon, ScaleIcon } from "lucide-react";
 import { useState, type ComponentProps } from "react";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { EnvironmentOption } from "../BranchToolbar.logic";
 import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import GitActionsControl from "../GitActionsControl";
@@ -108,7 +108,7 @@ export function ViewCodeHeaderProjectActions({
   git: ComponentProps<typeof GitActionsControl>;
   openIn?: Pick<
     ComponentProps<typeof OpenInPicker>,
-    "environmentId" | "keybindings" | "availableEditors" | "openInCwd"
+    "environmentId" | "openFavoriteEditorShortcutLabel" | "availableEditors" | "openInCwd"
   >;
   environment?: HeaderEnvironmentActions;
   onOpenThreadDetails?: () => void;

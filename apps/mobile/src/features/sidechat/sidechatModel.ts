@@ -1,4 +1,5 @@
-import type { ModelSelection, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 /** Creation can be acknowledged before the shell arrives. Never send a retry to an older chat. */
 export function resolveSidechatWhileCreating<T extends { readonly id: ThreadId }>(

@@ -1,4 +1,3 @@
-import { formatDuration } from "@t3tools/client-runtime/viewcodeTiming";
 import { GlassContainer, GlassView } from "expo-glass-effect";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import {
@@ -6,10 +5,11 @@ import {
   type LayoutChangeEvent,
   Pressable,
   Text as SystemText,
-  useWindowDimensions,
   View,
+  useWindowDimensions,
 } from "react-native";
-import Animated, {
+import Animated from "react-native-reanimated";
+import {
   Easing,
   FadeIn,
   FadeOut,
@@ -19,7 +19,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { withUniwind } from "uniwind";
-
+import { formatDuration } from "@t3tools/client-runtime/viewcodeTiming";
 import { AppText as Text } from "../../components/AppText";
 import { SymbolView } from "../../components/AppSymbol";
 import { ControlPill } from "../../components/ControlPill";

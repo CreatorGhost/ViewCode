@@ -1,62 +1,49 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import { isSidechat } from "@t3tools/client-runtime/state/sidechat";
-import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
-import { useAndroidControlSizing } from "../../components/useAndroidControlSizing";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
-import { computeThreadMoveAvailability } from "./threadOrder";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
-  threadSearchMatchKey,
+  THREAD_LIST_SETTLED_INITIAL_COUNT,
+  THREAD_LIST_SETTLED_PAGE_COUNT,
+} from "@t3tools/client-runtime/state/thread-list";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import {
   type EnvironmentThreadSearchMatch,
+  threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
-import { LegendList } from "@legendapp/list/react-native";
-import type { MenuAction } from "@react-native-menu/menu";
 import { useAtomValue } from "@effect/atom-react";
-import { type EnvironmentId, resolveEnvironmentMachineKind } from "@t3tools/contracts";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { LayoutChangeEvent, TextInputInstance } from "react-native";
-import { Platform, StyleSheet, TextInput, View } from "react-native";
+import {
+  type LayoutChangeEvent,
+  Platform,
+  StyleSheet,
+  TextInput,
+  type TextInputInstance,
+  View,
+} from "react-native";
 import { GestureDetector, useNativeGesture } from "react-native-gesture-handler";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { isSidechat } from "@t3tools/client-runtime/state/sidechat";
+import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
+import { LegendList } from "@legendapp/list/react-native";
+import type { MenuAction } from "@react-native-menu/menu";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import type { SearchBarCommands } from "react-native-screens";
-
+import { useAndroidControlSizing } from "../../components/useAndroidControlSizing";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { AppText as Text } from "../../components/AppText";
-import { CompactBrandTitle } from "../../components/CompactBrandTitle";
-import { ControlPillMenu } from "../../components/ControlPill";
-import { SymbolView } from "../../components/AppSymbol";
-import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
-import { NativeStackScreenOptions } from "../../native/StackHeader";
 import { scopedProjectKey, scopedThreadKey } from "../../lib/scopedEntities";
 import { useProjects, useThreadShells } from "../../state/entities";
-import { useThreadSearch } from "../../state/queries";
 import { useThreadListShelfPreferences } from "./use-thread-list-shelf-preferences";
 import { usePendingThreadOrder } from "../../state/thread-order";
-import { environmentServerConfigsAtom } from "../../state/server";
 import { usePendingNewTasks } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import { useWorkspaceState } from "../../state/workspace";
-import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
-import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { useHomeListOptions } from "../home/home-list-options";
-import { buildHomeListFilterMenu } from "../home/home-list-filter-menu";
 import { buildHomeProjectScopes } from "../home/homeThreadList";
 import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "../home/thread-swipe-actions";
 import { usePendingTaskListActions } from "../home/usePendingTaskListActions";
 import { useThreadListActions } from "../home/useThreadListActions";
-import {
-  getConnectionAwareBrandHeaderOptions,
-  WorkspaceConnectionTitle,
-} from "../home/WorkspaceConnectionTitle";
-import { SidebarHeaderActions } from "./sidebar-header-actions";
-import { MaterialThreadListToolbar } from "../home/MaterialThreadListToolbar";
-import { useMaterialToolbarLayout } from "../../components/useMaterialToolbarLayout";
-import { useMaterialFabScroll } from "../home/MaterialFabScrollContext";
-import { SidebarFilterButton } from "./sidebar-filter-button";
-import { createSidebarHeaderItems } from "./sidebar-native-header-items";
-import { SidebarNavigationShell } from "./sidebar-navigation-shell";
 import {
   ThreadListPendingRow,
   ThreadListRow,
@@ -66,15 +53,35 @@ import {
 } from "./thread-list-items";
 import { useThreadRowProviderInstanceResolver } from "./thread-provider-instance";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
+import { computeThreadMoveAvailability } from "./threadOrder";
+import { CompactBrandTitle } from "../../components/CompactBrandTitle";
+import { ControlPillMenu } from "../../components/ControlPill";
+import { SymbolView } from "../../components/AppSymbol";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
+import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { useThreadSearch } from "../../state/queries";
+import { environmentServerConfigsAtom } from "../../state/server";
+import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { useHardwareKeyboardCommand } from "../keyboard/hardwareKeyboardCommands";
+import { buildHomeListFilterMenu } from "../home/home-list-filter-menu";
 import {
+  WorkspaceConnectionTitle,
+  getConnectionAwareBrandHeaderOptions,
+} from "../home/WorkspaceConnectionTitle";
+import { SidebarHeaderActions } from "./sidebar-header-actions";
+import { MaterialThreadListToolbar } from "../home/MaterialThreadListToolbar";
+import { useMaterialToolbarLayout } from "../../components/useMaterialToolbarLayout";
+import { useMaterialFabScroll } from "../home/MaterialFabScrollContext";
+import { SidebarFilterButton } from "./sidebar-filter-button";
+import { createSidebarHeaderItems } from "./sidebar-native-header-items";
+import { SidebarNavigationShell } from "./sidebar-navigation-shell";
+import {
+  type ThreadListV2ListItem,
   buildThreadListItems,
-  getThreadListOrderedSection,
   buildThreadListV2ListItems,
+  getThreadListOrderedSection,
   isThreadListV2ListItem,
   threadListV2ListItemsAreEqual,
-  THREAD_LIST_SETTLED_INITIAL_COUNT,
-  THREAD_LIST_SETTLED_PAGE_COUNT,
-  type ThreadListV2ListItem,
 } from "./threadList";
 
 /** The sidebar list: flat v2 rows with queued tasks spliced in, plus a

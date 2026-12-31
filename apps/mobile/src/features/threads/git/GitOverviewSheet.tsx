@@ -1,44 +1,29 @@
-import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
 import {
   type GitActionRequestInput,
   buildMenuItems,
   getGitActionDisabledReason,
   requiresDefaultBranchConfirmation,
 } from "@t3tools/client-runtime/state/vcs";
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   CommonActions,
   StackActions,
-  useNavigation,
   type StaticScreenProps,
+  useNavigation,
 } from "@react-navigation/native";
-import { SymbolView } from "../../../components/AppSymbol";
 import { useCallback, useMemo, useState } from "react";
-import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
-import { RefreshControl } from "../../../components/ui/RefreshControl";
-
-import { ScreenStack } from "react-native-screens";
-import { NativeHeader, NativeScreen } from "../../../native/ThemedScreenStack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import {
-  AndroidHeaderIconButton,
-  AndroidSheetHeader,
-} from "../../../components/AndroidScreenHeader";
-import { AndroidAnchoredMenu } from "../../../components/AndroidAnchoredMenu";
-import { MaterialScreenContent } from "../../../components/MaterialScreenContent";
-import { useAdaptiveWorkspaceLayout } from "../../layout/AdaptiveWorkspaceLayout";
+import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
+import { ScreenStack } from "react-native-screens";
+import { useOpenPullRequest } from "../../../native/useOpenPullRequest";
+import { RefreshControl } from "../../../components/ui/RefreshControl";
 import { AppText as Text } from "../../../components/AppText";
-import {
-  NativeStackScreenOptions,
-  nativeHeaderScrollEdgeEffects,
-} from "../../../native/StackHeader";
 import { useEnvironmentQuery } from "../../../state/query";
 import { useThreadSelection } from "../../../state/use-thread-selection";
 import { useSelectedThreadGitActions } from "../../../state/use-selected-thread-git-actions";
 import { useSelectedThreadGitState } from "../../../state/use-selected-thread-git-state";
 import { useSelectedThreadWorktree } from "../../../state/use-selected-thread-worktree";
 import { vcsEnvironment } from "../../../state/vcs";
-import { resolveGitOverviewReviewNavigationAction } from "./git-overview-navigation";
 import { MetaCard, SheetListRow, menuItemIconName, statusSummary } from "./gitSheetComponents";
 import {
   LinkedPullRequestRow,
@@ -46,6 +31,20 @@ import {
   useLinkedPullRequestLines,
 } from "../LinkedPullRequestList";
 import { useLinkedPullRequestActions } from "../useLinkedPullRequestActions";
+import { SymbolView } from "../../../components/AppSymbol";
+import { NativeHeader, NativeScreen } from "../../../native/ThemedScreenStack";
+import {
+  AndroidHeaderIconButton,
+  AndroidSheetHeader,
+} from "../../../components/AndroidScreenHeader";
+import { AndroidAnchoredMenu } from "../../../components/AndroidAnchoredMenu";
+import { MaterialScreenContent } from "../../../components/MaterialScreenContent";
+import { useAdaptiveWorkspaceLayout } from "../../layout/AdaptiveWorkspaceLayout";
+import {
+  NativeStackScreenOptions,
+  nativeHeaderScrollEdgeEffects,
+} from "../../../native/StackHeader";
+import { resolveGitOverviewReviewNavigationAction } from "./git-overview-navigation";
 
 const HEADER_SCROLL_EDGE_EFFECTS = nativeHeaderScrollEdgeEffects(Platform.OS, Platform.Version);
 

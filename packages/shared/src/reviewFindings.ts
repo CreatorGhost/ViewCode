@@ -1,3 +1,8 @@
+import type {
+  PullRequestReviewCommentDraft,
+  PullRequestReviewPosition,
+  PullRequestReviewVerdict,
+} from "@t3tools/contracts/pullRequest";
 import {
   REVIEW_FINDING_RATING_ACTIVITY_KIND,
   REVIEW_FINDINGS_ACTIVITY_KIND,
@@ -5,10 +10,6 @@ import {
   ReviewFindingRatingActivityPayload,
   ReviewFindingsActivityPayload,
   ReviewFindingsPostedActivityPayload,
-  type OrchestrationThreadActivity,
-  type PullRequestReviewCommentDraft,
-  type PullRequestReviewPosition,
-  type PullRequestReviewVerdict,
   type ReviewFinding,
   type ReviewFindingPlacement,
   type ReviewFindingRating,
@@ -17,7 +18,8 @@ import {
   type ReviewFindingsTarget,
   type ReviewFindingSeverity,
   type ReviewVerdict,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

@@ -1,12 +1,11 @@
-import {
-  AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS,
-  type AdvertisedEndpoint,
-  type DesktopLanReachability,
-  type DesktopServerExposureMode,
-  type ViewCodeRelaySetupState,
-  type ViewCodeRelaySetupStep,
-  type ViewCodeRelayState,
-} from "@t3tools/contracts";
+import { AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS } from "@t3tools/contracts/auth";
+import type { DesktopLanReachability, DesktopServerExposureMode } from "@t3tools/contracts/ipc";
+import type {
+  AdvertisedEndpoint,
+  ViewCodeRelaySetupState,
+  ViewCodeRelaySetupStep,
+  ViewCodeRelayState,
+} from "@t3tools/contracts/remoteAccess";
 
 /** How long a code minted by the dialog lives; the server caps it at the same value. */
 export const CONNECT_PHONE_CODE_TTL_SECONDS = AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS;

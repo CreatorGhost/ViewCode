@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { RunId, TurnItemId, type OrchestrationV2TurnItem } from "@t3tools/contracts";
+import { RunId, TurnItemId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
 import { viewCodeThread } from "@t3tools/client-runtime/viewcodeThread";
 import {
   v2Now,

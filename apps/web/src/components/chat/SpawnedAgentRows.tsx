@@ -2,7 +2,8 @@ import { useAtomValue } from "@effect/atom-react";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "@tanstack/react-router";
 import { BotIcon, ChevronDownIcon, ListChecksIcon } from "lucide-react";
-import { AGENT_REVIEW_MODES, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AGENT_REVIEW_MODES } from "@t3tools/contracts/viewcodeReview";
 import {
   latestReviewFindingsSource,
   reviewProgress,

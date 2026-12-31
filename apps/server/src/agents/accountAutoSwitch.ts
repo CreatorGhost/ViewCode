@@ -1,5 +1,5 @@
-import type { ModelSelection, ServerProvider } from "@t3tools/contracts";
-import { isProviderAvailable } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ServerProvider, isProviderAvailable } from "@t3tools/contracts/server";
 
 import { freshUsageWindows } from "./usageResetTime.ts";
 

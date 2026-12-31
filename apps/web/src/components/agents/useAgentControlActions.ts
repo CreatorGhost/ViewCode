@@ -3,7 +3,8 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { AgentControlScope, ScopedThreadRef } from "@t3tools/contracts";
+import type { AgentControlScope } from "@t3tools/contracts/agentControl";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useCallback } from "react";
 
 import { agentControlEnvironment } from "../../state/agentControl";

@@ -1,11 +1,8 @@
 // @vitest-environment jsdom
 
-import {
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { LimitPresentations } from "@t3tools/shared/usageLimits";
 import type { ProviderTotals } from "@t3tools/shared/usageMerge";
 import { act, type ReactNode } from "react";
@@ -29,13 +26,20 @@ vi.mock("gt-react", async (importOriginal) => {
           : strings.reduce((text, part, index) => text + part + String(values[index] ?? ""), ""),
   };
 });
-vi.mock("../../state/session", () => ({
+vi.mock("../../state/session", async (original) => ({
+  ...(await original<typeof import("../../state/session")>()),
   useEnvironmentScope: () => true,
   readEnvironmentScope: () => true,
 }));
-vi.mock("../../state/server", () => ({ serverEnvironment: { consumeResetCredit: null } }));
+vi.mock("../../state/server", async (original) => ({
+  ...(await original<typeof import("../../state/server")>()),
+  serverEnvironment: { consumeResetCredit: null },
+}));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => vi.fn() }));
-vi.mock("../../hooks/useSettings", () => ({ usePrimarySettings: () => "24h" }));
+vi.mock("../../hooks/useSettings", async (original) => ({
+  ...(await original<typeof import("../../hooks/useSettings")>()),
+  usePrimarySettings: () => "24h",
+}));
 vi.mock("../chat/ProviderInstanceIcon", () => ({ ProviderInstanceIcon: () => null }));
 vi.mock("../settings/RedactedSensitiveText", () => ({ RedactedSensitiveText: () => null }));
 

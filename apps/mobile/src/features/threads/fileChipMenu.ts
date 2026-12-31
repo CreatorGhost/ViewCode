@@ -1,16 +1,20 @@
 import { fileBasename } from "@t3tools/client-runtime/markdown-links";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { resolveMarkdownLinkPresentation } from "@t3tools/mobile-markdown-text/links";
 import type { MarkdownFileContextMenu } from "@t3tools/mobile-markdown-text/types";
 import { hostPreviewMimeTypeFromExtension } from "@t3tools/shared/filePreview";
-
 import {
   isAbsolutePath,
   resolveWorkspaceFilePath,
   resolveWorkspaceRelativeFilePath,
 } from "../files/filePath";
 
-export type FileChipAction = "copy-full-path" | "copy-relative-path" | "open-file" | "save";
+export type FileChipAction =
+  | "open-in-diff"
+  | "copy-full-path"
+  | "copy-relative-path"
+  | "open-file"
+  | "save";
 
 export interface FileChipTarget {
   /** The host path, when the link is absolute or the workspace root is known. */
@@ -61,10 +65,15 @@ export function fileChipShareSource(target: FileChipTarget, threadId: ThreadId) 
 }
 
 /** Saving is available for the media and documents the host asset endpoint can serve. */
-export function fileChipMenu(target: FileChipTarget): MarkdownFileContextMenu {
+export function fileChipMenu(
+  target: FileChipTarget,
+  /** Whether a turn of the thread changed the file, so its diff can open at it. */
+  canOpenInDiff = false,
+): MarkdownFileContextMenu {
   return {
     title: target.fullPath ?? target.relativePath ?? "",
     actions: [
+      ...(canOpenInDiff ? [{ id: "open-in-diff", title: "Open diff" }] : []),
       ...(target.fullPath ? [{ id: "copy-full-path", title: "Copy full path" }] : []),
       ...(target.relativePath ? [{ id: "copy-relative-path", title: "Copy relative path" }] : []),
       { id: "open-file", title: "Open in file viewer" },

@@ -3,7 +3,7 @@ import {
   DEFAULT_CHAT_DENSITY,
   type ChatDensity as ChatDensityValue,
   type ChatWidth as ChatWidthValue,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import * as Schema from "effect/Schema";
 
 /**

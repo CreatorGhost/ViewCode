@@ -7,21 +7,20 @@
  * One JSON file per project in the state directory, so the skill is this user's and not the
  * repository's. The rules of merging, editing and rating are in `@t3tools/shared/reviewSkill`.
  */
+import { CommandId, MessageId, ThreadId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import {
-  CommandId,
   DEFAULT_PROVIDER_INTERACTION_MODE,
-  MessageId,
-  REVIEW_FINDING_RATING_ACTIVITY_KIND,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import { REVIEW_FINDING_RATING_ACTIVITY_KIND } from "@t3tools/contracts/reviewFindings";
+import {
   ReviewSkill,
   ReviewSkillError,
-  ThreadId,
-  type ModelSelection,
-  type ProjectId,
   type ReviewEditSkillInput,
   type ReviewLearnSkillInput,
-  type RuntimeMode,
   type SubmitReviewSkillInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewSkill";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import {
   applyReviewSkillRatings,

@@ -1,4 +1,5 @@
-import { COMMAND_CODE_DEFAULT_MODEL, type ServerProviderModel } from "@t3tools/contracts";
+import { COMMAND_CODE_DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 export interface CommandCodeTurnArgsInput {

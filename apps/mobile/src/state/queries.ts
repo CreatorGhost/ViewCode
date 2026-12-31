@@ -1,45 +1,42 @@
-import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
-import { environmentSession } from "./session";
-import { useEnvironmentPresentation } from "./presentation";
-import type { OrchestrationThread } from "@t3tools/client-runtime/viewcodeThread";
-
-import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
 import {
   legacyThreadPullRequestKey,
   threadPullRequestKeyOf,
 } from "@t3tools/client-runtime/thread-pull-requests";
-import type { VcsRefTarget } from "@t3tools/client-runtime/state/vcs";
-import type {
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-  VcsListRefsInput,
-  VcsListRefsResult,
-  VcsRef,
-} from "@t3tools/contracts";
+import { filterComposerPullRequestMatches } from "@t3tools/shared/composerPullRequestMatches";
+import { resolveFilesystemReadAccess } from "@t3tools/client-runtime/state/filesystem";
 import {
+  type VcsRefTarget,
+  appendBranchPageCursor,
+  summarizeBranchRefPages,
+} from "@t3tools/client-runtime/state/vcs";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { VcsListRefsInput, VcsRef } from "@t3tools/contracts/git";
+import {
+  type EnvironmentThreadSearchMatch,
   createThreadSearchResultsAtomFamily,
   makeThreadSearchKey,
-  type EnvironmentThreadSearchMatch,
 } from "@t3tools/client-runtime/state/thread-search";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useCallback, useEffect, useMemo, useState } from "react";
-
+import type { OrchestrationThread } from "@t3tools/client-runtime/viewcodeThread";
+import { environmentSession } from "./session";
 import { appAtomRegistry } from "./atom-registry";
 import { orchestrationEnvironment } from "./orchestration";
 import { projectEnvironment } from "./projects";
 import { useEnvironmentQuery } from "./query";
-import { useEnvironmentThread } from "./threads";
 import { vcsEnvironment } from "./vcs";
 import { composerPullRequests } from "./pull-requests";
 import {
+  type CheckpointDiffTarget,
   buildCheckpointDiffTargets,
   normalizeComposerPathSearchQuery,
-  type CheckpointDiffTarget,
 } from "./queryTargets";
+import { useEnvironmentPresentation } from "./presentation";
+import { useEnvironmentThread } from "./threads";
 
 const COMPOSER_PATH_SEARCH_DEBOUNCE_MS = 200;
 const COMPOSER_PATH_SEARCH_LIMIT = 20;
@@ -75,8 +72,14 @@ export interface ComposerPathSearchTarget {
   readonly query: string | null;
 }
 
-export function useDebouncedValue<A>(value: A, delayMs: number): A {
+/** A value `isCleared` accepts skips the delay, so typing again at once cannot revive the old one. */
+export function useDebouncedValue<A>(
+  value: A,
+  delayMs: number,
+  isCleared?: (value: A) => boolean,
+): A {
   const [debounced, setDebounced] = useState(value);
+  if (isCleared?.(value) && !isCleared(debounced)) setDebounced(value);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -207,7 +210,7 @@ export function useThreadDetail(
   const state = useEnvironmentThread(environmentId, threadId);
   return {
     data: Option.getOrNull(state.data),
-    error: Option.getOrNull(state.error),
+    error: Option.getOrNull(state.error)?.message ?? null,
     isPending: state.status === "synchronizing",
     isDeleted: state.status === "deleted",
   };
@@ -270,40 +273,17 @@ export function usePaginatedBranches(
   );
   const pagesAtom = useMemo(
     () =>
-      Atom.make((get) => pageAtoms.map((atom) => get(atom))).pipe(
+      Atom.make((get) => summarizeBranchRefPages(pageAtoms.map((atom) => get(atom)))).pipe(
         Atom.withLabel(`mobile:vcs-ref-pages:${targetKey ?? "empty"}`),
       ),
     [pageAtoms, targetKey],
   );
-  const results = useAtomValue(pagesAtom);
-  const values = results.flatMap((result) => {
-    const value = Option.getOrNull(AsyncResult.value(result));
-    return value === null ? [] : [value];
-  });
-  const refs = new Map<string, VcsRef>();
-  for (const value of values) {
-    for (const ref of value.refs) {
-      refs.set(ref.name, ref);
-    }
-  }
-  const first = values[0] ?? null;
-  const last = values.at(-1) ?? null;
-  const data: VcsListRefsResult | null =
-    first === null || last === null
-      ? null
-      : {
-          refs: [...refs.values()],
-          isRepo: first.isRepo,
-          hasPrimaryRemote: first.hasPrimaryRemote,
-          nextCursor: last.nextCursor,
-          totalCount: Math.max(...values.map((value) => value.totalCount)),
-        };
+  const { results, data, failed } = useAtomValue(pagesAtom);
   const lastResult = results.at(-1);
   const isFetchingNextPage =
     results.length > 1 &&
     lastResult?.waiting === true &&
     Option.isNone(AsyncResult.value(lastResult));
-  const failed = results.find((result) => result._tag === "Failure");
   const error =
     failed?._tag === "Failure"
       ? (() => {
@@ -322,17 +302,20 @@ export function usePaginatedBranches(
   }, [pageAtoms, targetKey]);
   const nextCursor = data?.nextCursor;
   const loadNext = useCallback(() => {
-    if (targetKey === null || nextCursor === null || nextCursor === undefined) {
+    if (
+      targetKey === null ||
+      isFetchingNextPage ||
+      nextCursor === null ||
+      nextCursor === undefined
+    ) {
       return;
     }
     setPagination((current) => {
       const currentCursors =
         current.targetKey === targetKey ? current.cursors : INITIAL_BRANCH_CURSORS;
-      return currentCursors.includes(nextCursor)
-        ? { targetKey, cursors: currentCursors }
-        : { targetKey, cursors: [...currentCursors, nextCursor] };
+      return { targetKey, cursors: appendBranchPageCursor(currentCursors, nextCursor) };
     });
-  }, [nextCursor, targetKey]);
+  }, [isFetchingNextPage, nextCursor, targetKey]);
 
   return {
     data,

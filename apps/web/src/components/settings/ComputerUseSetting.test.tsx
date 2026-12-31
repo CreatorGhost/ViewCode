@@ -1,4 +1,6 @@
-import { DEFAULT_SERVER_SETTINGS, EnvironmentId, type ComputerUseStatus } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ComputerUseStatus } from "@t3tools/contracts/computerUse";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import { act, type ReactNode } from "react";
 import { create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";

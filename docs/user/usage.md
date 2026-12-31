@@ -35,6 +35,20 @@ you to allow access on the server Mac.
 If recent work is missing or a new model shows no cost, refresh to rescan session history and
 update model pricing.
 
+## Read usage from the CLI
+
+Run these commands on the machine hosting your ViewCode server. Each prints one JSON object for the running local environment. Use `--base-dir /path/to/home` or `T3CODE_HOME` to select another local server.
+
+```sh
+viewcode usage limits
+viewcode usage tokens
+viewcode usage cost --since 2026-09-01 --until 2026-09-26
+```
+
+`limits` reads cached quotas, counts duplicate accounts once, and reports remaining percentages, reset times, and when each account was checked. HTTP quotas appear under `quotaSources`. Check `notices` for failed readings. The command never refreshes providers or spends reset credits.
+
+Dates are inclusive UTC. Check `unpricedRecords` for missing prices and `accessRequests` for providers awaiting permission.
+
 ## Custom model prices and filtering
 
 On web or desktop, open the environment dropdown on **Usage**, then choose **Model prices** to add,

@@ -1,4 +1,4 @@
-import type { ViewCodeRelayState, ViewCodeRelayStatus } from "@t3tools/contracts";
+import type { ViewCodeRelayState, ViewCodeRelayStatus } from "@t3tools/contracts/remoteAccess";
 
 import * as NetAddress from "effect/net/NetAddress";
 

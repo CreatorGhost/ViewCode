@@ -1,43 +1,40 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import { planPinnedMove } from "@t3tools/client-runtime/viewcodeThreadSort";
-import {
-  createPendingThreadOrder,
-  createThreadMovePlanner,
-  threadOrderAfterMove,
-  threadDropLifecycle,
-  reconcilePendingThreadOrder,
-  type PendingThreadOrder,
-  type ThreadMoveAvailability,
-} from "./threadOrder";
-
 import { threadSearchMatchKey } from "@t3tools/client-runtime/state/thread-search";
-import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 import {
   CommandId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   TurnId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it, vi } from "vite-plus/test";
-
+import { planPinnedMove } from "@t3tools/client-runtime/viewcodeThreadSort";
+import { resolveSnoozePresets } from "@t3tools/client-runtime/state/thread-settled";
+import {
+  type PendingThreadOrder,
+  type ThreadMoveAvailability,
+  createPendingThreadOrder,
+  createThreadMovePlanner,
+  reconcilePendingThreadOrder,
+  threadDropLifecycle,
+  threadOrderAfterMove,
+} from "./threadOrder";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { threadJumpTarget } from "../keyboard/threadKeyboardShortcuts";
 import {
+  type ThreadListV2ListItem,
   buildThreadListItems,
-  buildThreadListV2ListItems,
   getThreadListOrderedSection,
-  isThreadListV2ListItem,
-  resolveThreadListSnoozeMenuSelection,
-  resolveThreadListSnoozeGateExpiryMs,
   resolveThreadListStatus,
+  buildThreadListV2ListItems,
+  isThreadListV2ListItem,
+  resolveThreadListSnoozeGateExpiryMs,
+  resolveThreadListSnoozeMenuSelection,
   resolveThreadListSwipeActions,
   sortThreadsForListV2,
   threadListV2ListItemsAreEqual,
-  type ThreadListV2ListItem,
 } from "./threadList";
 
 const environmentId = EnvironmentId.make("environment-1");

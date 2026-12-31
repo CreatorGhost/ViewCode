@@ -4,7 +4,7 @@ import { useState } from "react";
 import { PrFlowCard, ShimmerLabel } from "~/components/chat/prFlow/PrFlowCard";
 import { type ReviewAgent, ReviewCard, ReviewTree } from "~/components/chat/ReviewProgress";
 import { Button } from "~/components/ui/button";
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { PrFlow } from "@t3tools/client-runtime/pr-flow";
 
 /**

@@ -2,14 +2,16 @@ import type {
   EnvironmentThreadShell,
   OrchestrationThread,
 } from "@t3tools/client-runtime/viewcodeThread";
-
-import { DEFAULT_PROVIDER_INTERACTION_MODE, DEFAULT_RUNTIME_MODE } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
-
-import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
+import type { MessageId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  DEFAULT_RUNTIME_MODE,
+} from "@t3tools/contracts/providerPolicy";
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { appAtomRegistry } from "./atom-registry";
 import type { QueuedThreadMessage } from "./thread-outbox-model";
+import { deriveThreadTitleFromPrompt } from "../lib/projectThreadStartTurn";
 
 /**
  * A new task navigates to its thread screen the moment it is queued, before the
@@ -104,6 +106,9 @@ export function resolvePendingThreadCreation(input: {
 export const pendingThreadCreationOutcomesAtom = Atom.make<
   Readonly<Record<string, PendingThreadCreationOutcome>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:pending-thread-creation:outcomes"));
+
+/** New tasks whose launch is on its way to the server; before that, a hold still stops the send. */
+export const launchingCreationIds = new Set<MessageId>();
 
 export function recordPendingThreadCreationOutcome(outcome: PendingThreadCreationOutcome): void {
   const key = scopedThreadKey(outcome.message.environmentId, outcome.message.threadId);

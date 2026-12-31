@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useLinkTo, type StaticScreenProps } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   collectLimitAccounts,
   collectExternalUsageLinks,
@@ -117,7 +117,7 @@ export function UsageLimitsSection({
             className="min-h-11 justify-center"
             onPress={() => void Linking.openURL(link.url).catch(() => undefined)}
           >
-            <Text className="text-sm font-t3-medium text-primary">Manage usage</Text>
+            <Text className="text-sm font-t3-medium text-primary-text">Manage usage</Text>
           </Pressable>
         </View>
       ))}

@@ -1,4 +1,6 @@
 import type { ViewCodeThreadShell as OrchestrationThreadShell } from "./viewcodeThread.ts";
+import { type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import {
   type AgentReviewMode,
   type LocalReviewScope,
@@ -7,18 +9,15 @@ import {
   REVIEW_STARTED_ACTIVITY_KIND,
   ReviewFixStartedActivityPayload,
   ReviewStartedActivityPayload,
-  type OrchestrationThreadActivity,
-  type ProjectId,
-  type PullRequestRef,
   type ReviewBasedOnInput,
   type ReviewFinding,
   type ReviewFindingRating,
   type ReviewFindingSeverity,
   type ReviewFindingsActivityPayload,
   type ReviewFindingsTarget,
-  ThreadId,
-  type ThreadPullRequestKey,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Option from "effect/Option";
 import {
   AGENT_MESSAGE_SENT_ACTIVITY_KIND,

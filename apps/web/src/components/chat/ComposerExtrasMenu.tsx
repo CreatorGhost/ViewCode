@@ -1,4 +1,4 @@
-import { BugIcon, FolderIcon, PaperclipIcon, PlusIcon } from "lucide-react";
+import { BugIcon, FolderIcon, KeyRoundIcon, PaperclipIcon, PlusIcon } from "lucide-react";
 import { T } from "gt-react";
 import { memo } from "react";
 
@@ -20,6 +20,8 @@ export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
   onAttach: () => void;
   /** Present when a folder can be attached. */
   onPickFolder?: (() => void) | undefined;
+  /** Present when the environment can keep a key out of chat. */
+  onAddSecret?: (() => void) | undefined;
   onDebugModeChange: (debugMode: boolean) => void;
 }) {
   const composerFloatingLayerProps = useComposerMenuProps();
@@ -42,7 +44,7 @@ export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
         >
           <ComposerControlIcon icon={PlusIcon} opticalSize="large" />
         </TooltipTrigger>
-        <TooltipPopup side="top">Attach files and debug mode</TooltipPopup>
+        <TooltipPopup side="top">Attach files, secrets and debug mode</TooltipPopup>
       </Tooltip>
       <MenuPopup align="start" {...composerFloatingLayerProps}>
         {props.showAttach ? (
@@ -55,6 +57,14 @@ export const ComposerExtrasMenu = memo(function ComposerExtrasMenu(props: {
           <MenuItem disabled={props.disabled} onClick={props.onPickFolder}>
             <FolderIcon />
             <T context="composer + menu item, opens a folder picker">Attach folder</T>
+          </MenuItem>
+        ) : null}
+        {props.onAddSecret ? (
+          <MenuItem disabled={props.disabled} onClick={props.onAddSecret}>
+            <KeyRoundIcon />
+            <T context="composer + menu item, opens a dialog to add an API key or password to the message">
+              Add secret
+            </T>
           </MenuItem>
         ) : null}
         <MenuCheckboxItem

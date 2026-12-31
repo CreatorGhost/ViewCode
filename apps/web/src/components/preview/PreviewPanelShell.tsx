@@ -13,6 +13,7 @@ import {
   usePreviewPanelInlineSize,
 } from "~/hooks/usePreviewPanelInlineSize";
 import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
+import { isHTMLElementOfAnyWindow } from "../../lib/ownerWindow";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
@@ -108,7 +109,7 @@ function PreviewPanelShellFrame(
   const rememberFocusOrigin = (event: FocusEvent<HTMLDivElement>) => {
     const from = event.relatedTarget;
     if (from === null || from === lastBlurred.current) return;
-    focusOrigin.current = from instanceof HTMLElement ? from : null;
+    focusOrigin.current = isHTMLElementOfAnyWindow(from) ? from : null;
   };
   // The host's width tweens with the content's slide (index.css, keyed on data-panel-motion so a
   // drag resize stays immediate), on one curve, so the chat edge and the panel move as one piece.
@@ -214,7 +215,9 @@ function PreviewPanelShellFrame(
         const to = event.relatedTarget;
         // :active is set by the press itself, so keyboard focus on the toggle keeps it.
         pressedToggle.current =
-          to instanceof HTMLElement && to.matches("[data-right-panel-toggle]:active") ? to : null;
+          isHTMLElementOfAnyWindow(to) && to.matches("[data-right-panel-toggle]:active")
+            ? to
+            : null;
       }}
       {...(props.workspaceArea ? panelArea : {})}
       data-workspace-focus-key={props.workspaceFocusKey}

@@ -1,4 +1,5 @@
-import type { PushNotificationCategory, UsageResumePayload } from "@t3tools/contracts";
+import type { UsageResumePayload } from "@t3tools/contracts/agentControl";
+import type { PushNotificationCategory } from "@t3tools/contracts/pushNotifications";
 import type { AgentAwarenessPhase } from "@t3tools/shared/agentAwareness";
 import { formatResumeAt, classifyLimitError } from "@t3tools/shared/usageLimit";
 

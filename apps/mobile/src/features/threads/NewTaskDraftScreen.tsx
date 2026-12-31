@@ -1,21 +1,18 @@
+import {
+  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
+  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
+} from "@t3tools/contracts/chatAttachment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { useAtomValue } from "@effect/atom-react";
 import * as Cause from "effect/Cause";
-import { AsyncResult } from "effect/reactivity";
-import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
-import {
-  nextPastedTextFileName,
-  pastedTextDisposition,
-  replaceTextSelection,
-} from "@t3tools/client-runtime/text-paste";
-import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
-import { NativeStackScreenOptions } from "../../native/StackHeader";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import {
   CommonActions,
+  type NavigationAction,
   StackActions,
   useFocusEffect,
   useNavigation,
   usePreventRemove,
-  type NavigationAction,
 } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, ScrollView, View } from "react-native";
@@ -24,115 +21,120 @@ import {
   KeyboardStickyView,
   useKeyboardState,
 } from "react-native-keyboard-controller";
+import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
+import {
+  nextPastedTextFileName,
+  pastedTextDisposition,
+  replaceTextSelection,
+} from "@t3tools/client-runtime/text-paste";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAppearancePreferences } from "../../lib/appearancePreferencesContext";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { modelChipLabel } from "../../lib/providerOptions";
-import {
-  PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
-  PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  resolveEnvironmentMachineKind,
-} from "@t3tools/contracts";
-
+import { hasProviderUsageLimits, isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
+import { createWorktreeWhileTyping } from "@t3tools/client-runtime/state/vcs";
 import {
   ComposerEditor,
   type ComposerEditorHandle,
   type ComposerTextPaste,
 } from "../../components/ComposerEditor";
-import { composerContextImportsAtom } from "../../state/use-composer-drafts";
 import {
-  composerContextSendBlockReason,
+  type ComposerDraft,
+  captureComposerDraftInsertion,
+  clearComposerDraftContent,
+  composerContextImportsAtom,
+  countComposerDraftAttachmentsAfterSelection,
+  flushComposerDrafts,
+  getComposerDraftSnapshot,
+  mergeComposerDraftContent,
+  restoreComposerDraftSnapshot,
+  scheduleUnusedComposerAttachmentCleanup,
+  updateComposerDraftSettings,
+  waitForComposerDraftsLoaded,
+} from "../../state/use-composer-drafts";
+import {
   type ComposerDocumentAttachment,
+  composerContextSendBlockReason,
 } from "../../lib/composerContext";
 import {
   ComposerActionButton,
   ComposerInlineControl,
   ComposerToolbarRow,
 } from "../../components/ComposerToolbar";
+import {
+  composerAttachmentUploadBlockReason,
+  composerAttachmentUploadsAtom,
+  composerAttachmentsStillUploading,
+} from "../../state/composer-attachment-uploads";
+import { SymbolView } from "../../components/AppSymbol";
+import { AppText as Text } from "../../components/AppText";
+import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
+import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
+import { readNewThreadProject } from "../../state/new-thread-project";
+import { useProjectClone } from "../../state/projectClones";
+import { projectEnvironment } from "../../state/projects";
+import { sourceControlEnvironment } from "../../state/sourceControl";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { ProjectCloneBanner } from "../../components/ProjectCloneBanner";
+import {
+  describeUnavailableModelSelection,
+  isModelSelectionUnavailable,
+  resolveSelectableModelSelection,
+} from "../../lib/modelOptions";
+import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
+import { useNewTaskFlow } from "./new-task-flow-provider";
+import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
+import {
+  resolveNewTaskBranchLabel,
+  resolveNewTaskWorkspaceLabel,
+} from "./new-task-context-presentation";
+import { useIncomingShare } from "../sharing/IncomingShareProvider";
+import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
+import { appAtomRegistry } from "../../state/atom-registry";
+import { NativeHeaderToolbar } from "../../native/NativeHeaderToolbar";
+import { NativeStackScreenOptions } from "../../native/StackHeader";
+import { useAppearancePreferences } from "../../lib/appearancePreferencesContext";
+import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { modelChipLabel } from "../../lib/providerOptions";
 import { AndroidScreenHeader } from "../../components/AndroidScreenHeader";
 import { MaterialScreenContent } from "../../components/MaterialScreenContent";
 import { ComposerAttachmentButton } from "../../components/ComposerAttachmentButton";
 import { ComposerAttachmentStrip } from "../../components/ComposerAttachmentStrip";
-import { composerStripAttachments } from "../../lib/composerImages";
-import { EnvironmentMachineSymbol } from "../../components/EnvironmentMachineSymbol";
 import {
-  composerAttachmentUploadBlockReason,
-  composerAttachmentsStillUploading,
-  composerAttachmentUploadsAtom,
-} from "../../state/composer-attachment-uploads";
+  type DraftComposerFileAttachment,
+  composerStripAttachments,
+  convertPastedImagesToAttachments,
+  createPastedTextComposerAttachment,
+  pickComposerFiles,
+  pickComposerMedia,
+  removePersistedComposerAttachmentFile,
+} from "../../lib/composerImages";
 import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
 import { ProviderIcon } from "../../components/ProviderIcon";
-import { SymbolView } from "../../components/AppSymbol";
-import { AppText as Text } from "../../components/AppText";
-import { hasProviderUsageLimits, isUsageLimitsCommand } from "@t3tools/shared/usageLimits";
 import { COMPOSER_LAYOUT_TRANSITION, ComposerSurface } from "./ThreadComposer";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
 import {
   ComposerDictationCancelAction,
-  ComposerDictationPrimaryAction,
   ComposerDictationError,
+  ComposerDictationPrimaryAction,
   ComposerDictationStatus,
   ComposerDictationToolbar,
 } from "../voice-input/viewcodeDictationControls";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/viewcodeVoicePresentation";
 import {
-  useThreadSettingsSheetPresentation,
   type NavigationWithFinishTransitioning,
+  useThreadSettingsSheetPresentation,
 } from "./use-thread-settings-sheet-presentation";
-import { makeTurnCommandMetadata } from "../../lib/commandMetadata";
-import {
-  convertPastedImagesToAttachments,
-  createPastedTextComposerAttachment,
-  pickComposerFiles,
-  pickComposerMedia,
-  removePersistedComposerAttachmentFile,
-  type DraftComposerFileAttachment,
-} from "../../lib/composerImages";
 import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
-import {
-  clearComposerDraftContent,
-  captureComposerDraftInsertion,
-  countComposerDraftAttachmentsAfterSelection,
-  getComposerDraftSnapshot,
-  composerDraftsAtom,
-  mergeComposerDraftContent,
-  restoreComposerDraftSnapshot,
-  updateComposerDraftSettings,
-  scheduleUnusedComposerAttachmentCleanup,
-  type ComposerDraft,
-  waitForComposerDraftsLoaded,
-} from "../../state/use-composer-drafts";
-import { useEnvironmentServerConfig, useProjects } from "../../state/entities";
-import { useProjectClone } from "../../state/projectClones";
-import { projectEnvironment } from "../../state/projects";
-import { sourceControlEnvironment } from "../../state/sourceControl";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { ProjectCloneBanner } from "../../components/ProjectCloneBanner";
 import { NoProviderNotice } from "./NoProviderNotice";
-import {
-  isModelSelectionUnavailable,
-  describeUnavailableModelSelection,
-  resolveSelectableModelSelection,
-} from "../../lib/modelOptions";
-import { enqueueThreadOutboxMessage } from "../../state/thread-outbox";
 import { useRemoteConnectionStatus } from "../../state/use-remote-environment-registry";
-import { useNewTaskFlow } from "./new-task-flow-provider";
-import { resolveProjectThreadCreationBranch } from "./projectThreadCreationValidation";
 import { resolveViewCodeDraftProjectSelection } from "./new-task-project-selection";
-import {
-  resolveNewTaskBranchLabel,
-  resolveNewTaskWorkspaceLabel,
-} from "./new-task-context-presentation";
-import { useIncomingShare } from "../sharing/IncomingShareProvider";
 import { selectIncomingShareAttachmentsForServer } from "../sharing/incoming-share-model";
-import { appAtomRegistry } from "../../state/atom-registry";
 import { serverEnvironment } from "../../state/server";
 import { fileRoutePathSegments } from "../files/filePath";
 import { m } from "../../i18n/messages";
+import { vcsEnvironment } from "../../state/vcs";
 
 function NewTaskWorkspaceIcon(props: {
   readonly workspaceMode: "local" | "worktree";
@@ -738,7 +740,7 @@ export function NewTaskDraftScreen(props: {
       return;
     }
     if (selection.kind === "select") {
-      setProject(selection.project);
+      setProject(readNewThreadProject(selection.project));
       return;
     }
 
@@ -1216,6 +1218,19 @@ export function NewTaskDraftScreen(props: {
     [composerMenu, flow, selectedEnvironmentServerConfig],
   );
 
+  const changeDraft = (text: string) => {
+    flow.setPrompt(text);
+    if (flow.workspaceMode !== "worktree" || flow.pullRequestReference) return;
+    createWorktreeWhileTyping(
+      appAtomRegistry,
+      vcsEnvironment,
+      selectedEnvironmentServerConfig,
+      flow.selectedProject,
+      flow.selectedBranchName,
+      flow.startFromOrigin,
+    );
+  };
+
   async function handleStart(): Promise<void> {
     if (voiceInput.blocksSubmission || pendingPastedTextAttachmentCountRef.current > 0) return;
     const selectedProject = flow.selectedProject;
@@ -1346,6 +1361,10 @@ export function NewTaskDraftScreen(props: {
         clearWorkspaceSelection: true,
         deferAttachmentCleanup: true,
       });
+      // The outbox already holds the task; a kill before the debounced save would bring the draft back.
+      void flushComposerDrafts().catch((error) => {
+        console.warn("[composer-drafts] failed to persist a sent draft", error);
+      });
     }
     setSubmitNavigationAction(
       queuesInsteadOfStarting
@@ -1441,7 +1460,7 @@ export function NewTaskDraftScreen(props: {
         value={flow.prompt}
         skills={composerMenu.skills}
         selection={composerMenu.selection}
-        onChangeText={flow.setPrompt}
+        onChangeText={changeDraft}
         onSubmit={() => {
           if (canStart) void handleStart();
         }}

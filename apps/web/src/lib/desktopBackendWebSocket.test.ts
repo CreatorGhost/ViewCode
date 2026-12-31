@@ -1,4 +1,4 @@
-import type { DesktopBridge, DesktopLocalBackendSocketHandlers } from "@t3tools/contracts";
+import type { DesktopBridge, DesktopLocalBackendSocketHandlers } from "@t3tools/contracts/ipc";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { DesktopBackendWebSocket, installDesktopBackendWebSocket } from "./desktopBackendWebSocket";

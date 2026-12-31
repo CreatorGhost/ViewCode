@@ -1,4 +1,5 @@
-import { ProviderAccountError, WS_METHODS } from "@t3tools/contracts";
+import { ProviderAccountError } from "@t3tools/contracts/providerAccounts";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import { addProviderAccount, prepareProviderAccountSignIn } from "../providerAccounts.ts";
 import * as ServerSettings from "../../serverSettings.ts";

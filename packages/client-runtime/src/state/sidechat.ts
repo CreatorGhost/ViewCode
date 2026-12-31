@@ -1,5 +1,6 @@
 import type { OrchestrationMessage, OrchestrationThreadShell } from "../viewcodeThread.ts";
-import { ModelSelection, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 /**
  * Side chats: quick-question threads docked beside the thread they were opened

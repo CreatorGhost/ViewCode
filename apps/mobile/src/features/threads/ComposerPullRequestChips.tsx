@@ -6,7 +6,7 @@ import {
   prFlowStatus,
   prFlowTimelinePullRequests,
 } from "@t3tools/client-runtime/pr-flow";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { projectScriptCwd } from "@t3tools/shared/projectScripts";
 import { type ReactNode, useState } from "react";
 import { Pressable, View } from "react-native";

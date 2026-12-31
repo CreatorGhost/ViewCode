@@ -1,9 +1,10 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import {
   PullRequestProviderError,
   type PullRequestProviderApi,
 } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cache from "effect/Cache";
 import * as Effect from "effect/Effect";
 import * as GitHubAccountRouting from "./GitHubAccountRouting.ts";
@@ -14,6 +15,7 @@ import * as GitHubPullRequestProvider from "./GitHubPullRequestProvider.ts";
 export const make = Effect.gen(function* () {
   const provider = yield* GitHubPullRequestProvider.make;
   const api = yield* GitHubRest.GitHubRest;
+  const workingDirectory = yield* HostProcess.WorkingDirectory;
   const sourceHost = yield* SourceControlHost.SourceControlHost;
   const accounts = yield* Cache.make({
     lookup: (key: string) => {
@@ -33,7 +35,7 @@ export const make = Effect.gen(function* () {
     const entries = yield* Effect.forEach(
       [...new Set(repositories)],
       (repository) =>
-        route({ ...input, repository }, api.credential(input.host)).pipe(
+        route({ ...input, repository }, api.credential(input.host, { repository })).pipe(
           Effect.map((credential) => ({ repository, credential })),
         ),
       { concurrency: 4 },
@@ -50,6 +52,13 @@ export const make = Effect.gen(function* () {
     });
   const routed: PullRequestProviderApi = {
     ...provider,
+    // The service shares viewers and batches between repositories of one scope, so the scope is the
+    // login routing picks rather than the one Settings name.
+    credentialScope: (input) =>
+      route({ ...input, cwd: workingDirectory }, api.credential(input.host, input)).pipe(
+        Effect.map((credential) => credential.fingerprint),
+        Effect.catch(() => provider.credentialScope!(input)),
+      ),
     getRoutingIdentity: (input) =>
       route(input, provider.getRoutingIdentity!(input)).pipe(
         Effect.mapError((error) =>
@@ -113,6 +122,7 @@ export const make = Effect.gen(function* () {
                   host: input.host,
                   token: group[0]!.credential.token,
                   credentialFingerprint: group[0]!.credential.fingerprint,
+                  ...GitHubRequestPolicy.originOf(group[0]!.credential),
                 }),
               ),
             { concurrency: 4 },
@@ -145,6 +155,7 @@ export const make = Effect.gen(function* () {
                   host: input.host,
                   token: group[0]!.credential.token,
                   credentialFingerprint: group[0]!.credential.fingerprint,
+                  ...GitHubRequestPolicy.originOf(group[0]!.credential),
                 }),
               ),
             { concurrency: 4 },
@@ -202,20 +213,32 @@ export const make = Effect.gen(function* () {
           error._tag === "PullRequestProviderError" ? error : routeError(error),
         ),
       ),
-    getChangeRequestActivity: (input) =>
-      route(input, provider.getChangeRequestActivity!(input)).pipe(
+    getChangeRequestActivity: (input, mode) =>
+      route(input, provider.getChangeRequestActivity!(input, mode)).pipe(
         Effect.mapError((error) =>
           error._tag === "PullRequestProviderError" ? error : routeError(error),
         ),
       ),
-    getReviewThreadComments: (input) =>
-      route(input, provider.getReviewThreadComments!(input)).pipe(
+    getReviewThreadComments: (input, mode) =>
+      route(input, provider.getReviewThreadComments!(input, mode)).pipe(
         Effect.mapError((error) =>
           error._tag === "PullRequestProviderError" ? error : routeError(error),
         ),
       ),
     getViewerPermissions: (input) =>
       route(input, provider.getViewerPermissions!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    linkChangeRequestStack: (input) =>
+      route(input, provider.linkChangeRequestStack!(input)).pipe(
+        Effect.mapError((error) =>
+          error._tag === "PullRequestProviderError" ? error : routeError(error),
+        ),
+      ),
+    getChangeRequestArtifacts: (input) =>
+      route(input, provider.getChangeRequestArtifacts!(input)).pipe(
         Effect.mapError((error) =>
           error._tag === "PullRequestProviderError" ? error : routeError(error),
         ),

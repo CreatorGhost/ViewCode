@@ -1,21 +1,20 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import type { CreateThreadInput } from "@t3tools/client-runtime/operations";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  CommandId,
-  DEFAULT_MODEL,
-  ProviderInstanceId,
-  type EnvironmentId,
-  type ModelSelection,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
+import { CommandId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import { DEFAULT_MODEL } from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 
 import { type DraftId, useComposerDraftStore } from "../../composerDraftStore";
 import { NO_PROVIDER_MODEL_SELECTION } from "../../providerInstances";
+
+type CreateThreadInput = Extract<OrchestrationV2Command, { readonly type: "thread.create" }>;
 
 type PanelThreadShell = {
   readonly projectId: CreateThreadInput["projectId"];
@@ -88,7 +87,10 @@ export function makeEnsureViewCodePanelThread(deps: {
       const created = await deps.create({
         environmentId: threadRef.environmentId,
         input: {
+          type: "thread.create",
           commandId: CommandId.make(`viewcode-panel:${key}`),
+          createdBy: "user",
+          creationSource: "web",
           threadId: threadRef.threadId,
           projectId: draft.projectId,
           title: "New thread",

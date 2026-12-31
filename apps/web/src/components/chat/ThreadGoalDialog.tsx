@@ -1,5 +1,5 @@
 import { threadGoalRunState } from "@t3tools/client-runtime/threadGoal";
-import { THREAD_GOAL_MAX_CHARS, type ThreadGoal } from "@t3tools/contracts";
+import { THREAD_GOAL_MAX_CHARS, type ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { PlayIcon } from "lucide-react";
 import { useId, useState } from "react";
 

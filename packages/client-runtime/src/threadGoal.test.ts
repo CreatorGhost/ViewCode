@@ -1,4 +1,4 @@
-import { THREAD_GOAL_MAX_CHARS } from "@t3tools/contracts";
+import { THREAD_GOAL_MAX_CHARS } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

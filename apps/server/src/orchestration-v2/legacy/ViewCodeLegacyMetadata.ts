@@ -1,9 +1,6 @@
-import {
-  ThreadGoal,
-  ThreadId,
-  type OrchestrationV2AppThreadLineage,
-  type ViewCodeThreadMetadata,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2AppThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { ThreadGoal, type ViewCodeThreadMetadata } from "@t3tools/contracts/viewcodeThreadMetadata";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

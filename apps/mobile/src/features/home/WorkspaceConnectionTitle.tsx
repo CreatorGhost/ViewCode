@@ -1,20 +1,20 @@
-import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Animated, Platform, Pressable, View } from "react-native";
-
+import type { NativeStackNavigationOptions } from "@react-navigation/native-stack";
 import { SymbolView } from "../../components/AppSymbol";
 import { AppText as Text } from "../../components/AppText";
 import { useAndroidControlSizing } from "../../components/useAndroidControlSizing";
-import {
-  brandTitleOffset,
-  CompactBrandTitle,
-  getCompactBrandHeaderOptions,
-} from "../../components/CompactBrandTitle";
 import { useWorkspaceState } from "../../state/workspace";
 import {
-  workspaceConnectionStatusPresentation,
   type WorkspaceConnectionStatusPresentation,
+  workspaceConnectionStatusPresentation,
 } from "./workspace-connection-status";
+import {
+  CompactBrandTitle,
+  brandTitleOffset,
+  getCompactBrandHeaderOptions,
+} from "../../components/CompactBrandTitle";
+import { useAppForeground } from "../../lib/appState";
 
 /**
  * Delay before a connection interruption surfaces in the title slot. Blips (the common
@@ -32,7 +32,8 @@ const FADE_IN_MS = 250;
 function useDelayedConnectionStatus(): WorkspaceConnectionStatusPresentation | null {
   const { state } = useWorkspaceState();
   const presentation = workspaceConnectionStatusPresentation(state);
-  const hasStatus = presentation !== null;
+  // Opening the app restarts the delay: its connections may have been down since it was closed.
+  const hasStatus = useAppForeground() && presentation !== null;
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {

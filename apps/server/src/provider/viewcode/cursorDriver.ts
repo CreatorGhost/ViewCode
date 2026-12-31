@@ -8,7 +8,8 @@
  *
  * @module ViewCodeCursorDriver
  */
-import { ProviderDriverKind, type ServerProviderModel } from "@t3tools/contracts";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import { CursorDriver } from "@t3tools/provider-cursor/server";
 import type { CursorSettings } from "@t3tools/provider-cursor/settings";
 import * as CursorKeychain from "@t3tools/provider-cursor/server/CursorKeychain";
@@ -20,6 +21,7 @@ import * as HostProcess from "@t3tools/shared/HostProcess";
 import { resolveSelfInvocation } from "@t3tools/shared/nodeRuntime";
 import * as Cache from "effect/Cache";
 import * as Duration from "effect/Duration";
+import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
@@ -56,7 +58,6 @@ import {
   applyCursorAgentModel,
   configureCursorAgentMode,
   CURSOR_AGENT_CLIENT_META,
-  cursorAgentBaseModelId,
   CursorAgentModelDiscoveryError,
   CURSOR_AGENT_PROMPT_STALL_TIMEOUT,
   cursorAgentPromptAuthProblem,
@@ -99,6 +100,7 @@ function cursorAgentLaunchRuntimeMode(runtimePolicy: ProviderAdapter.ProviderAda
 const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettings>) =>
   Effect.gen(function* () {
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const random = yield* SecureRandom.SecureRandom;
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const httpClient = yield* HttpClient.HttpClient;
@@ -156,7 +158,6 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
       promptFailure: cursorAgentPromptFailure,
       restartRuntimeAfterPromptFailure: restartAfterPromptFailure,
       withRuntimeStartup: (startup) => startup.pipe(Effect.tapError(recheckAfterAuthProblem)),
-      resolveModelId: (selection) => cursorAgentBaseModelId(selection.model),
       applyModelSelection: ({ runtime, modelSelection }) =>
         applyCursorAgentModel(runtime, modelSelection.model),
       configureRuntimePolicy: configureCursorAgentMode,
@@ -173,7 +174,7 @@ const createCursorAgentInstance = (input: ProviderDriverCreateInput<CursorSettin
           runtimeMode: cursorAgentLaunchRuntimeMode(runtimePolicy),
           promptStallTimeout: CURSOR_AGENT_PROMPT_STALL_TIMEOUT,
           hostWakes: hostWakes(hostPowerMonitor),
-        }),
+        }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
     };
     const orchestrationAdapter = yield* makeAcpAdapter({
       instanceId: input.instanceId,

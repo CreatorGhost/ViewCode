@@ -10,18 +10,19 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type {
+  AgentReviewMode,
+  LocalReviewScope,
+  ReviewBasedOnInput,
+} from "@t3tools/contracts/reviewFindings";
 import {
   AGENT_REVIEW_MODES,
-  type AgentReviewMode,
-  type EnvironmentId,
-  type LocalReviewScope,
-  type ModelSelection,
-  type PullRequestRef,
   type PullRequestStartReviewResult,
-  type ReviewBasedOnInput,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/viewcodeReview";
 import { createModelSelection } from "@t3tools/shared/model";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { ShieldCheckIcon } from "lucide-react";
@@ -268,7 +269,7 @@ export function AgentReviewFields({ form }: { form: AgentReviewForm }) {
               lockedProvider={null}
               instanceEntries={form.entries}
               modelOptionsByInstance={form.modelOptions}
-              triggerAriaLabel="Review model"
+              settingLabel="Review model"
               disabled={form.pending}
               onInstanceModelChange={(instanceId, model) =>
                 form.setPicked(createModelSelection(instanceId, model))

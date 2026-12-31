@@ -8,11 +8,11 @@ import {
   EventId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
   TurnId,
-  type OrchestrationThreadActivity,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 
 import {
   agentSpawnSummary,
@@ -2360,7 +2360,7 @@ describe("buildThreadFeed", () => {
       createdAt: string,
       status: ThreadFeedActivity["status"] = "success",
       toolSurface?: "browser" | "computer",
-      toolIcon?: import("@t3tools/contracts").ToolActivityIcon,
+      toolIcon?: import("@t3tools/contracts/providerRuntime").ToolActivityIcon,
     ): ThreadFeedActivity => ({
       id,
       createdAt,

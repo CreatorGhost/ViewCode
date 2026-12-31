@@ -1,18 +1,15 @@
+import { CommandId, EventId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_PROVIDER_INTERACTION_MODE } from "@t3tools/contracts/providerPolicy";
 import {
-  CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
-  EventId,
-  MessageId,
   REVIEW_FIX_STARTED_ACTIVITY_KIND,
   ReviewFixStartedActivityPayload,
   ReviewFixThreadError,
   ReviewUndoFixesError,
-  ThreadId,
   type ReviewStartFixThreadInput,
   type ReviewStartFixThreadResult,
   type ReviewUndoFixesInput,
   type ReviewUndoFixesResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { buildReviewFixMessage } from "@t3tools/shared/reviewFindings";
 import * as Context from "effect/Context";
@@ -67,7 +64,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const readThread = (
-    threadId: import("@t3tools/contracts").ThreadId,
+    threadId: import("@t3tools/contracts/baseSchemas").ThreadId,
     options?: { readonly activityKinds?: ReadonlyArray<string>; readonly allActivities?: boolean },
   ) =>
     ReviewThreadContext.read(threadId, options?.activityKinds).pipe(

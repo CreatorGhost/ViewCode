@@ -1,12 +1,13 @@
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ExecutionEnvironmentDescriptor,
   type ExecutionEnvironmentDescriptor as Descriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
+import * as Stream from "effect/Stream";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as HttpClient from "effect/http/HttpClient";
@@ -14,6 +15,8 @@ import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as TestClock from "effect/testing/TestClock";
 
 import { BearerConnectionProfile, type ConnectionCatalogEntry } from "./catalog.ts";
+import * as Connectivity from "./connectivity.ts";
+import * as ConnectionWakeups from "./wakeups.ts";
 import * as ConnectionDriver from "./driver.ts";
 import {
   BearerConnectionTarget,
@@ -91,6 +94,11 @@ const driverWith = (httpClient: HttpClient.HttpClient, prepared: Array<Connectio
         Layer.succeed(RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization, {
           rememberCheckedDescriptor: () => Effect.void,
         } as unknown as RemoteEnvironmentAuthorization.RemoteEnvironmentAuthorization["Service"]),
+        Layer.succeed(Connectivity.Connectivity, {
+          status: Effect.succeed("online" as const),
+          changes: Stream.never,
+        }),
+        Layer.succeed(ConnectionWakeups.ConnectionWakeups, { changes: Stream.never }),
       ),
     ),
   );
@@ -118,7 +126,8 @@ describe("ConnectionDriver routes another environment answers", () => {
 
 // ViewCode guard: away from home the saved LAN address never answers. Waiting out
 // its whole check before trying the route that did answer added 2.5 seconds to
-// every reconnect. Upstream's shared head start now bounds that wait.
+// every reconnect. Upstream now gives a silent nearby route a short grace once a
+// farther one has answered, within its shared head start.
 describe("ConnectionDriver routes that stay silent", () => {
   const connectWith = (lanCheck: Effect.Effect<ConnectionDriver.RouteCheck>) =>
     Effect.gen(function* () {
@@ -141,7 +150,7 @@ describe("ConnectionDriver routes that stay silent", () => {
       const { tried, fiber } = yield* connectWith(
         Effect.sleep("2500 millis").pipe(Effect.as("silent" as const)),
       );
-      yield* TestClock.adjust("499 millis");
+      yield* TestClock.adjust("99 millis");
       expect(tried).toEqual([]);
       yield* TestClock.adjust("1 millis");
       yield* Fiber.join(fiber);
