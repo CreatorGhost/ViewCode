@@ -1,4 +1,5 @@
-import type { ServerProviderVersionAdvisory } from "@t3tools/contracts";
+import type { ProviderVersionAdvisory } from "@t3tools/client-runtime/provider-update";
+import type { ServerProviderVersionAdvisory } from "@t3tools/contracts/server";
 
 /**
  * What the version popover says for a provider that is not installed and that
@@ -8,13 +9,7 @@ import type { ServerProviderVersionAdvisory } from "@t3tools/contracts";
 export function getProviderInstallPresentation(input: {
   readonly installed: boolean | undefined;
   readonly advisory: ServerProviderVersionAdvisory | undefined;
-}): {
-  readonly title: string;
-  readonly detail: string;
-  readonly updateCommand: string;
-  readonly emphasis: "normal";
-  readonly targetVersion: null;
-} | null {
+}): ProviderVersionAdvisory | null {
   const { advisory } = input;
   // `installed` is undefined until the server has reported; a missing version
   // alone can also mean a probe failed on an installed provider.

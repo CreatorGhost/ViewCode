@@ -88,10 +88,10 @@ export function CompactBrandTitle(
           <Text
             allowFontScaling={props.allowFontScaling}
             maxFontSizeMultiplier={BRAND_MAX_FONT_SCALE}
-            className="font-t3-medium text-foreground-tertiary uppercase"
+            className="font-t3-medium text-foreground-tertiary"
             style={{ fontSize: 9 * scale, letterSpacing: 0.9 * scale }}
           >
-            {stageLabel}
+            {stageLabel.toUpperCase()}
           </Text>
         </View>
       ) : null}

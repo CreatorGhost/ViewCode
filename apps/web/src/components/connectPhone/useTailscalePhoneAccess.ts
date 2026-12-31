@@ -1,4 +1,4 @@
-import type { DesktopTailscalePhoneAccess } from "@t3tools/contracts";
+import type { DesktopTailscalePhoneAccess } from "@t3tools/contracts/ipc";
 import { useEffect, useState } from "react";
 
 /**

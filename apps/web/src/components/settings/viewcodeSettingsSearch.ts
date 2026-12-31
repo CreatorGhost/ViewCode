@@ -115,11 +115,13 @@ export const VIEWCODE_SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "computer-use",
-    title: msg("Computer use"),
+    title: msg("Let the agent use this computer"),
     to: "/settings/devices",
+    // The section heading, so a jump lands on the title above the tiles.
+    targetId: "computer",
     searchTerms: [
       msg(
-        "agent see operate control apps screen screenshot accessibility desktop mouse keyboard observe approval",
+        "computer use control my computer agent see look click type operate apps screen screenshot accessibility desktop mouse keyboard observe approval",
       ),
     ],
   },

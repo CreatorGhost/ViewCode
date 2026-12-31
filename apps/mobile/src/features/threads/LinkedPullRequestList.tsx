@@ -1,16 +1,15 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-import type { ThreadPullRequestLink } from "@t3tools/contracts";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import {
+  type PullRequestListLine,
   openFirstPullRequestListLines,
   threadPullRequestKeyOf,
-  type PullRequestListLine,
 } from "@t3tools/client-runtime/thread-pull-requests";
-import { useGT, useMessages, select, part, plural } from "gt-react-native";
+import { part, plural, select, useGT, useMessages } from "gt-react-native";
 import { memo, useMemo } from "react";
-import { Pressable, useWindowDimensions, View } from "react-native";
-
+import { Pressable, View, useWindowDimensions } from "react-native";
+import { changeRequestTermKind } from "../../lib/changeRequestTerm";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { AppText as Text } from "../../components/ui/AppText";
 import * as Dialog from "../../components/ui/Dialog";

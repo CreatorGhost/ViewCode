@@ -59,6 +59,7 @@ const PROVIDER_EXECUTABLES: Record<string, string> = {
   "cursor-agent": "cursor",
   grok: "grok",
   opencode: "opencode",
+  copilot: "githubCopilot",
   cmd: "commandCode",
   "command-code": "commandCode",
   "antigravity-acp": "antigravity",

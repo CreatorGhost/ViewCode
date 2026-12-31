@@ -1,4 +1,4 @@
-import type { ServerProvider, ServerProviderUpdatedPayload } from "@t3tools/contracts";
+import type { ServerProvider, ServerProviderUpdatedPayload } from "@t3tools/contracts/server";
 
 /**
  * Each provider's per-folder catalogs (skills and slash commands for up to 16

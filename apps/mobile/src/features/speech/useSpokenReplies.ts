@@ -1,4 +1,5 @@
-import type { EnvironmentId, SpeakMode, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SpeakMode } from "@t3tools/contracts/settings";
 import { useEffect, useRef } from "react";
 import { AppState } from "react-native";
 

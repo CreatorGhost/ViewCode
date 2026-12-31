@@ -1,34 +1,28 @@
-import type {
-  OrchestrationThread,
-  EnvironmentThreadShell,
-} from "@t3tools/client-runtime/viewcodeThread";
-
 import { useAtomValue } from "@effect/atom-react";
-import { useRoute, type RouteProp } from "@react-navigation/native";
+import { type RouteProp, useRoute } from "@react-navigation/native";
 import { useMemo, useRef, useState } from "react";
-import {
-  EnvironmentId,
-  ThreadId,
-  type ScopedProjectRef,
-  type ScopedThreadRef,
-} from "@t3tools/contracts";
-
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type {
+  EnvironmentThreadShell,
+  OrchestrationThread,
+} from "@t3tools/client-runtime/viewcodeThread";
 import * as Option from "effect/Option";
-
 import { scopedThreadKey } from "../lib/scopedEntities";
 import { useProject, useThreadShell } from "../state/entities";
-import { useEnvironmentThread } from "../state/threads";
 import {
-  resolvePendingThreadCreation,
+  type PendingThreadCreation,
   pendingThreadCreationOutcomesAtom,
   pendingThreadCreationShell,
-  type PendingThreadCreation,
+  resolvePendingThreadCreation,
 } from "./pending-thread-creation";
 import {
   useRemoteEnvironmentRuntime,
   useSavedRemoteConnection,
 } from "./use-remote-environment-registry";
 import { useThreadOutboxMessages } from "./use-thread-outbox";
+import { useEnvironmentThread } from "../state/threads";
+
 type ThreadSelectionRouteParams = {
   readonly environmentId?: string | string[];
   readonly threadId?: string | string[];
@@ -183,6 +177,7 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
   return useMemo(
     () => ({
       selectedThreadRef,
+      selectedThreadDetailRef,
       selectedThread,
       selectedThreadCreation,
       selectedThreadDetailState,
@@ -195,6 +190,7 @@ function useResolvedThreadSelection(params: ThreadSelectionRouteParams | undefin
       selectedEnvironmentRuntime,
       selectedThread,
       selectedThreadCreation,
+      selectedThreadDetailRef,
       selectedThreadDetailState,
       selectedThreadProject,
       selectedThreadRef,

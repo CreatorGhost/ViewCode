@@ -1,4 +1,4 @@
-import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts";
+import type { KeybindingCommand, ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 
 import { formatShortcutLabel } from "../../keybindings";
 import { commandLabel } from "../settings/KeybindingsSettings.logic";

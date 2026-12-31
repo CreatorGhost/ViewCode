@@ -4,7 +4,9 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { CommandId, type ReviewUndoFixesResult, type ScopedThreadRef } from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewUndoFixesResult } from "@t3tools/contracts/reviewFindings";
 
 import * as Option from "effect/Option";
 import { randomUUID } from "../../lib/utils";

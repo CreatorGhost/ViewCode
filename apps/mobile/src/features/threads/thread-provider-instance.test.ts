@@ -1,14 +1,8 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import {
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
-  type ServerConfig,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { describe, expect, it } from "vite-plus/test";
-
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   createThreadRowProviderInstanceResolver,
   resolveThreadProviderInstance,

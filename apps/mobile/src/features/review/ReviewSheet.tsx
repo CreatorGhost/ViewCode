@@ -1,14 +1,10 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { useNavigation, type StaticScreenProps } from "@react-navigation/native";
-import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
-import { ScreenHeader } from "../../components/ScreenHeader";
-import type { ReviewSectionItem } from "./reviewModel";
-import { useReviewHeaderPresentation } from "./useReviewHeaderPresentation";
-import { Screen, ScreenStack, ScreenStackHeaderConfig } from "react-native-screens";
+import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import {
-  memo,
-  type Ref,
   type ReactElement,
+  type Ref,
+  memo,
   useCallback,
   useEffect,
   useImperativeHandle,
@@ -20,28 +16,22 @@ import {
   ActivityIndicator,
   // oxlint-disable-next-line eslint/no-restricted-imports -- ViewCode list from before the LegendList rule; moving it needs a device check.
   FlatList,
+  type NativeSyntheticEvent,
   Platform,
   Pressable,
   ScrollView,
-  type NativeSyntheticEvent,
   StyleSheet,
   View,
 } from "react-native";
-import { RefreshControl } from "../../components/ui/RefreshControl";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { reviewSectionForRepository } from "@t3tools/client-runtime/state/thread-repositories";
+import { Screen, ScreenStack, ScreenStackHeaderConfig } from "react-native-screens";
+import { type ReviewSectionItem, getReviewSectionIdForCheckpoint } from "./reviewModel";
+import { useReviewHeaderPresentation } from "./useReviewHeaderPresentation";
+import { RefreshControl } from "../../components/ui/RefreshControl";
 import { AppText as Text } from "../../components/AppText";
-import { SegmentedControl } from "../../components/SegmentedControl";
-import { ControlPillMenu } from "../../components/ControlPillMenu";
 import { SymbolView } from "../../components/AppSymbol";
-import { AndroidScreenHeader } from "../../components/AndroidScreenHeader";
-import { MaterialScreenContent } from "../../components/MaterialScreenContent";
-import { cn } from "../../lib/cn";
-import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentPresentation } from "../../state/presentation";
-import { useAtomCommand } from "../../state/use-atom-command";
-import { useUniwindTheme } from "../../lib/useUniwindTheme";
-import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
 import { useThreadDraftForThread } from "../../state/use-thread-composer-state";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -50,17 +40,17 @@ import {
   useAdaptiveWorkspacePaneRole,
   useRegisterWorkspaceInspector,
 } from "../layout/AdaptiveWorkspaceLayout";
-import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
 import { useReviewCacheForThread } from "./reviewState";
 import {
-  isNativeReviewDiffDrawEvent,
   type NativeReviewDiffViewHandle,
+  isNativeReviewDiffDrawEvent,
   resolveNativeReviewDiffView,
 } from "../diffs/nativeReviewDiffSurface";
 import { NATIVE_REVIEW_DIFF_CONTENT_WIDTH } from "./nativeReviewDiffAdapter";
 import { useAppearanceCodeSurface } from "../settings/appearance/useAppearanceCodeSurface";
 import { useReviewDiffData } from "./useReviewDiffData";
 import { useReviewDiffPrewarming } from "./useReviewDiffPrewarming";
+import { diffFilesCollapsedAtom } from "../../state/diff-preferences";
 import { useReviewFileVisibility } from "./reviewFileVisibility";
 import { useReviewSections } from "./useReviewSections";
 import { useNativeReviewDiffBridge } from "./useNativeReviewDiffBridge";
@@ -69,6 +59,17 @@ import { resolveReviewAvailability } from "./reviewAvailability";
 import { resolveSelectedReviewFileId } from "./reviewPaneSelection";
 import { buildReviewSectionMenu } from "./review-section-menu";
 import { reportShowcaseSceneRendered } from "../showcase/showcaseRenderSignal";
+import { nativeHeaderScrollEdgeEffects } from "../../native/StackHeader";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { SegmentedControl } from "../../components/SegmentedControl";
+import { ControlPillMenu } from "../../components/ControlPillMenu";
+import { AndroidScreenHeader } from "../../components/AndroidScreenHeader";
+import { MaterialScreenContent } from "../../components/MaterialScreenContent";
+import { cn } from "../../lib/cn";
+import { environmentCatalog } from "../../connection/catalog";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { useUniwindTheme } from "../../lib/useUniwindTheme";
+import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
 import { AgentReviewBar } from "./agent/AgentReviewBar";
 
 function ReviewHeader(
@@ -76,6 +77,8 @@ function ReviewHeader(
     readonly iconColor: string;
     readonly showSectionToolbar: boolean;
     readonly showChangedFilesToggle: boolean;
+    readonly gitChoices: ReturnType<typeof useReviewSections>["gitChoices"];
+    readonly onSelectGitRepository: (path: string | null) => void;
     readonly onReturnToThread: () => void;
   },
 ) {
@@ -104,7 +107,21 @@ function ReviewHeader(
           : undefined
       }
       menus={[
-        ...(presentation.gitMenu ? [presentation.gitMenu] : []),
+        ...(presentation.gitMenu && props.selectedThreadCwd !== null ? [presentation.gitMenu] : []),
+        ...(props.gitChoices.length > 0
+          ? [
+              {
+                title: "Repositories",
+                icon: "folder" as const,
+                items: props.gitChoices.map((choice) => ({
+                  id: `git-repository:${choice.repositoryPath ?? ""}`,
+                  title: choice.name,
+                  selected: choice.selected && props.selectedSection?.kind !== "turn",
+                  onPress: () => props.onSelectGitRepository(choice.repositoryPath),
+                })),
+              },
+            ]
+          : []),
         ...(props.showSectionToolbar && presentation.refreshAction
           ? [
               {
@@ -464,6 +481,10 @@ type ReviewSheetProps = StaticScreenProps<{
   readonly threadId: ThreadId;
   /** A commit the commit sheet picked for the agent review bar to review. */
   readonly reviewCommit?: string;
+  readonly repositoryPath?: string;
+  /** A turn's changed file to open at, from a chat file link's Open diff. */
+  readonly turnCount?: number;
+  readonly path?: string;
 }>;
 
 export function ReviewSheet(props: ReviewSheetProps) {
@@ -474,13 +495,20 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const insets = useSafeAreaInsets();
   const { themeAppearance: selectedTheme } = useAppearancePreferences();
   const headerIcon = String(useUniwindTheme()["--color-icon"]);
-  const { environmentId, threadId } = props.route.params;
+  const {
+    environmentId,
+    threadId,
+    turnCount: initialTurnCount,
+    path: initialPath,
+  } = props.route.params;
   const environment = useEnvironmentPresentation(environmentId);
   const retryEnvironment = useAtomCommand(environmentCatalog.retryNow, "environment retry");
   const isEnvironmentReady = environment.presentation?.connection.phase === "connected";
   const { draftMessage, draftContext } = useThreadDraftForThread({ environmentId, threadId });
   const reviewCache = useReviewCacheForThread({ environmentId, threadId });
-  const { selectedThreadCwd } = useSelectedThreadWorktree();
+  const [gitRepositoryPath, setGitRepositoryPath] = useState<string | null>(
+    props.route.params.repositoryPath ?? null,
+  );
   // With a solid (non-overlay) header the content lays out below the header
   // natively, so no manual top inset is needed. (Android renders its own
   // in-flow AndroidScreenHeader, so it needs no inset either.)
@@ -492,7 +520,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
   const {
     error,
     reviewSections,
-    selectedSection,
+    gitChoices,
+    gitRepository,
+    gitCwd,
+    selectedSection: activeSection,
     refreshSelectedSection,
     selectSection,
     isSelectedSectionPending,
@@ -501,12 +532,23 @@ export function ReviewSheet(props: ReviewSheetProps) {
     environmentId,
     threadId,
     reviewCache,
+    repositoryPath: gitRepositoryPath,
   });
+  const selectedSection =
+    activeSection === null ? null : reviewSectionForRepository(activeSection, gitRepository);
+  const gitRepositoryName = activeSection?.kind === "turn" ? null : gitRepository?.name;
   useReviewDiffPrewarming({
     threadKey: reviewCache.threadKey,
-    sections: reviewSections,
+    sections: reviewSections.map((section) => reviewSectionForRepository(section, gitRepository)),
     selectedSectionId: selectedSection?.id ?? null,
   });
+  // A file link's Open diff names a file of one turn; it stays shown even as a hidden test file.
+  const initialFilePath =
+    initialTurnCount !== undefined &&
+    selectedSection?.id ===
+      getReviewSectionIdForCheckpoint({ checkpointTurnCount: initialTurnCount })
+      ? initialPath
+      : undefined;
   const {
     headerDiffSummary,
     nativeReviewDiffData,
@@ -517,10 +559,11 @@ export function ReviewSheet(props: ReviewSheetProps) {
   } = useReviewDiffData({
     threadKey: reviewCache.threadKey,
     environmentId,
-    cwd: selectedThreadCwd,
+    cwd: gitCwd,
     selectedSection,
     draftMessage,
     draftContext,
+    includePath: initialFilePath,
     // ViewCode's review shows every repository of a turn together.
     repositoryFilter: null,
   });
@@ -542,6 +585,10 @@ export function ReviewSheet(props: ReviewSheetProps) {
     }
   }, [refreshSelectedSection]);
   const reviewFileNavigatorRef = useRef<ReviewFileNavigatorHandle>(null);
+  const initialFileId =
+    initialFilePath === undefined
+      ? undefined
+      : nativeReviewDiffData.files.find((file) => file.path === initialFilePath)?.id;
   const reviewFiles = parsedDiff.kind === "files" ? parsedDiff.files : [];
   const fileVisibility = useReviewFileVisibility({
     threadKey: reviewCache.threadKey,
@@ -554,6 +601,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     cachedViewedFileIds: selectedSection?.id
       ? reviewCache.viewedFileIdsBySection[selectedSection.id]
       : undefined,
+    startsFolded: useAtomValue(diffFilesCollapsedAtom),
+    openedPath: initialFilePath,
   });
   const { collapsedFileIds, toggleExpandedFile, toggleViewedFile, viewedFileIds } = fileVisibility;
   const commentSelection = useReviewCommentSelectionController({
@@ -681,7 +730,8 @@ export function ReviewSheet(props: ReviewSheetProps) {
     });
   }, [environmentId, navigation, threadId]);
   const androidHeaderSubtitle = [
-    selectedSection?.title,
+    activeSection?.title,
+    gitRepositoryName,
     headerDiffSummary.additions,
     headerDiffSummary.deletions,
   ]
@@ -750,8 +800,14 @@ export function ReviewSheet(props: ReviewSheetProps) {
         subtitle={headerSubtitle}
         androidSubtitle={androidHeaderSubtitle}
         iconColor={headerIcon}
-        selectedThreadCwd={selectedThreadCwd}
-        selectedSection={selectedSection}
+        selectedThreadCwd={gitRepository === null ? gitCwd : null}
+        gitChoices={gitChoices}
+        onSelectGitRepository={(path) => {
+          commentSelection.clearSelection();
+          setGitRepositoryPath(path);
+          if (!activeSection || activeSection.kind === "turn") selectSection("git:working-tree");
+        }}
+        selectedSection={activeSection}
         showSectionToolbar={showSectionToolbar}
         showChangedFilesToggle={showChangedFilesToggle}
         onRefresh={handlePullToRefresh}
@@ -764,14 +820,14 @@ export function ReviewSheet(props: ReviewSheetProps) {
             environmentId={environmentId}
             threadId={threadId}
             sections={sectionMenu}
-            selectedSection={selectedSection}
+            selectedSection={activeSection}
             commitToReview={props.route.params.reviewCommit ?? null}
             onCommitTaken={takeReviewCommit}
           />
           {showSectionToolbar && reviewSections.length > 0 ? (
             <ReviewScopePicker
               sections={sectionMenu}
-              selectedSection={selectedSection}
+              selectedSection={activeSection}
               onSelect={selectSection}
             />
           ) : null}
@@ -815,6 +871,7 @@ export function ReviewSheet(props: ReviewSheetProps) {
                     collapsedFileIdsJson={nativeBridge.collapsedFileIdsJson}
                     collapsedCommentIdsJson={nativeBridge.collapsedCommentIdsJson}
                     contentResetKey={`${reviewCache.threadKey}:${selectedSection.id}`}
+                    initialFileId={initialFileId ?? ""}
                     contentWidth={NATIVE_REVIEW_DIFF_CONTENT_WIDTH}
                     nativeViewRef={nativeReviewDiffViewRef}
                     rowHeight={nativeReviewDiffStyle.rowHeight}

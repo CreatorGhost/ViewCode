@@ -1,12 +1,12 @@
 import { settlePromise } from "@t3tools/client-runtime/state/runtime";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import { useState } from "react";
 
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { readThreadShell, waitForThreadShell } from "../../state/entities";
 import { readEnvironmentScope } from "../../state/session";
-import { threadEnvironment } from "../../state/threads";
-import { useOrchestrationCommand } from "../../state/use-orchestration-command";
+import { orchestrationEnvironment } from "../../state/orchestration";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { toastManager } from "../ui/toast";
 import {
   makeEnsureViewCodePanelThread,
@@ -14,7 +14,9 @@ import {
 } from "./ensureViewCodePanelThread";
 
 export function useEnsureViewCodePanelThread(input: EnsureViewCodePanelThreadInput) {
-  const create = useOrchestrationCommand(threadEnvironment.create, { reportFailure: false });
+  const create = useAtomCommand(orchestrationEnvironment.v2.dispatchCommand, {
+    reportFailure: false,
+  });
   const createStable = useStableCallback(create);
   const [ensure] = useState(() =>
     makeEnsureViewCodePanelThread({

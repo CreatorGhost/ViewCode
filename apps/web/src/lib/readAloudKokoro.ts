@@ -1,4 +1,4 @@
-import type { VoiceModelTier } from "@t3tools/contracts";
+import type { VoiceModelTier } from "@t3tools/contracts/voiceModels";
 
 export type KokoroWorkerRequest =
   | { readonly type: "load"; readonly tier: VoiceModelTier; readonly modelBaseUrl: string }

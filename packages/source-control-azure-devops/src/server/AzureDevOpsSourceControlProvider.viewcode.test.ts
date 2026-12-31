@@ -1,6 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Option from "effect/Option";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as AzureDevOpsSourceControlProvider from "./AzureDevOpsSourceControlProvider.ts";
 

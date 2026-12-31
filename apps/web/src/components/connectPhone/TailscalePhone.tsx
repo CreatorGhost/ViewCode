@@ -12,7 +12,7 @@ import { describeTailscaleBlock, useTailscaleBlock } from "~/state/tailscaleAcce
 import { Alert, AlertDescription } from "../ui/alert";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { type PhoneEndpoint, resolveTailscaleView } from "./connectPhone.logic";
+import { type ConnectDevice, type PhoneEndpoint, resolveTailscaleView } from "./connectPhone.logic";
 
 /**
  * The Tailscale tab. One button turns on Tailscale Serve (the same switch as
@@ -20,9 +20,11 @@ import { type PhoneEndpoint, resolveTailscaleView } from "./connectPhone.logic";
  * machine's tailnet HTTPS address. Only offered where the desktop found the CLI.
  */
 export function TailscalePhone({
+  device = "phone",
   renderQr,
   onBeforeRestart,
 }: {
+  readonly device?: ConnectDevice;
   readonly renderQr: (endpoint: PhoneEndpoint) => ReactNode;
   /** Called just before the restart, to leave a note for the relaunched app. */
   readonly onBeforeRestart: () => void;
@@ -86,8 +88,9 @@ export function TailscalePhone({
         </Alert>
       ) : (
         <p className="text-sm">
-          Reach this computer from your phone over your tailnet. ViewCode turns on Tailscale HTTPS
-          and restarts once, then shows a code to scan.
+          {device === "phone"
+            ? "Reach this computer from your phone over your tailnet. ViewCode turns on Tailscale HTTPS and restarts once, then shows a code to scan."
+            : "Reach this computer from another one on your tailnet. ViewCode turns on Tailscale HTTPS and restarts once, then shows a link to copy."}
         </p>
       )}
       {error ? (

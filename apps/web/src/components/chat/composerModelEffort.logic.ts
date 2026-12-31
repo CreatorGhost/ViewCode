@@ -1,8 +1,5 @@
-import type {
-  ModelCapabilities,
-  ProviderDriverKind,
-  ProviderOptionDescriptor,
-} from "@t3tools/contracts";
+import type { ModelCapabilities, ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;

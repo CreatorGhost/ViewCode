@@ -1,5 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
-import type { EnvironmentId, ReviewFindingsActivityPayload } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewFindingsActivityPayload } from "@t3tools/contracts/reviewFindings";
 import { REVIEW_VERDICT_LABELS } from "@t3tools/shared/reviewFindings";
 import { memo } from "react";
 import { type ColorValue, Pressable, View } from "react-native";

@@ -28,15 +28,11 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AGENT_REVIEW_MODES,
-  type AgentReviewMode,
-  type EnvironmentId,
-  type LocalReviewScope,
-  type ModelSelection,
-  type ScopedThreadRef,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { AgentReviewMode, LocalReviewScope } from "@t3tools/contracts/reviewFindings";
+import { AGENT_REVIEW_MODES } from "@t3tools/contracts/viewcodeReview";
 import { postedReviewFindings } from "@t3tools/shared/reviewFindings";
 import { visibleThreadPullRequests } from "@t3tools/client-runtime/thread-pull-requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";

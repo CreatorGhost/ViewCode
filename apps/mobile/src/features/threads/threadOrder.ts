@@ -1,12 +1,11 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
 import {
   generateSpreadPinOrderKeys,
   pinOrderKeyBetween,
   planPinnedReorder,
 } from "@t3tools/client-runtime/viewcodeThreadSort";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 export type ThreadMoveDestination =
   | "up"

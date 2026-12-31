@@ -1,9 +1,7 @@
 import * as Workspace from "@t3tools/client-runtime/state/workspace";
-
-import { m } from "../../i18n/messages";
-import type { EnvironmentId } from "@t3tools/contracts";
-
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
+import { m } from "../../i18n/messages";
 
 export type { WorkspaceConnectionStatusPresentation } from "@t3tools/client-runtime/state/workspace";
 

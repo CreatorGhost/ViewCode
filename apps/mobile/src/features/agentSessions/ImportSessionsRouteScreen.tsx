@@ -6,13 +6,9 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  WS_METHODS,
-  type AgentSessionListResult,
-  type AgentSessionSummary,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import type { AgentSessionListResult, AgentSessionSummary } from "@t3tools/contracts/agentSessions";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

@@ -14,7 +14,8 @@ import * as Layer from "effect/Layer";
 import * as Redacted from "effect/Redacted";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 
@@ -28,6 +29,8 @@ import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRest from "./GitHubRest.ts";
 
 const ENTERPRISE = "ghe.example.local";
+// Before 3.12, which reads through upstream's `*Legacy` documents.
+const LEGACY_ENTERPRISE = "ghe-legacy.example.local";
 
 const encodeJson = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));
 const decodeSent = Schema.decodeUnknownSync(
@@ -57,11 +60,16 @@ const row = (number: number) => ({
   author: null,
   headRefName: "feature",
   baseRefName: "main",
+  baseRef: null,
+  potentialMergeCommit: null,
+  statusCheckRollup: null,
+  headRefOid: "0000000000000000000000000000000000000001",
   state: "OPEN",
   isDraft: false,
   mergeable: "MERGEABLE",
   reviewDecision: null,
   latestReviews: { nodes: [] },
+  latestOpinionatedReviews: { nodes: [] },
   createdAt: "2026-10-01T00:00:00Z",
   updatedAt: "2026-10-02T00:00:00Z",
   mergedAt: null,
@@ -121,10 +129,22 @@ const layer = it.layer(
       Layer.succeed(
         GitHubRest.GitHubRest,
         GitHubRest.GitHubRest.of({
-          rest: () => Effect.die("no REST read is expected here"),
+          rest: ({ host, path }) =>
+            path === "meta"
+              ? Effect.succeed({
+                  status: 200,
+                  headers: {
+                    "x-github-enterprise-version": host === LEGACY_ENTERPRISE ? "3.11.0" : "3.19.0",
+                  },
+                  body: "{}",
+                  truncated: false,
+                  invalidUtf8: false,
+                })
+              : Effect.die(`no REST read of ${path} is expected here`),
           credential: (host) =>
             Effect.succeed({ token: Redacted.make("token"), fingerprint: `${host}:token` }),
           appCredential: () => Effect.succeedNone,
+          withRepositoryAccount: (_input, effect) => effect,
         }),
       ),
     ),
@@ -168,43 +188,45 @@ function everyRead(host: string) {
 }
 
 layer("GitHub Enterprise pull request reads (ViewCode)", (it) => {
-  it.effect("sends an Enterprise host no stack field and no $stacks variable", () =>
-    Effect.gen(function* () {
-      const api = yield* GitHubPullRequestApi.GitHubPullRequestApi;
-      const base = { cwd: "/w", repository: "acme/web", host: ENTERPRISE } as const;
+  it.effect.each([ENTERPRISE, LEGACY_ENTERPRISE])(
+    "sends an Enterprise host no stack field and no $stacks variable (%s)",
+    (host) =>
+      Effect.gen(function* () {
+        const api = yield* GitHubPullRequestApi.GitHubPullRequestApi;
+        const base = { cwd: "/w", repository: "acme/web", host } as const;
 
-      // The listing through search, and the repository's own list when search finds nothing.
-      const listed = yield* api.listPullRequests({
-        ...base,
-        state: "open",
-        involvement: "all",
-        viewer: "octocat",
-        limit: 10,
-      });
-      assert.deepStrictEqual(
-        listed.items.map((item) => item.number),
-        [209],
-      );
-      yield* api.searchPullRequests({
-        ...base,
-        repositories: ["acme/web"],
-        state: "open",
-        involvement: "all",
-        viewer: "octocat",
-        limit: 10,
-      });
-      const read = yield* api
-        .getPullRequestSummary({ ...base, number: 209 })
-        .pipe(Effect.forkChild);
-      yield* TestClock.adjust("1 second");
-      const pullRequest = yield* Fiber.join(read);
-      assert.strictEqual(pullRequest.number, 209);
+        // The listing through search, and the repository's own list when search finds nothing.
+        const listed = yield* api.listPullRequests({
+          ...base,
+          state: "open",
+          involvement: "all",
+          viewer: "octocat",
+          limit: 10,
+        });
+        assert.deepStrictEqual(
+          listed.items.map((item) => item.number),
+          [209],
+        );
+        yield* api.searchPullRequests({
+          ...base,
+          repositories: ["acme/web"],
+          state: "open",
+          involvement: "all",
+          viewer: "octocat",
+          limit: 10,
+        });
+        const read = yield* api
+          .getPullRequestSummary({ ...base, number: 209 })
+          .pipe(Effect.forkChild);
+        yield* TestClock.adjust("1 second");
+        const pullRequest = yield* Fiber.join(read);
+        assert.strictEqual(pullRequest.number, 209);
 
-      for (const call of everyRead(ENTERPRISE)) {
-        expect(call.query).not.toMatch(STACK_FIELDS);
-        expect(Object.keys(call.variables).some((name) => /stacks$/.test(name))).toBe(false);
-      }
-    }),
+        for (const call of everyRead(host)) {
+          expect(call.query).not.toMatch(STACK_FIELDS);
+          expect(Object.keys(call.variables).some((name) => /stacks$/.test(name))).toBe(false);
+        }
+      }),
   );
 
   it.effect("keeps stacks in what github.com is sent", () =>

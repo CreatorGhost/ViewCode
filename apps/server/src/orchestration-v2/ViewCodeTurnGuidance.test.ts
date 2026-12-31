@@ -18,6 +18,7 @@ describe("ViewCode goal/debug turn guidance", () => {
     "cursor",
     "grok",
     "opencode",
+    "githubCopilot",
     "antigravity",
     "commandCode",
     "droid",
@@ -120,6 +121,18 @@ describe("ViewCode goal/debug turn guidance", () => {
     expect(turn.message.text).toContain("<viewcode_goal>");
     expect(turn.message.text).toContain("<viewcode_debug_mode>");
     expect(turn.message.text).toContain("Computer policy guidance");
+  });
+  it("moves the inline-context mark past the guidance, so adapters still find the user's words", () => {
+    const history = "Earlier: $old\n\n";
+    const turn = withViewCodeTurnGuidance(
+      {
+        ...input,
+        message: { text: `${history}Run $review` },
+        inlineContextLength: history.length,
+      },
+      { driver: "githubCopilot", playbookPath: null },
+    );
+    expect(turn.message.text.slice(turn.inlineContextLength)).toBe("Run $review");
   });
   it("does not rewrite native slash commands or compact control turns", () => {
     for (const message of ["/compact", "  /usage", "/clear"]) {

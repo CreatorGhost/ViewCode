@@ -1,13 +1,13 @@
 # ACP providers
 
-ViewCode can run any coding agent from the official [ACP Registry](https://agentclientprotocol.com/get-started/registry) or any local ACP-compatible command. Enable built-in providers such as Codex, Claude, Grok Build, OpenCode, Pi, and Antigravity directly in **Settings → Providers**.
+ViewCode can run any coding agent from the official [ACP Registry](https://agentclientprotocol.com/get-started/registry) or any local ACP-compatible command. Enable built-in providers such as Codex, Claude, Grok Build, OpenCode, Pi, GitHub Copilot, and Antigravity directly in **Settings → Providers**.
 
 ViewCode negotiates ACP v2 preview when supported and falls back to ACP v1 automatically. For `claude-agent-acp`, set `CLAUDE_AGENT_ACP_EXPERIMENTAL_V2=0` in the instance's environment overrides if you need ACP v1.
 
 ## Add an agent
 
-- **From the ACP Registry**: Open **Settings → Providers → Add provider → Show more**, search for an agent compatible with your server, click **Add**, and complete sign-in. Registry agents are third-party code—review an agent's source and license before adding it.
-- **Local ACP command**: Under **Show more → Local ACP command**, enter the executable path/name, literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name.
+- **From the ACP Registry**: Open **Settings → Providers → Add an AI account**, click **Something else**, search under **More agents** for an agent compatible with your server, click **Choose**, then **Add account**. ViewCode then opens its settings, where you sign in. Registry agents are third-party code—review an agent's source and license before adding it. On mobile, choose **Add provider → ACP Registry**; the agent is downloaded onto each environment you chose when you add it.
+- **Local ACP command**: Choose **Add an AI account → Something else → Set up manually → Run a local command**, then enter the command, its literal arguments (one per row—no shell expansion; e.g., `dsh` with `--profile` and `acp`), and a display name. On mobile, choose **Add provider → Enter manually** and set **Agent source** to **Local command**.
 
 ## Installation and updates
 
@@ -19,7 +19,7 @@ Open the agent's account section in **Settings → Providers** and click **Sign 
 
 - **Browser sign-in**: Opens the auth URL on your device while the agent runs on the server.
 - **Terminal sign-in**: Runs in an in-app terminal on the server (or uses a response field on mobile).
-- **API keys**: Add required variables in the instance's **Environment** settings.
+- **API keys**: Add required variables in the instance's **Environment variables** and mark keys **Sensitive**.
 
 Credentials stay in the agent's own store; changing a shared login stops running threads for that agent on the server while keeping history.
 
@@ -27,18 +27,22 @@ Credentials stay in the agent's own store; changing a shared login stops running
 
 - **Models & options**: Reported automatically by the agent in the model picker. Add unlisted model IDs under **Custom models**.
 - **Commands & skills**: Agent slash commands appear under **Provider** in `/`; `$`-prefixed commands appear in the `$` skill menu.
-- **Native sessions**: When supported by the agent, expand its provider card, choose a project, and select **List sessions** to import existing sessions into ViewCode threads.
+- **Native sessions**: When supported by the agent, select it in **Settings → Providers**, choose a project, and select **List sessions** to import existing sessions into ViewCode threads. On mobile, open the agent in **Settings → Providers** and tap **Native sessions**.
 - **Text generation**: Select an ACP model in **Settings → Threads → Text generation model** to generate titles, commit messages, and PR descriptions.
 
 ## Permissions and terminals
 
 Registry agents enforce their own sandbox and approval rules (switchable via their mode picker in model options). When an agent asks for approval, ViewCode answers according to the thread's [permission mode](./permission-modes.md):
 
-- **Supervised**: Shows approval requests in chat.
-- **Auto-accept edits**: Auto-approves edits inside the thread's folders; asks for everything else.
-- **Auto** and **Full access**: Approves automatically.
+- **Ask me first**: Shows approval requests in chat.
+- **Edit freely**: Auto-approves edits inside the thread's folders; asks for everything else.
+- **Ask when unsure** and **Never ask**: Approves automatically.
 
 File reads and searches never wait for approval. Devin runs commands in ViewCode terminals; other agents run their own terminals and report output/exit status.
+
+## Token usage
+
+ViewCode records per-turn token usage from any ACP agent that returns standard `PromptResponse.usage` counters (leaving turns as unavailable when an agent omits `usage`). Older agents that report cumulative session totals instead of per-turn counters can inflate recorded turn totals until fixed upstream.
 
 ## Checkpoints
 

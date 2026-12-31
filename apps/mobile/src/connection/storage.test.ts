@@ -19,7 +19,7 @@ import {
   BearerConnectionTarget,
 } from "@t3tools/client-runtime/connection";
 import { catalogRoutes, registerConnectionInCatalog } from "@t3tools/client-runtime/platform";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 
 import { CONNECTION_CATALOG_KEY, LEGACY_CONNECTIONS_KEY, make } from "./catalog-store";
 import { MobileSecureStorage } from "../persistence/mobile-secure-storage";

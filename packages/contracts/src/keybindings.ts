@@ -94,6 +94,7 @@ export const STATIC_KEYBINDING_COMMANDS = [
   "preview.zoomOut",
   "preview.resetZoom",
   "preview.find",
+  "preview.showAndTell",
   "commandPalette.toggle",
   "filePicker.toggle",
   "projectSearch.toggle",

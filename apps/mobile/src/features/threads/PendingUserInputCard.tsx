@@ -1,30 +1,30 @@
-import { RequestActionButton } from "./RequestActionButton";
-import { QuestionAttachments } from "./QuestionAttachments";
-import type { ApprovalRequestId, UserInputQuestion } from "@t3tools/contracts";
 import { useCallback, useRef } from "react";
-import { Platform, Pressable, ScrollView, View, type LayoutChangeEvent } from "react-native";
-import Animated, {
+import { type LayoutChangeEvent, Platform, Pressable, ScrollView, View } from "react-native";
+import Animated from "react-native-reanimated";
+import {
   Easing,
   FadeInUp,
   FadeOutDown,
   LinearTransition,
+  type SharedValue,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
-  type SharedValue,
 } from "react-native-reanimated";
-
-import { USER_INPUT_TOGGLE_DURATION_MS } from "./pendingUserInputLayout";
-
+import type { ApprovalRequestId } from "@t3tools/contracts/baseSchemas";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
+import { QuestionAttachments } from "./QuestionAttachments";
 import { SymbolView } from "../../components/AppSymbol";
 import { AppText as Text } from "../../components/AppText";
 import { ControlPill } from "../../components/ControlPill";
 import { cn } from "../../lib/cn";
 import {
-  isPendingUserInputOptionSelected,
   type PendingUserInput,
   type PendingUserInputDraftAnswer,
+  isPendingUserInputOptionSelected,
 } from "../../lib/threadActivity";
+import { USER_INPUT_TOGGLE_DURATION_MS } from "./pendingUserInputLayout";
+import { RequestActionButton } from "./RequestActionButton";
 
 export interface PendingUserInputCardProps {
   readonly pendingUserInput: PendingUserInput;

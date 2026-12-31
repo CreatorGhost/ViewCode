@@ -1,28 +1,31 @@
 import {
   CommandId,
-  DEFAULT_PROVIDER_INTERACTION_MODE,
   EventId,
   MessageId,
+  ThreadId,
+  type ProjectId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2Command } from "@t3tools/contracts/orchestrationV2";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  type RuntimeMode,
+} from "@t3tools/contracts/providerPolicy";
+import type { PullRequestRef, PullRequestSummary } from "@t3tools/contracts/pullRequest";
+import {
   REVIEW_FINDINGS_ACTIVITY_KIND,
   REVIEW_STARTED_ACTIVITY_KIND,
   ReviewCommitSha,
-  ThreadId,
   type AgentReviewMode,
   type LocalReviewScope,
-  type ModelSelection,
-  type OrchestrationV2Command,
-  type ProjectId,
-  type PullRequestRef,
-  type RuntimeMode,
-  type PullRequestStartReviewResult,
-  type PullRequestSummary,
   type ReviewBasedOn,
   type ReviewBasedOnInput,
   type ReviewFindingsActivityPayload,
   type ReviewFindingsMode,
   type ReviewStartedActivityPayload,
-  type ThreadPullRequestLinkSource,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { ThreadPullRequestLinkSource } from "@t3tools/contracts/threadPullRequest";
+import type { PullRequestStartReviewResult } from "@t3tools/contracts/viewcodeReview";
 import {
   AGENT_MESSAGE_SENT_ACTIVITY_KIND,
   type AgentMessageSentPayload,
@@ -437,7 +440,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const projects = yield* ProjectStore.ProjectStoreV2;
   const readThread = (
-    threadId: import("@t3tools/contracts").ThreadId,
+    threadId: import("@t3tools/contracts/baseSchemas").ThreadId,
     options?: { readonly activityKinds?: ReadonlyArray<string>; readonly allActivities?: boolean },
   ) =>
     ReviewThreadContext.read(threadId, options?.activityKinds).pipe(

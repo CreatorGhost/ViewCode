@@ -1,6 +1,8 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { ViewCodeSidebarThread as EnvironmentThreadShell } from "../../state/viewcodeThreadShells";
-import type { AgentControlState, ScopedThreadRef, ServerProvider } from "@t3tools/contracts";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDownIcon } from "lucide-react";
 import { memo, useState } from "react";

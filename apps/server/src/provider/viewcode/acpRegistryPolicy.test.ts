@@ -13,6 +13,8 @@ it.effect("blocks registry setup for blocked drivers and permits an explicit all
     );
     const blocked = yield* prepare({ agentId: "factory-droid" }).pipe(Effect.result);
     assert.equal(blocked._tag, "Failure");
+    const copilot = yield* prepare({ agentId: "github-copilot-cli" }).pipe(Effect.result);
+    assert.equal(copilot._tag, "Failure");
     yield* prepare({ agentId: "devin" });
     yield* prepare({ agentId: "devin" }).pipe(
       Effect.result,
@@ -25,7 +27,7 @@ it.effect("blocks registry setup for blocked drivers and permits an explicit all
     assert.deepEqual(prepared, ["devin"]);
   }).pipe(
     Effect.provideService(AdminPolicyRef, {
-      blockedDrivers: ["droid"],
+      blockedDrivers: ["droid", "githubCopilot"],
       tailscaleBlocked: false,
       problem: null,
     }),

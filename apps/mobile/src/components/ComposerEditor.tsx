@@ -1,12 +1,17 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
+import { providerSkillHasFile } from "@t3tools/client-runtime/providerSkills";
+import {
+  pastedSecretReferenceFiles,
+  secretRequestPrivacyNote,
+} from "@t3tools/client-runtime/secret-request";
 import * as Dialog from "./ui/Dialog";
-import { ComposerContextId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
 import { useAtomValue } from "@effect/atom-react";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import { T, useGT, plural, part } from "gt-react-native";
 import { useEffect, useState } from "react";
-import type { EnvironmentId } from "@t3tools/contracts";
 import { encodeComposerContextFragment } from "@t3tools/shared/composerContextClipboard";
 import { collectComposerContextReferences } from "@t3tools/shared/composerContextReferences";
 import {
@@ -128,7 +133,7 @@ export function ComposerEditor({
         insertComposerDraftText(draftKey, clipboard.text, insertion);
         return;
       }
-      if (!insertComposerDraftContext(draftKey, result, insertion)) {
+      if (!insertComposerDraftContext(draftKey, result, insertion, operation.addition)) {
         Dialog.alert(
           gt`Could not paste context`,
           gt`Remove some attachments or context items from the draft, then paste again.`,
@@ -197,6 +202,10 @@ export function ComposerEditor({
   const selectedSkill = selectedSkillName
     ? props.skills?.find((skill) => skill.name === selectedSkillName)
     : undefined;
+  const selectedSkillPath =
+    selectedSkill?.path && providerSkillHasFile({ path: selectedSkill.path })
+      ? selectedSkill.path
+      : undefined;
   const record = draft.context?.records.find(
     (entry) => entry.contextId === selectedReference?.contextId,
   );
@@ -256,6 +265,11 @@ export function ComposerEditor({
           const path = composerMentionPath(selection.source, draft.context);
           if (path && onOpenMention) {
             onOpenMention(path);
+            return;
+          }
+          const [secret] = pastedSecretReferenceFiles(selection.source);
+          if (secret) {
+            Dialog.alert(secret.name, secretRequestPrivacyNote({ delivery: "file" }, m));
             return;
           }
           const model = enrichedModelReference(selection.source, models);
@@ -326,11 +340,11 @@ export function ComposerEditor({
               : undefined)
           }
           {...(selectedSkill?.description ? { skillDescription: selectedSkill.description } : {})}
-          {...(selectedSkill?.path && onOpenMention
+          {...(selectedSkillPath && onOpenMention
             ? {
                 onOpenSkill: () => {
                   setSelected(null);
-                  onOpenMention(selectedSkill.path!);
+                  onOpenMention(selectedSkillPath);
                 },
               }
             : {})}

@@ -2,7 +2,8 @@
 // gets the transcript when the user confirms. The waveform listens to levels
 // directly so the 20 bars a second never re-render React.
 import * as Schema from "effect/Schema";
-import { DICTATION_MODEL_KEY, type EnvironmentId, type VoiceModelsState } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DICTATION_MODEL_KEY, type VoiceModelsState } from "@t3tools/contracts/voiceModels";
 import { create } from "zustand";
 
 import {

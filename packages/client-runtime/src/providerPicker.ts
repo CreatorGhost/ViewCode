@@ -1,14 +1,16 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { DetectedProvider } from "@t3tools/contracts/providerChoice";
 import {
   ProviderDriverKind,
   defaultInstanceIdForDriver,
+  type ProviderInstanceConfigMap,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import {
   providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
-  type EnvironmentId,
-  type ProviderInstanceConfigMap,
-  type DetectedProvider,
-  type ServerProvider,
   type ServerSettingsPatch,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 
 /** Built-in drivers onboarding lists, in display order. */
 const ONBOARDING_AGENT_DRIVERS: readonly ProviderDriverKind[] = [

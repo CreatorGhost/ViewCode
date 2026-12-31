@@ -1,4 +1,4 @@
-import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts";
+import { ANTIGRAVITY_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import { useEffect } from "react";
 import { resolveModelPickerSelectedModel } from "./ModelPickerContent";
 import { getTriggerDisplayModelName, type ModelEsque } from "./providerIconUtils";

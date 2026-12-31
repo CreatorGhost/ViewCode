@@ -1,3 +1,5 @@
+import { useLayoutEffect } from "react";
+import { type StoreApi, useStore } from "zustand";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -16,14 +18,11 @@ import {
   ComposerModelPicker,
   type RuntimeModeOption,
 } from "./ComposerFooterControls";
-import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type RuntimeMode,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import type { EffortDisplay } from "@t3tools/contracts/settings";
 import { cn } from "~/lib/utils";
 import { resolveComposerTraitsInput } from "./composerProviderState";
@@ -89,13 +88,10 @@ export function ComposerControlsBar(props: {
   keybindings: ChatComposerProps["keybindings"];
   modelOptionsByInstance: ReadonlyMap<ProviderInstanceId, ReadonlyArray<AppModelOption>>;
   terminalOpen: boolean;
-  modelPickerOpen: boolean;
-  onModelPickerOpenChange: (open: boolean) => void;
+  /** ViewCode: the model and effort pill's open view; it stands in for the model picker. */
+  modelPickerView: StoreApi<ComposerModelEffortView | null>;
   modelPickerIconClassName: string | undefined;
   getModelDisabledReason: ChatComposerProps["getModelDisabledReason"];
-  /** ViewCode: the model and effort pill's open view; it stands in for the model picker. */
-  modelEffortView: ComposerModelEffortView | null;
-  onModelEffortViewChange: (view: ComposerModelEffortView | null) => void;
   canOperateThread: boolean;
   debugMode: boolean;
   onDebugModeChange: (enabled: boolean) => void;
@@ -140,11 +136,16 @@ export function ComposerControlsBar(props: {
     keybindings,
     modelOptionsByInstance,
     terminalOpen,
-    modelPickerOpen,
-    onModelPickerOpenChange,
+    modelPickerView,
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const pickerView = useStore(modelPickerView);
+  const pickerOpen = pickerView !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- dismiss the portaled menu before hidden composer controls paint
+  useLayoutEffect(() => {
+    if (composerControlsHidden && pickerOpen) modelPickerView.setState(null);
+  }, [composerControlsHidden, pickerOpen, modelPickerView]);
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   // ViewCode's model and effort pill stands in for the model picker unless a draft is sending to
   // several models, which needs the multi-select list. The pill has no Permissions footer, so the
@@ -235,8 +236,8 @@ export function ComposerControlsBar(props: {
         promptUltrathink,
         planModeEnabled: false,
       }}
-      view={props.modelEffortView}
-      onViewChange={props.onModelEffortViewChange}
+      view={pickerView}
+      onViewChange={modelPickerView.setState}
       {...(modelPickerIconClassName || composerControlsCollapsed
         ? {
             activeProviderIconClassName: cn(
@@ -337,7 +338,7 @@ export function ComposerControlsBar(props: {
         />
       }
       terminalOpen={terminalOpen}
-      open={modelPickerOpen}
+      open={pickerOpen && !composerControlsHidden}
       instanceIndicatorBackground={
         composerControlsCollapsed
           ? "color-mix(in srgb, var(--chat-composer-glass-surface) var(--glass-opacity), transparent)"
@@ -346,7 +347,7 @@ export function ComposerControlsBar(props: {
       {...(modelPickerIconClassName
         ? { activeProviderIconClassName: modelPickerIconClassName }
         : {})}
-      onOpenChange={onModelPickerOpenChange}
+      onOpenChange={(open) => modelPickerView.setState(open ? "model" : null)}
       getModelDisabledReason={getModelDisabledReason}
       onOpenProviderSetup={onOpenProviderSetup}
       {...(onAddProvider ? { onAddProvider } : {})}

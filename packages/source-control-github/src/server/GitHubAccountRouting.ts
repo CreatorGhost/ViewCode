@@ -66,11 +66,12 @@ export const make = Effect.gen(function* () {
     // personal login when the app is refused; pinning a login here would bypass the app.
     const app = yield* api.appCredential(hostname).pipe(Effect.orElseSucceed(() => Option.none()));
     if (Option.isSome(app)) return null;
-    const initial = yield* credentials.get(hostname);
     const repository = input.repository?.trim().replace(/\.git$/u, "");
+    const initial = yield* credentials.get(hostname, repository);
     if (repository === undefined || !/^[^/\s]+\/[^/\s]+$/u.test(repository)) return initial;
-    // An explicitly supplied token defines the account boundary for the host.
-    if (initial.source !== "gh") return initial;
+    // An explicitly supplied token defines the account boundary for the host, and an owner or
+    // repository rule in Settings names who acts: neither is second-guessed.
+    if (initial.source !== "gh" || initial.ruled === true) return initial;
     const key = `${initial.fingerprint}\u0000${repository.toLowerCase()}`;
     return yield* gate.withPermit(
       Effect.gen(function* () {
@@ -79,7 +80,7 @@ export const make = Effect.gen(function* () {
         if (cached !== undefined && cached.until > now) {
           return cached.account === undefined
             ? initial
-            : yield* credentials.get(hostname, cached.account);
+            : yield* credentials.get(hostname, null, { exactAccount: cached.account });
         }
         const probe = (credential: GitHubCredentials.GitHubCredential) =>
           api
@@ -95,6 +96,7 @@ export const make = Effect.gen(function* () {
                 token: credential.token,
                 credentialFingerprint: credential.fingerprint,
                 source: credential.source,
+                ...(credential.account === undefined ? {} : { account: credential.account }),
               }),
             );
         const remember = (account: string | undefined, duration: number) => {
@@ -117,7 +119,9 @@ export const make = Effect.gen(function* () {
           Effect.provideService(SourceControlHost.SourceControlHost, host),
         );
         for (const account of accounts) {
-          const candidate = yield* credentials.get(hostname, account).pipe(Effect.option);
+          const candidate = yield* credentials
+            .get(hostname, null, { exactAccount: account })
+            .pipe(Effect.option);
           if (Option.isNone(candidate) || candidate.value.fingerprint === initial.fingerprint)
             continue;
           const answer = yield* probe(candidate.value).pipe(Effect.result);
@@ -152,6 +156,7 @@ export const make = Effect.gen(function* () {
           token: credential.token,
           credentialFingerprint: credential.fingerprint,
           source: credential.source,
+          ...(credential.account === undefined ? {} : { account: credential.account }),
         }),
       );
     });

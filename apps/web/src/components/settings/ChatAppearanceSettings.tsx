@@ -1,4 +1,8 @@
-import { DEFAULT_CLIENT_SETTINGS, type ChatDensity, type ChatWidth } from "@t3tools/contracts";
+import {
+  DEFAULT_CLIENT_SETTINGS,
+  type ChatDensity,
+  type ChatWidth,
+} from "@t3tools/contracts/settings";
 
 import { CHAT_DENSITY_OPTIONS, CHAT_WIDTH_OPTIONS } from "../chat/appearance/chatAppearance";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";

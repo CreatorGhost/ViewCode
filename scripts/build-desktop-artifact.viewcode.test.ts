@@ -124,4 +124,40 @@ describe("desktop build (ViewCode)", () => {
         ),
       ),
   );
+
+  // Upstream's Assets.car holds T3 Code's icon, and its mac branch sets its own afterPack.
+  effectIt.effect("keeps ViewCode's icon and the local signing hook in macOS builds", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dmg",
+        "1.2.3",
+        false,
+        false,
+        undefined,
+        undefined,
+      );
+
+      expect(config.afterPack).toMatch(/mac-local-sign-after-pack\.ts$/);
+      expect(JSON.stringify(config.mac)).not.toMatch(/Assets\.car|CFBundleIconName/);
+    }).pipe(
+      Effect.provide(
+        Layer.mergeAll(
+          ConfigProvider.layer(
+            ConfigProvider.fromEnv({ env: { VIEWCODE_MAC_LOCAL_SIGN_IDENTITY: "Local" } }),
+          ),
+          NodeServices.layer,
+        ),
+      ),
+    ),
+  );
+
+  it("releases the asset names the build writes", () => {
+    const workflow = NodeFS.readFileSync(
+      NodePath.join(root, ".github/workflows/release.yml"),
+      "utf8",
+    );
+    expect(workflow).toContain("release-assets/ViewCode-*%s");
+    expect(workflow).not.toContain("release-assets/T3-Code-*");
+  });
 });

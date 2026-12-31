@@ -9,7 +9,7 @@ import {
   LearnedReviewStyleError,
   LearnedReviewStyleSample,
   type LearnedReviewStyle,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
@@ -24,7 +24,8 @@ import * as ServerConfig from "../config.ts";
 import * as GitHubCredentials from "@t3tools/source-control-github/server/GitHubCredentials";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import { collectUint8StreamText } from "@t3tools/provider-core/server/collectStreamText";
-import { HttpClient, HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import {
   LEARNED_REVIEW_STYLE_QUERY,
   parseLearnedReviewStyleAnswer,
@@ -152,7 +153,7 @@ const make = Effect.gen(function* () {
   ) {
     const host = account.host.toLowerCase();
     const credential = yield* credentials
-      .get(host, account.login)
+      .get(host, null, { exactAccount: account.login })
       .pipe(Effect.mapError((cause) => new LearnedReviewStyleError({ stage: "account", cause })));
     const result = yield* policy
       .request(

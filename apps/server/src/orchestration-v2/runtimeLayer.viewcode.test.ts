@@ -7,7 +7,7 @@ import * as NodeSqlite from "node:sqlite";
 
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { HttpClient } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import * as ManagedEndpointRuntime from "../cloud/ManagedEndpointRuntime.ts";
 import * as DeviceService from "../device/DeviceService.ts";
@@ -23,7 +23,8 @@ import * as WorkflowForge from "../workflows/WorkflowForge.ts";
 import * as TaskFolders from "../workspace/TaskFolders.ts";
 import { afterAll, expect, it } from "@effect/vitest";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
-import { EventId, ProjectId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+import { EventId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";

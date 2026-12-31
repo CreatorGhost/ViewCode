@@ -12,7 +12,8 @@
  *
  * @module CursorStatusRecheck
  */
-import type { HostPowerSnapshot, ServerProvider } from "@t3tools/contracts";
+import type { HostPowerSnapshot } from "@t3tools/contracts/background";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
@@ -24,7 +25,7 @@ export const hostWoke = (before: HostPowerSnapshot, after: HostPowerSnapshot) =>
   (before.suspended && !after.suspended) || (before.locked === "true" && after.locked === "false");
 
 /** One element each time the host wakes or unlocks after the stream starts. */
-export const hostWakes = (monitor: HostPowerMonitor.HostPowerMonitor["Service"]) =>
+const hostWakes = (monitor: HostPowerMonitor.HostPowerMonitor["Service"]) =>
   Stream.unwrap(
     Effect.map(monitor.snapshot, (latest) =>
       monitor.streamChanges.pipe(

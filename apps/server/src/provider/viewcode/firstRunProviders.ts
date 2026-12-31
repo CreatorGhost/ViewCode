@@ -1,4 +1,5 @@
-import { ProviderDriverKind, ProviderInstanceId, type ServerSettings } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 
 // A persisted off envelope also prevents a later CLI installation from enabling a provider.
 const DEFAULT_DRIVERS = [
@@ -7,6 +8,7 @@ const DEFAULT_DRIVERS = [
   "cursor",
   "grok",
   "opencode",
+  "githubCopilot",
   "antigravity",
   "pi",
   "muse",

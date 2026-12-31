@@ -1,7 +1,8 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildHomeTerminalTargets, findSelectedTerminalTarget } from "./homeTerminalTargets";

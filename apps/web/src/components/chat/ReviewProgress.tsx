@@ -12,7 +12,8 @@ import {
   SPAWNED_AGENT_STATUS_LABEL,
   type SpawnedAgentRowStatus,
 } from "@t3tools/client-runtime/state/child-agents";
-import { AGENT_REVIEW_MODES, type EnvironmentId, type ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { AGENT_REVIEW_MODES } from "@t3tools/contracts/viewcodeReview";
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,

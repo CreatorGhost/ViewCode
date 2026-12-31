@@ -1,5 +1,5 @@
 import { useNavigation } from "@react-navigation/native";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   buildRailUsageCardRows,
   railPlanLabel,

@@ -9,8 +9,8 @@ import {
   isProviderDriverKind,
   type ProviderInstanceConfig,
   type ProviderInstanceId,
-  type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import { isAdminBlockedProvider } from "./viewcode/providerPolicyDrivers.ts";
 
 /**

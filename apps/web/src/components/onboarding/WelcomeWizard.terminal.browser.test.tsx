@@ -5,22 +5,23 @@ import {
 } from "@t3tools/client-runtime/connection";
 import {
   AuthTerminalOperateScope,
-  DEFAULT_SERVER_SETTINGS,
-  EnvironmentId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type AuthEnvironmentScope,
   type AuthSessionState,
-  type ResolvedKeybindingsConfig,
-  type ServerProvider,
-  type ServerSettings,
-  type TerminalCloseInput,
-  type TerminalOpenInput,
-  type TerminalWriteInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProvider } from "@t3tools/contracts/server";
+import { DEFAULT_SERVER_SETTINGS, type ServerSettings } from "@t3tools/contracts/settings";
+import type {
+  TerminalCloseInput,
+  TerminalOpenInput,
+  TerminalWriteInput,
+} from "@t3tools/contracts/terminal";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
 import * as Cause from "effect/Cause";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 import "~/index.css";

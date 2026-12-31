@@ -1,6 +1,6 @@
 import { makeSocketFetch } from "@t3tools/shared/socketFetch";
 import * as Effect from "effect/Effect";
-import { FetchHttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import type { PersistedServerRuntimeState } from "../serverRuntimeState.ts";
 

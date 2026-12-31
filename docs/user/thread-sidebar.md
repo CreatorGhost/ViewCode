@@ -1,6 +1,6 @@
 # Working with threads
 
-Use a separate thread for each task. Choose **New worktree** when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so ViewCode blocks branch switches while one is running.
+Use a separate thread for each task. In the composer, open **Workspace** and choose **In a separate copy** (a Git worktree) when a task needs its own Git branch and working directory; threads sharing a checkout share its branch, so ViewCode blocks branch switches while one is running.
 
 ## Start a thread
 
@@ -58,12 +58,14 @@ bottom holds one ring per enabled provider account in the environment of the ope
 (your local environment when no thread is open). A ring shows how much of that
 account's most constrained usage limit is left (green, blue, amber, red as it runs out); hover
 it for every limit and its reset time, or click it to open **Usage**. Below the rings are
-**Settings**, **Pull Requests** (when the environment supports them), and **Connect phone**. On
-a phone these stay in the sidebar sheet.
+**Settings**, **Pull Requests** (when the environment supports them), **Connect device**, and
+the ViewCode mark: click it to go Home, hover it for the version. To print the version under
+the mark, choose **Version pill** in **Settings → Appearance**. On a phone these stay in the
+sidebar sheet.
 
 Once you have opened a second thread, tabs appear above the chat. Click a tab to switch,
 click its **x** or middle-click to close it. Tabs are remembered per environment. Hold
-`Ctrl` and press `Tab` (`Shift+Tab` to go back) for a list of recent threads; release
+`Ctrl` and press `Tab` (`Shift+Tab` to go back) in the desktop app for a list of recent threads; release
 `Ctrl` to switch. `ctrl+pagedown` / `ctrl+pageup` move between tabs and `mod+alt+w`
 closes the current one; all three are in the command palette and can be rebound in
 [Keybindings](./keybindings.md). A tab carries the same status marks as its sidebar row (a
@@ -171,10 +173,15 @@ Threads waiting on your approval or input gather under **Needs you · N** at the
 project, together with their lead thread and its other agents, and return to their usual place
 once you answer. Pinned threads stay in the pinned list.
 
-Child agents fold under their lead thread, which shows how many are working, need you, failed
-or are done. They open while you are in that thread or one of its agents, and when an agent
-needs your approval or input; moving to another thread folds them again. Click the counts to
-open or close them yourself. An open thread lists its agents under **Working**, **Needs you**
+Child agents fold under their lead thread, which shows their total (**↳ N**). In front of
+it, an amber mark counts the agents that need you; when none does, a spinner counts those
+still working. Hover the thread for the full breakdown. Agents open while you are in that
+thread or one of its agents, and when an agent needs your approval or input; moving to another
+thread folds them again. Click the total to open or close them yourself.
+
+A thread that runs on another computer shows that computer's icon, in **Inbox** and
+**Projects** alike; hover the thread to see its name. No thread shows the icon while every
+thread in view runs on one computer. An open thread lists its agents under **Working**, **Needs you**
 and **Failed**, newest first, with finished ones folded under **Done (N)**; each shows how long
 it has run, what it is waiting for, or when it finished.
 
@@ -211,6 +218,17 @@ command palette.
 - **Subagents**: Follow delegated work in the conversation or tap the agent count beside the collapsed work duration on mobile. On web and desktop, you can also use **Lineage** or the right panel's **Subagents** tab. With proactive panels enabled, the tab opens automatically when a new subagent starts. After you dismiss it, it stays closed until another subagent starts or you reopen it. Stopping a parent thread also stops its delegated subagents. Subagents started internally by the provider are read-only. Message the parent thread instead.
 - **Running dev servers** (web/desktop): The thread details card lists local servers started by the thread's terminals or Claude agent with their ports. Click one to open it in the browser panel, or **Stop** to end it (macOS/Linux only).
 - **Customize thread details**: Right-click the thread details card or open **Settings → Appearance → Thread details** to show/hide rows.
+
+## Resume after a usage limit
+
+On web and desktop the notice above the composer gives two ways out. **Continue with _account_** moves the chat to your other account of that provider with the most usage left; your next message runs there. The arrow beside it lists the rest, and with no other account the button is **Add another account**. **Wait until _time_** resumes the thread when the limit resets (**Resume at reset** on mobile).
+
+You can also choose **Resume** in an empty composer after reset, or **Snooze until reset** when the provider gives a reset time. Set defaults in **Settings → Threads**. Choose **Cancel auto-resume** to stop retries.
+
+- **Delegated work** can wait up to five minutes for a known quota reset. For longer waits, the parent receives the limit and reset time. Settling or archiving the parent prevents automatic retries of its local subagents. A **Resume at reset** choice on the child still applies. Cancel a task you’ve replaced so it stays stopped.
+- **Workflow steps** follow the workflow’s retry policy. You can still choose **Resume at reset** on a specific step.
+
+ViewCode also continues a limited thread by itself; see [Resume after a limit resets](./usage.md#resume-after-a-limit-resets).
 
 ## Open a thread beside the one you are in
 

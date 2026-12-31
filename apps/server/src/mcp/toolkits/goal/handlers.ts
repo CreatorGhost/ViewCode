@@ -1,4 +1,4 @@
-import type { ThreadGoal } from "@t3tools/contracts";
+import type { ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import * as Effect from "effect/Effect";
 
 import * as ViewCodeGoals from "../../../orchestration-v2/ViewCodeGoals.ts";

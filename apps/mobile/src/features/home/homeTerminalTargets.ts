@@ -2,7 +2,7 @@ import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 
 import { getThreadSortTimestamp } from "@t3tools/client-runtime/viewcodeThreadSort";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 import { scopedProjectKey } from "../../lib/scopedEntities";
 import type { HomeProjectScope } from "./homeThreadList";

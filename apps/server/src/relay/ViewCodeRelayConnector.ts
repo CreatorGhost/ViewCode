@@ -12,7 +12,8 @@
  * with jittered backoff from 1s to 30s. Nothing polls; a resume from sleep
  * cuts a backoff wait short.
  */
-import type { ServerSettings as ServerSettingsShape, ViewCodeRelayState } from "@t3tools/contracts";
+import type { ViewCodeRelayState } from "@t3tools/contracts/remoteAccess";
+import type { ServerSettings as ServerSettingsShape } from "@t3tools/contracts/settings";
 import {
   HOST_MAX_MISSED_PONGS,
   HOST_PING_INTERVAL_MS,

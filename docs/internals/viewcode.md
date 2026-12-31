@@ -35,7 +35,6 @@ excluded from ViewCode are gated, not deleted.
 | GitHub automatic account routing                  | Upstream GitHub API providers wrapped by `packages/source-control-github/src/server/GitHubAccountRouting.ts` and routed providers; SSH alias resolver                          |
 | Review CLI and browser CLI                        | `reviewCli/`, `browserCli/`, sibling executable entries and scoped MCP-session credentials                                                                                     |
 | Command Code, Droid and Devin                     | Native provider drivers in `provider/viewcode/`; Droid/Devin use upstream ACP capabilities                                                                                     |
-| Cursor `cursor-agent` runtime                     | `provider/viewcode/cursorDriver.ts` wraps upstream's SDK `CursorDriver`; the CLI runtime is an ACP flavor (`cursorAgent*.ts`), chosen in `cursorRuntime.ts`                    |
 | Pi and Muse                                       | Upstream native provider packages, with ViewCode policy and environment hooks                                                                                                  |
 | First-run choice and admin policy                 | `provider/viewcode/firstRunProviders.ts`, launch gates and policy drivers; policy read by `@t3tools/shared/viewcodeAdminPolicy`; project toggles remain subordinate            |
 | Provider/account usage and automatic resume       | `resourceTelemetry/`, provider usage readers, `agents/UsageResume.ts` and native lifecycle bridge                                                                              |
@@ -133,6 +132,10 @@ of the old database only after a verified upgrade and separate backup.
   larger handoff-only input limit, key-fact extractor and transcript-file recap
   transport are no longer the runtime. History retrieval uses native thread/MCP
   services and includes omitted text without depending on a v1 transcript file.
+- "Show what was sent": snapshots and live events stay stripped of handoff text and of finished
+  compaction summaries. Only `getTurnItem` over RPC (`handoffContext`) returns the prepared text and
+  the delivered text, which delivery saves on the handoff turn item (not the record: its window index
+  must stay small). Guest shares and peer links never get it (`HandoffView.viewcode.test.ts`).
 
 **A setting change never refuses a message.** Upstream refuses a mode, model or provider change, and
 Claude refuses a turn that needs a new process, while a session runs background work. On an idle thread
@@ -318,6 +321,10 @@ closes any left from a restart.
   `apps/desktop/src/preview/DesktopBrowserHost.ts`), selected by the shared broker.
   Use its actual availability/status rather than requiring the deleted renderer
   `PreviewAutomationHosts.tsx`; native browser access works on supported server hosts.
+- Show and tell (annotate with numbered pins and voice; `desktop/src/preview/PickPreload.ts`): what
+  was being said at a pin is stored on the target (`said`) and reaches the agent as the record's
+  `pins` lines. Never mark the comment text instead: the app commits the transcript at a saved
+  cursor and cleanup may rewrite it. A record with `pins` is lossy to rebuild into a draft.
 - `viewcode-review submit` is the same escape hatch for `submit_review_findings`, without which a
   reviewer on a machine that blocks MCP finishes its review but the Review panel stays empty:
   `POST /api/review-findings` decodes the tool's own input schema and runs the handler it shares
@@ -350,8 +357,7 @@ closes any left from a restart.
   (`VIEWCODE_COMPUTER_CLI`) give the agent that path, quoted the way the lexer accepts
   (`shellCommandWord`); the bare name still runs but the provider asks. Native Codex, Claude and supported ACP shell approvals use this recognizer.
   Cursor's SDK runtime has no shell-environment injection hook; do not claim the CLI
-  shortcut works there merely because its native MCP tools do (the `cursor-agent`
-  runtime gets the env like other ACP agents). OpenCode does
+  shortcut works there merely because its native MCP tools do. OpenCode does
   not automatically approve ambiguous patterns: its request carries only per-command patterns with redirections dropped, so it cannot be
   proven plain. Claude under a managed policy that narrows Full access is the exception: the
   thread (and so the gate) is still full access, which would wave the action through unasked,
@@ -522,36 +528,14 @@ closes any left from a restart.
   MCP attachment and runtime instructions. They refuse unsupported steering;
   ACP agents differ on what a second prompt means. Providers with their own
   extensions keep their native upstream adapters.
-- Cursor has two runtimes per instance (`runtime` in its settings). The SDK runs
-  `@cursor/sdk` in the server, which then spawns `rg`/`cursorsandbox` itself; Cortex
-  XDR kills the server for that on managed Macs ([managed-macos.md](../operations/managed-macos.md#cursor-runs-as-cursor-agent-again-october-2026)).
-  The `cursor-agent` runtime is v1's CLI on native ACP, so the server's only Cursor
-  child is the signed CLI. Unset means macOS → `cursor-agent` when a PATH lookup finds
-  it, else the SDK (upstream's default, and what existing v2 installs ran), with
-  `cursor-agent` as the fallback where the SDK ships no native package. Detection and
-  the launch gate use the same resolver and never run the binary. Both runtimes share
-  one continuation key; a thread whose saved session belongs to the other runtime
-  fails resume and gets native resume fallback with a full handoff. A `cursor-agent acp`
-  process lives as long as its thread's session (the idle timer does not run while the Mac
-  sleeps), and the CLI can keep a lost sign-in or dead connection in memory after a wake
-  while a new process signs in fine. So a prompt that fails with a sign-in, Keychain or
-  network error replaces the process before the next turn (`restartRuntimeAfterPromptFailure`)
-  and re-checks status. A process can also leave `session/prompt` unanswered for good: only the
-  Cursor CLI runtime watches for that (`watchPromptStalls` in `cursorAgentAcpSupport.ts`, not
-  the shared ACP adapter). Ten minutes of awake time with no stdout from the agent ends the
-  turn and takes the same restart, or 90 seconds when the host woke or unlocked mid-prompt and
-  the agent has not written since (the wake reaches the runtime from the `BackgroundPolicy`
-  edge in `cursorStatusRecheck.ts`). A running tool call or a request we have not answered
-  pauses both, because `delegate_task` waits and builds are silent far longer. The prompt is
-  never resent. `about` says "Not logged in" when it cannot read its Keychain token
-  too; with `authInfo` still in `~/.cursor/cli-config.json` that is reported as unconfirmed,
-  not signed out. A status that is not ready is re-checked on wake or unlock, on a client
-  coming to the front and on a client's network coming back (`cursorStatusRecheck.ts`, from
-  `BackgroundPolicy` edges; the web report carries `networkType` for the last one), and a
-  failed model list keeps the last good one. Running the SDK in
-  a child `node` process was rejected: the tools' parent would still be a generic
-  `node`, which is what the EDR objects to, and it needs a new packaged entry and an
-  IPC protocol for the SDK runner's callbacks.
+- Cursor runs upstream's SDK driver only. The `cursor-agent` CLI runtime, a workaround for
+  managed Macs, was removed on 2026-12-31 because the owner's company stopped using Cursor. On a
+  Mac whose security tooling kills in-process SDK children
+  ([managed-macos.md](../operations/managed-macos.md#cursor-agent-runtime-removed-december-2026))
+  Cursor fails again; the fix is to restore that runtime from git history at commit `4ed6fca722`.
+  A saved `runtime` setting still decodes and is ignored; a thread saved on a CLI session fails
+  resume and gets a fresh session with a full handoff. A Cursor status that is not ready is still
+  re-checked when the host wakes or unlocks (`cursorStatusRecheck.ts`).
 - Droid keeps its own login, so `authMethodId` is optional in `AcpSessionRuntime`: Droid sends `factory-api-key` only when `FACTORY_API_KEY` is set (as Grok does with its key) and otherwise relies on the login `droid` stored. Device pairing needs a terminal, so ViewCode never starts it. Reacting to an auth-required answer instead does not work: a real agent's JSON-RPC error response reaches the runtime as a defect with only its message (effect-acp decodes plain error responses as dies, and the mock agent, which effect-acp also serves, hides that), so the code -32000 is gone. In ACP mode Droid ignores `-m`/`--auto`; model and autonomy are its `model` and `autonomy_level` config options, set per turn and capped at the org's maximum.
 - Devin needs no `authenticate` at all: its ACP server uses the login `devin auth login` stored or `WINDSURF_API_KEY`, and only offers a browser method. Without either, `session/new` still succeeds and prompts fail, so the health check (`devin models list`, which needs a login) is where a missing sign-in shows. `--model` takes fuzzy family names at launch; mid-session changes pick the matching `model` config value (`matchDevinModelValue`). Devin can replay loaded history after `session/load`; the upstream ACP runtime owns
   replay/turn correlation. Do not restore the v1 `loadReplayQuiet` timer as an
@@ -611,7 +595,8 @@ specific rollback command.
 GitHub transport uses upstream's API providers. The ViewCode routing boundary
 pins one credential for a repository operation, including its mutations and
 stack-rebase ownership decisions. Repository visibility probes can choose a
-second authenticated account; explicit credentials remain authoritative. Never
+second authenticated account; explicit credentials, and upstream's per-owner and
+per-repository login rules from Settings, remain authoritative. Never
 call `gh auth switch`. SSH aliases such as `github.com-work` must resolve to the
 actual API host while preserving repository/account selection. An Enterprise
 host without a `github` label is GitHub only because discovery claimed it, so
@@ -755,6 +740,15 @@ send as usual. There is no loop or queue behind it.
   firewall block. Endpoint security on a managed Mac once killed the app for
   this self-connection; ViewCode no longer targets such machines
   ([managed-macos.md](../operations/managed-macos.md)).
+- One "Connect device" dialog serves both device kinds (user decision: computers had no
+  front door). It opens on a picker of three picture tiles (user decision: pictures you
+  click, minimal wording, no toggles): "Phone" shows the QR, "This computer" the link,
+  minted with label "Computer", and "Another computer" pastes a link into
+  `connectPairing` and needs no local server. Entry points say "Connect device"; files
+  keep the `connectPhone` name.
+- "Move this chat" (`chat/ThreadHandoffDialog*`) can link a connected, unlinked computer itself, only from
+  its "Allow and move" screen and only at `HANDOFF_LINK_ACCESS` (lowest level a move works over). A computer
+  the server already lists is never relinked there: that would replace the access the user chose.
 - Connect phone (`web/src/components/connectPhone/`) is the user-facing path to
   that toggle, and every mode ends in a pairing QR the matching protocol-2 ViewCode app scans
   (no phone sign-in). Modes come from `resolveConnectModes`: Same Wi-Fi and Quick
@@ -864,6 +858,9 @@ send as usual. There is no loop or queue behind it.
   isolating only the server database still lets concurrent desktop runs share
   IndexedDB and authentication state. The default home uses its installed v2 profile; native first-run local-storage
   migration reads the v1 profile without sharing its locked Chromium databases.
+- Mac packaging has two `afterPack` hooks: upstream's `macos-after-pack.ts`, and
+  `mac-local-sign-after-pack.ts`, which runs upstream's first and then signs with the local
+  identity. The mac branch of `createBuildConfig` must not overwrite the local one.
 - Managed runtimes under `<home>/tools` are never reused from or migrated out of
   `~/.t3`: T3 Code may still run them, and it pins different releases. When
   Antigravity does not resolve, `AntigravityInstallation.ts` only reads T3's
@@ -938,29 +935,42 @@ send as usual. There is no loop or queue behind it.
   sweep sends the agent one message (a repeated command id, so later sweeps are no-ops) and
   settles once a run has ended after the merge. Merges older than six hours settle as before, so
   an update never wakes every old thread at once.
-- The shape is fixed by the user: rail, project folders, chats, each chat's agents.
-  Do not regroup by time. Grouping, sorting and the attention counts live in
+- Two views (user decision), switched above the list and remembered. Projects is the fixed
+  shape: rail, project folders, chats, each chat's agents. Inbox lists every chat across
+  projects by what it wants: Needs you, Done, Working, Earlier (client-runtime
+  `state/viewcodeInbox.ts`). Neither regroups by time. A chat moves as one with its agents. A
+  failure counts as Needs you only until the chat is opened, or one old failure would hold the
+  top for good. Settled chats stay in Projects. The open chat always shows, even in a folded
+  group. Order and timing are T3 Code's inbox tracker (`threadInbox.ts`): a chat goes to the top
+  when it comes back and stays in Working for a moment after its run ends. Keyboard traversal
+  and shift-selection follow the view on screen. Grouping, sorting and the attention counts live in
   client-runtime `state/threadArrangement.ts` so web and mobile arrange a folder alike.
 - An agent's group comes from `resolveSpawnedAgentRowStatus`, the status its row in
   the lead's chat shows; an agent with no session and no turn is done, not working.
   `sortChatAgents` and `flattenChatRows` must use the same group rule, or a group
   splits into two runs with two labels. Mobile passes one that counts a paused
   agent as Needs you, since it waits for Resume.
-- Labels appear only when a chat's agents span more than one group, and Done folds
-  only beside other groups: a chat whose agents are all done already folds them
-  behind its own disclosure, and a second fold costs a click for nothing. Done opens
-  for the open agent, a folder search and a strip filter.
-- The attention strip counts each thread once (needs you, then working, then new).
-  New is `hasUnseenCompletion`: a thread never opened counts as seen, so a fresh
-  install does not light up its history. The counts are one memo in the sidebar;
-  rows never subscribe, and a row gets its agent counts as four numbers so memoised
-  rows only re-render when their own counts move. A strip filter keeps matches and
-  the chats above them, not a matching chat's other agents
-  (`selectThreadTreeSearchMatches` with `includeDescendants: false`).
+- Rows read in columns: icon, title, pull request, status or time, provider. The status mark
+  replaces the time instead of joining it and speaks for the chat alone. A folded chat's agents
+  speak before their total: the count that need the user, else the count working
+  (`FoldedAgentsMark`), so folding never hides one that waits; the full breakdown is in the
+  hover card and the disclosure's label. That mark must not carry `tabular-nums`, which the
+  theme quiets as metadata. Outside its folder (Inbox, Pinned) a row leads with its project's
+  icon; inside it, with the machine when that is not this one. No row marks its machine while
+  the folders in view are all on one (`showMachine`). Bold means a
+  finish the user has not seen. Group labels inside a chat's agents were dropped because the
+  marks say the same; finished agents still fold behind "N done" beside unfinished ones.
+- Ctrl+Tab is the recent-chat switcher only (`thread.recent.*`, upstream's
+  `recentThreads/RecentThreadSwitcher`). Upstream gave the key to `thread.next` and migrated
+  saved configs; ViewCode's defaults and `LATE_DEFAULT_KEYBINDINGS` undo both
+  (`keybindings.viewcode.test.ts`). ViewCode's own raw-key switcher was removed as a duplicate.
+- A thread never opened counts as seen (`hasUnseenCompletion`), so a fresh install does not
+  light up its history. Rows get their agent counts as four numbers so memoised rows only
+  re-render when their own counts move.
 - Folder sort is per logical project key: web keeps it in `uiStateStore`
   (`folderSortOrderById`, the default stored as no entry), mobile for the session
-  like its other folder state. Recent and Name are plain orders, so they drop the
-  Needs you section on top.
+  like its other folder state. Status lists chats that wait on the user first;
+  Recent and Name are plain orders.
 - macOS traffic lights: the desktop window-controls sync marks `<html data-macos-window-controls>` from
   the desktop bridge (`hidden` in fullscreen), and the layout is CSS keyed on it,
   so a browser previews it by setting the attribute. Do not move the offsets back
@@ -971,8 +981,11 @@ send as usual. There is no loop or queue behind it.
 - The title bar is a native-style strip: lights, then one fixed group of the
   sidebar toggle and back/forward arrows (`SidebarControl` in
   `AppSidebarLayout.tsx`), so it stays put when the sidebar collapses. The sidebar
-  leaves its title row empty for it; "ViewCode" and New sit on the row below
-  (user decision, after Synara and Codex). Title content clears
+  leaves its title row empty for it; search, the environment filter and New
+  share the row below. The brand is the mark at the foot of the rail (`RailHomeMark`: Home
+  link, version in its tooltip, printed under it only for the saved "Version pill" choice, since
+  themes without artwork resolve every mode to "pill"); the rail's top is under this group.
+  Title content clears
   `--workspace-titlebar-controls-width`, so widening the group means changing that
   one variable. The browser hides its forward stack, so forward availability is
   tracked from router history events (`lib/historyReach.ts`) and starts unavailable
@@ -1168,6 +1181,9 @@ send as usual. There is no loop or queue behind it.
   824px-on-1024 grid with a baked shadow; `.icns` is built from the PNG at package
   time. Android production layers are separate from development/preview so a
   production redraw cannot replace those channels' artwork.
+- The Mac build leaves out upstream's `assets/{prod,nightly}/Assets.car` and its
+  `CFBundleIconName`: those compiled catalogs hold T3 Code's icon, and macOS 26 draws them
+  instead of `icon.icns`. Shipping one needs a catalog compiled from ViewCode's own art.
 - In the UI the mark is `T3Wordmark.tsx` (T3's name kept for the same reason).
   The mark is flat everywhere: white on dark surfaces, near-black on light ones,
   with teal ring centres in both. Brand colors stay fixed rather than following
@@ -1221,6 +1237,12 @@ send as usual. There is no loop or queue behind it.
   Settings → Appearance (`readAloudVoice`, `readAloudRate`, the reply speaker
   button) and local dictation (`dictationEnabled`, `composer.dictate`). Neither
   replaces the other; check both when changing speech.
+- Settings → Voice opens on two cards of tiles, You talk and It talks (`settings/VoiceTiles.tsx`,
+  `voicePlaces.logic.ts`). "On this computer" means ViewCode's own engines: built-in dictation wins
+  the tile while it is on, because it owns the composer's microphone. Upstream's pickers stay under More.
+- Deepgram is a ViewCode addition to upstream's cloud dictation providers (`CloudSpeechProvider`,
+  `apps/server/src/speech/CloudSpeech.ts`). It transcribes only and is kept out of read aloud;
+  its request shape was written without the live API (`CloudSpeech.viewcode.test.ts`).
 - The speaker button reads one assistant message, the same one Copy copies:
   the final message of a settled response. Progress messages written mid-turn
   are never read, and the palette command picks the same message
@@ -1368,6 +1390,9 @@ rail, markers and chips.
 All clients share protocol 2. Web and desktop use the same native client state;
 mobile keeps ViewCode's shell: its screens, navigation and thread model
 (`viewcodeThread`/`viewcodeThreadAtoms`), adapting contracts and commands.
+Upstream's settings pages (providers, tools, sharing, environments, usage sources) open
+inside ViewCode's Settings sheet; `settingsNavigation.viewcode.test.ts` fails when a page
+opened by name is not mounted there. Mobile Home has no thread groups.
 Upstream mobile modules that do not depend on that model (voice input session,
 i18n, theme helpers, `components/ui` previews) are taken as they are. ViewCode's
 composers keep the dictation toolbar upstream replaced, as
@@ -1387,13 +1412,15 @@ layout changes stay excluded with the navigation redesign.
 approval or question, never a failure or a ready plan. Thread shells, sidebar and
 rail counts, mobile Home, phone notifications and MCP `needsYou` all call it.
 Count a thread's own need; a lead shows its blocked agents' need without counting
-them again.
+them again. The web Inbox group of that name is a place in the list, not that
+definition: it also holds a failure the user has not opened yet.
 
 Remote use is a first-class path. Do not bake origins into Vite bundles.
 Pairing links are credentials: never consume the owner's link while testing or
 publish it in logs/reports.
 
-Doctor/triage and their suggestions, Settings command installation, Nightly/Discord/beta
+T3 Code Wrapped (its page, palette entry, `/wrapped` and phone entry), Doctor/triage and
+their suggestions, Settings command installation, Nightly/Discord/beta
 notices, T3 Connect promotions and anonymous-usage onboarding copy stay hidden.
 Database cleanup is documented as a deliberate manual task, not an automatic
 upgrade side effect.
@@ -1407,12 +1434,16 @@ of `plutil` or `defaults` is the kind of launch endpoint security on managed Mac
 flags. Settings, the instance registry and launch gate, provider installation
 probes and account switching each check it; a new provider path must too.
 
-Anonymous analytics default to disabled with no bundled collection key; explicit
-operator configuration is required to enable collection. Native CLI self-update
+Anonymous analytics send nothing: upstream's collector is not a default here, so an
+operator has to name one in `T3CODE_TELEMETRY_HOST`, and upstream's tier then applies. Native CLI self-update
 and background-service installation stay behind `nativeCliManagedRuntime` until
 ViewCode has its own release source. Upstream's managed runtime resolver downloads
 T3 binaries, so enabling that path would replace the fork. Manual npm guidance
 uses the optional installation package identity and preserves `viewcode-app`.
+
+- **Plain names are UI only.** The composer says In my folder / In a separate copy (`BranchToolbar.logic.ts`) and Ask me first / Edit freely / Ask when unsure / Never ask (`chat/runtimeModeConfig.ts`, mobile option lists, `contractLabels.ts`). Ids, settings, MCP text, server messages and `packages/contracts` keep worktree/checkout and Supervised/Auto-accept edits/Auto/Full access: do not rename those, models and saved data read them.
+- **Scheduling from the composer saves through `upsertScheduledTask`, the Settings form's command.** The clock (`chat/ComposerScheduleButton.tsx`) leaves the typed text in place, since nothing was sent. The form folds
+  all but prompt, schedule and project under More and names a task from its prompt; `draftUsesMoreFields` opens More for a task that uses what it hides. Outside callers open the form through `scheduledTaskCreateRequest.ts`.
 
 ## Traps (things that cost hours)
 

@@ -2,7 +2,7 @@ import {
   chunkTerminalWrite,
   terminalWritePhase,
   type TerminalWriteInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/terminal";
 
 import { encodeTerminalPaste } from "./terminalInput";
 

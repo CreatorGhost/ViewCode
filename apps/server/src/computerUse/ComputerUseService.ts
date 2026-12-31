@@ -14,9 +14,13 @@
 import * as NodeCrypto from "node:crypto";
 
 import {
-  COMPUTER_USE_DEFAULT_SCREENSHOT_SIZE,
   EventId,
   RuntimeRequestId,
+  type ThreadId,
+  type TurnId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  COMPUTER_USE_DEFAULT_SCREENSHOT_SIZE,
   type ComputerUseActivityEntry,
   type ComputerUseApprovals,
   type ComputerUseScreen,
@@ -27,14 +31,13 @@ import {
   type ComputerUseResponse,
   type ComputerUseResult,
   type ComputerUseStatus,
-  type ProviderApprovalDecision,
-  type ProviderApprovalOption,
-  type ProviderDriverKind,
-  type ProviderInstanceId,
-  type ProviderRuntimeEvent,
-  type ThreadId,
-  type TurnId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type {
+  ProviderApprovalDecision,
+  ProviderApprovalOption,
+} from "@t3tools/contracts/providerPolicy";
+import type { ProviderRuntimeEvent } from "@t3tools/contracts/providerRuntime";
 import { HostProcessPlatform } from "@t3tools/shared/hostProcess";
 import { causeErrorTag } from "@t3tools/shared/observability";
 import * as Cause from "effect/Cause";

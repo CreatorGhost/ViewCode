@@ -1,11 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { expect, it } from "@effect/vitest";
-import {
-  EventId,
-  NodeId,
-  RuntimeRequestId,
-  type OrchestrationV2RuntimeRequest,
-} from "@t3tools/contracts";
+import { EventId, NodeId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2RuntimeRequest } from "@t3tools/contracts/orchestrationV2";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as SqlClient from "effect/sql/SqlClient";

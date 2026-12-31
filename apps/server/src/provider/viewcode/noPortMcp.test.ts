@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { codexThreadRuntimeParams } from "../../orchestration-v2/Adapters/CodexAdapter.ts";
 import { claudeMcpQueryOverrides } from "../../orchestration-v2/Adapters/ClaudeAdapter.ts";
 import { cursorMcpServers } from "@t3tools/provider-cursor/testing";
@@ -24,6 +25,8 @@ it("configures native providers with the stdio socket bridge and keeps the token
     threadId: null,
     mcpSession: session,
     backgroundCompaction: false,
+    lateBackgroundCompaction: false,
+    mcpToolRefresh: false,
   }).config;
   assert.deepEqual(codex["mcp_servers.t3-code"], { ...stdio, tool_timeout_sec: 65 * 60 });
   // The direct-only second registration needs an HTTP header, so a stdio session has none.

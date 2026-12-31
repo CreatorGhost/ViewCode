@@ -9,7 +9,7 @@ own model catalog.
 Install the [Devin CLI](https://docs.devin.ai/cli) on the machine running your
 environment, then run `devin auth login` there. To use an API key instead, set
 `WINDSURF_API_KEY` in the provider instance's environment variables in
-**Settings > Providers**. Turn Devin on there, and set **Binary path** if
+**Settings > Providers**. Turn Devin on there, and set **Command** if
 `devin` is not on the server's `PATH`.
 
 The provider card shows whether Devin is signed in. A thread started without a login
@@ -28,7 +28,7 @@ the current turn to finish.
 ## Approvals
 
 Devin's Code mode approves file edits on its own and asks before running commands,
-so **Supervised**, **Auto-accept edits** and **Auto** behave the same. **Full access**
+so **Ask me first**, **Edit freely** and **Ask when unsure** behave the same. **Never ask**
 uses Devin's Bypass Permissions mode. See [permission modes](./permission-modes.md).
 
 Devin threads get ViewCode's agent tools (child agents, agent messaging and reviews).

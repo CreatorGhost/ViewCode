@@ -1,4 +1,4 @@
-import type { GitGraphLane } from "@t3tools/contracts";
+import type { GitGraphLane } from "@t3tools/contracts/git";
 
 import { type PrFlow, type PrFlowRow, prFlowReached, prFlowStatus } from "./prFlow.ts";
 

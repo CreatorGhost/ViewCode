@@ -5,6 +5,7 @@ const REGISTRY_DRIVER_ALIASES: Readonly<Record<string, string>> = {
   "codex-acp": "codex",
   "factory-droid": "droid",
   "command-code": "commandCode",
+  "github-copilot-cli": "githubCopilot",
 };
 
 export const driverForRegistryAgent = (agentId: string): string =>

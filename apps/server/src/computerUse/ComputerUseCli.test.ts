@@ -9,7 +9,7 @@ import {
   COMPUTER_USE_KEY_PATTERN,
   ComputerUseRequest,
   ComputerUseResponse,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 import * as Schema from "effect/Schema";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 

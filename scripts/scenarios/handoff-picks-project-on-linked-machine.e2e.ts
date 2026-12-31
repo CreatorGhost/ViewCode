@@ -46,7 +46,7 @@ test("A move can choose between projects on a linked machine", WEB, async ({ t3,
     });
     await t3.open(thread);
     await screen.getByRole("button", "Thread actions for Ready to move").tap();
-    await screen.getByRole("menuitem", "Continue on another machine…").tap();
+    await screen.getByRole("menuitem", "Move to another computer…").tap();
     await screen.getByText(/Several projects there have this repository/).waitFor();
     await app.screenshot("move-destination-project");
     await expect(screen.getByRole("combobox", "Choose a project")).toBeVisible();
@@ -54,7 +54,7 @@ test("A move can choose between projects on a linked machine", WEB, async ({ t3,
     await expect(screen.getByRole("option", /^First checkout/)).toBeVisible();
     await screen.getByRole("option", /^Second checkout/).tap();
     await screen.getByRole("button", /^Move to /).tap();
-    await screen.getByText(/^This thread continues on /).waitFor();
+    await screen.getByText("Thread moved", { exact: true }).waitFor();
     await runPromise(
       Effect.gen(function* () {
         const destination = yield* rpcClient(SECOND_HOME, host);

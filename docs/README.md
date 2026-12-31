@@ -8,44 +8,37 @@ New to ViewCode? Start with the **[User Guide & Index](./user/README.md)** for h
 
 - [Install ViewCode](./user/install.md) · [Welcome wizard](./user/welcome-wizard.md) · [FAQ](./user/faq.md)
 - [Working with threads](./user/thread-sidebar.md) · [Messages and context](./user/composer.md) · [Permission modes](./user/permission-modes.md)
-- [Diffs and workspace files](./user/diffs.md) · [Source control](./user/source-control.md) · [Subagents and delegation](./user/subagents.md)
+- [Diffs and source control](./user/source-control.md) · [Subagents and delegation](./user/subagents.md)
 - [Settings and project overrides](./user/project-settings.md) · [Project config (`t3.json`)](./user/t3-json.md) · [Multi-repo projects](./user/multi-repo-projects.md)
 - [RockBot](./user/rockbot.md) · [Side chat](./user/side-chat.md) · [Goals and debug mode](./user/goals-and-debug-mode.md)
 
 ### Workspace tools & automation
 
-- [Built-in browser](./user/browser.md) ([import sessions](./user/browser-import.md) · [default browser](./user/default-browser.md)) · [Agent browser](./user/agent-browser.md) · [Devices](./user/devices.md) · [Computer use](./user/computer-use.md)
+- [Built-in browser](./user/browser.md) · [Agent browser](./user/agent-browser.md) · [Devices](./user/devices.md) · [Computer use](./user/computer-use.md)
 - [Terminal](./user/terminal.md) · [Visual replies & MCP apps](./user/html-renders.md) · [SnapShots](./user/snap-shot.md) · [Voice input](./user/voice-input.md)
 - [Workflows](./user/workflows.md) · [Text generation models](./user/text-generation.md) · [Prompt links](./user/prompt-links.md) · [MCP servers and skills](./user/tools.md)
-- [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md) · [Keyboard focus](./user/keyboard-focus.md)
+- [Activity log](./user/activity-log.md) · [Appearance and themes](./user/appearance.md) · [Keybindings](./user/keybindings.md)
 
 ### Remote, security & operations
 
-- [Remote access](./user/remote-access.md) (Connect phone, Quick connect, Tailscale) · [ViewCode Android app](./user/android-app.md) · [Mobile notifications](./user/mobile-notifications.md) · [Guest links](./user/guest-links.md) · [T3 Connect troubleshooting](./user/t3-connect-troubleshooting.md)
-- [Outside agents (MCP)](./user/outside-agents.md) · [Secrets](./user/secrets.md) ([1Password service account](./user/secrets-1password-service-account.md) · [1Password Connect](./user/secrets-1password-connect.md))
+- [Remote access](./user/remote-access.md) (Connect phone, Quick connect, Tailscale) · [ViewCode Android app](./user/android-app.md) · [Mobile notifications](./user/mobile-notifications.md) · [T3 Connect troubleshooting](./user/t3-connect-troubleshooting.md)
+- [Outside agents (MCP)](./user/outside-agents.md) · [Secrets](./user/secrets.md)
 - [Keeping ViewCode running](./user/background-service.md) · [Updating ViewCode](./user/updating.md) · [Usage and limits](./user/usage.md) · [Maintenance & diagnostics](./user/diagnostics.md)
-- [CLI reference](./user/cli.md) · [Product usage data](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [Triage an issue](./user/triage.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Question attachments](./user/question-attachments.md) · [Open source licenses](./user/open-source-licenses.md)
+- [CLI reference](./user/cli.md) · [Product usage data](./user/telemetry.md) · [Managed policy](./user/managed-policy.md) · [V1 migration](./user/thread-migration.md) · [Portable handoffs](./user/portable-handoffs.md) · [Open source licenses](./user/open-source-licenses.md)
 
 ### Providers
 
-[Codex](./user/providers-codex.md) · [Claude](./user/providers-claude.md) · [Grok Build](./user/providers-grok.md) ([Cursor CLI runtime](./user/cursor.md)) · [Antigravity](./user/providers-antigravity.md) · [OpenCode](./user/providers-opencode.md) · [Kiro](./user/providers-kiro.md) · [Pi](./user/providers-pi.md) · [Muse Code](./user/providers-muse.md) · [fx](./user/providers-fx.md) · [Droid](./user/providers-droid.md) · [Devin](./user/providers-devin.md) · [ACP providers](./user/providers-acp.md)
+[Codex](./user/providers-codex.md) · [Claude](./user/providers-claude.md) · [Grok Build](./user/providers-grok.md) ([Cursor CLI runtime](./user/cursor.md)) · [Antigravity](./user/providers-antigravity.md) · [OpenCode](./user/providers-opencode.md) · [Kiro](./user/providers-kiro.md) · [Pi](./user/providers-pi.md) · [Muse Code](./user/providers-muse.md) · [fx](./user/providers-fx.md) · [GitHub Copilot](./user/providers-copilot.md) · [Droid](./user/providers-droid.md) · [Devin](./user/providers-devin.md) · [ACP providers](./user/providers-acp.md)
 
 ---
 
 ## Working on ViewCode
 
-Start with the [development runbook](./operations/00_development.md),
-[contribution policy](../CONTRIBUTING.md), and [trademark policy](../TRADEMARK.md).
+[Development](operations/00_development.md) · [Dev container](operations/01_devcontainer.md) · [Contributing](../CONTRIBUTING.md) · [Documentation policy](../AGENTS.md#documentation)
 
-Internal docs preserve architectural decisions, trust boundaries, conventions, and cross-cutting
-traps that the source alone does not explain. Most code changes do not need an internal
-documentation update. Follow the [documentation rules](../AGENTS.md#documentation) before adding
-anything.
-
-### Internals (in reading order)
+### Internals
 
 - [ViewCode: what the fork adds, its decisions and traps](./internals/viewcode.md)
-- [00 · Glossary](./internals/00_glossary.md)
 - [01 · Architecture](./internals/01_architecture.md)
 - [02 · Effect services](./internals/02_effect-services.md)
 - [03 · Providers](./internals/03_providers.md)
@@ -57,12 +50,11 @@ anything.
 - [09 · Connection runtime](./internals/09_connection-runtime.md)
 - [10 · Web UI](./internals/10_web-ui.md)
 - [11 · Mobile layout](./internals/11_mobile-layout.md)
-- [12 · Mobile navigation](./internals/12_mobile-navigation.md)
-- [13 · Mobile development lifecycle](./internals/13_mobile-development.md)
 - [14 · Translating the UI (i18n)](./internals/14_i18n.md)
 - [15 · Testing](./internals/15_testing.md)
 - [16 · Performance regression checks](./internals/16_performance-regressions.md)
 - [17 · Scripts](./internals/17_scripts.md)
+- [18 · Client parity](./internals/18_client-parity.md)
 
 ### Runbooks
 

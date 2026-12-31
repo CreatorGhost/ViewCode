@@ -12,14 +12,12 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  AGENT_REVIEW_MODES,
-  type AgentReviewMode,
-  DEFAULT_SERVER_SETTINGS,
-  type PullRequestDetail,
-  ThreadId,
-  type ThreadPullRequestKey,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestDetail } from "@t3tools/contracts/pullRequest";
+import type { AgentReviewMode } from "@t3tools/contracts/reviewFindings";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import type { ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
+import { AGENT_REVIEW_MODES } from "@t3tools/contracts/viewcodeReview";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { postedReviewFindings, REVIEW_VERDICT_LABELS } from "@t3tools/shared/reviewFindings";

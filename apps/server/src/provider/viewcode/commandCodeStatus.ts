@@ -1,10 +1,6 @@
-import {
-  COMMAND_CODE_DEFAULT_MODEL,
-  type CommandCodeSettings,
-  type ModelCapabilities,
-  type ServerProviderAuth,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { COMMAND_CODE_DEFAULT_MODEL, type ModelCapabilities } from "@t3tools/contracts/model";
+import type { ServerProviderAuth, ServerProviderModel } from "@t3tools/contracts/server";
+import type { CommandCodeSettings } from "@t3tools/contracts/settings";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import { resolveSpawnCommand } from "@t3tools/shared/shell";

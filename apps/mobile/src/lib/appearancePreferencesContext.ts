@@ -1,5 +1,7 @@
 import { createContext, use } from "react";
 
+import type { ThemeDefinition } from "@t3tools/shared/themePalettes";
+
 import type { AndroidNavigationStyle } from "./androidNavigationStyle";
 import type { ResolvedAppearance } from "./appearancePreferences";
 import type { MobileFontFamilies, MobileFontId, MobileMonoFontId } from "./fontFamilies";
@@ -17,6 +19,17 @@ export interface AppearancePreferencesContextValue {
   readonly appearance: ResolvedAppearance;
   readonly themeId: MobileThemeId;
   readonly themeIds: MobileThemeIds;
+  /** Themes the user added on this device. */
+  readonly customThemes: ReadonlyArray<ThemeDefinition>;
+  /**
+   * Adds or replaces a theme, and with `select` uses it where it has a palette. Rejects when the
+   * theme could not be stored; the list is then as it was.
+   */
+  readonly saveCustomTheme: (
+    theme: ThemeDefinition,
+    options: { readonly select: boolean },
+  ) => Promise<void>;
+  readonly removeCustomTheme: (theme: ThemeDefinition) => void;
   readonly themeMode: MobileThemeMode;
   readonly androidNavigationStyle: AndroidNavigationStyle;
   readonly setAndroidNavigationStyle: (value: AndroidNavigationStyle) => void;

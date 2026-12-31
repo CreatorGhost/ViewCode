@@ -1,5 +1,6 @@
 export const THREAD_SIDEBAR_WIDTH_STORAGE_KEY = "chat_thread_sidebar_width";
-const THREAD_SIDEBAR_DEFAULT_WIDTH = 16 * 16;
+// ViewCode: rows carry a status and a provider column after the title.
+const THREAD_SIDEBAR_DEFAULT_WIDTH = 18 * 16;
 const THREAD_SIDEBAR_MIN_WIDTH_REM = 13;
 export const THREAD_SIDEBAR_MIN_WIDTH = THREAD_SIDEBAR_MIN_WIDTH_REM * 16;
 export const THREAD_MAIN_CONTENT_MIN_WIDTH = 40 * 16;

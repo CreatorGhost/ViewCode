@@ -1,4 +1,5 @@
-import { WS_METHODS, type RockBotOpenInput } from "@t3tools/contracts";
+import type { RockBotOpenInput } from "@t3tools/contracts/rockbot";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 
 import * as RockBotService from "../rockbot/RockBotService.ts";

@@ -1,10 +1,8 @@
-import { CustomModelSetting, makeProviderSettingsSchema, TrimmedString } from "@t3tools/contracts";
+import { TrimmedString } from "@t3tools/contracts/baseSchemas";
+import { CustomModelSetting } from "@t3tools/contracts/model";
+import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
-
-/** How a Cursor instance runs: Cursor's own `cursor-agent` CLI over ACP, or `@cursor/sdk` in-process. */
-export const CursorRuntime = Schema.Literals(["cursor-agent", "sdk"]);
-export type CursorRuntime = typeof CursorRuntime.Type;
 
 export const CursorSettings = makeProviderSettingsSchema(
   {
@@ -12,30 +10,14 @@ export const CursorSettings = makeProviderSettingsSchema(
       Schema.withDecodingDefault(Effect.succeed(false)),
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
-    // ViewCode: absent means automatic (apps/server/src/provider/viewcode/cursorRuntime.ts).
-    runtime: Schema.optionalKey(CursorRuntime).pipe(
-      Schema.annotateKey({
-        title: "Runtime",
-        description:
-          "Cursor CLI runs Cursor's own cursor-agent with its own sign-in; SDK runs Cursor inside ViewCode. Automatic prefers the CLI on macOS.",
-        providerSettingsForm: {
-          control: "select",
-          options: [
-            { value: "auto", label: "Automatic" },
-            { value: "cursor-agent", label: "Cursor CLI (cursor-agent)" },
-            { value: "sdk", label: "Cursor SDK" },
-          ],
-          clearWhenEmpty: "omit",
-        },
-      }),
+    // ViewCode: the removed cursor-agent runtime's setting. Saved files may still hold it; it is
+    // read and ignored, and Cursor always runs the SDK.
+    runtime: Schema.optionalKey(Schema.String).pipe(
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     // Preserve V1 CLI fields when V2's SDK rewrites shared settings.
     binaryPath: Schema.optionalKey(TrimmedString).pipe(
-      Schema.annotateKey({
-        title: "Binary path",
-        description: "Path to cursor-agent. Used by the Cursor CLI runtime.",
-        providerSettingsForm: { placeholder: "cursor-agent", clearWhenEmpty: "omit" },
-      }),
+      Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
     ),
     apiEndpoint: Schema.optionalKey(TrimmedString).pipe(
       Schema.annotateKey({ providerSettingsForm: { hidden: true } }),
@@ -46,7 +28,7 @@ export const CursorSettings = makeProviderSettingsSchema(
     ),
   },
   {
-    order: ["runtime", "binaryPath"],
+    order: [],
   },
 );
 export type CursorSettings = typeof CursorSettings.Type;

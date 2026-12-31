@@ -10,19 +10,19 @@ import {
   requestKindFromRequestType,
   type PendingApproval,
 } from "@t3tools/client-runtime/pending-requests";
+import { UserInputAttachmentAnswerPayload } from "@t3tools/contracts/providerPolicy";
+import {
+  isToolLifecycleItemType,
+  type ToolLifecycleItemType,
+  type UserInputQuestion,
+} from "@t3tools/contracts/providerRuntime";
 import {
   REVIEW_FINDINGS_ACTIVITY_KIND,
-  UserInputAttachmentAnswerPayload,
-  isToolLifecycleItemType,
-} from "@t3tools/contracts";
-import type {
-  OrchestrationThreadActivity,
-  OrchestrationV2TurnItem,
-  ReviewFindingsActivityPayload,
-  ToolLifecycleItemType,
-  TurnId,
-  UserInputQuestion,
-} from "@t3tools/contracts";
+  type ReviewFindingsActivityPayload,
+} from "@t3tools/contracts/reviewFindings";
+import type { TurnId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2TurnItem } from "@t3tools/contracts/orchestrationV2";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
 import {
   workLogLiveLabelFor,
@@ -119,9 +119,9 @@ export interface WorkLogEntry {
   changedFiles?: ReadonlyArray<string>;
   tone: "thinking" | "tool" | "info" | "error";
   toolTitle?: string;
-  toolSurface?: import("@t3tools/contracts").ToolActivitySurface;
-  toolIcon?: import("@t3tools/contracts").ToolActivityIcon;
-  toolSource?: import("@t3tools/contracts").ToolActivitySource;
+  toolSurface?: import("@t3tools/contracts/providerRuntime").ToolActivitySurface;
+  toolIcon?: import("@t3tools/contracts/providerRuntime").ToolActivityIcon;
+  toolSource?: import("@t3tools/contracts/providerRuntime").ToolActivitySource;
   itemType?: ToolLifecycleItemType;
   requestKind?: PendingApproval["requestKind"];
   toolLifecycleStatus?: WorkLogToolLifecycleStatus;

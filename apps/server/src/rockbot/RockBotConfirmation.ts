@@ -1,13 +1,13 @@
 import {
   EventId,
   NodeId,
-  OrchestratorMcpFailure,
   RuntimeRequestId,
   TurnItemId,
-  type OrchestrationV2DomainEvent,
-  type ProviderApprovalDecision,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

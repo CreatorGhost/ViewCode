@@ -1,4 +1,5 @@
-import type { EnvironmentId, SourceControlProviderAuth } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SourceControlProviderAuth } from "@t3tools/contracts/sourceControl";
 import { PullRequestReviewStyleAccounts } from "./PullRequestReviewStyleSettings";
 import { viewCodeReviewStyleAccounts } from "./viewcodeReviewStyleAccounts.logic";
 

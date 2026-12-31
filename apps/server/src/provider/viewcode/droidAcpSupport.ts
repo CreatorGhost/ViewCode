@@ -19,14 +19,10 @@
  *
  * @module DroidAcpSupport
  */
-import {
-  DROID_DEFAULT_MODEL,
-  type DroidSettings,
-  type ProviderInteractionMode,
-  type ProviderOptionSelection,
-  type RuntimeMode,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import { DROID_DEFAULT_MODEL, type ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
+import type { DroidSettings } from "@t3tools/contracts/settings";
 import { createModelCapabilities } from "@t3tools/shared/model";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";

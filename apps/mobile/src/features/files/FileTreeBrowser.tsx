@@ -1,4 +1,4 @@
-import type { ProjectEntry } from "@t3tools/contracts";
+import type { ProjectEntry } from "@t3tools/contracts/project";
 import { SymbolView } from "../../components/AppSymbol";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 // oxlint-disable-next-line eslint/no-restricted-imports -- ViewCode list from before the LegendList rule; moving it needs a device check.
@@ -57,6 +57,7 @@ const FileTreeRow = memo(function FileTreeRow(props: {
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={node.path}
+      accessibilityState={{ selected: props.selected }}
       onPressIn={() => {
         if (node.kind === "file") {
           props.onPreviewFile?.(node.path);
@@ -137,6 +138,7 @@ export function FileTreeBrowser(props: {
     onPreviewFile,
     onSelectFile,
     loadedDirectories,
+    searchResultPaths,
     selectedPath: controlledSelectedPath,
   } = props;
   const controlledSelectedPathRef = useRef(controlledSelectedPath);
@@ -188,17 +190,22 @@ export function FileTreeBrowser(props: {
     [],
   );
 
-  const toggleDirectory = useCallback((path: string) => {
-    setExpandedPaths((current) => {
-      const next = new Set(current);
-      if (next.has(path)) {
-        next.delete(path);
-      } else {
-        next.add(path);
-      }
-      return next;
-    });
-  }, []);
+  const toggleDirectory = useCallback(
+    (path: string) => {
+      // A toggle during a search would only show after it.
+      if (searchResultPaths !== null) return;
+      setExpandedPaths((current) => {
+        const next = new Set(current);
+        if (next.has(path)) {
+          next.delete(path);
+        } else {
+          next.add(path);
+        }
+        return next;
+      });
+    },
+    [searchResultPaths],
+  );
   const handleSelectFile = useCallback(
     (path: string) => {
       if (pendingSelectionTimeoutRef.current !== null) {
@@ -221,7 +228,12 @@ export function FileTreeBrowser(props: {
       <FileTreeRow
         item={item}
         selected={item.node.kind === "file" && item.node.path === selectedPath}
-        expanded={expandedPaths.has(item.node.path)}
+        // Results always show folders open.
+        expanded={
+          searchResultPaths !== null
+            ? item.node.kind === "directory"
+            : expandedPaths.has(item.node.path)
+        }
         loaded={loadedDirectories.has(item.node.path)}
         onPressDirectory={toggleDirectory}
         onPreviewFile={onPreviewFile}
@@ -233,6 +245,7 @@ export function FileTreeBrowser(props: {
       handleSelectFile,
       onPreviewFile,
       loadedDirectories,
+      searchResultPaths,
       selectedPath,
       toggleDirectory,
     ],

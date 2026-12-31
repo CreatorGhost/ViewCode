@@ -1,13 +1,13 @@
 import { acknowledgedThreadMessagesAtom } from "./acknowledged-thread-messages";
 import {
   CommandId,
-  ComposerContextId,
   EnvironmentId,
   MessageId,
   ProjectId,
-  ProviderInstanceId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ComposerContextId } from "@t3tools/contracts/composerContext";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -741,7 +741,11 @@ describe("thread outbox recovery rollback", () => {
     // The thread screen shows why the message came back into the composer.
     expect(
       appAtomRegistry.get(threadComposerErrorsAtom)[`${message.environmentId}:${message.threadId}`],
-    ).toEqual({ message: "rejected", messageId: message.messageId });
+    ).toEqual({
+      message: "rejected",
+      messageId: message.messageId,
+      blockedByBackgroundWork: false,
+    });
   });
 
   it("leaves no error when the restored text is resent before recovery finishes", async () => {

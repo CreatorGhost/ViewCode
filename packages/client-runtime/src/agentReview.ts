@@ -1,21 +1,20 @@
 import type { ViewCodeThreadShell as OrchestrationThreadShell } from "./viewcodeThread.ts";
+import type { ProjectId, EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { ReviewCommit, ReviewDiffPreviewSourceKind } from "@t3tools/contracts/review";
 import {
   type AgentReviewMode,
   LocalReviewScope,
-  type ReviewCommit,
-  type ModelSelection,
-  type ProjectId,
-  type PullRequestRef,
-  type PullRequestStartReviewInput,
   type ReviewBasedOnInput,
-  type EnvironmentId,
-  type ReviewDiffPreviewSourceKind,
   type ReviewFindingsActivityPayload,
   type ReviewFindingsTarget,
-  type ReviewStartLocalInput,
-  type ThreadId,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
+import type {
+  PullRequestStartReviewInput,
+  ReviewStartLocalInput,
+} from "@t3tools/contracts/viewcodeReview";
 import {
   resolveThreadCurrentPullRequestLink,
   visibleThreadPullRequests,

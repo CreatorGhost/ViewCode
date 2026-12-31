@@ -1,7 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { createLinkedReviewThreadsAtomFamily } from "@t3tools/client-runtime/state/review-findings";
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Atom from "effect/reactivity/Atom";
 
 import { environmentAgentControlAtom } from "./agentControl";
 import { appAtomRegistry } from "./atom-registry";

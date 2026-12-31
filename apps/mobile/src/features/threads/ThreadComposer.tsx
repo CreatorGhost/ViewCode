@@ -1,38 +1,29 @@
-import type { OrchestrationThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import { ChatGptUsageLimitNotice } from "./ChatGptUsageLimitNotice";
-import { NoProviderNotice } from "./NoProviderNotice";
-import { isGlassEffectAPIAvailable } from "expo-glass-effect";
-import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
-import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { useEnvironmentScope } from "../../state/session";
 import { useAtomValue } from "@effect/atom-react";
 import { clampFileAttachmentUploadBytes } from "@t3tools/client-runtime/state/attachments";
 import { pastedTextDisposition, replaceTextSelection } from "@t3tools/client-runtime/text-paste";
+import type { EnvironmentId, MessageId } from "@t3tools/contracts/baseSchemas";
 import {
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
-  type EnvironmentId,
-  type MessageId,
-  type ModelSelection,
-  type ProviderInteractionMode,
-  type RuntimeMode,
-  type ServerConfig as T3ServerConfig,
-  type UsageLimitsReport,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { UsageLimitsReport } from "@t3tools/contracts/providerUsageLimits";
+import type { ServerConfig as T3ServerConfig } from "@t3tools/contracts/server";
 import {
   collectProviderUsageLimits,
   hasProviderUsageLimits,
   isUsageLimitsCommand,
 } from "@t3tools/shared/usageLimits";
-import type { MenuAction } from "@react-native-menu/menu";
 import {
   StackActions,
   useFocusEffect,
   useIsFocused,
   useNavigation,
 } from "@react-navigation/native";
-import type { ReactNode } from "react";
 import {
+  type ReactNode,
+  type RefObject,
   memo,
   useCallback,
   useEffect,
@@ -40,54 +31,65 @@ import {
   useMemo,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 import {
   Alert,
   Keyboard,
+  type LayoutChangeEvent,
   Platform,
   Pressable,
   StyleSheet,
   View,
-  type LayoutChangeEvent,
   type ViewStyle,
 } from "react-native";
-import Svg, { Path } from "react-native-svg";
-import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import Animated from "react-native-reanimated";
 import {
-  composerAttachmentUploadBlockReason,
-  composerAttachmentsStillUploading,
-  composerAttachmentUploadsAtom,
-} from "../../state/composer-attachment-uploads";
-import Animated, {
-  cancelAnimation,
   Easing,
   FadeIn,
   FadeOut,
   type LayoutAnimationFunction,
   ReduceMotion,
   type SharedValue,
+  cancelAnimation,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
+import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import type { OrchestrationThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import { isGlassEffectAPIAvailable } from "expo-glass-effect";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { MenuAction } from "@react-native-menu/menu";
+import Svg from "react-native-svg";
+import { Path } from "react-native-svg";
+import { isThreadGoalPaused, parseThreadSlashCommand } from "@t3tools/client-runtime/threadGoal";
+import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { pastedSecretReferenceFiles } from "@t3tools/client-runtime/secret-request";
+import type { ComposerTextPaste } from "../../native/T3ComposerEditor.types";
+import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
+import { FilePreviewModal, type FilePreviewSource } from "../../components/ui/FilePreviewModal";
+import {
+  composerAttachmentUploadBlockReason,
+  composerAttachmentUploadsAtom,
+  composerAttachmentsStillUploading,
+} from "../../state/composer-attachment-uploads";
 import { useUniwindTheme } from "../../lib/useUniwindTheme";
 import { flattenThemeColor, themeColorWithAlpha } from "../../lib/mobileTheme";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import {
-  getComposerDraftSnapshot,
-  composerDraftsAtom,
-  setComposerDraftText,
+  type ComposerDraftInsertion,
+  captureComposerDraftInsertion,
   composerContextImportsAtom,
   countComposerDraftAttachmentsAfterSelection,
+  getComposerDraftSnapshot,
+  insertComposerDraftText,
+  setComposerDraftText,
 } from "../../state/use-composer-drafts";
-import { appAtomRegistry } from "../../state/atom-registry";
 import type { ComposerDocumentAttachment } from "../../lib/composerContext";
 import { useProject } from "../../state/entities";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
-
 import { AppText as Text } from "../../components/AppText";
 import { ComposerAttachmentButton } from "../../components/ComposerAttachmentButton";
 import {
@@ -95,7 +97,6 @@ import {
   ComposerAttachmentThumbnail,
 } from "../../components/ComposerAttachmentStrip";
 import { VideoPreviewModal, type VideoPreviewSource } from "../../components/ui/VideoPreviewModal";
-import { GlassSurface } from "../../components/GlassSurface";
 import { ComposerEditor, type ComposerEditorHandle } from "../../components/ComposerEditor";
 import { fileRoutePathSegments } from "../files/filePath";
 import {
@@ -103,12 +104,10 @@ import {
   ComposerInlineControl,
   ComposerToolbarRow,
 } from "../../components/ComposerToolbar";
-import { ProviderIcon } from "../../components/ProviderIcon";
-import { ControlPillMenu } from "../../components/ControlPill";
 import {
-  composerStripAttachments,
   type DraftComposerAttachment,
   type DraftComposerFileAttachment,
+  composerStripAttachments,
 } from "../../lib/composerImages";
 import {
   buildModelOptions,
@@ -116,42 +115,49 @@ import {
   isModelSelectionUnavailable,
   resolveHandoffFromKey,
 } from "../../lib/modelOptions";
-import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
 import type { RemoteClientConnectionState } from "../../lib/connection";
-import { modelChipLabel, resolveProviderOptionDescriptors } from "../../lib/providerOptions";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
-import { ComposerCheckoutStrip } from "./ComposerCheckoutStrip";
-import {
-  liveRingWedges,
-  resolveComposerGlowPaint,
-  type ComposerCheckout,
-  type ComposerGlowPaint,
-} from "./composerChrome";
-import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
-import { useThreadGoalActions } from "./useThreadGoalActions";
-import { resolveProviderInteractionMode } from "../../state/legacy-plan-mode";
-import { isThreadGoalPaused, parseThreadSlashCommand } from "@t3tools/client-runtime/threadGoal";
 import {
   ComposerDictationCancelAction,
   ComposerDictationDraftContent,
+  ComposerDictationError,
   ComposerDictationPrimaryAction,
   ComposerDictationStartAction,
-  ComposerDictationError,
   ComposerDictationStatus,
   ComposerDictationToolbar,
 } from "../voice-input/viewcodeDictationControls";
 import { useVoiceInputController } from "../voice-input/useVoiceInputController";
 import { resolveVoiceComposerPresentation } from "../voice-input/viewcodeVoicePresentation";
 import {
+  type NavigationWithFinishTransitioning,
+  useThreadSettingsSheetPresentation,
+} from "./use-thread-settings-sheet-presentation";
+import { ChatGptUsageLimitNotice } from "./ChatGptUsageLimitNotice";
+import { NoProviderNotice } from "./NoProviderNotice";
+import { GlassSurface } from "../../components/GlassSurface";
+import { ProviderIcon } from "../../components/ProviderIcon";
+import { ControlPillMenu } from "../../components/ControlPill";
+import { useScaledTextRole } from "../settings/appearance/useScaledTextRole";
+import { modelChipLabel, resolveProviderOptionDescriptors } from "../../lib/providerOptions";
+import { ComposerCheckoutStrip } from "./ComposerCheckoutStrip";
+import {
+  type ComposerCheckout,
+  type ComposerGlowPaint,
+  liveRingWedges,
+  resolveComposerGlowPaint,
+} from "./composerChrome";
+import { RUNTIME_MODE_CHOICES } from "./thread-settings-options";
+import { useThreadGoalActions } from "./useThreadGoalActions";
+import { resolveProviderInteractionMode } from "../../state/legacy-plan-mode";
+import {
   type ExistingThreadSettingsRouteSession,
   useExistingThreadSettingsRoutePresentation,
 } from "./ThreadSettingsSheet";
-import {
-  useThreadSettingsSheetPresentation,
-  type NavigationWithFinishTransitioning,
-} from "./use-thread-settings-sheet-presentation";
+import { serverEnvironment } from "../../state/server";
+import { ComposerAddSecretSheet } from "./ComposerAddSecretSheet";
+import { useSecurePastedKeys } from "./useSecurePastedKeys";
 
 /**
  * Height of the collapsed composer (pill + vertical padding, excluding safe-area inset).
@@ -643,6 +649,47 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     return report !== null;
   }, [currentModelSelection.instanceId, onShowUsageLimits, props.serverConfig]);
 
+  const canOperateThread = useEnvironmentScope(props.environmentId, AuthOrchestrationOperateScope);
+  const supportsPastedSecretFiles = useAtomValue(
+    serverEnvironment.configValueAtom(props.environmentId),
+    (config) => config?.pastedSecretFiles === true,
+  );
+  const mayStorePastedSecret = useAtomValue(
+    serverEnvironment.storePastedSecret.permissionAtom(props.environmentId),
+  );
+  const canAddSecret = canOperateThread && mayStorePastedSecret && supportsPastedSecretFiles;
+  const offerToSecurePastedKeys = useSecurePastedKeys({
+    environmentId: props.environmentId,
+    threadId: props.selectedThread.id,
+    draftKey: composerOwnerKey,
+    canStore: canAddSecret,
+    // ViewCode's chat has no secret-request card for a pasted key to answer.
+    canFill: false,
+  });
+  const [addingSecret, setAddingSecret] = useState<{
+    readonly target: ComposerDraftInsertion;
+    readonly takenNames: readonly string[];
+  } | null>(null);
+  // A caret, never a selection: edits made while the sheet is open must not be replaced.
+  const openAddSecret = useCallback(
+    (target: ComposerDraftInsertion) =>
+      setAddingSecret({
+        target: { ...target, end: target.start },
+        takenNames: pastedSecretReferenceFiles(target.text).map((ref) => ref.name),
+      }),
+    [],
+  );
+  const insertSecretReference = (reference: string) => {
+    const target = addingSecret?.target;
+    if (!target) return;
+    const prefix = leadingBoundary(target.text, target.start);
+    insertComposerDraftText(composerOwnerKey, `${prefix}${reference} `, target);
+  };
+  const handleChangeText = (text: string) => {
+    const previous = getComposerDraftSnapshot(composerOwnerKey).text;
+    onChangeDraftMessage(text);
+    offerToSecurePastedKeys(previous, text);
+  };
   const composerMenu = useComposerCommandMenu({
     draftMessage: props.draftMessage,
     ownerKey: composerOwnerKey,
@@ -662,6 +709,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
         : props.onUpdateInteractionMode,
     offersUsageLimits: usageLimitsOffered,
     onThreadCommand: threadGoal.applyThreadCommand,
+    ...(canAddSecret ? { onAddSecret: openAddSecret } : {}),
     // With attachments aboard the pick just inserts the text, so it sends as a prompt.
     onUsageLimits:
       usageLimitsOffered && props.draftAttachments.length === 0 ? openUsageLimits : undefined,
@@ -1033,6 +1081,22 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
                 )}
                 onPickMedia={props.onPickDraftMedia}
                 onPickFiles={props.onPickDraftFiles}
+                {...(canAddSecret
+                  ? {
+                      onAddSecret: () =>
+                        openAddSecret(captureComposerDraftInsertion(composerOwnerKey)),
+                    }
+                  : {})}
+              />
+            ) : null}
+            {addingSecret ? (
+              <ComposerAddSecretSheet
+                environmentId={props.environmentId}
+                threadId={props.selectedThread.id}
+                draftKey={composerOwnerKey}
+                takenNames={addingSecret.takenNames}
+                onAdded={insertSecretReference}
+                onClose={() => setAddingSecret(null)}
               />
             ) : null}
             {isExpanded && stripAttachments.length > 0 ? (
@@ -1087,7 +1151,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
                 readOnly={voiceInput.freezesEditor}
                 skills={composerMenu.skills}
                 selection={composerMenu.selection}
-                onChangeText={props.onChangeDraftMessage}
+                onChangeText={handleChangeText}
                 onSelectionChange={composerMenu.onSelectionChange}
                 onPasteImages={(uris) => void props.onNativePasteImages(uris)}
                 onPasteText={(paste) => {

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react"
 import { Platform, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
-import { EnvironmentId, type ProjectReadFileResult, ThreadId } from "@t3tools/contracts";
+import { projectEntryPath, projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProjectReadFileResult } from "@t3tools/contracts/project";
 import { videoMimeType } from "@t3tools/shared/video";
 import {
   isWorkspaceBrowserPreviewPath,
@@ -27,6 +29,7 @@ import type { MediaVideoPreviewSource } from "../../lib/videoPreviewSource";
 import { useMediaActions, type MediaActionsSource } from "../../lib/mediaActions";
 import { useThreadSelection } from "../../state/use-thread-selection";
 import { useSelectedThreadWorktree } from "../../state/use-selected-thread-worktree";
+import { useUnloadedAssetUrl } from "../../state/assets";
 import { useEnvironmentQuery } from "../../state/query";
 import { projectEnvironment } from "../../state/projects";
 import type { AssetUrlFailureReason } from "../../state/asset-url-state";
@@ -56,6 +59,7 @@ import { WorkspaceFileWebPreview } from "./WorkspaceFileWebPreview";
 import {
   basename,
   fileHeaderSubtitle,
+  fileRoutePathSegments,
   isAudioPreviewFile,
   isMarkdownPreviewFile,
   isSvgImagePreviewFile,
@@ -227,6 +231,12 @@ function FileContent(props: {
   readonly truncated: boolean;
   readonly onRefresh?: () => Promise<void> | void;
 }) {
+  // The parent remounts this for another file, Refresh and Retry.
+  const file = useUnloadedAssetUrl(props.previewUri);
+  const loadEvents = {
+    onLoad: () => file.setLoaded(true),
+    onLoadError: () => file.setLoaded(false),
+  };
   // Reopening a mutable host file must not reuse a poster from an earlier visit.
   const thumbnailInstanceId = useId();
   const isMarkdown = isMarkdownPreviewFile(props.relativePath);
@@ -263,16 +273,16 @@ function FileContent(props: {
   }
 
   if (isAudioFile) {
-    return props.previewUri === null ? (
+    return file.url === null ? (
       <FilePreviewLoading message="Loading file..." />
     ) : (
-      <AudioFilePreview uri={props.previewUri} onRetry={props.onRetryPreview} />
+      <AudioFilePreview uri={file.url} onRetry={props.onRetryPreview} onLoaded={file.setLoaded} />
     );
   }
 
   if (props.activeMode === "preview" && isImageFile) {
     if (isSvgImagePreviewFile(props.relativePath)) {
-      return <WorkspaceFileWebPreview uri={props.previewUri} />;
+      return <WorkspaceFileWebPreview uri={file.url} {...loadEvents} />;
     }
     return (
       <WorkspaceFileImagePreview
@@ -284,7 +294,7 @@ function FileContent(props: {
   }
 
   if (props.activeMode === "preview" && isBrowserFile) {
-    return <WorkspaceFileWebPreview uri={props.previewUri} />;
+    return <WorkspaceFileWebPreview uri={file.url} {...loadEvents} />;
   }
 
   if (props.fileError && props.fileContents === null) {
@@ -461,7 +471,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
       const params = {
         environmentId: String(environmentId),
         threadId: String(threadId),
-        path: path.split("/").filter((segment) => segment.length > 0),
+        path: fileRoutePathSegments(projectPanelPath(path)),
       };
       const navigationAction = resolveFileSelectionNavigationAction({
         hasPersistentFileInspector: fileInspector.supported,
@@ -496,7 +506,7 @@ export function ThreadFilesTreeScreen(props: ThreadFilesRouteScreenProps) {
       preloadWorkspaceFileContents({
         cwd,
         environmentId,
-        relativePath,
+        relativePath: projectPanelPath(relativePath),
         theme: highlightTheme,
       });
     },
@@ -693,7 +703,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
 
   const handleSelectFile = useCallback(
     (path: string) => {
-      const segments = path.split("/").filter(Boolean);
+      const segments = fileRoutePathSegments(projectPanelPath(path));
       // A draft has no thread. `ThreadFile` would stringify null and then wait forever for a
       // thread to resolve, so a draft stays on its own route and carries its workspace along.
       if (threadId === null) {
@@ -723,7 +733,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
           environmentId={environmentId}
           headerInset={headerInset}
           projectName={projectName}
-          selectedPath={relativePath}
+          selectedPath={relativePath === null ? null : projectEntryPath(relativePath)}
           onSelectFile={handleSelectFile}
         />
       ) : undefined,
@@ -899,7 +909,7 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     );
   }
 
-  const headerSubtitle = fileHeaderSubtitle(projectName, relativePath);
+  const headerSubtitle = fileHeaderSubtitle(projectName, projectEntryPath(relativePath));
 
   return (
     <View className="flex-1 bg-sheet">

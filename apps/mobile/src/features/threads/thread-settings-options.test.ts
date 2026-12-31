@@ -2,12 +2,10 @@ import {
   getPromptControlledTraits,
   getTraitSelectChange,
 } from "@t3tools/client-runtime/model-traits";
-import {
-  ProviderInstanceId,
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -40,8 +38,8 @@ describe("managed runtime mode limits", () => {
     expect(choices.map((choice) => [choice.mode, choice.disabledReason])).toEqual([
       ["approval-required", undefined],
       ["auto-accept-edits", undefined],
-      ["auto", "Narrow Corp limits threads to Auto-accept edits."],
-      ["full-access", "Wide Corp limits threads to Auto."],
+      ["auto", "Narrow Corp limits threads to Edit freely."],
+      ["full-access", "Wide Corp limits threads to Ask when unsure."],
     ]);
   });
 

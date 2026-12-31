@@ -1,13 +1,13 @@
 import type { ComponentProps, ReactNode } from "react";
 import { Platform, View } from "react-native";
 
-import { SymbolView } from "../../../components/AppSymbol";
+import { SymbolView } from "../../../components/ui/AppSymbol";
 import { AppText as Text } from "../../../components/AppText";
 import { cn } from "../../../lib/cn";
 
 export function SettingsControlRow(props: {
   readonly disabled?: boolean;
-  readonly icon: ComponentProps<typeof SymbolView>["name"];
+  readonly icon?: ComponentProps<typeof SymbolView>["name"];
   readonly label: string;
   readonly subtitle?: string;
   readonly children: ReactNode;
@@ -21,15 +21,17 @@ export function SettingsControlRow(props: {
       )}
     >
       {/* With a subtitle the icon sits beside the title, not centred on the description. */}
-      <View className={props.subtitle ? "self-start pt-0.5" : undefined}>
-        <SymbolView
-          name={props.icon}
-          size={Platform.OS === "android" ? 24 : 22}
-          tintColorClassName="accent-icon"
-          type="monochrome"
-          weight="regular"
-        />
-      </View>
+      {props.icon ? (
+        <View className={props.subtitle ? "self-start pt-0.5" : undefined}>
+          <SymbolView
+            name={props.icon}
+            size={Platform.OS === "android" ? 24 : 22}
+            tintColorClassName="accent-icon"
+            type="monochrome"
+            weight="regular"
+          />
+        </View>
+      ) : null}
       <View className="min-w-0 flex-1 android:gap-1">
         <Text className="text-lg text-foreground android:text-base">{props.label}</Text>
         {props.subtitle ? (

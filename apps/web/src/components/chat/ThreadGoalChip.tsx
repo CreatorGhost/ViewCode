@@ -1,5 +1,5 @@
 import type { ThreadGoalRunState } from "@t3tools/client-runtime/threadGoal";
-import type { ThreadGoal } from "@t3tools/contracts";
+import type { ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { PauseIcon, PlayIcon, TargetIcon } from "lucide-react";
 
 import { Button } from "../ui/button";

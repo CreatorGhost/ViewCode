@@ -15,12 +15,15 @@ import * as Schema from "effect/Schema";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as SourceControlHost from "@t3tools/source-control-core/server/SourceControlHost";
-import { readSourceControlHostSettings } from "@t3tools/source-control-core/shared/definition";
+import {
+  hostAccountsFor,
+  readSourceControlHostSettings,
+} from "@t3tools/source-control-core/shared/definition";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   requireSettingsSecretLiteral,
-  type ServerSettings,
   type SettingsSecretUnresolvedError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settingsSecretValue";
 
 import * as GitHubClient from "../shared/definition.ts";
 import { makeGhProcess } from "./gitHubCliProcess.ts";
@@ -44,6 +47,8 @@ export interface GitHubCredential {
   /** The gh login the token belongs to, when gh named it. */
   readonly account?: string;
   readonly fingerprint: string;
+  /** An owner or repository rule in Settings picked this login, not the host's own choice. */
+  readonly ruled?: boolean;
 }
 
 const SETTINGS = "Settings → Source control & issues";
@@ -83,12 +88,26 @@ export function credentialAccessHint(input: {
   }
 }
 
+export function missingCredentialMessage(host: string): string {
+  const variables = isGitHubDotCom(host) ? "GH_TOKEN" : "GH_ENTERPRISE_TOKEN and GH_HOST";
+  return `No GitHub credential for ${host}: set ${variables}, or install the GitHub CLI and run \`gh auth login --hostname ${host}\`.`;
+}
+
+/** A saved token outranks GH_TOKEN and the gh login, so neither of those replaces it. */
+export function savedTokenRefusedDetail(host: string): string {
+  return `GitHub refused the token saved in Settings for ${host}. Replace or remove it in ${SETTINGS}.`;
+}
+
 export class GitHubCliMissingError extends Schema.TaggedError<GitHubCliMissingError>()(
   "GitHubCliMissingError",
   { host: Schema.String },
 ) {
   override get message(): string {
-    return `No GitHub credential for ${this.host}: set GH_TOKEN, or install the GitHub CLI and run \`gh auth login\`.`;
+    return missingCredentialMessage(this.host);
+  }
+
+  get userFacingDetail(): string {
+    return this.message;
   }
 }
 
@@ -101,6 +120,10 @@ export class GitHubNotSignedInError extends Schema.TaggedError<GitHubNotSignedIn
       ? `No GitHub credential for ${this.host}: run \`gh auth login --hostname ${this.host}\`.`
       : `No GitHub credential for ${this.account} on ${this.host}: run \`gh auth login --hostname ${this.host}\` for that account or pick another in Settings → Source control & issues.`;
   }
+
+  get userFacingDetail(): string {
+    return this.message;
+  }
 }
 
 export class GitHubHostDisabledError extends Schema.TaggedError<GitHubHostDisabledError>()(
@@ -110,6 +133,10 @@ export class GitHubHostDisabledError extends Schema.TaggedError<GitHubHostDisabl
   override get message(): string {
     return `GitHub host ${this.host} is turned off in Settings → Source control & issues.`;
   }
+
+  get userFacingDetail(): string {
+    return this.message;
+  }
 }
 
 export class GitHubCliFailedError extends Schema.TaggedError<GitHubCliFailedError>()(
@@ -118,6 +145,15 @@ export class GitHubCliFailedError extends Schema.TaggedError<GitHubCliFailedErro
 ) {
   override get message(): string {
     return `The GitHub CLI could not hand over a credential for ${this.host}. Check \`gh auth status\` on the server.`;
+  }
+}
+
+export class GitHubCliOutdatedError extends Schema.TaggedError<GitHubCliOutdatedError>()(
+  "GitHubCliOutdatedError",
+  { host: Schema.String },
+) {
+  override get message(): string {
+    return `The GitHub CLI on the server is too old to retrieve a credential for ${this.host}. Update \`gh\` to 2.40.0 or newer and try again.`;
   }
 }
 
@@ -135,6 +171,7 @@ export type GitHubCredentialUnavailableError =
   | GitHubNotSignedInError
   | GitHubHostDisabledError
   | GitHubCliFailedError
+  | GitHubCliOutdatedError
   | GitHubCliTimeoutError
   | SettingsSecretUnresolvedError;
 
@@ -142,12 +179,16 @@ export class GitHubCredentials extends Context.Service<
   GitHubCredentials,
   {
     /**
-     * ViewCode: `account` asks for that gh login exactly (no fallback to the active one), so
-     * account routing can read a repository the default login cannot see.
+     * The token for a repository on `host`, given as `owner/name` or just its owner. Without one,
+     * or for one Settings have no rule for, it is the host's account.
+     *
+     * ViewCode: `exactAccount` asks for that gh login and no other (no fallback to the active one),
+     * so account routing can read a repository the default login cannot see.
      */
     readonly get: (
       host: string,
-      account?: string,
+      repository?: string | null,
+      options?: { readonly exactAccount?: string },
     ) => Effect.Effect<GitHubCredential, GitHubCredentialUnavailableError>;
     /** The token saved in Settings for `host`, which outranks every other source. */
     readonly saved: (
@@ -169,7 +210,8 @@ export function isGitHubHost(host: string): boolean {
   return HOSTNAME.test(host);
 }
 
-function isGitHubDotCom(host: string): boolean {
+/** Hosts gh treats as GitHub.com-like for `GH_TOKEN`: github.com and GHE.com data residency. */
+export function isGitHubDotCom(host: string): boolean {
   return host === "github.com" || host.endsWith(".ghe.com");
 }
 
@@ -190,6 +232,9 @@ export function environmentToken(
   }
   return null;
 }
+
+/** Leads a cache key's accounts when only the login after it will do. */
+const EXACT_ACCOUNT = "";
 
 /** @public */
 export const make = Effect.gen(function* () {
@@ -228,6 +273,7 @@ export const make = Effect.gen(function* () {
         },
         timeoutMs: 10_000,
         concurrency: GH_PROCESS_CONCURRENCY,
+        allowNonZeroExit: true,
       })
       .pipe(
         Effect.mapError((error) =>
@@ -235,17 +281,23 @@ export const make = Effect.gen(function* () {
           error.cause instanceof PlatformError.PlatformError &&
           error.cause.reason._tag === "NotFound"
             ? new GitHubCliMissingError({ host })
-            : // gh exits non-zero with "no oauth token" when it has no login for the host.
-              error._tag === "VcsProcessExitError"
-              ? new GitHubNotSignedInError({ host, ...(account === undefined ? {} : { account }) })
-              : error._tag === "VcsProcessTimeoutError"
-                ? new GitHubCliTimeoutError({ host, timeoutMs: error.timeoutMs, cause: error })
-                : new GitHubCliFailedError({ host, cause: error }),
+            : error._tag === "VcsProcessTimeoutError"
+              ? new GitHubCliTimeoutError({ host, timeoutMs: error.timeoutMs, cause: error })
+              : new GitHubCliFailedError({ host, cause: error }),
         ),
-        Effect.map((output) => output.stdout.trim()),
-        Effect.filterOrFail(
-          (token) => token !== "",
-          () => new GitHubNotSignedInError({ host, ...(account === undefined ? {} : { account }) }),
+        Effect.flatMap(
+          (output): Effect.Effect<string, GitHubCliOutdatedError | GitHubNotSignedInError> => {
+            const token = output.stdout.trim();
+            if (output.exitCode === 0 && token !== "") return Effect.succeed(token);
+            // gh before 2.17 has no `auth token`, and before 2.40 no `--user`; its parser rejects the flag.
+            if (output.exitCode !== 0 && output.stderr.includes("unknown flag: --")) {
+              return Effect.fail(new GitHubCliOutdatedError({ host }));
+            }
+            // gh exits non-zero with "no oauth token" when it has no login for the host.
+            return Effect.fail(
+              new GitHubNotSignedInError({ host, ...(account === undefined ? {} : { account }) }),
+            );
+          },
         ),
       );
 
@@ -263,30 +315,20 @@ export const make = Effect.gen(function* () {
       })
       .pipe(
         Effect.map((output) => output.stdout.trim()),
-        // Only an error names it, so a gh that cannot say leaves the credential usable.
         Effect.orElseSucceed(() => ""),
       );
 
-  const unnamed = (host: string) =>
-    fromGh(host, undefined).pipe(
-      Effect.map((token) => ({ token, account: undefined as string | undefined })),
-    );
-
-  /**
-   * The active login, then that login's token by name, so the name in an error is the token's
-   * own. Nothing that is the token or does not read as a login is kept as a name.
-   */
-  const fromActive = (host: string) =>
-    activeAccount(host).pipe(
-      Effect.flatMap((login) =>
-        LOGIN.test(login)
-          ? fromGh(host, login).pipe(
-              Effect.map((token) => ({ token, account: login === token ? undefined : login })),
-              Effect.catchTags({ GitHubNotSignedInError: () => unnamed(host) }),
-            )
-          : unnamed(host),
-      ),
-    );
+  // A named lookup can stall on a locked keyring. Let gh check its config first and
+  // drop the account label if the active login changes during the lookup.
+  const fromActive = Effect.fn("GitHubCredentials.fromActive")(function* (host: string) {
+    const login = yield* activeAccount(host);
+    const token = yield* fromGh(host, undefined);
+    const account =
+      LOGIN.test(login) && login !== token && (yield* activeAccount(host)) === login
+        ? login
+        : undefined;
+    return { token, account };
+  });
 
   const readSettings = (settings: ServerSettings) =>
     readSourceControlHostSettings(
@@ -313,25 +355,28 @@ export const make = Effect.gen(function* () {
       Effect.map((token) => token.trim() || null),
     );
 
-  const cacheKey = (host: string, account: string | undefined) =>
-    account === undefined ? host : `${host}\u0000${account}`;
+  const cacheKey = (host: string, accounts: ReadonlyArray<string>) =>
+    [host, ...accounts].join("\u0000");
 
   const lookup = Effect.fn("GitHubCredentials.lookup")(function* (key: string) {
-    const [host = key, choice, strict] = key.split("\u0000");
+    const [host = key, ...choices] = key.split("\u0000");
+    const exact = choices[0] === EXACT_ACCOUNT;
+    const accounts = exact ? choices.slice(1) : choices;
     const fromEnv = environmentToken(host, environment);
-    const { token, account } =
-      fromEnv !== null
-        ? { token: fromEnv, account: undefined }
-        : choice === undefined
-          ? yield* fromActive(host)
-          : yield* fromGh(host, choice).pipe(
-              Effect.map((token) => ({ token, account: choice as string | undefined })),
-              Effect.catchTags({
-                // ViewCode: a routed account asks for exactly that login.
-                GitHubNotSignedInError: (error) =>
-                  strict === "strict" ? Effect.fail(error) : fromActive(host),
-              }),
-            );
+    let selected: { readonly token: string; readonly account: string | undefined } | null =
+      fromEnv === null ? null : { token: fromEnv, account: undefined };
+    for (const choice of accounts) {
+      if (selected !== null) break;
+      selected = yield* fromGh(host, choice).pipe(
+        Effect.map((token) => ({ token, account: choice as string | undefined })),
+        Effect.catchTags({
+          GitHubNotSignedInError: (error) => (exact ? Effect.fail(error) : Effect.succeed(null)),
+          // Older versions of gh can read the active login but cannot select one with --user.
+          GitHubCliOutdatedError: (error) => (exact ? Effect.fail(error) : fromActive(host)),
+        }),
+      );
+    }
+    const { token, account } = selected ?? (yield* fromActive(host));
     return {
       host,
       token: Redacted.make(token),
@@ -372,22 +417,38 @@ export const make = Effect.gen(function* () {
   });
 
   return GitHubCredentials.of({
-    get: Effect.fn("GitHubCredentials.get")(function* (rawHost, account) {
+    get: Effect.fn("GitHubCredentials.get")(function* (rawHost, repository, options) {
       const host = normalizeHost(rawHost);
       const fromSettings = yield* saved(host);
       if (Option.isSome(fromSettings)) return fromSettings.value;
-      return yield* Cache.get(
+      if (options?.exactAccount !== undefined) {
+        return yield* Cache.get(cache, cacheKey(host, [EXACT_ACCOUNT, options.exactAccount]));
+      }
+      const choice = yield* hostChoice(host);
+      const credential = yield* Cache.get(
         cache,
-        account === undefined
-          ? cacheKey(host, (yield* hostChoice(host))?.account)
-          : `${cacheKey(host, account)}\u0000strict`,
+        cacheKey(host, hostAccountsFor(choice, repository)),
       );
+      const { account: _hostAccount, ...rules } = choice ?? {};
+      return credential.source === "gh" &&
+        credential.account !== undefined &&
+        hostAccountsFor({ enabled: true, ...rules }, repository).includes(credential.account)
+        ? { ...credential, ruled: true }
+        : credential;
     }),
     saved,
     fingerprint: fingerprintOf,
-    // ViewCode: a refusal can belong to a routed account rather than the default host login.
-    invalidate: Effect.fn("GitHubCredentials.invalidate")(function* () {
-      yield* Cache.invalidateAll(cache);
+    invalidate: Effect.fn("GitHubCredentials.invalidate")(function (rawHost) {
+      const host = normalizeHost(rawHost);
+      return Cache.keys(cache).pipe(
+        Effect.flatMap((keys) =>
+          Effect.forEach(
+            [...keys].filter((key) => key === host || key.startsWith(`${host}\u0000`)),
+            (key) => Cache.invalidate(cache, key),
+            { discard: true },
+          ),
+        ),
+      );
     }),
   });
 });

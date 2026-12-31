@@ -58,7 +58,7 @@ test(
 
     await t3.open();
     await browser.locator('html[data-worktree-folders-read="true"]').waitFor();
-    const workspace = screen.getByRole("combobox", "Workspace", { exact: true });
+    const workspace = screen.getByRole("button", "Workspace", { exact: true });
     await workspace.waitFor();
 
     await runPromise(
@@ -81,7 +81,7 @@ test(
     // The draft reads the folders once in Current checkout, so entering New worktree is the
     // only read after the commit.
     await workspace.tap();
-    await screen.getByRole("option", "New worktree", { exact: true }).tap();
+    await screen.getByRole("button", "In a separate copy", { exact: true }).tap();
     const repositories = screen.getByRole("button", /^Repositories in the new worktree/);
     await app.screenshot("repository-after-first-commit");
     await expect(repositories).toBeVisible();

@@ -1,19 +1,17 @@
-import {
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ScopedThreadRef,
-  type ThreadId,
-  type ThreadGoal,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { BotIcon } from "lucide-react";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { T, useGT, Var } from "gt-react";
+import { T, useGT, useMessages, Var } from "gt-react";
 import {
   memo,
   useEffect,
@@ -60,8 +58,6 @@ interface ChatHeaderProps {
   activeProject: EnvironmentProject | null;
   /** A RockBot chat: its tab carries RockBot's glyph, since its folder names no project. */
   isRockBot?: boolean;
-  parentThreadLink: { threadId: ThreadId; title: string } | null;
-  onOpenThread: (threadId: ThreadId) => void;
   rightPanelOpen: boolean;
   actions?: ReactNode;
   /** Each header control occupies a 36px button plus its 8px gap. */
@@ -106,6 +102,7 @@ export const ChatHeader = memo(function ChatHeader({
 }: ChatHeaderProps) {
   const splitPane = useSplitPaneActions();
   const gt = useGT();
+  const m = useMessages();
   const activeProjectCwd = activeProject?.workspaceRoot ?? null;
   const activeThreadRef = scopeThreadRef(activeThreadEnvironmentId, activeThreadId);
   const canOperateThread = useEnvironmentScope(
@@ -178,7 +175,7 @@ export const ChatHeader = memo(function ChatHeader({
         toastManager.add({
           type: "error",
           title: gt`Failed to rename thread`,
-          description: error instanceof Error ? error.message : gt`An error occurred.`,
+          description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
         });
       }
     });
@@ -204,6 +201,7 @@ export const ChatHeader = memo(function ChatHeader({
       clearTimeout(titleMenuTimerRef.current);
       titleMenuTimerRef.current = null;
     },
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- a delayed menu belongs to the thread that was clicked, so it is dropped when the thread changes
     [activeThreadEnvironmentId, activeThreadId],
   );
   const openTitleMenuNow = () => {
@@ -227,7 +225,6 @@ export const ChatHeader = memo(function ChatHeader({
       openTitleMenuNow();
     }, TITLE_MENU_OPEN_DELAY_MS);
   };
-  // A native menu takes the second click, so only the in-page menu lets a double-click reach here.
   const handleTitleDoubleClick = (event: ReactMouseEvent) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if ((event.target as HTMLElement).closest("[data-thread-title-chevron]") !== null) return;
@@ -289,9 +286,10 @@ export const ChatHeader = memo(function ChatHeader({
               onClick={(event) => event.stopPropagation()}
               onBlur={(event) => {
                 if (renameCommittedRef.current) return;
+                // Leaving by a control marked so abandons an unfinished title; every other blur saves it.
                 if (
                   event.relatedTarget instanceof HTMLElement &&
-                  event.relatedTarget.closest("button")
+                  event.relatedTarget.closest("[data-abandons-rename]")
                 ) {
                   setRenaming(null);
                   return;

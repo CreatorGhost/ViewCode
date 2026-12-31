@@ -1,16 +1,13 @@
-import {
-  EnvironmentId,
-  ProviderInstanceId,
-  RunId,
-  type OrchestrationV2ServerCommand,
-} from "@t3tools/contracts";
+import { EnvironmentId, RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ServerCommand } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Ref from "effect/Ref";
 import * as Stream from "effect/Stream";
-import type { Tool } from "effect/ai";
+import type * as Tool from "effect/ai/Tool";
 
 import { v2ThreadShell } from "../../../../../../packages/client-runtime/src/state/orchestrationV2TestFixtures.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";

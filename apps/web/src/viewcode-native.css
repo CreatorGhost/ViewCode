@@ -58,6 +58,13 @@
       );
     }
   }
+  /* Stop inheritance here, or every resize step restyles each message. A direct child that reads
+     these variables, like the minimap portal, must be excluded. */
+  .messages-timeline-scroll > :not([data-timeline-minimap-portal]) {
+    --chat-lane-inset-start: initial;
+    --chat-lane-inset-end: initial;
+    --chat-timeline-gutter: initial;
+  }
 }
 
 @utility messages-timeline-row-frame {

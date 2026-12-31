@@ -287,6 +287,7 @@ const ANDROID_ICON_BY_SF_SYMBOL = {
   trash: IconTrash,
   "wifi.slash": IconWifiOff,
   xmark: IconX,
+  "wrench.and.screwdriver": IconTool,
   "xmark.circle.fill": IconCircleXFilled,
 } satisfies Partial<
   Record<

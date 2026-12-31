@@ -1,13 +1,11 @@
+import { CommandId, EventId, type ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  EventId,
   REVIEW_FINDING_RATING_ACTIVITY_KIND,
   REVIEW_FINDINGS_ACTIVITY_KIND,
   ReviewRateFindingError,
-  type ProjectId,
   type ReviewFindingRatingActivityPayload,
   type ReviewRateFindingInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
 import { readReviewFindings, recentRatedReviewFindings } from "@t3tools/shared/reviewFindings";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
@@ -51,7 +49,7 @@ const make = Effect.gen(function* () {
   const projections = yield* ProjectionStore.ProjectionStoreV2;
   const skills = yield* ProjectReviewSkill.ProjectReviewSkill;
   const readThread = (
-    threadId: import("@t3tools/contracts").ThreadId,
+    threadId: import("@t3tools/contracts/baseSchemas").ThreadId,
     options?: { readonly activityKinds?: ReadonlyArray<string>; readonly allActivities?: boolean },
   ) =>
     ReviewThreadContext.read(threadId, options?.activityKinds).pipe(

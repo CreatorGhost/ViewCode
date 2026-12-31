@@ -3,18 +3,45 @@ import type {
   ComputerUseMode,
   ComputerUseScreen,
   ComputerUseStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 
 export const COMPUTER_USE_MODES: ReadonlyArray<ComputerUseMode> = ["off", "observe", "control"];
 
 export const COMPUTER_USE_MODE_LABELS: Readonly<Record<ComputerUseMode, string>> = {
   off: "Off",
-  observe: "Observe only",
-  control: "Observe and control",
+  observe: "Can look",
+  control: "Can look and click",
 };
 
-export const COMPUTER_USE_DESCRIPTION =
-  "Let agents see, and with control operate, apps on this machine through ViewCode. With control, you choose when input asks first. Password managers, System Settings and ViewCode itself are never controlled. A change applies to each thread from its next message.";
+/** The one line under the tiles: what the chosen level allows. */
+export const COMPUTER_USE_MODE_SUMMARIES: Readonly<Record<ComputerUseMode, string>> = {
+  off: "Agents can't see or touch your apps.",
+  observe: "Agents can see your windows and take screenshots.",
+  control:
+    "Agents can also click and type. Password managers, System Settings and ViewCode stay off limits.",
+};
+
+export const COMPUTER_USE_MIXED_SUMMARY =
+  "Set differently across the selected environments. Pick one to set them all.";
+
+/** Whether the "More" fold starts open: only when a choice inside it was changed from its default. */
+export function computerUseMoreStartsOpen(input: {
+  readonly mode: ComputerUseMode;
+  readonly approvals: ComputerUseApprovals;
+  readonly screen: ComputerUseScreen;
+  readonly defaults: {
+    readonly approvals: ComputerUseApprovals;
+    readonly screen: ComputerUseScreen;
+  };
+  readonly mixed: boolean;
+}): boolean {
+  if (!showsComputerUseApprovals(input.mode)) return false;
+  return (
+    input.mixed ||
+    input.approvals !== input.defaults.approvals ||
+    input.screen !== input.defaults.screen
+  );
+}
 
 export const COMPUTER_USE_APPROVALS: ReadonlyArray<ComputerUseApprovals> = [
   "thread",
@@ -53,7 +80,7 @@ export function describeComputerUseApprovals(approvals: ComputerUseApprovals): s
     : COMPUTER_USE_APPROVALS_DESCRIPTION;
 }
 
-export const MACOS_ACCESSIBILITY_GUIDANCE =
+const MACOS_ACCESSIBILITY_GUIDANCE =
   "Grant Accessibility to ViewCode in System Settings → Privacy & Security → Accessibility, then check again.";
 
 /**
@@ -96,8 +123,8 @@ export function describeComputerUseStatus(status: ComputerUseStatus): {
 }
 
 export const COMPUTER_USE_GETTING_STARTED_STEPS: ReadonlyArray<string> = [
-  "Choose Observe only to let agents look at your apps, or Observe and control to let them operate them too.",
-  "On macOS, grant ViewCode Accessibility, and Screen Recording for screenshots, in System Settings → Privacy & Security. Use Check again afterwards.",
+  "Choose Can look to let agents see your apps, or Can look and click to let them operate them too. A change applies to each thread from its next message.",
+  "On macOS, allow ViewCode Accessibility, and Screen Recording for screenshots, in System Settings → Privacy & Security. Use Check again afterwards.",
   "Ask an agent in any thread, for example: “Use computer use to open Safari and search for …”.",
 ];
 

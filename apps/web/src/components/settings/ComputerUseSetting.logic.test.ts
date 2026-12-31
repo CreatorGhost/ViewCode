@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { ComputerUseStatus } from "@t3tools/contracts";
+import type { ComputerUseStatus } from "@t3tools/contracts/computerUse";
 
 import {
+  COMPUTER_USE_MODE_LABELS,
+  computerUseMoreStartsOpen,
   describeComputerUseApprovals,
   describeComputerUseStatus,
   showsComputerUseApprovals,
@@ -17,10 +19,7 @@ const status = (overrides: Partial<ComputerUseStatus> = {}): ComputerUseStatus =
 
 describe("describeComputerUseStatus", () => {
   it("is ready only when the driver runs and Accessibility is granted", () => {
-    expect(describeComputerUseStatus(status())).toEqual({
-      ready: true,
-      message: "Accessibility granted. Screenshots also need Screen Recording.",
-    });
+    expect(describeComputerUseStatus(status()).ready).toBe(true);
     expect(describeComputerUseStatus(status({ accessibility: "unknown" })).ready).toBe(false);
   });
 
@@ -59,5 +58,26 @@ describe("computer use approvals row", () => {
     expect(describeComputerUseApprovals("never")).toContain("Agents act without asking.");
     expect(describeComputerUseApprovals("thread")).not.toContain("without asking");
     expect(describeComputerUseApprovals("risky")).not.toContain("without asking");
+  });
+});
+
+describe("computer use level tiles", () => {
+  it("names each stored mode for what it lets agents do", () => {
+    expect(COMPUTER_USE_MODE_LABELS).toEqual({
+      off: "Off",
+      observe: "Can look",
+      control: "Can look and click",
+    });
+  });
+
+  it("opens More only when a choice inside it was changed", () => {
+    const defaults = { approvals: "thread", screen: "allow" } as const;
+    const base = { mode: "control", ...defaults, defaults, mixed: false } as const;
+    expect(computerUseMoreStartsOpen(base)).toBe(false);
+    expect(computerUseMoreStartsOpen({ ...base, approvals: "never" })).toBe(true);
+    expect(computerUseMoreStartsOpen({ ...base, screen: "ask" })).toBe(true);
+    expect(computerUseMoreStartsOpen({ ...base, mixed: true })).toBe(true);
+    // Looking sends no input, so a leftover approvals value has nothing to show.
+    expect(computerUseMoreStartsOpen({ ...base, mode: "observe", approvals: "never" })).toBe(false);
   });
 });

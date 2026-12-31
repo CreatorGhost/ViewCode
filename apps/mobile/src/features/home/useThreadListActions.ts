@@ -1,22 +1,26 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { readEnvironmentScope } from "../../state/session";
+import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import type { ThreadMoveDestination } from "../threads/threadOrder";
-
+import { getThreadListOrderedSection } from "../threads/threadList";
 import { canSnooze, effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import * as Cause from "effect/Cause";
 import * as Haptics from "expo-haptics";
 import { useCallback, useRef } from "react";
+import { pinOrderKeyBetween } from "@t3tools/client-runtime/viewcodeThreadSort";
 import { Alert, Platform } from "react-native";
-
+import { m } from "../../i18n/messages";
+import {
+  type ThreadMoveDestination,
+  createPendingThreadOrder,
+  createThreadMovePlanner,
+  threadDropLifecycle,
+} from "../threads/threadOrder";
 import { withThreadDismissal } from "./thread-dismissal";
-import { showConfirmDialog, showTextInputDialog } from "../../components/ConfirmDialogHost";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { refreshArchivedThreadsForEnvironment } from "../archive/useArchivedThreadSnapshots";
-import { pinOrderKeyBetween } from "@t3tools/client-runtime/viewcodeThreadSort";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentServerConfigsAtom } from "../../state/server";
+import { readEnvironmentScope } from "../../state/session";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { queuedThreadKeysAtom } from "../../state/use-thread-outbox";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -25,13 +29,8 @@ import {
   getPendingThreadOrder,
   threadDropBusyAtom,
 } from "../../state/thread-order";
-import {
-  createPendingThreadOrder,
-  createThreadMovePlanner,
-  threadDropLifecycle,
-} from "../threads/threadOrder";
-import { getThreadListOrderedSection } from "../threads/threadList";
 import { resolveThreadTitleRename } from "../threads/thread-title-rename";
+import { showConfirmDialog, showTextInputDialog } from "../../components/ConfirmDialogHost";
 
 /** Version skew: never send settle/unsettle to a server that predates them
     (capability defaults false on decode for older servers). */
@@ -94,7 +93,7 @@ const ACTION_VERBS: Record<ThreadListAction, string> = {
 function actionFailureMessage(action: ThreadListAction, cause: Cause.Cause<unknown>): string {
   const error = Cause.squash(cause);
   if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
+    return errorDisplayMessage(error, m) ?? error.message;
   }
   return `The thread could not be ${ACTION_VERBS[action]}.`;
 }

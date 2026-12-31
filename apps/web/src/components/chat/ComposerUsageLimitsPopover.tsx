@@ -1,4 +1,5 @@
-import type { EnvironmentId, ProviderInstanceId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowUpRightIcon, CheckIcon, PlusIcon } from "lucide-react";
 import { T, useGT, Var } from "gt-react";

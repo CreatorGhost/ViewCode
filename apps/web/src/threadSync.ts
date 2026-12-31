@@ -1,32 +1,22 @@
-import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/threads";
+import {
+  resolveThreadSyncPhase as resolveClientThreadSyncPhase,
+  type ThreadSyncPhase as ClientThreadSyncPhase,
+} from "@t3tools/client-runtime/state/threads";
 import { mSource, msg } from "gt-react";
 
 import type { MessageResolver } from "./i18n/messages";
 
-export type ThreadSyncPhase = "loading" | "syncing" | "failed" | "stalled";
+/** ViewCode adds "stalled": the first load stopped making progress while connected. */
+export type ThreadSyncPhase = ClientThreadSyncPhase | "stalled";
 
-export function resolveThreadSyncPhase(input: {
-  readonly detailExists: boolean;
-  readonly shellExists: boolean;
-  readonly status: EnvironmentThreadStatus;
-  readonly hasError: boolean;
-  /** The first load stopped making progress while connected. */
+export function resolveThreadSyncPhase({
+  stalled,
+  ...input
+}: Parameters<typeof resolveClientThreadSyncPhase>[0] & {
   readonly stalled?: boolean;
 }): ThreadSyncPhase | null {
-  if (!input.shellExists) {
-    return null;
-  }
-
-  switch (input.status) {
-    case "empty":
-    case "cached":
-    case "synchronizing":
-      if (!input.detailExists) return input.stalled === true ? "stalled" : "loading";
-      return input.hasError ? "failed" : "syncing";
-    case "deleted":
-    case "live":
-      return null;
-  }
+  const phase = resolveClientThreadSyncPhase(input);
+  return phase === "loading" && stalled === true ? "stalled" : phase;
 }
 
 export function threadSyncLabel(

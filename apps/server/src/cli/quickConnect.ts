@@ -7,7 +7,8 @@
  * a restart. The server's settings service is not used here because it opens
  * the database and folds project settings, which belongs to the one server.
  */
-import { AuthStandardClientScopes, type ViewCodeRelaySetupState } from "@t3tools/contracts";
+import { AuthStandardClientScopes } from "@t3tools/contracts/auth";
+import type { ViewCodeRelaySetupState } from "@t3tools/contracts/remoteAccess";
 import { writeFileStringAtomically } from "@t3tools/shared/atomicWrite";
 import { fromLenientJson } from "@t3tools/shared/schemaJson";
 import { RELAY_HOST_SECRET_NAME } from "@t3tools/shared/viewcodeRelayProtocol";
@@ -20,8 +21,10 @@ import * as Path from "effect/Path";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { Command, Flag, GlobalFlag } from "effect/cli";
-import { FetchHttpClient } from "effect/http";
+import * as Command from "effect/cli/Command";
+import * as Flag from "effect/cli/Flag";
+import * as GlobalFlag from "effect/cli/GlobalFlag";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../config.ts";

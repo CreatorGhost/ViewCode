@@ -1,7 +1,9 @@
 import { settlePromise, squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { OrchestrationLatestTurn } from "@t3tools/client-runtime/viewcodeThread";
 import { deriveUsageResumeNotice } from "@t3tools/client-runtime/usage-resume";
-import type { OrchestrationThreadActivity, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
+import { T } from "gt-react";
 import { AlarmClockIcon } from "lucide-react";
 import { useState } from "react";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -64,11 +66,11 @@ export function useUsageResumeBanner(input: {
         <>
           {notice.canCancel ? (
             <Button size="xs" variant="ghost" disabled={busy} onClick={() => void run(cancel)}>
-              Cancel
+              <T>Cancel</T>
             </Button>
           ) : null}
           <Button size="xs" variant="ghost" disabled={busy} onClick={() => void run(resumeNow)}>
-            Resume now
+            <T>Resume now</T>
           </Button>
         </>
       ),

@@ -1,15 +1,16 @@
 import { RegistryContext } from "@effect/atom-react";
 import {
   linkableMachines,
+  linkedEnvironmentName,
   linkedEnvironmentNames,
   offersLinkedEnvironments,
 } from "@t3tools/client-runtime/link-request";
 import { createPeerLinkEnvironmentAtoms } from "@t3tools/client-runtime/state/peerLinks";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useContext, useEffect, useEffectEvent, useMemo } from "react";
-
 import { connectionAtomRuntime } from "../connection/runtime";
 import { useEnvironments } from "./environments";
+import { environmentIdentitiesAtom } from "./presentation";
 import { useEnvironmentQuery } from "./query";
 
 export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtomRuntime);
@@ -18,6 +19,7 @@ export const peerLinkEnvironment = createPeerLinkEnvironmentAtoms(connectionAtom
  * The machines `environmentId` links to, by name, while it offers links, and none otherwise.
  * Its agents can read threads there, and so can a client allowed to read threads on it.
  * A `wanted` machine this app is not connected to and the names lack makes them reread.
+ * Given `wanted`, only those machines carry this app's own names; the rest keep the link's.
  */
 export function useLinkedEnvironments(
   environmentId: EnvironmentId | null,
@@ -51,6 +53,35 @@ export function useLinkedEnvironments(
     () => linkedEnvironmentNames({ links: offered ? (links.data?.links ?? []) : [], environments }),
     [environments, links.data, offered],
   );
+}
+
+/**
+ * Reads, when called, the name `environmentId` links `target` by, or `undefined`. Keeps the
+ * names loaded without re-rendering on any machine's local name, for press handlers.
+ */
+export function useLinkedEnvironmentNameReader(environmentId: EnvironmentId | null) {
+  const { environments } = useEnvironments();
+  const offered = offersLinkedEnvironments(
+    environments.find((environment) => environment.environmentId === environmentId)?.serverConfig,
+  );
+  const links = useEnvironmentQuery(
+    offered && environmentId !== null
+      ? peerLinkEnvironment.names({ environmentId, input: {} })
+      : null,
+  );
+  const registry = useContext(RegistryContext);
+  const linkRows = offered ? links.data?.links : undefined;
+  return (target: EnvironmentId): string | undefined =>
+    linkRows === undefined
+      ? undefined
+      : linkedEnvironmentName({
+          links: linkRows,
+          environmentId: target,
+          localLabel:
+            registry
+              .get(environmentIdentitiesAtom)
+              .find((identity) => identity.environmentId === target)?.label ?? null,
+        });
 }
 
 // ViewCode mobile has no T3 Connect, so only machines saved on this device are offered.

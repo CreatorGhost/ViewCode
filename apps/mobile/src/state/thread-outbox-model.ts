@@ -1,28 +1,32 @@
-import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
 import {
   clampFileAttachmentUploadBytes,
   fileAttachmentTooLargeMessage,
 } from "@t3tools/client-runtime/state/attachments";
-import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
 import {
   CommandId,
   EnvironmentId,
   IsoDateTime,
   MessageId,
-  ModelSelection,
-  OrchestrationMessageContext,
   ProjectId,
-  ProviderInteractionMode,
-  RuntimeMode,
-  ThreadId,
-  type ModelSelection as ModelSelectionType,
   type ProjectId as ProjectIdType,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import { OrchestrationMessageContext } from "@t3tools/contracts/composerContext";
+import {
+  ModelSelection,
+  type ModelSelection as ModelSelectionType,
+} from "@t3tools/contracts/modelSelection";
+import {
+  ProviderInteractionMode,
   type ProviderInteractionMode as ProviderInteractionModeType,
+  RuntimeMode,
   type RuntimeMode as RuntimeModeType,
-  type ServerProvider,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Schema from "effect/Schema";
-
+import { isTransportConnectionErrorMessage } from "@t3tools/client-runtime/errors";
+import type { EnvironmentShellStatus } from "@t3tools/client-runtime/state/shell";
+import { ThreadGroup } from "@t3tools/contracts/orchestrationV2";
 import { DraftComposerAttachmentSchema } from "../lib/composer-image-schema";
 import type { DraftComposerAttachment } from "../lib/composerImages";
 import { scopedThreadKey } from "../lib/scopedEntities";
@@ -43,6 +47,7 @@ const QueuedThreadCreationSchema = Schema.Struct({
   worktreePath: Schema.NullOr(Schema.String),
   startFromOrigin: Schema.optional(Schema.Boolean),
   pullRequestReference: Schema.optional(Schema.String),
+  group: Schema.optional(ThreadGroup),
 });
 
 export const QueuedThreadMessageSchema = Schema.Struct({
@@ -60,6 +65,7 @@ export const QueuedThreadMessageSchema = Schema.Struct({
   // Present when the queued item creates a brand-new thread (pending task)
   // instead of appending a turn to an existing one.
   creation: Schema.optional(QueuedThreadCreationSchema),
+  sourceDraftKey: Schema.optional(Schema.String),
   createdAt: IsoDateTime,
 });
 
@@ -75,6 +81,8 @@ export interface QueuedThreadCreation {
   readonly worktreePath: string | null;
   readonly startFromOrigin?: boolean;
   readonly pullRequestReference?: string;
+  /** The group the new thread joins, as the draft stored it. */
+  readonly group?: ThreadGroup;
 }
 
 export interface QueuedThreadMessage {
@@ -89,6 +97,8 @@ export interface QueuedThreadMessage {
   readonly runtimeMode?: RuntimeModeType;
   readonly interactionMode?: ProviderInteractionModeType;
   readonly creation?: QueuedThreadCreation;
+  /** The new-task draft this was sent from, so a relaunch can drop a copy the kill left on disk. */
+  readonly sourceDraftKey?: string;
   readonly createdAt: string;
 }
 

@@ -1,13 +1,12 @@
-import { RequestActionButton } from "./RequestActionButton";
 import type {
-  ApprovalRequestId,
   ProviderApprovalDecision,
   ProviderApprovalOption,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import { View } from "react-native";
-
+import type { ApprovalRequestId } from "@t3tools/contracts/baseSchemas";
 import { AppText as Text } from "../../components/AppText";
 import type { PendingApproval } from "../../lib/threadActivity";
+import { RequestActionButton } from "./RequestActionButton";
 
 export interface PendingApprovalCardProps {
   readonly approval: PendingApproval;

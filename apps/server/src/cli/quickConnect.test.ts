@@ -4,7 +4,7 @@ import * as NodeHttp from "node:http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import type { ViewCodeRelaySetupState } from "@t3tools/contracts";
+import type { ViewCodeRelaySetupState } from "@t3tools/contracts/remoteAccess";
 import * as NetService from "@t3tools/shared/Net";
 import { RELAY_HOST_SECRET_NAME } from "@t3tools/shared/viewcodeRelayProtocol";
 import * as Effect from "effect/Effect";

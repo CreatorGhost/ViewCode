@@ -1,4 +1,4 @@
-import { FolderGit2Icon, FolderPlusIcon, PlusIcon, SquarePenIcon } from "lucide-react";
+import { FolderGit2Icon, FolderPlusIcon, SquarePenIcon } from "lucide-react";
 import { memo, type MouseEvent as ReactMouseEvent } from "react";
 
 import { Button } from "../ui/button";
@@ -21,10 +21,16 @@ export const SidebarNewMenu = memo(function SidebarNewMenu(props: {
   return (
     <Menu>
       <MenuTrigger
-        render={<Button variant="outline" size="xs" aria-label="New chat, folder or project" />}
+        render={
+          <Button
+            variant="ghost-muted"
+            size="icon-sm"
+            className="shrink-0"
+            aria-label="New chat, folder or project"
+          />
+        }
       >
-        <PlusIcon />
-        New
+        <SquarePenIcon />
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuItem disabled={props.newChatDisabled} onClick={props.onNewChat}>

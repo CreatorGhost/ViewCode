@@ -1,7 +1,8 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useParams } from "@tanstack/react-router";
-import { type ReactElement } from "react";
+import type { MouseEventHandler, ReactElement } from "react";
 
 import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
 import { composerFloatingLayerProps } from "../chat/composerEventScope";
@@ -28,8 +29,8 @@ export function AgentStopButton(props: {
   threadRef?: ScopedThreadRef | null | undefined;
   disabled?: boolean | undefined;
   tooltip?: string | undefined;
-  onStopThis: () => void;
-  render: (buttonProps: { readonly onClick?: () => void }) => ReactElement;
+  onStopThis: MouseEventHandler;
+  render: (buttonProps: { readonly onClick?: MouseEventHandler }) => ReactElement;
 }) {
   const { onStopThis, render } = props;
   const params = useParams({ strict: false });

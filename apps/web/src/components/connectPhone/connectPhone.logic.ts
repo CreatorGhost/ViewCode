@@ -1,12 +1,11 @@
-import {
-  AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS,
-  type AdvertisedEndpoint,
-  type DesktopLanReachability,
-  type DesktopServerExposureMode,
-  type ViewCodeRelaySetupState,
-  type ViewCodeRelaySetupStep,
-  type ViewCodeRelayState,
-} from "@t3tools/contracts";
+import { AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS } from "@t3tools/contracts/auth";
+import type { DesktopLanReachability, DesktopServerExposureMode } from "@t3tools/contracts/ipc";
+import type {
+  AdvertisedEndpoint,
+  ViewCodeRelaySetupState,
+  ViewCodeRelaySetupStep,
+  ViewCodeRelayState,
+} from "@t3tools/contracts/remoteAccess";
 
 /** How long a code minted by the dialog lives; the server caps it at the same value. */
 export const CONNECT_PHONE_CODE_TTL_SECONDS = AUTH_PAIRING_CREDENTIAL_MAX_TTL_SECONDS;
@@ -78,6 +77,37 @@ export function selectPhoneEndpoints(input: {
       loopback: false,
       lan: endpoint.reachability === "lan",
     }));
+}
+
+/** Which kind of device the dialog is pairing. Phones scan a QR; computers get the link. */
+export type ConnectDevice = "phone" | "computer";
+
+/** `host` shares this computer, `join` adds another computer to this app. */
+export type ComputerDirection = "host" | "join";
+
+/**
+ * What the dialog shows: the picker, or one of its three tiles. `join` (Another computer) needs
+ * no local server, network access or restart; `phone` and `share` show this computer's own code.
+ */
+export type ConnectView = "home" | "phone" | "join" | "share";
+
+/** The view an entry point lands on: the picker unless it names a device. */
+export function resolveConnectView(
+  target:
+    | { readonly device: ConnectDevice; readonly direction?: ComputerDirection | undefined }
+    | undefined,
+): ConnectView {
+  if (target === undefined) return "home";
+  if (target.device === "phone") return "phone";
+  return target.direction === "join" ? "join" : target.direction === "host" ? "share" : "home";
+}
+
+/**
+ * The view a relaunch reopens on. Only the two views that show this computer's code restart the
+ * app; anything unreadable is the phone view.
+ */
+export function parseResumeView(stored: string | null): ConnectView {
+  return stored === "share" ? "share" : "phone";
 }
 
 /**

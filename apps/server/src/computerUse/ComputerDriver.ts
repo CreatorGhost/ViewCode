@@ -27,7 +27,7 @@ import {
   type ComputerUseError,
   type ComputerUseRect,
   type ComputerUseWindowKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 
 export interface DriverDispatchTarget {
   readonly window: DriverWindow;

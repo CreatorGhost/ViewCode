@@ -7,11 +7,10 @@ import {
   AgentSessionRef,
   AgentSessionScanError,
   AgentSessionScanResult,
-  McpCapabilityUnavailableError,
-  OrchestratorMcpFailure,
-  ProjectId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/agentSessions";
+import { ProjectId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";

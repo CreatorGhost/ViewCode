@@ -1,4 +1,5 @@
-import { EventId, type OrchestrationThreadActivity } from "@t3tools/contracts";
+import { EventId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { describe, expect, it } from "vite-plus/test";
 
 import { reviewWorkLine } from "./reviewProgress.logic";

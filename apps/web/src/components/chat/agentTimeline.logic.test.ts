@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
-import { EventId, type OrchestrationThreadActivity } from "@t3tools/contracts";
+import { EventId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { deriveViewCodeAgentWorkLogEntries as deriveWorkLogEntries } from "./viewcodeAgentTimeline";
 import {
   agentMessageBodyIsLong,

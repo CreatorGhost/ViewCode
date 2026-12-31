@@ -51,14 +51,14 @@
  * `{inputTokens,outputTokens,cacheReadTokens,cacheWriteTokens}`, where input
  * includes cache reads and writes (AI SDK totals).
  */
+import { COMMAND_CODE_DEFAULT_MODEL } from "@t3tools/contracts/model";
 import {
-  COMMAND_CODE_DEFAULT_MODEL,
   type CanonicalItemType,
   type ProviderRuntimeEvent,
   RuntimeItemId,
-  type ServerProviderModel,
   type TurnTokenUsage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerRuntime";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

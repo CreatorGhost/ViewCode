@@ -1,4 +1,4 @@
-import type { OrchestrationV2AppThread } from "@t3tools/contracts";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
 import type {
   ProviderAdapterSessionRuntime,
   ProviderAdapterTurnInput,
@@ -63,6 +63,7 @@ export function withViewCodeTurnGuidance<
     readonly appThread: Pick<OrchestrationV2AppThread, "viewcodeGoal" | "debugMode" | "kind">;
     readonly message: { readonly text: string };
     readonly appContext?: ProviderAdapterTurnInput["appContext"];
+    readonly inlineContextLength?: number;
   },
 >(
   input: Input,
@@ -101,17 +102,23 @@ export function withViewCodeTurnGuidance<
   )
     return { ...input, appContext: [...otherContext, ...guidance] };
   const prelude = guidance.map(({ key, text }) => `<${key}>\n${text}\n</${key}>`).join("\n\n");
+  // Cursor turns a leading $skill into a native /skill invocation.
+  if (options.driver === "cursor" && userText.trimStart().startsWith("$")) {
+    return {
+      ...input,
+      appContext: otherContext,
+      message: { ...input.message, text: `${userText}\n\n${prelude}` },
+    };
+  }
+  const lead = userText === "" ? prelude : `${prelude}\n\n`;
   return {
     ...input,
     appContext: otherContext,
-    message: {
-      ...input.message,
-      // Cursor turns a leading $skill into a native /skill invocation.
-      text:
-        options.driver === "cursor" && userText.trimStart().startsWith("$")
-          ? `${userText}\n\n${prelude}`
-          : `${prelude}${userText === "" ? "" : `\n\n${userText}`}`,
-    },
+    // Adapters read skills and commands only from the user's own words, which start after this.
+    ...(input.inlineContextLength === undefined
+      ? {}
+      : { inlineContextLength: lead.length + input.inlineContextLength }),
+    message: { ...input.message, text: `${lead}${userText}` },
   };
 }
 

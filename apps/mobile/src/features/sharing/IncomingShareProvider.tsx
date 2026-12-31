@@ -1,6 +1,6 @@
 import Constants from "expo-constants";
 import * as Crypto from "expo-crypto";
-import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts";
+import { PROVIDER_SEND_TURN_MAX_FILE_BYTES } from "@t3tools/contracts/chatAttachment";
 import {
   clearSharedPayloads,
   getResolvedSharedPayloadsAsync,
@@ -20,6 +20,7 @@ import {
 import { createIncomingSharePayloadReader } from "./incoming-share-native";
 import { IncomingShareInbox } from "./incoming-share-inbox";
 import { persistComposerAttachmentFile } from "../../lib/composerImages";
+import { loadResizeImageAttachments } from "../../state/preferences";
 import {
   loadIncomingShareDrafts,
   removeIncomingShareDraft,
@@ -182,6 +183,7 @@ const incomingShareInbox = new IncomingShareInbox({
       },
       id,
       createdAt,
+      resizeImages: await loadResizeImageAttachments(),
     });
     return {
       draft,

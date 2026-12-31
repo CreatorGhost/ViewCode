@@ -1,19 +1,19 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type {
+  OrchestrationV2ServerCommand,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
-  EventId,
-  SourceControlProviderKind,
-  ProjectId,
-  ProviderInstanceId,
-  ThreadId,
   PullRequestUnavailableError,
-  type OrchestrationV2ServerCommand,
-  type OrchestrationProjectShell,
-  type OrchestrationThreadActivity,
-  type OrchestrationV2ThreadShell,
   type PullRequestDetail,
   type PullRequestSummary,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -21,7 +21,8 @@ import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Ref from "effect/Ref";
 import * as Schema from "effect/Schema";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import * as ServerConfig from "../config.ts";
 import { OrchestratorDispatchError } from "../orchestration-v2/Orchestrator.ts";
@@ -157,6 +158,7 @@ const makeHarness = (options: {
     const detailReads = yield* Ref.make(0);
     const dependencies = Layer.mergeAll(
       Layer.mock(PullRequestService.PullRequestService)({
+        pollsChecks: () => false,
         summary: () => options.summary ?? Effect.succeed(summary),
         detail: () =>
           Ref.update(detailReads, (count) => count + 1).pipe(

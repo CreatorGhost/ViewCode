@@ -1,4 +1,6 @@
-import type { EnvironmentId, PullRequestRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import { ListChecksIcon } from "lucide-react";
 
 import { ReviewSurface } from "../chat/ReviewPanel";

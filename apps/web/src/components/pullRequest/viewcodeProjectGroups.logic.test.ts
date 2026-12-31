@@ -1,9 +1,8 @@
-import { EnvironmentId, ProjectId, SourceControlProviderKind } from "@t3tools/contracts";
+import type { EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { describe, expect, it } from "vite-plus/test";
-import {
-  partitionPullRequestsWithPriority,
-  type EnvironmentPullRequestEntry,
-} from "./pullRequestList.logic";
+import { partitionPullRequestsWithPriority } from "./pullRequestList.logic";
 import {
   viewCodePullRequestProjectGroups,
   viewCodeUnreadableProjectReasons,

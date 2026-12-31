@@ -18,7 +18,8 @@ async function bootThenFailLazyChunk(sessionStorage: Map<string, string>) {
     location: { reload },
   });
   vi.stubGlobal("window", page);
-  vi.stubGlobal("document", { getElementById: () => ({}) });
+  // ViewCode: its entry shows a toast, whose modules listen on the document as they load.
+  vi.stubGlobal("document", { getElementById: () => ({}), addEventListener: () => {} });
   try {
     const { boot } = await import("./bootstrap");
     await boot;

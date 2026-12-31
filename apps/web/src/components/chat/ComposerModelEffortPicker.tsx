@@ -1,14 +1,10 @@
 import { useStableCallback } from "../../hooks/useStableCallback";
-import {
-  type ProviderDriverKind,
-  type EnvironmentId,
-  type ProviderInstanceId,
-  type ProviderOptionDescriptor,
-  type ProviderOptionSelection,
-  type ResolvedKeybindingsConfig,
-  type ScopedThreadRef,
-  type ServerProviderModel,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
+import type { ProviderOptionDescriptor, ProviderOptionSelection } from "@t3tools/contracts/model";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerProviderModel } from "@t3tools/contracts/server";
 import {
   getProviderOptionCurrentLabel,
   getProviderOptionCurrentValue,
@@ -141,9 +137,13 @@ export const ComposerModelEffortPicker = memo(function ComposerModelEffortPicker
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves DOM focus into the model list's search when that view opens
   useEffect(() => {
     if (view !== "model" || isCoarsePointer) return;
-    const frame = window.requestAnimationFrame(() =>
-      searchInputRef.current?.focus({ preventScroll: true }),
-    );
+    // The pressed "Change model" button unmounts with the old view, and Base UI moves the focus
+    // it held to the popup a frame later; focus the search after that.
+    let frame = window.requestAnimationFrame(() => {
+      frame = window.requestAnimationFrame(() =>
+        searchInputRef.current?.focus({ preventScroll: true }),
+      );
+    });
     return () => window.cancelAnimationFrame(frame);
   }, [view, isCoarsePointer]);
 

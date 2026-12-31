@@ -1,11 +1,7 @@
 import type { FileDiffContentsLoader } from "@pierre/diffs";
-import type {
-  EnvironmentId,
-  LocalReviewScope,
-  ProjectId,
-  PullRequestRef,
-  ReviewPullRequestTarget,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { LocalReviewScope, ReviewPullRequestTarget } from "@t3tools/contracts/reviewFindings";
 import { localReviewDiffRequest } from "@t3tools/client-runtime/agent-review";
 
 import { useTheme } from "~/hooks/useTheme";

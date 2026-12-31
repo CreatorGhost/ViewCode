@@ -9,8 +9,9 @@ import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { it as effectIt } from "@effect/vitest";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { McpProtocol, McpServer } from "effect/ai";
-import { HttpRouter } from "effect/http";
+import * as McpProtocol from "effect/ai/McpProtocol";
+import * as McpServer from "effect/ai/McpServer";
+import * as HttpRouter from "effect/http/HttpRouter";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
 import { parseMcpStdioBridgeArgs, runMcpStdioBridge, takeSseEvents } from "./McpStdioBridge.ts";

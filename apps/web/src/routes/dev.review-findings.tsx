@@ -1,13 +1,7 @@
 import type { ReviewFindingsSource } from "@t3tools/client-runtime/review-findings";
-import {
-  EnvironmentId,
-  EventId,
-  ProjectId,
-  type ReviewFinding,
-  type ReviewSkillLesson,
-  type ReviewFindingRating,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ReviewFinding, ReviewFindingRating } from "@t3tools/contracts/reviewFindings";
+import type { ReviewSkillLesson } from "@t3tools/contracts/reviewSkill";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 

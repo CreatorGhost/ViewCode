@@ -1,4 +1,7 @@
-import type { PushNotificationCategories, PushNotificationCategory } from "@t3tools/contracts";
+import type {
+  PushNotificationCategories,
+  PushNotificationCategory,
+} from "@t3tools/contracts/pushNotifications";
 
 /**
  * Notifications sent by each connected computer through Expo's push service,

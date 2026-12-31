@@ -37,14 +37,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import {
-  type AgentReviewMode,
-  EnvironmentId,
-  type ReviewFindingRating,
-  type ReviewFindingsActivityPayload,
-  type ReviewVerdict,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type {
+  AgentReviewMode,
+  ReviewFindingRating,
+  ReviewFindingsActivityPayload,
+  ReviewVerdict,
+} from "@t3tools/contracts/reviewFindings";
 import {
   REVIEW_FINDING_SEVERITY_LABELS,
   REVIEW_VERDICT_LABELS,

@@ -1,5 +1,6 @@
 import * as Schema from "effect/Schema";
-import type { ClientSettings, VoiceModelTier } from "@t3tools/contracts";
+import type { ClientSettings } from "@t3tools/contracts/settings";
+import type { VoiceModelTier } from "@t3tools/contracts/voiceModels";
 import { useSyncExternalStore } from "react";
 import { create } from "zustand";
 

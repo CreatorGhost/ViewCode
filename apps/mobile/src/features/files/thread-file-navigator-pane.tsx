@@ -1,4 +1,5 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import { projectPanelPath } from "@t3tools/client-runtime/project-entry-path";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { SymbolView } from "../../components/AppSymbol";
 import { MaterialScreenContent } from "../../components/MaterialScreenContent";
 import { useCallback, useMemo, useState, type ComponentProps } from "react";
@@ -46,7 +47,7 @@ export function ThreadFileNavigatorPane(props: {
       preloadWorkspaceFileContents({
         cwd: props.cwd,
         environmentId: props.environmentId,
-        relativePath,
+        relativePath: projectPanelPath(relativePath),
         theme: highlightTheme,
       });
     },

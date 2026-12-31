@@ -1,5 +1,5 @@
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ModelOption, ProviderGroup } from "../../lib/modelOptions";
-import type { ProviderInstanceId } from "@t3tools/contracts";
 
 export type ModelFavorite = {
   readonly provider: ProviderInstanceId;

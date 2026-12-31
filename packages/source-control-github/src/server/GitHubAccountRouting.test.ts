@@ -1,4 +1,5 @@
-import { SourceControlProviderKind } from "@t3tools/contracts";
+import { DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as FileSystem from "effect/FileSystem";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -11,7 +12,9 @@ import * as GitHubRequestPolicy from "./GitHubRequestPolicy.ts";
 import * as GitHubRoutedPullRequestProvider from "./GitHubRoutedPullRequestProvider.ts";
 import type { GitHubPullRequestListItem } from "./gitHubPullRequestJson.ts";
 import * as TestClock from "effect/testing/TestClock";
-import { HttpClient, HttpClientResponse, type HttpClientRequest } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as GitHubRoutedSourceControlProvider from "./GitHubRoutedSourceControlProvider.ts";
 import * as GitHubRest from "./GitHubRest.ts";
@@ -19,7 +22,13 @@ import * as GitHubAccountRouting from "./GitHubAccountRouting.ts";
 import * as FeatureFlags from "@t3tools/shared/FeatureFlags";
 import * as SourceControlRateLimit from "@t3tools/source-control-core/server/SourceControlRateLimit";
 
-function harness(options: { readonly limited?: boolean; readonly writeStatus?: number } = {}) {
+function harness(
+  options: {
+    readonly limited?: boolean;
+    readonly writeStatus?: number;
+    readonly owners?: Readonly<Record<string, string>>;
+  } = {},
+) {
   const requests: Array<{ path: string; method: string; account: string }> = [];
   const commands: Array<ReadonlyArray<string>> = [];
   let active = "personal";
@@ -63,6 +72,18 @@ function harness(options: { readonly limited?: boolean; readonly writeStatus?: n
     }),
   );
   const sourceHost = TestSourceControlHost.layer({
+    ...(options.owners === undefined
+      ? {}
+      : {
+          settings: {
+            ...DEFAULT_SERVER_SETTINGS,
+            sourceControlHosts: {
+              [SourceControlProviderKind.make("github")]: {
+                hosts: { "github.com": { owners: options.owners } },
+              },
+            },
+          },
+        }),
     process: {
       run: (input) =>
         Effect.sync(() => {
@@ -182,6 +203,20 @@ describe("GitHub account routing", () => {
         { path: "/repos/work/private/pulls/7/reviews", method: "POST", account: "work" },
       ]);
     }).pipe(Effect.provide(layer));
+  });
+
+  it.effect("an owner rule in Settings names the login, so no other account is tried", () => {
+    const { layer, requests } = harness({ owners: { personal: "work" } });
+    return Effect.gen(function* () {
+      const route = yield* GitHubAccountRouting.make;
+      const api = yield* GitHubRest.GitHubRest;
+      const held = yield* route(
+        { cwd: "/repo", host: "github.com", repository: "personal/public" },
+        api.credential("github.com"),
+      );
+      expect(held.account).toBe("work");
+      expect(requests).toEqual([]);
+    }).pipe(Effect.scoped, Effect.provide(layer));
   });
 
   it.effect("keeps rate-limit failures on the original account", () => {
@@ -368,6 +403,11 @@ it.effect(
           .every((read) => read.viewer === "work"),
       ).toBe(true);
       expect(commands.some((args) => args.includes("switch"))).toBe(false);
+      // The pull request service shares viewers and batches within one scope.
+      const scopes = yield* Effect.forEach(["personal/public", "work/private"], (repository) =>
+        provider.credentialScope!({ host: "github.com", repository }),
+      );
+      expect(new Set(scopes).size).toBe(2);
     }).pipe(Effect.scoped, Effect.provide(Layer.mergeAll(layer, mockApi, NodeServices.layer)));
   },
 );

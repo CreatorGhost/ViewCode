@@ -1,4 +1,6 @@
-import type { EnvironmentId, SecretProviderConfig, SecretProviderId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SecretProviderId } from "@t3tools/contracts/secretReference";
+import type { SecretProviderConfig } from "@t3tools/contracts/settings";
 import { PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { T, useGT, useMessages, Var } from "gt-react";
@@ -16,22 +18,27 @@ import {
   AlertDialogTitle,
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
-import { SecretProviderDialog } from "./SecretProviderDialog";
-import { SECRET_PROVIDER_KINDS } from "./secretProviderKinds";
+import { SecretManagerTiles, SecretProviderDialog } from "./SecretProviderDialog";
+import { SECRET_PROVIDER_KINDS, type SupportedSecretProviderKind } from "./secretProviderKinds";
 import { classifySecretProvider } from "./SecretProviderDialog.logic";
 import { secretProviderUses } from "./SecretsSettings.logic";
 import {
   classifyProviderEnvironmentAccess,
   resolveRemoteOperateAccess,
-} from "./ProviderSettingsPanel.logic";
+} from "@t3tools/client-runtime/provider-instance-settings";
 import { useSettingsScope } from "./SettingsScopeContext";
 import { RedactedSensitiveText } from "./RedactedSensitiveText";
 import { useSearchableSetting } from "./settingsSearch";
-import { SettingsPageContainer, SettingsRow, SettingsSection } from "./settingsLayout";
+import {
+  SettingsLoadingNotice,
+  SettingsPageContainer,
+  SettingsRow,
+  SettingsSection,
+} from "./settingsLayout";
 
 export function SecretsSettingsPanel() {
   const setting = useSearchableSetting();
-  const { scope, environment } = useSettingsScope();
+  const { scope, environment, configPending } = useSettingsScope();
   const connected = environment?.connection.phase === "connected";
   return (
     <SettingsPageContainer>
@@ -41,7 +48,7 @@ export function SecretsSettingsPanel() {
         <SettingsSection {...setting("secret-providers")}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
             <T>
-              Update ViewCode on <Var>{environment.label}</Var> to manage its secret providers.
+              Update ViewCode on <Var>{environment.label}</Var> to manage its password managers.
             </T>
           </p>
         </SettingsSection>
@@ -51,13 +58,16 @@ export function SecretsSettingsPanel() {
           environment={environment}
           projectScoped={scope.kind === "project" || scope.kind === "checkout"}
         />
+      ) : configPending ? (
+        <SettingsSection {...setting("secret-providers")}>
+          <div className="px-4 py-3">
+            <SettingsLoadingNotice />
+          </div>
+        </SettingsSection>
       ) : (
         <SettingsSection {...setting("secret-providers")}>
           <p className="px-4 py-3 text-sm text-muted-foreground">
-            <T>
-              Connect an environment to manage the secret providers its provider variables read
-              from.
-            </T>
+            <T>Connect an environment to manage the password managers its keys are read from.</T>
           </p>
         </SettingsSection>
       )}
@@ -90,7 +100,9 @@ function EnvironmentSecretProviders({
   const providers = useEnvironmentSettings(environmentId, (settings) => settings.secretProviders);
   const updateSettings = useUpdateEnvironmentSettings(environmentId);
   const [dialog, setDialog] = useState<
-    null | { readonly mode: "add" } | { readonly mode: "edit"; readonly id: SecretProviderId }
+    | null
+    | { readonly mode: "add"; readonly kind?: SupportedSecretProviderKind }
+    | { readonly mode: "edit"; readonly id: SecretProviderId }
   >(null);
   const entries = Object.entries(providers) as Array<[SecretProviderId, SecretProviderConfig]>;
   const editingConfig = dialog?.mode === "edit" ? providers[dialog.id] : undefined;
@@ -103,24 +115,29 @@ function EnvironmentSecretProviders({
       <SettingsSection
         {...setting("secret-providers")}
         headerAction={
-          !readOnly ? (
+          // An empty list shows the manager tiles themselves, so the button would repeat them.
+          !readOnly && entries.length > 0 ? (
             <Button size="xs" variant="outline" onClick={() => setDialog({ mode: "add" })}>
               <PlusIcon className="size-3" aria-hidden />
-              <T>Add provider</T>
+              <T>Add a password manager</T>
             </Button>
           ) : null
         }
       >
         {projectScoped ? (
           <p className="px-4 pt-3 text-xs text-muted-foreground">
-            <T>Environment-wide setting. Select an environment to change it.</T>
+            <T>Environment-wide setting. Select All projects to change it.</T>
           </p>
         ) : null}
         {entries.length === 0 ? (
-          <SettingsRow
-            title={gt`No secret providers configured.`}
-            description={gt`Add 1Password or Bitwarden, then pick it as the source of a provider variable.`}
-          />
+          <div className="grid gap-3 px-4 py-4">
+            <p className="text-sm text-muted-foreground">
+              <T>Keep keys in your password manager instead of typing them here.</T>
+            </p>
+            {readOnly ? null : (
+              <SecretManagerTiles onPick={(kind) => setDialog({ mode: "add", kind })} />
+            )}
+          </div>
         ) : (
           entries.map(([id, config]) => {
             const classified = classifySecretProvider(config);
@@ -190,6 +207,9 @@ function EnvironmentSecretProviders({
           environmentLabel={environment.label}
           existingIds={new Set(Object.keys(providers))}
           {...(editing === undefined ? {} : { existing: editing })}
+          {...(dialog.mode === "add" && dialog.kind !== undefined
+            ? { initialKind: dialog.kind }
+            : {})}
         />
       ) : null}
     </>
@@ -234,7 +254,7 @@ function RemoveSecretProviderButton({
                 onConfirm();
               }}
             >
-              <T>Remove provider</T>
+              <T>Remove</T>
             </Button>
           </AlertDialogFooter>
         </AlertDialogPopup>

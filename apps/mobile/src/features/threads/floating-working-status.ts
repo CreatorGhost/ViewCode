@@ -1,5 +1,8 @@
+import {
+  THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE,
+  type ThreadSyncError,
+} from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
-import { THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE } from "@t3tools/client-runtime/state/threads";
 
 /**
  * What the floating pill says. Connection, syncing, and working share one
@@ -89,14 +92,14 @@ export function connectionFloatingStatus(input: {
  * would otherwise sit on "Syncing messages…" forever over a stale cache.
  */
 export function threadSyncNoticeStatus(input: {
-  readonly threadSyncError: string | null;
+  readonly threadSyncError: ThreadSyncError | null;
   readonly onPress: () => void;
 }): FloatingWorkingStatus | null {
-  return input.threadSyncError === THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE
+  return input.threadSyncError?.detail === THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE
     ? {
         kind: "notice",
         label: "Too large for Quick connect",
-        detail: input.threadSyncError,
+        detail: THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE,
         onPress: input.onPress,
       }
     : null;

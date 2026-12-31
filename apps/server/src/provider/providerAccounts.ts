@@ -9,18 +9,22 @@
  */
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import {
-  ClaudeSettings,
-  CodexSettings,
   ProviderAccountError,
-  ProviderDriverKind,
-  ProviderInstanceId,
   type ProviderAccountAddInput,
   type ProviderAccountAddResult,
   type ProviderAccountSignInPlan,
+} from "@t3tools/contracts/providerAccounts";
+import {
+  ProviderDriverKind,
+  ProviderInstanceId,
   type ProviderInstanceConfig,
+} from "@t3tools/contracts/providerInstance";
+import {
+  ClaudeSettings,
+  CodexSettings,
   type ServerSettings,
   type ServerSettingsError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import {
   accountLoginCommand,
   existingDirectoryAccountConfig,

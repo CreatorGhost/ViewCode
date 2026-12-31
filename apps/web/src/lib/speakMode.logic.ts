@@ -1,4 +1,4 @@
-import type { SpeakMode } from "@t3tools/contracts";
+import type { SpeakMode } from "@t3tools/contracts/settings";
 import type { EnvironmentThread as Thread } from "@t3tools/client-runtime/viewcodeThread";
 
 import { latestReadableReply, readAloudMessageKey } from "./readAloud.logic";

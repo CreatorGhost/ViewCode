@@ -5,14 +5,17 @@ import {
 import { isBenchmarkingAddressHost } from "@t3tools/shared/hostClassification";
 import {
   DesktopServerExposureModeSchema,
-  ExecutionEnvironmentDescriptor,
-  type AdvertisedEndpoint,
-  type AdvertisedEndpointProvider,
   type DesktopLanReachability,
   type DesktopServerExposureMode,
   type DesktopServerExposureState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
+import { ExecutionEnvironmentDescriptor } from "@t3tools/contracts/environment";
+import type {
+  AdvertisedEndpoint,
+  AdvertisedEndpointProvider,
+} from "@t3tools/contracts/remoteAccess";
 import {
+  disableOwnedTailscaleServe,
   isTailscaleIpv4Address,
   probeTailscaleHttpsEndpoint,
   readTailscaleStatus,
@@ -91,9 +94,15 @@ const isUsableLanIpv4Address = (address: string): boolean =>
   !isBenchmarkingAddressHost(address) &&
   !isTailscaleIpv4Address(address);
 
-// Private bridges and VM adapters are fallbacks; host bridges can carry the real LAN address.
 const HOST_ONLY_INTERFACE =
   /^(bridge\d|utun|ipsec|ppp|tun|tap|wg|docker|br-[0-9a-f]{12}$|veth|virbr|vmnet|vboxnet|VirtualBox|VMware)/;
+
+// Hyper-V external switches also use vEthernet and can carry the host's LAN address.
+const isHostOnlyInterface = (name: string): boolean =>
+  HOST_ONLY_INTERFACE.test(name) ||
+  name === "vEthernet (Default Switch)" ||
+  name === "vEthernet (WSL)" ||
+  name === "vEthernet (WSL (Hyper-V firewall))";
 
 const isHttpsEndpointUrl = (value: string): boolean => {
   try {
@@ -122,8 +131,8 @@ const resolveLanAdvertisedHost = (
   );
   // An isolated `br-*` bridge can be listed before the NIC, so `br-*` is the last real choice.
   const preferred =
-    lanAddresses.find(({ name }) => !HOST_ONLY_INTERFACE.test(name) && !name.startsWith("br-")) ??
-    lanAddresses.find(({ name }) => !HOST_ONLY_INTERFACE.test(name)) ??
+    lanAddresses.find(({ name }) => !isHostOnlyInterface(name) && !name.startsWith("br-")) ??
+    lanAddresses.find(({ name }) => !isHostOnlyInterface(name)) ??
     lanAddresses[0];
   return preferred?.address ?? null;
 };
@@ -320,13 +329,6 @@ export const DesktopServerExposureSetModeError = Schema.Union([
 ]);
 export type DesktopServerExposureSetModeError = typeof DesktopServerExposureSetModeError.Type;
 
-export const DesktopServerExposureError = Schema.Union([
-  DesktopServerExposureNoNetworkAddressError,
-  DesktopServerExposureModePersistenceError,
-  DesktopTailscaleServePersistenceError,
-]);
-export type DesktopServerExposureError = typeof DesktopServerExposureError.Type;
-
 export interface DesktopServerExposureBackendConfig {
   readonly listenOnSocket: boolean;
   readonly port: number;
@@ -358,6 +360,11 @@ export class DesktopServerExposure extends Context.Service<
       /** ViewCode: the launch-time opt-in; see DesktopSettings.tailscaleAutoServe. */
       readonly automatic?: boolean;
     }) => Effect.Effect<DesktopServerExposureChange, DesktopTailscaleServePersistenceError>;
+    /**
+     * Removes the Serve route this launch published if the settings no longer want it. Run it once
+     * the backends have stopped: a running one republishes a missing route.
+     */
+    readonly disableRetiredTailscaleServe: Effect.Effect<void>;
     readonly getAdvertisedEndpoints: Effect.Effect<readonly AdvertisedEndpoint[]>;
     /** Real HTTP requests to this machine's own LAN address, on demand. */
     readonly checkLanReachability: Effect.Effect<DesktopLanReachability>;
@@ -455,7 +462,7 @@ function resolveRuntimeState(input: {
 }): ResolvedRuntimeState {
   const advertisedHostOverride = Option.getOrUndefined(input.advertisedHostOverride);
   const socketAllowed = allowsSocketBackend(input);
-  const requestedExposure = resolveDesktopServerExposure({
+  const exposure = resolveDesktopServerExposure({
     mode: input.requestedMode,
     port: input.port,
     networkInterfaces: input.networkInterfaces,
@@ -464,22 +471,13 @@ function resolveRuntimeState(input: {
   });
   const unavailable =
     input.requestedMode === "network-accessible" &&
-    requestedExposure.endpointUrl === null &&
+    exposure.endpointUrl === null &&
     !Object.values(input.networkInterfaces).some((addresses) =>
       addresses?.some(
         (address) =>
           !address.internal && address.family === "IPv4" && isTailscaleIpv4Address(address.address),
       ),
     );
-  const exposure = unavailable
-    ? resolveDesktopServerExposure({
-        mode: "local-only",
-        port: input.port,
-        networkInterfaces: input.networkInterfaces,
-        socketAllowed,
-        ...(advertisedHostOverride ? { advertisedHostOverride } : {}),
-      })
-    : requestedExposure;
 
   return {
     state: runtimeStateFromResolvedExposure({
@@ -550,6 +548,7 @@ export const make = Effect.gen(function* () {
   const desktopSettings = yield* DesktopAppSettings.DesktopAppSettings;
   const tailscaleGate = yield* DesktopTailscaleGate.DesktopTailscaleGate;
   const stateRef = yield* Ref.make(initialRuntimeState());
+  const launchedStateRef = yield* Ref.make(initialRuntimeState());
   // Serialize read-persist-write changes so stale runtime state cannot overwrite another update.
   const changePermit = yield* Semaphore.make(1);
 
@@ -609,9 +608,12 @@ export const make = Effect.gen(function* () {
     function* ({ port }: { readonly port: number }) {
       yield* Effect.annotateCurrentSpan({ port });
       const settings = yield* desktopSettings.get;
-      const currentNetworkInterfaces = yield* readNetworkInterfacesFor(settings.serverExposureMode);
+      const requestedMode = withinPolicy(settings).serverExposureMode;
+      const currentNetworkInterfaces = yield* readNetworkInterfacesFor(requestedMode);
+      // Binds every interface even before an address exists, so a network that connects after
+      // launch works without a restart.
       const resolved = resolveRuntimeState({
-        requestedMode: withinPolicy(settings).serverExposureMode,
+        requestedMode,
         settings: withinPolicy(settings),
         port,
         networkInterfaces: currentNetworkInterfaces,
@@ -619,6 +621,7 @@ export const make = Effect.gen(function* () {
         forceTcp: config.desktopBackendTcp,
       });
       yield* Ref.set(stateRef, resolved.state);
+      yield* Ref.set(launchedStateRef, resolved.state);
       return toContractState(resolved.state);
     },
   );
@@ -663,6 +666,30 @@ export const make = Effect.gen(function* () {
       requiresRelaunch: change.changed || requiresBackendRelaunch(previous, resolved.state),
     };
   }, changePermit.withPermit);
+
+  // Windows force-kills the backend, so its own release of the route never runs there.
+  const disableRetiredTailscaleServe = Effect.gen(function* () {
+    const launched = yield* Ref.get(launchedStateRef);
+    const current = yield* Ref.get(stateRef);
+    const servePort = launched.tailscaleServePort;
+    if (
+      !launched.tailscaleServeEnabled ||
+      (current.tailscaleServeEnabled && current.tailscaleServePort === servePort)
+    ) {
+      return;
+    }
+    // ViewCode: turning Tailscale off, or IT blocking it, keeps the app from running its CLI at all.
+    if ((yield* tailscaleGate.blockReason) !== null) return;
+    yield* disableOwnedTailscaleServe({
+      servePort,
+      target: { host: DESKTOP_LOOPBACK_HOST, port: launched.port },
+    }).pipe(
+      Effect.provideService(ChildProcessSpawner.ChildProcessSpawner, childProcessSpawner),
+      Effect.catch((cause) =>
+        Effect.logWarning("Failed to disable Tailscale Serve", { cause, servePort }),
+      ),
+    );
+  }).pipe(Effect.withSpan("desktop.serverExposure.disableRetiredTailscaleServe"));
 
   const setTailscaleServeEnabled = Effect.fn("desktop.serverExposure.setTailscaleServeEnabled")(
     function* (input: {
@@ -773,7 +800,10 @@ export const make = Effect.gen(function* () {
               baseUrl: lanUrl,
               environmentId: id,
               timeout: LAN_REACHABILITY_TIMEOUT,
-            }).pipe(Effect.provideService(HttpClient.HttpClient, httpClient)),
+            }).pipe(
+              Effect.map((result) => result === "matched"),
+              Effect.provideService(HttpClient.HttpClient, httpClient),
+            ),
         }),
       }),
       url: lanUrl,
@@ -786,6 +816,7 @@ export const make = Effect.gen(function* () {
     configureFromSettings,
     setMode,
     setTailscaleServeEnabled,
+    disableRetiredTailscaleServe,
     getAdvertisedEndpoints,
     checkLanReachability,
   });

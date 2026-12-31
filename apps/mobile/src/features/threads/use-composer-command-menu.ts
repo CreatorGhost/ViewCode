@@ -1,25 +1,13 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ProviderInteractionMode,
-  ServerProvider,
-} from "@t3tools/contracts";
-import { COMPOSER_CONTEXT_MAX_RECORDS } from "@t3tools/contracts";
-import { Alert } from "react-native";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { COMPOSER_CONTEXT_MAX_RECORDS } from "@t3tools/contracts/composerContext";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { formatComposerContextReference } from "@t3tools/shared/composerContextReferences";
-import { pullRequestComposerContext } from "../../lib/composerContext";
-import { uuidv4 } from "../../lib/uuid";
-import {
-  getComposerDraftSnapshot,
-  readComposerDraftSelection,
-  setComposerDraftContext,
-} from "../../state/use-composer-drafts";
 import { USAGE_LIMITS_COMMAND } from "@t3tools/shared/usageLimits";
 import {
+  type ComposerTrigger,
   detectComposerTrigger,
   replaceTextRange,
   serializeComposerFileLink,
-  type ComposerTrigger,
 } from "@t3tools/shared/composerTrigger";
 import {
   insertRankedSearchResult,
@@ -34,18 +22,27 @@ import {
   resolveProviderSkillsForCwd,
   resolveProviderSlashCommandsForCwd,
 } from "@t3tools/client-runtime/providerSkills";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { ProviderInteractionMode } from "@t3tools/contracts/providerPolicy";
+import { Alert } from "react-native";
 import {
   APP_OWNED_SLASH_COMMAND_NAMES,
   THREAD_SLASH_COMMANDS,
 } from "@t3tools/client-runtime/threadGoal";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
+import { pullRequestComposerContext } from "../../lib/composerContext";
+import { uuidv4 } from "../../lib/uuid";
+import {
+  type ComposerDraftInsertion,
+  getComposerDraftSnapshot,
+  readComposerDraftSelection,
+  setComposerDraftContext,
+} from "../../state/use-composer-drafts";
 import type { ComposerEditorSelection } from "../../components/ComposerEditor";
-import { serverEnvironment } from "../../state/server";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useComposerPathSearch, useComposerPullRequestSearch } from "../../state/queries";
 import type { ComposerCommandItem } from "./ComposerCommandPopover";
-import { matchesSlashSkillQuery } from "./composerSlashSkillSearch";
+import { serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { scoreSlashSkillQuery } from "./composerSlashSkillSearch";
 
 const WORKSPACE_SNAPSHOT_RETRY_COOLDOWN_MS = 10_000;
 
@@ -63,6 +60,7 @@ export function buildComposerSlashCommandItems(input: {
   readonly allowInteractionMode: boolean;
   /** ViewCode's `/goal`, `/debug` and `/default` (a started thread only). */
   readonly offersThreadCommands?: boolean;
+  readonly offersSecret?: boolean;
   readonly selectedProviderStatus: Pick<
     ServerProvider,
     "driver" | "slashCommands" | "showInteractionModeToggle"
@@ -112,6 +110,16 @@ export function buildComposerSlashCommandItems(input: {
         description,
       });
     }
+  }
+
+  if (input.offersSecret && "secret".includes(query)) {
+    items.push({
+      id: "cmd:secret",
+      type: "slash-command",
+      command: "secret",
+      label: "/secret",
+      description: "Add a key or password, kept out of chat",
+    });
   }
 
   // Providers expand commands only at the start of a message. T3 commands
@@ -218,6 +226,7 @@ export function useComposerCommandMenu({
   onUpdateInteractionMode,
   onUsageLimits,
   onThreadCommand,
+  onAddSecret,
 }: {
   readonly draftMessage: string;
   readonly ownerKey: string | null;
@@ -237,6 +246,8 @@ export function useComposerCommandMenu({
   readonly onUsageLimits?: () => void;
   /** Applies `/debug` or `/default`; set where ViewCode's thread commands are offered. */
   readonly onThreadCommand?: (command: "debug" | "default") => void;
+  /** `/secret` opens the add-secret sheet, which inserts where the command was typed. */
+  readonly onAddSecret?: (target: ComposerDraftInsertion) => void;
 }) {
   const [selection, setSelection] = useState(() => composerSelectionAtEnd(draftMessage));
   const previousOwnerKeyRef = useRef(ownerKey);
@@ -403,6 +414,7 @@ export function useComposerCommandMenu({
         offersUsageLimits,
         allowInteractionMode: onUpdateInteractionMode !== undefined,
         offersThreadCommands: onThreadCommand !== undefined,
+        offersSecret: onAddSecret !== undefined,
         selectedProviderStatus: selectedProviderStatus
           ? {
               ...selectedProviderStatus,
@@ -416,8 +428,12 @@ export function useComposerCommandMenu({
       });
 
       const skillItems = visibleSkills
-        .filter((skill) => matchesSlashSkillQuery(skill, q))
-        .map((skill) => ({
+        .flatMap((skill) => {
+          const score = scoreSlashSkillQuery(skill, q);
+          return score === null ? [] : [{ skill, score }];
+        })
+        .sort((left, right) => left.score - right.score)
+        .map(({ skill }) => ({
           id: `skill:${skill.name}`,
           type: "skill" as const,
           skill,
@@ -529,6 +545,7 @@ export function useComposerCommandMenu({
   }, [
     hasThread,
     hasCompactableConversation,
+    onAddSecret,
     onThreadCommand,
     onUpdateInteractionMode,
     pathSearch.entries,
@@ -543,6 +560,13 @@ export function useComposerCommandMenu({
   const onSelect = useCallback(
     (item: ComposerCommandItem) => {
       if (!trigger) return;
+      if (item.type === "slash-command" && item.command === "secret" && onAddSecret) {
+        const cleared = replaceTextRange(draftMessage, trigger.rangeStart, trigger.rangeEnd, "");
+        setSelection({ start: cleared.cursor, end: cleared.cursor });
+        onChangeDraftMessage(cleared.text);
+        onAddSecret({ text: cleared.text, start: cleared.cursor, end: cleared.cursor });
+        return;
+      }
       if (item.type === "pull-request") {
         if (
           !ownerKey ||
@@ -611,6 +635,7 @@ export function useComposerCommandMenu({
       draftMessage,
       ownerKey,
       items,
+      onAddSecret,
       onChangeDraftMessage,
       onThreadCommand,
       onUpdateInteractionMode,

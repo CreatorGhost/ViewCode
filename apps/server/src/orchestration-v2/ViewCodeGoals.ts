@@ -1,4 +1,5 @@
-import { CommandId, ThreadGoalObjective, type ThreadGoal, ThreadId } from "@t3tools/contracts";
+import { CommandId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ThreadGoalObjective, type ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";

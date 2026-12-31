@@ -1,4 +1,5 @@
-import { WS_METHODS, type AgentControlInput } from "@t3tools/contracts";
+import type { AgentControlInput } from "@t3tools/contracts/agentControl";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 
 import * as AgentMessaging from "../agents/AgentMessagingV2.ts";

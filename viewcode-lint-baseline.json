@@ -290,10 +290,6 @@
     "apps/server/src/provider/providerAccounts.ts",
     "apps/server/src/provider/providerWire.ts",
     "apps/server/src/provider/viewcode/claudeEnterprisePolicy.ts",
-    "apps/server/src/provider/viewcode/cursorAgentAcpSupport.ts",
-    "apps/server/src/provider/viewcode/cursorAgentAuth.ts",
-    "apps/server/src/provider/viewcode/cursorDriver.ts",
-    "apps/server/src/provider/viewcode/cursorRuntime.ts",
     "apps/server/src/provider/viewcode/cursorStatusRecheck.ts",
     "apps/server/src/provider/viewcode/devinAcpSupport.ts",
     "apps/server/src/provider/viewcode/droidAcpSupport.ts",
@@ -451,8 +447,6 @@
     "apps/server/src/provider/AcpRegistrySessions.test.ts",
     "apps/server/src/provider/ProviderRegistry.test.ts",
     "apps/server/src/provider/viewcode/accountSwitchHandoff.test.ts",
-    "apps/server/src/provider/viewcode/cursorDriver.test.ts",
-    "apps/server/src/provider/viewcode/cursorDriver.viewcode.test.ts",
     "apps/server/src/provider/viewcode/cursorStatusRecheck.viewcode.test.ts",
     "apps/server/src/pullRequest/PullRequestAgentReview.test.ts",
     "apps/server/src/pullRequest/PullRequestService.viewcode.test.ts",
@@ -467,6 +461,7 @@
     "apps/server/src/serverRuntimeStartup.test.ts",
     "apps/server/src/ws.test.ts",
     "apps/web/src/components/ChatMarkdown.threadLinks.browser.test.tsx",
+    "apps/web/src/components/Sidebar.inbox.viewcode.browser.test.tsx",
     "apps/web/src/components/agents/ForkFromMessageButton.test.tsx",
     "apps/web/src/components/chat/ComposerPrimaryActions.availability.browser.test.tsx",
     "apps/web/src/components/chat/ComposerUsageLimitsPopover.accounts.viewcode.browser.test.tsx",
@@ -521,9 +516,7 @@
     "apps/mobile/src/lib/projectLucideIcons.ts"
   ],
   "t3code/no-test-timeout-or-unreasoned-skip": [
-    "apps/desktop/scripts/browser-secret-native.test.mjs",
-    "apps/server/src/provider/viewcode/cursorDriver.test.ts",
-    "apps/server/src/provider/viewcode/cursorDriver.viewcode.test.ts"
+    "apps/desktop/scripts/browser-secret-native.test.mjs"
   ],
   "t3code/no-unreasoned-state-sync": [
     "apps/mobile/src/App.tsx",
@@ -633,7 +626,6 @@
     "apps/web/src/components/settings/ComputerUseSetting.tsx",
     "apps/web/src/components/shortcuts/ShortcutsSheet.tsx",
     "apps/web/src/components/tabs/OpenThreadTabs.tsx",
-    "apps/web/src/components/tabs/RecentThreadSwitcher.tsx",
     "apps/web/src/components/ui/fold-frame.tsx",
     "apps/web/src/hooks/useSpeakMode.ts",
     "apps/web/src/routes/dev.pr-flow.tsx",
@@ -904,7 +896,6 @@
     "apps/web/src/components/sidebar/useUpdateProjectGroup.ts",
     "apps/web/src/components/sidebar/viewCodeActiveDraft.logic.ts",
     "apps/web/src/components/tabs/OpenThreadTabs.tsx",
-    "apps/web/src/components/tabs/RecentThreadSwitcher.tsx",
     "apps/web/src/components/tabs/threadTabActions.tsx",
     "apps/web/src/components/usage/UsageLimitsPooled.tsx",
     "apps/web/src/lib/dictationCapture.ts",
@@ -948,8 +939,6 @@
     "apps/server/src/provider/viewcode/commandCodeDriver.ts",
     "apps/server/src/provider/viewcode/commandCodeStatus.ts",
     "apps/server/src/provider/viewcode/commandCodeTextGeneration.ts",
-    "apps/server/src/provider/viewcode/cursorAgentAcpSupport.ts",
-    "apps/server/src/provider/viewcode/cursorDriver.ts",
     "apps/server/src/provider/viewcode/devinAcpSupport.ts",
     "apps/server/src/provider/viewcode/droidAcpSupport.ts",
     "apps/server/src/provider/viewcode/viewcodeProviderRpc.ts",

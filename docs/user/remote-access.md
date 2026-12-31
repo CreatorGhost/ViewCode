@@ -3,13 +3,31 @@
 Connect a phone, browser, or another desktop app to ViewCode running on a different
 machine. That machine must stay running and reachable while you work.
 
+## Connect another computer
+
+To work on one computer from ViewCode on another, use **Connect device**
+(rail, sidebar footer or command palette) on both:
+
+1. On the computer you want to reach: **Connect device → This computer**. Pick **Anywhere · Quick connect** (no restart, works
+   across networks; see [Quick connect](#quick-connect)), **Same Wi-Fi** (choose
+   **Turn on and restart** if asked) or **Tailscale**, then **Copy link**.
+2. On the computer you are sitting at: **Connect device → Another computer**, paste the link and choose **Connect**. **Add computer…** in
+   the sidebar's environment filter opens the same step.
+
+Each link works once for five minutes. The other computer's projects and chats then
+appear in the sidebar. If your organization's policy forbids remote clients, the
+dialog shows that instead of **Turn on and restart**. The manual path still works:
+create a pairing link in **Settings → Sharing & access** and add it under
+**Settings → Connections** ([details](#pair-over-a-lan-or-private-network)).
+
 ## Connect your phone
 
 Use a ViewCode mobile build that speaks the same protocol as your server.
 See [ViewCode Android app](./android-app.md) for Android installation.
-Your phone needs no account. On the computer, choose **Connect phone** (sidebar
-footer, command palette, or the top of **Settings → Connections**), pick how the
-phone will reach it, and scan the code from the app's **Add environment**.
+Your phone needs no account. On the computer, choose **Connect device** (rail,
+sidebar footer, command palette, or the top of **Settings → Connections**), choose
+**Phone**, pick how the phone will reach it, and scan the code from the
+app's **Add environment**.
 
 - **Anywhere · Quick connect.** The recommended way to reach the computer over the
   internet, including on networks where tunnels are blocked. See
@@ -37,7 +55,7 @@ uses ordinary HTTPS to a `workers.dev` address, so it usually works on corporate
 networks that block tunnels. You pair once; the phone keeps the same address and
 reconnects on its own.
 
-Set it up once from the app: open **Connect phone → Anywhere → Quick connect**
+Set it up once from the app: open **Connect device → Phone → Anywhere → Quick connect**
 (or **Set up** next to Quick connect in **Settings → Connections**) and choose
 **Connect with Cloudflare**.
 
@@ -106,9 +124,10 @@ store; when running `npx viewcode-app` yourself, start it with
 
 Use direct pairing when the other device can reach the host's network address.
 
-On a desktop host, [Connect phone](#connect-your-phone) turns on network access
-and shows a code. For another desktop or a browser, open **Settings →
-Connections**, enable **Network access**, then create a pairing link using an
+On a desktop host, [Connect device](#connect-your-phone) turns on network access
+and shows a code (or, for [another computer](#connect-another-computer), a link).
+To do it by hand for another desktop or a browser, open **Settings → Sharing &
+access**, enable **Network access**, then create a pairing link using an
 address the other device can reach. Changing network access restarts the
 desktop app. You can turn it off in the same place.
 
@@ -169,6 +188,9 @@ or remove it. On mobile, open the machine under **Settings → Environments** to
 see its routes and the one in use, or remove one. Removing a route leaves other
 ways to reach that machine saved.
 
+On an untrusted network, turn off desktop **Network access**: a LAN route can use unencrypted HTTP.
+On a trusted network, allow ViewCode through Windows Firewall if prompted.
+
 ### Balance new threads across machines
 
 Auto balance is off by default. On web and desktop, enable it in
@@ -196,7 +218,7 @@ menu in **Settings → Environments**, run `viewcode environment name "Big Box"`
 ### T3 Connect
 
 Builds configured with T3 Connect (see [T3 Connect setup](../operations/02_connect-setup.md)) also
-offer **Anywhere · T3 Connect** in Connect phone and **T3 Connect** in **Settings → Sharing &
+offer **Anywhere · T3 Connect** in Connect device and **T3 Connect** in **Settings → Sharing &
 access**. Sign in on the host and on your other devices with the same account, and every
 environment on the account is added and connects by itself. Builds without it hide these options;
 Quick connect, Same Wi-Fi and Tailscale do not need it. See
@@ -204,7 +226,15 @@ Quick connect, Same Wi-Fi and Tailscale do not need it. See
 
 Paired devices stay signed in while active; sessions unused for 30 days must re-pair.
 
-Routes T3 Code finds for a machine you added through T3 Connect still sign in through T3 Connect, so they stop working if T3 Connect is unreachable. To make one independent, choose **Pair directly** on that route while you are connected through T3 Connect. The button appears only when the machine runs a T3 Code version that supports it; update the machine if you don't see it. The host then lists this device under **Sharing & access** like any paired device, and you can revoke it there. Signing out of T3 Connect, or switching accounts, removes these routes from the device.
+Routes ViewCode finds for a machine you added through T3 Connect still sign in through T3 Connect, so they stop working if T3 Connect is unreachable. To make one independent, choose **Pair directly** on that route while you are connected through T3 Connect. The button appears only when the machine runs a ViewCode version that supports it; update the machine if you don't see it. The host then lists this device under **Sharing & access** like any paired device, and you can revoke it there. Signing out of T3 Connect, or switching accounts, removes these routes from the device.
+
+#### Approve new devices
+
+By default any device signed into your account can connect. Enable **Require approval for new devices** in **Settings → Sharing & access**. Approve the code within ten minutes from an existing device or run `t3 auth connect-device approve <code>` on the host.
+
+#### More machines with T3 Chat
+
+Free T3 Connect accounts can link up to **3 host machines** (phones and browsers don't count). Link a paid T3 Chat account from your account menu → **T3 Chat → Link T3 Chat** to raise the limit to **10** (Pro) or **100** (Premier).
 
 ### Tailscale HTTPS
 
@@ -231,7 +261,7 @@ If that port is already in use, choose another with
 #### Turning Tailscale off
 
 ViewCode runs the `tailscale` command only when you use a Tailscale feature: Tailscale
-HTTPS, the Connect phone Tailscale option, or opening a file in your editor over
+HTTPS, the Connect device Tailscale option, or opening a file in your editor over
 Tailscale SSH from another machine. Where security software stops apps that run
 Tailscale, turn off **Tailscale** in **Settings → Connections**, or start ViewCode with
 `VIEWCODE_DISABLE_TAILSCALE=1` to turn it off for that computer whatever the setting
@@ -308,36 +338,25 @@ Link two ViewCode machines so agents on one can launch, message, delegate to, an
 1. On the source machine, open **Settings → Environments → Linked environments → Link** (or drag from one machine's `+` to another on the Environments map, or run `t3 environment link <address> --pairing-code <code> --access <mode>`). Use **Link several…** or `--from <file>` for batch linking. Update both machines first: older versions refuse links unless **Settings → Labs → Linked environments** is on (or `"linkedEnvironmentsEnabled": true` in `userdata/settings.json`).
 2. Links are one-way (tick **Also link … back** for two-way) and do not chain. Links expire after 30 days of inactivity and can be revoked in **Settings → Sharing & access** or **Forget**.
 
-- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Full access, linked agents can only modify threads they started and skip project setup scripts.
+- **Access boundary**: Agents never get more permissions on the target than the link's access level or their own thread mode. Below Never ask, linked agents can only modify threads they started and skip project setup scripts.
 - **Delegation**: Agents can target a linked machine with `delegate_task`, or ask you to link an unlinked machine via an in-thread approval card.
 
 ### Read a linked machine's threads
 
-Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Full access and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.
+Open a delegated task or thread link on a linked machine to follow it live (read-only) in the right panel without pairing your client directly. Click **Connect to interact** to pair and take action (one-click if the link has Never ask and you can manage access). Files, images, and HTML renders stay on the remote machine until you connect directly.
 
 ### Continue a thread on another machine
 
-A thread can move to a linked machine with its conversation and its code: commits you have not pushed, uncommitted edits and new files. Choose **Continue on another machine** from the thread's menu or the command palette (the thread's long-press menu on mobile), then pick the machine. The thread has to be idle.
+Update both machines. Finish or stop subagents. On an idle thread choose **Move to another computer** from the menu (long-press on mobile), pick the computer's tile and confirm. **Add a computer** connects one that is not listed. Choose **Add project and move** to clone a missing project.
 
-You can also tell the agent to move it, for example "I need to wrap up, move this to my VPS". The agent can only ask: a card in the thread lets you pick the machine and confirm, or decline. Once you accept, the agent finishes its reply, then the thread moves and picks up where it said it would. Sending a message before then cancels the move.
+On web and desktop, a computer you are connected to but have not linked asks once: **Allow and move** links this machine to it at **Ask me first**, the lowest access a move works over, then moves the chat. For any other access level, link it under **Linked environments** first.
 
-If you choose a machine this app is connected to and it still needs a link, you can set up that link from the move card. If the project is missing, choose **Add project and move** to clone it on the destination as part of the move.
+The original becomes read-only. Recent messages travel with the thread. Recreate scheduled tasks on the destination.
 
-The thread continues there in a new worktree of the project with the same repository, and the copy here becomes read-only with a way to open it there. If the thread's branch is already checked out on the other machine, that checkout is left alone and the new worktree starts without a branch, on the thread's commit. Scheduled tasks that send to the thread stay on this machine and turn off the next time they run, so create them again on the other machine. Ignored files such as `.env` stay behind, and a move larger than 50 MB asks you to push the branch first. A long conversation arrives with its most recent messages. Submodules are checked out on the other machine from their remotes according to its worktree submodule setting (a move with uncommitted submodule or parent gitlink changes is refused if that setting is **Skip**—commit the parent gitlink change or choose another submodule setting on the other machine), so commit and push any changes inside a submodule first; run `git submodule init -- <path>` there if you later run Git submodule commands in the moved worktree.
-
-If the other machine's branch is not checked out there and has commits this one lacks, the move is refused and nothing changes on either side. A thread whose folder is not a Git repository with at least one commit cannot move.
-
-Update T3 Code on both machines before moving a thread with Git LFS files or subagent branches. Stage any renames, copies or deletions of LFS files before moving. Commit and push new or changed LFS content first. LFS files inside a submodule cannot move.
-
-Git LFS files arrive as pointers. To download their contents, the other machine needs Git LFS installed and a trusted LFS endpoint. If the agent cannot verify the endpoint, it will ask you to confirm it before downloading.
-
-Let subagents finish or stop them before moving. Their threads stay on the original machine. The conversation brings their tasks and last reports, with shorter summaries for older tasks when space is limited.
-
-If a subagent’s separate checkout has only pushed commits that the thread’s branch lacks, the report gives the remote commit. Unpushed work travels as a branch named `t3code/moved/…`. Its last commit includes any uncommitted changes. If the staged version differed, the preceding commit preserves it. These branches travel with the thread on later moves. The report lists work left behind, for example when a checkout contains unpushed LFS files or the bundle would exceed 50 MB.
-
-If the other machine has one of these subagent branches checked out at a different commit, the move is refused. Switch that worktree to another branch before you try again.
-
-Over a link with less than full access, the thread arrives limited the way that link's delegated work is: it runs at most in the link's mode, and its agent cannot change your other threads there or use that machine's links. Moving it from an app that is also connected to the other machine lifts this. Otherwise open the thread there and choose **Make it a normal thread**.
+- **Git** needs a commit. A new worktree receives unpushed commits, edits and new files. Ignored files stay behind. Push first for transfers over 50 MB. An already checked-out branch gives you a detached checkout. A divergent destination branch can block the move.
+- Commit and push submodule edits and changed Git LFS content first. Commit parent gitlink changes or avoid **Skip** on the destination. Stage LFS renames, copies and deletions. LFS files arrive as pointers and need Git LFS and a trusted endpoint. LFS inside submodules can't move.
+- **No project** allows 10,000 entries and 50 MiB. Ignored files, `.env` variants and `node_modules` stay behind. Links, nested repositories, special files and incompatible names can block transfer.
+- Subagent threads stay behind. Check the report for leftover work and `t3code/moved/…` branches. If limited by the link, open the destination and choose **Make it a normal thread** to lift those restrictions.
 
 ## Manage or revoke access
 
@@ -395,6 +414,16 @@ screenshots, logs, or bug reports.
 If a connection fails, check the host is awake, the server is running, and the
 other device can reach the paired address. Check the date and time on both devices.
 For server version warnings, follow [Updating ViewCode](./updating.md).
+
+## Guest links
+
+Enable **Settings → Labs → Guest links** and T3 Connect on the online host. Choose **Share with guest** in the thread menu. The link works in one browser for 24 hours without sign-in.
+
+**Guests see messages, files, reasoning and command output.** They can't browse the workspace or answer approvals. Review each proposed message and attachment before choosing **Send** (runs with the thread's permissions) or **Dismiss**. Choose **Stop sharing** in the thread or **Settings → Sharing & access → Shared threads** to revoke.
+
+## Keep agents running when you close the window
+
+Closing the desktop app's last window stops its local server. On Windows and Linux with a system tray, turn on **Settings → Labs → Keep running in tray** to close the window and leave agents running.
 
 ## Desktop app as a remote only
 

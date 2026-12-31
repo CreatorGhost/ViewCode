@@ -12,14 +12,23 @@ import { useProjects, useThreadShells } from "../../state/entities";
 import { legacyProjectCwdPreferenceKey, useUiStateStore } from "../../uiStateStore";
 import { orderItemsByPreferredIds, sortLogicalProjectsForSidebar } from "../Sidebar.logic";
 import { isRockBot } from "@t3tools/client-runtime/state/rockbot";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+
+const NO_ENVIRONMENTS: ReadonlySet<EnvironmentId> = new Set();
 
 /**
  * The sidebar's project folders with their names and members, not yet in sidebar order. For
  * readers that only need a folder's name or members: the order follows thread activity, and
  * subscribing to it would re-render them on every thread update.
  */
-export function useSidebarProjectSnapshots(): ReadonlyArray<SidebarProjectSnapshot> {
-  const projects = useProjects();
+export function useSidebarProjectSnapshots(
+  excludedEnvironmentIds: ReadonlySet<EnvironmentId> = NO_ENVIRONMENTS,
+): ReadonlyArray<SidebarProjectSnapshot> {
+  const allProjects = useProjects();
+  const projects =
+    excludedEnvironmentIds.size === 0
+      ? allProjects
+      : allProjects.filter((project) => !excludedEnvironmentIds.has(project.environmentId));
   const projectOrder = useUiStateStore((store) => store.projectOrder);
   const sortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
   const groupingSettings = useClientSettings(selectProjectGroupingSettings);
@@ -53,8 +62,10 @@ export function useSidebarProjectSnapshots(): ReadonlyArray<SidebarProjectSnapsh
  * The sidebar's project folders, grouped across environments and in sidebar order. The app
  * rail's project switcher reads the same list so both offer the same projects in the same order.
  */
-export function useSidebarProjectGroups(): ReadonlyArray<SidebarProjectSnapshot> {
-  const unsortedGroups = useSidebarProjectSnapshots();
+export function useSidebarProjectGroups(
+  excludedEnvironmentIds?: ReadonlySet<EnvironmentId>,
+): ReadonlyArray<SidebarProjectSnapshot> {
+  const unsortedGroups = useSidebarProjectSnapshots(excludedEnvironmentIds);
   const threads = useThreadShells();
   const sortOrder = useClientSettings((settings) => settings.sidebarProjectSortOrder);
   // RockBot chats live in No project only as storage; chatting with RockBot must not

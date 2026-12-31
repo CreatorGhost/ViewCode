@@ -10,7 +10,8 @@ import {
   spawnedAgentElapsedRange,
   spawnedAgentTaskTitle,
 } from "@t3tools/client-runtime/state/child-agents";
-import { type AgentReviewMode, ThreadId, type EnvironmentId } from "@t3tools/contracts";
+import { ThreadId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { AgentReviewMode } from "@t3tools/contracts/reviewFindings";
 import type { AgentMessageEnvelope, AgentMessageSentPayload } from "@t3tools/shared/agentMessages";
 import { useNavigation } from "@react-navigation/native";
 import { openThreadFromThread } from "./openThreadFromThread";

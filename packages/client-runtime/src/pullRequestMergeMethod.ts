@@ -1,4 +1,4 @@
-import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts";
+import type { PullRequestDetail, PullRequestMergeMethod } from "@t3tools/contracts/pullRequest";
 
 /** The first preferred method the repository allows, else the host's first allowed one. */
 export function preferredPullRequestMergeMethod(

@@ -13,7 +13,8 @@ import * as ServerConfig from "../config.ts";
 import * as GitHubRest from "@t3tools/source-control-github/server/GitHubRest";
 import * as TestSourceControlHost from "@t3tools/source-control-testing/TestSourceControlHost";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
-import { HttpClient, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as LearnedReviewStyles from "./LearnedReviewStyles.ts";
 
 const TOKEN = "gho_freelance_secret";

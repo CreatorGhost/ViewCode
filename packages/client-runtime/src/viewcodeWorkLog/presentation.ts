@@ -1,11 +1,11 @@
+import type { AssetResource } from "@t3tools/contracts/assets";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isToolLifecycleItemType,
-  type AssetResource,
   type RuntimeItemStatus,
-  type ThreadId,
   type ToolActivitySource,
   type ToolLifecycleItemType,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerRuntime";
 import { classifyMarkdownImageSource } from "@t3tools/client-runtime/markdown-images";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import { sourceControlClients } from "../sourceControlClients.ts";

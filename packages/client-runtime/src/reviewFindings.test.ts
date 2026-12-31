@@ -1,14 +1,11 @@
+import { EventId, ProjectId, ThreadId, TurnId } from "@t3tools/contracts/baseSchemas";
 import {
-  EventId,
-  ProjectId,
   REVIEW_FINDINGS_ACTIVITY_KIND,
   REVIEW_FIX_STARTED_ACTIVITY_KIND,
   REVIEW_STARTED_ACTIVITY_KIND,
-  ThreadId,
-  TurnId,
   type ReviewFindingsTarget,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewFindings";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import { describe, expect, it } from "@effect/vitest";
 import { AGENT_MESSAGE_SENT_ACTIVITY_KIND } from "@t3tools/shared/agentMessages";
 

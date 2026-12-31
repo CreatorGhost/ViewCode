@@ -1,8 +1,6 @@
-import {
-  McpCapabilityUnavailableError,
-  OrchestratorMcpFailure,
-  ThreadGoalObjective,
-} from "@t3tools/contracts";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
+import { McpCapabilityUnavailableError } from "@t3tools/contracts/previewAutomation";
+import { ThreadGoalObjective } from "@t3tools/contracts/viewcodeThreadMetadata";
 import * as Schema from "effect/Schema";
 import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";

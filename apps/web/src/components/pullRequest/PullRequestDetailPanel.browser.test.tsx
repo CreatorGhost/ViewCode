@@ -1,12 +1,8 @@
-import {
-  EnvironmentId,
-  SourceControlProviderKind,
-  ProjectId,
-  ThreadId,
-  type ScopedThreadRef,
-  type PullRequestDetailView,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { PullRequestDetailView } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   DEFAULT_CLIENT_SETTINGS,
   DEFAULT_UNIFIED_SETTINGS,
@@ -90,7 +86,7 @@ vi.mock("~/state/usePullRequestStack", () => ({
     refresh,
   }),
 }));
-vi.mock("../ui/toast", () => ({ toastManager: { add: vi.fn(), update: vi.fn() } }));
+vi.mock("../ui/toast", () => ({ toastManager: { add: vi.fn(), update: vi.fn(), close: vi.fn() } }));
 vi.mock("./PullRequestMarkdown", () => ({
   PullRequestMarkdownContext: Wrapper,
   PullRequestMarkdown: () => null,
@@ -220,9 +216,12 @@ const newDraftId = DraftId.make("new-draft");
 // resetting them.
 function setup() {
   useComposerDraftStore.setState({ draftsByThreadKey: {} });
-  newThread
-    .mockReset()
-    .mockResolvedValue({ draftId: newDraftId, threadId: ThreadId.make("new-thread") });
+  const threadId = ThreadId.make("new-thread");
+  newThread.mockReset().mockImplementation(async (projectRef: ScopedProjectRef) => {
+    // The real handler stores the draft; a checkout whose draft has gone counts as cancelled.
+    useComposerDraftStore.getState().setProjectDraftThreadId(projectRef, newDraftId, { threadId });
+    return { draftId: newDraftId, threadId };
+  });
   prepareThread.mockReset().mockResolvedValue({
     _tag: "Success",
     value: { branch: "feature", worktreePath: "/workspace/pr", pullRequest: { url: detail.url } },

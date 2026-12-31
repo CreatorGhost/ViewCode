@@ -2,36 +2,32 @@ import {
   capitalizeTerm,
   sourceControlClients,
 } from "@t3tools/client-runtime/source-control-clients";
+import type { EnvironmentId, MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ChatFileAttachment, ChatImageAttachment } from "@t3tools/contracts/chatAttachment";
 import {
   COMPOSER_CONTEXT_ELEMENT_STYLES_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_COMMENT_MAX_CHARS,
   COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX,
+  COMPOSER_CONTEXT_PREVIEW_PINS_MAX,
   COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX,
   COMPOSER_CONTEXT_REVIEW_DIFF_MAX_CHARS,
   COMPOSER_CONTEXT_REVIEW_TEXT_MAX_CHARS,
   COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
   COMPOSER_CONTEXT_TERMINAL_TEXT_MAX_CHARS,
-} from "@t3tools/contracts";
-import type {
-  ChatFileAttachment,
-  ChatImageAttachment,
-  ComposerContextId,
-  ComposerContextRecord,
-  EnvironmentContextRecord,
-  EnvironmentId,
-  FileContextRecord,
-  ImageContextRecord,
-  KnownComposerContextRecord,
-  MessageId,
-  OrchestrationMessageContext,
-  PreviewAnnotationContextRecord,
-  PreviewAnnotationPayload,
-  ResponseContextRecord,
-  ReviewCommentContextRecord,
-  TerminalContextRecord,
-  ThreadContextRecord,
-  ThreadId,
-} from "@t3tools/contracts";
+  type ComposerContextId,
+  type ComposerContextRecord,
+  type EnvironmentContextRecord,
+  type FileContextRecord,
+  type ImageContextRecord,
+  type KnownComposerContextRecord,
+  type OrchestrationMessageContext,
+  type PreviewAnnotationContextRecord,
+  type ResponseContextRecord,
+  type ReviewCommentContextRecord,
+  type TerminalContextRecord,
+  type ThreadContextRecord,
+} from "@t3tools/contracts/composerContext";
+import type { PreviewAnnotationPayload } from "@t3tools/contracts/ipc";
 import { mSource, msg, plural as gtPlural, part, select } from "gt-react";
 import { upgradeLegacyContextMessage } from "@t3tools/shared/composerContextLegacy";
 import { graphemeCutIndex, trimCutPrefix } from "@t3tools/shared/String";
@@ -51,7 +47,7 @@ import {
 import {
   type ComposerContextReference,
   producerIdFromComposerContextId,
-} from "./composerContextReferences";
+} from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "~/composerDraftStore";
 import type { AttachmentUploadState } from "./attachmentUploadState";
 import {
@@ -436,19 +432,6 @@ export function environmentContextReference(
   return { kind: "environment", contextId: record.contextId, label: record.label };
 }
 
-export function environmentContextRecord(
-  environmentId: EnvironmentId,
-  label: string,
-): EnvironmentContextRecord {
-  return {
-    version: 1,
-    kind: "environment",
-    contextId: toKindScopedComposerContextId("environment", environmentId),
-    label: sanitizeComposerContextLabel(label, "environment"),
-    environmentId,
-  };
-}
-
 export function terminalContextRecord(context: TerminalContextDraft): TerminalContextRecord {
   return {
     version: 1,
@@ -500,6 +483,34 @@ function previewAnnotationTargetSummary(annotation: PreviewAnnotationPayload): s
   return parts.join(", ");
 }
 
+// Stored in the record and read by the agent, so it stays English. `element N` is the record's
+// own numbering of the element details; the pin is the badge drawn in the screenshot.
+function previewAnnotationPins(
+  annotation: PreviewAnnotationPayload,
+  elementIds: readonly string[],
+): string[] {
+  return [
+    ...annotation.elements.map((target) => {
+      const index = elementIds.indexOf(target.id);
+      const tag = `<${target.element.tagName.toLowerCase()}>`;
+      const text = index < 0 ? `selected element ${tag}` : `element ${index + 1} ${tag}`;
+      return [target, text] as const;
+    }),
+    ...annotation.regions.map((target) => [target, `marked region`] as const),
+    ...annotation.strokes.map((target) => [target, `drawing`] as const),
+  ]
+    .flatMap(([{ pin, said }, text]) => (pin === undefined ? [] : [{ pin, said, text }]))
+    .sort((a, b) => a.pin - b.pin)
+    .slice(0, COMPOSER_CONTEXT_PREVIEW_PINS_MAX)
+    .map(({ pin, said, text }) => {
+      const quote = said?.replace(/\s+/g, " ").replaceAll('"', "'").trim();
+      return truncateString(
+        `${pin}. ${text}${quote ? `, pinned while saying "${quote}"` : ""}`,
+        COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS,
+      );
+    });
+}
+
 export function previewAnnotationContextRecord(
   annotation: PreviewAnnotationPayload,
   options?: { screenshotContextId?: string | undefined },
@@ -512,6 +523,10 @@ export function previewAnnotationContextRecord(
     })
     .slice(0, COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX);
   const styleChanges = annotation.styleChanges.slice(0, COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX);
+  const pins = previewAnnotationPins(
+    annotation,
+    targets.map((target) => target.id),
+  );
   return {
     version: 1,
     contextId: previewAnnotationContextId(annotation.id),
@@ -551,6 +566,7 @@ export function previewAnnotationContextRecord(
     })),
     ...(annotation.regions.length > 0 ? { regionCount: annotation.regions.length } : {}),
     ...(annotation.strokes.length > 0 ? { strokeCount: annotation.strokes.length } : {}),
+    ...(pins.length > 0 ? { pins } : {}),
     ...(options?.screenshotContextId !== undefined
       ? { screenshotContextId: toKindScopedComposerContextId("image", options.screenshotContextId) }
       : {}),

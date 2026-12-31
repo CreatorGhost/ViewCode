@@ -1,8 +1,6 @@
 import { projectQuestionToolInput } from "./toolQuestion.ts";
-import {
-  type OrchestrationThreadActivity,
-  UserInputAttachmentAnswerPayload,
-} from "@t3tools/contracts";
+import { UserInputAttachmentAnswerPayload } from "@t3tools/contracts/providerPolicy";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Schema from "effect/Schema";
 
 function record(value: unknown): Record<string, unknown> | undefined {

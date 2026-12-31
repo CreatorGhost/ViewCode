@@ -1,7 +1,7 @@
 import { FoldFrame } from "./ui/fold-frame";
 import { SidebarThreadRowControls } from "./sidebar/SidebarThreadRowControls";
 import { readEnvironmentScope } from "../state/session";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   readViewCodeThreadShell as readThreadShell,
   useViewCodeThreadShells as useThreadShells,
@@ -31,24 +31,41 @@ import {
   threadSearchMatchKey,
   type EnvironmentThreadSearchMatch,
 } from "@t3tools/client-runtime/state/thread-search";
+import { searchThreadList } from "@t3tools/client-runtime/state/thread-list";
+import { threadCanStartHandoff } from "@t3tools/client-runtime/state/peerLinks";
+import { useStore } from "zustand";
+import { openThreadHandoffDialog, readCanMoveThreads } from "../state/threadHandoff";
+import { canMoveThreadWorkspace, openThreadWorkspaceDialog } from "../state/threadWorkspace";
+import { findForMessageMatch, openThreadFindOnQuery } from "./chat/threadFindStore";
+import {
+  activeSearchResultIndex,
+  createSearchHighlight,
+  searchResultElementId,
+  SidebarRecentSearches,
+  type SearchHighlight,
+} from "./sidebar/SidebarSearchResults";
+import { ViewCodeEnvironmentFilter } from "./sidebar/ViewCodeEnvironmentFilter";
 import {
   AGENT_STATUS_GROUP_LABEL,
   countAgentGroups,
-  countSidebarAttention,
   DEFAULT_FOLDER_SORT_ORDER,
   FOLDER_SORT_ORDER_LABEL,
   FOLDER_SORT_ORDERS,
   flattenChatRows,
   hasUnseenCompletion as hasUnseenTurnCompletion,
   resolveAgentStatusGroup,
-  resolveSidebarAttention,
   sortChatAgents,
   sortFolderChats,
   type AgentGroupCounts,
   type AgentStatusGroup,
   type FolderSortOrder,
-  type SidebarAttentionFilter,
 } from "@t3tools/client-runtime/state/thread-arrangement";
+import {
+  arrangeInbox,
+  INBOX_GROUPS,
+  inboxReturns,
+  type InboxGroup,
+} from "@t3tools/client-runtime/state/viewcode-inbox";
 import {
   childAgentRecordsFromShells,
   type ChildAgentRecord,
@@ -60,26 +77,23 @@ import {
   scopeThreadRef,
   scopedThreadKey,
 } from "@t3tools/client-runtime/environment";
-import {
-  resolveEnvironmentMachineKind,
-  type EnvironmentMachineKind,
-  type ScopedThreadRef,
-  type ThreadId,
-  type ProjectIconOverride,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind, ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ProjectIconOverride } from "@t3tools/contracts/project";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import {
   ArchiveIcon,
   BotIcon,
-  CheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   CircleAlertIcon,
   CircleCheckIcon,
+  CornerDownRightIcon,
   EllipsisIcon,
   EyeIcon,
   FolderIcon,
   FolderOpenIcon,
   GitBranchIcon,
-  HandIcon,
   MessageSquareIcon,
   PinIcon,
   PinOffIcon,
@@ -91,6 +105,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { autoAnimate } from "@formkit/auto-animate";
+import { mSource, useGT } from "gt-react";
 import {
   lazy,
   memo,
@@ -100,6 +115,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type AnimationEvent,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -147,6 +163,7 @@ import {
   legacyProjectCwdPreferenceKey,
   resolveProjectExpanded,
   useUiStateStore,
+  type SidebarView,
 } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
@@ -172,7 +189,7 @@ import {
   resolveActiveThreadRouteRef,
   resolveThreadRouteTarget,
 } from "../threadRoutes";
-import { formatRelativeTimeLabel } from "../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import type { ViewCodeSidebarThread as SidebarThreadSummary } from "../state/viewcodeThreadShells";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import { cn } from "~/lib/utils";
@@ -200,6 +217,7 @@ import {
   resolveAdjacentThreadId,
   resolveSidebarRowAccessibility,
   resolveSidebarThreadStatus,
+  type SidebarThreadStatus,
   searchSidebarThreads,
   shouldCreateNewThreadInCurrentProject,
   sortPinnedThreadsForSidebar,
@@ -221,7 +239,6 @@ import {
 } from "./sidebar/sidebarFolderSections.logic";
 import {
   buildSidebarThreadTree,
-  selectThreadTreeSearchMatches,
   sidebarAutoExpandedLeadKeys,
   sidebarThreadAncestorKeys,
   type SidebarThreadRowEntry,
@@ -263,7 +280,9 @@ import { SidebarProjectHoverCard } from "./sidebar/SidebarProjectHoverCard";
 import { threadStatusLabel } from "./sidebar/sidebarHoverCard.logic";
 import { SidebarChromeFooter, SidebarChromeHeader } from "./sidebar/SidebarChrome";
 import { SidebarHeaderIconButton, SidebarThreadHeader } from "./sidebar/SidebarThreadHeader";
-import { SidebarAttentionStrip } from "./sidebar/SidebarAttentionStrip";
+import { SidebarGroupHeader } from "./sidebar/SidebarGroupHeader";
+import { SidebarStatusMark, type SidebarStatusMarkKind } from "./sidebar/SidebarStatusMark";
+import { SidebarViewSwitch } from "./sidebar/SidebarViewSwitch";
 import { rockBotChatsForRoute } from "./rockbot/rockBotChats.logic";
 import { useOpenRockBot } from "./rockbot/useOpenRockBot";
 import { ViewCodeActiveDraftRow } from "./sidebar/ViewCodeActiveDraftRow";
@@ -273,8 +292,6 @@ import { useSwitchProjectScope } from "./sidebar/useSwitchProjectScope";
 import { useSidebarProjectGroups } from "./sidebar/useSidebarProjectGroups";
 import { useUpdateProjectGroup } from "./sidebar/useUpdateProjectGroup";
 import { openProjectColorDialog } from "./ProjectColorPicker";
-import { Spinner } from "./ui/spinner";
-import { threadStatusGlyph } from "./sidebar/ThreadStatusGlyph";
 import { Tooltip, TooltipPopup, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { MiddleTruncate } from "./ui/middle-truncate";
 import {
@@ -317,7 +334,7 @@ function connectorLeftPx(level: number): number {
 
 function threadTimeLabel(thread: SidebarThreadSummary, nowMs: number): string {
   const timestamp = thread.latestUserMessageAt ?? thread.updatedAt;
-  return compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, nowMs));
+  return compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, mSource, nowMs));
 }
 
 // Settled rows read "how long ago did this wrap up", matching the Settled
@@ -326,7 +343,7 @@ function settledTimeLabel(thread: SidebarThreadSummary, nowMs: number): string {
   const timestamp = resolveSettledThreadTimestamp(thread);
   return timestamp === null
     ? ""
-    : compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, nowMs));
+    : compactSidebarTimeLabel(formatRelativeTimeLabel(timestamp, mSource, nowMs));
 }
 
 // Working, or waiting on the user: a tree holding such a thread stays active.
@@ -346,6 +363,10 @@ function isSidebarThreadWaitingOnUser(thread: SidebarThreadSummary): boolean {
 
 const EMPTY_THREAD_KEYS: ReadonlySet<string> = new Set();
 
+// Folded groups persist beside the folders' own state; ids a project key can never equal.
+const PINNED_GROUP_ID = "viewcode-group:pinned";
+const inboxGroupId = (group: InboxGroup) => `viewcode-group:inbox:${group}`;
+
 function threadKeyOf(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">): string {
   return scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id));
 }
@@ -362,54 +383,69 @@ function parentThreadKeyOf(
     : null;
 }
 
-// An agent's dot: one static colour per group, never animated.
-const AGENT_DOT_CLASS_NAME: Record<AgentStatusGroup, string> = {
-  working: "bg-info",
-  "needs-you": "bg-warning-foreground",
-  failed: "rounded-[1px] bg-destructive-foreground",
-  done: "bg-sidebar-muted-foreground/45",
+const AGENT_STATUS_MARK: Record<AgentStatusGroup, SidebarStatusMarkKind> = {
+  working: "working",
+  "needs-you": "question",
+  failed: "failed",
+  done: "done",
 };
-
-function AgentStatusDot(props: { group: AgentStatusGroup }) {
-  return (
-    <span
-      role="img"
-      aria-label={AGENT_STATUS_GROUP_LABEL[props.group]}
-      data-agent-status={props.group}
-      className={cn("size-1.5 shrink-0 rounded-full", AGENT_DOT_CLASS_NAME[props.group])}
-    />
-  );
-}
 
 function agentSummaryLabel(counts: AgentGroupCounts): string {
   const parts = [
-    counts.working > 0 ? `${counts.working} working` : null,
     counts["needs-you"] > 0 ? `${counts["needs-you"]} need you` : null,
+    counts.working > 0 ? `${counts.working} working` : null,
     counts.failed > 0 ? `${counts.failed} failed` : null,
     counts.done > 0 ? `${counts.done} done` : null,
   ];
   return parts.filter((part) => part !== null).join(", ");
 }
 
-/** A folded chat's agents at a glance: "◐ 4 ● 1 ✓ 13", zero groups left out. */
-function AgentGroupSummary(props: { counts: AgentGroupCounts }) {
-  const { counts } = props;
+/**
+ * The row's status column: what the chat itself wants or is doing, then what is new, else null
+ * for its time. Its folded agents speak beside their count (`FoldedAgentsMark`).
+ */
+function resolveRowStatusMark(input: {
+  status: SidebarThreadStatus;
+  isUnread: boolean;
+}): { readonly kind: SidebarStatusMarkKind; readonly label: string } | null {
+  const { status } = input;
+  if (status === "approval") return { kind: "approval", label: "Needs approval" };
+  if (status === "input") return { kind: "question", label: "Needs input" };
+  if (status === "working") return { kind: "working", label: "Working" };
+  if (status === "failed") return { kind: "failed", label: "Failed" };
+  return input.isUnread ? { kind: "done", label: "Finished, not opened yet" } : null;
+}
+
+/**
+ * The one thing a folded chat's agents most want said, with its count: any that wait on the
+ * user, else any still working. Folding never hides a wait; the rest is in the row's hover card.
+ */
+function FoldedAgentsMark(props: { needYou: number; working: number; still: boolean }) {
+  const urgent =
+    props.needYou > 0
+      ? ({ group: "needs-you", count: props.needYou, tone: "text-warning-foreground" } as const)
+      : props.working > 0
+        ? ({ group: "working", count: props.working, tone: "text-info" } as const)
+        : null;
+  if (urgent === null) return null;
   return (
-    <span aria-hidden className="flex items-center gap-1.5 tabular-nums">
-      {(["working", "needs-you", "failed"] as const).map((group) =>
-        counts[group] > 0 ? (
-          <span key={group} className="inline-flex items-center gap-1">
-            <span className={cn("size-1.5 rounded-full", AGENT_DOT_CLASS_NAME[group])} />
-            {counts[group]}
-          </span>
-        ) : null,
+    // The disclosure button beside it already says the counts. No `tabular-nums`: the theme
+    // quiets those as metadata, and a wait must stay at full strength.
+    <span
+      aria-hidden
+      data-folded-agents={urgent.group}
+      className={cn(
+        "-mr-1 inline-flex shrink-0 items-center gap-0.5 font-medium text-2xs",
+        urgent.tone,
       )}
-      {counts.done > 0 ? (
-        <span className="inline-flex items-center gap-0.5">
-          <CheckIcon className="size-2.5" />
-          {counts.done}
-        </span>
-      ) : null}
+    >
+      <SidebarStatusMark
+        kind={AGENT_STATUS_MARK[urgent.group]}
+        label=""
+        size="xs"
+        still={props.still}
+      />
+      {urgent.count}
     </span>
   );
 }
@@ -448,6 +484,7 @@ function SidebarThreadTooltip({
   projectDisplayName,
   environmentLabel,
   environmentMachine,
+  agentSummary,
   providerEntry,
   showInstanceBadge,
   modelInstanceId,
@@ -456,6 +493,8 @@ function SidebarThreadTooltip({
   terminalStatus,
   terminalProcessCount,
 }: {
+  /** Its child agents by state ("1 need you, 2 working"), or null without any. */
+  agentSummary: string | null;
   thread: SidebarThreadSummary;
   nowMs: number;
   project: ProjectFaviconProject | null;
@@ -487,7 +526,11 @@ function SidebarThreadTooltip({
             <span className="min-w-0 truncate">
               {threadStatusLabel(resolveSidebarThreadStatus(thread))}
               {" · "}
-              {formatRelativeTimeLabel(thread.latestUserMessageAt ?? thread.updatedAt, nowMs)}
+              {formatRelativeTimeLabel(
+                thread.latestUserMessageAt ?? thread.updatedAt,
+                mSource,
+                nowMs,
+              )}
             </span>
           </div>
           {projectDisplayName ? (
@@ -503,6 +546,15 @@ function SidebarThreadTooltip({
                 className="size-3 shrink-0 stroke-muted-foreground"
               />
               <div className="min-w-0 truncate text-foreground/75">{environmentLabel}</div>
+            </div>
+          ) : null}
+          {agentSummary ? (
+            <div className="flex min-w-0 items-center gap-2">
+              <CornerDownRightIcon
+                aria-hidden
+                className="size-3 shrink-0 stroke-muted-foreground"
+              />
+              <div className="min-w-0 truncate text-foreground/75">{agentSummary}</div>
             </div>
           ) : null}
           {thread.branch ? (
@@ -878,10 +930,16 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   pinningSupported: boolean;
   /** In a folder's Settled group: muted, and timed from settlement. */
   settled: boolean;
+  /** Outside its folder (Inbox, Pinned): the row leads with its project's icon. */
+  showProject: boolean;
+  /** The project's chosen colour, for that icon's tile. */
+  projectColor: ReturnType<typeof resolveProjectGroupColor>;
   isActive: boolean;
   openPullRequestsInRightPanel: boolean;
   jumpLabel: string | null;
   currentEnvironmentId: string | null;
+  /** False while every chat in view runs on one computer, so none needs telling apart. */
+  showMachine: boolean;
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   project: EnvironmentProject | null;
@@ -996,8 +1054,13 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
       done: props.agentsDone,
     })) satisfies () => AgentGroupCounts
   )();
-  // A chat with agents gets a second line: their counts by group, and its branch.
-  const hasAgentLine = !isChild && props.descendantCount > 0;
+  const statusMark =
+    agentGroup !== null
+      ? {
+          kind: AGENT_STATUS_MARK[agentGroup],
+          label: `${AGENT_STATUS_GROUP_LABEL[agentGroup]}, ${agentTimeLabel(thread, agentGroup, nowMs)}`,
+        }
+      : resolveRowStatusMark({ status, isUnread });
 
   const branchMismatch = resolveLocalCheckoutBranchMismatch({
     effectiveEnvMode: thread.worktreePath === null ? "local" : "worktree",
@@ -1020,9 +1083,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     ? getTriggerDisplayModelName(selectedModel, providerEntry?.driverKind)
     : thread.modelSelection.model;
 
-  // The local environment is "this machine" and needs no marker; every other
-  // one gets its machine glyph.
-  const isRemote = thread.environmentId !== props.currentEnvironmentId;
+  // The local environment is "this machine" and needs no marker; every other one gets its
+  // machine glyph, unless every chat in view runs on the same one.
+  const isRemote = props.showMachine && thread.environmentId !== props.currentEnvironmentId;
+  const machineLabel = `Runs on ${props.environmentLabel ?? "another computer"}`;
 
   const handleClick = (event: ReactMouseEvent) => {
     onThreadClick(event, threadRef);
@@ -1142,6 +1206,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
         status={prStatus}
         onOpenList={handlePrListClick}
         onOpenPullRequest={handlePrClick}
+        iconOnly
       />
     ) : null;
   const terminalStatusIcon = terminalStatus ? (
@@ -1158,44 +1223,41 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     </span>
   ) : null;
 
-  // Leading badge, one glyph by priority: needs-you (approval or input) >
-  // own working spinner > failure > hidden child work > pin > background monitoring > provider.
-  const iconClassName = isChild ? "size-3" : "size-3.5";
-  // Collapsed child agents that are still working keep the lead's spinner
-  // going, so folding them away never reads as the work being done.
-  const childrenWorkingHidden = !props.childrenExpanded && props.workingDescendantCount > 0;
-  const leadingBadge =
-    (agentGroup !== null ? <AgentStatusDot group={agentGroup} /> : null) ??
-    threadStatusGlyph(status, isChild ? "xs" : "sm") ??
-    (childrenWorkingHidden ? (
-      <Spinner size={isChild ? "xs" : "sm"} tone="info" aria-label="Child agents working" />
-    ) : props.isPinned && !isChild ? (
-      <PinIcon
-        role="img"
-        aria-label="Pinned"
-        className={cn(iconClassName, "text-sidebar-muted-foreground")}
+  // Chats line up under their folder's name; outside it, the project's own icon leads.
+  const { projectColor } = props;
+  const leadingIcon = isChild ? null : props.showProject && props.project ? (
+    <span
+      data-sidebar-folder-badge=""
+      data-colored={projectColor ? "" : undefined}
+      className={cn(
+        "flex size-5 items-center justify-center rounded-sm",
+        projectColor && projectAccentClassName(projectColor),
+      )}
+    >
+      <ProjectFavicon
+        project={props.project}
+        className={cn(
+          "size-3.5",
+          !props.project.projectIcon &&
+            !props.project.faviconPath &&
+            (projectColor
+              ? "text-(--project-accent)"
+              : projectIconColorClassName(deriveProjectIdentity(props.project.title).color)),
+        )}
+        bareMonogram={projectColor !== null}
+        fallbackIcon={FolderIcon}
+        iconFallback={!props.project.projectIcon && !props.project.faviconPath}
       />
-    ) : thread.backgroundLiveness === "monitoring" ? (
-      <EyeIcon
-        role="img"
-        aria-label="Monitoring"
-        className={cn(iconClassName, "text-sidebar-muted-foreground")}
-      />
-    ) : driverKind ? (
-      <ProviderInstanceIcon
-        driverKind={driverKind}
-        displayName={providerEntry?.displayName ?? thread.session?.providerName ?? modelInstanceId}
-        accentColor={providerEntry?.accentColor}
-        showBadge={showInstanceBadge}
-        iconClassName={cn(iconClassName, "opacity-70")}
-        badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-2.5 min-w-2.5 px-0.5 text-5xs"
-      />
-    ) : (
-      <MessageSquareIcon
-        aria-hidden
-        className={cn(iconClassName, "text-sidebar-muted-foreground")}
-      />
-    ));
+    </span>
+  ) : isRemote ? (
+    <EnvironmentMachineIcon
+      role="img"
+      aria-label={machineLabel}
+      data-sidebar-machine=""
+      kind={props.environmentMachine}
+      className="size-3.5 text-sidebar-muted-foreground/80"
+    />
+  ) : null;
 
   const title = isRenaming ? (
     <input
@@ -1219,8 +1281,10 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           ? "text-sidebar-foreground"
           : props.settled
             ? "text-sidebar-foreground/50"
-            : "text-sidebar-foreground/80",
-        (props.isActive || isUnread) && "font-medium",
+            : isChild
+              ? "text-sidebar-muted-foreground"
+              : "text-sidebar-foreground/75",
+        isUnread && !isChild && "font-semibold",
         isRegeneratingTitle && "opacity-55",
       )}
     >
@@ -1267,7 +1331,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             style={rowStyle}
             className={cn(
               rowSurfaceBaseClassName,
-              isChild ? "h-6 text-xs" : hasAgentLine ? "flex-wrap gap-y-0.5 py-1 pl-2" : "h-7 pl-2",
+              isChild ? "h-6 text-xs" : "h-7 pl-2",
               props.isActive
                 ? "bg-sidebar-foreground/12 text-sidebar-foreground"
                 : isSelected
@@ -1295,31 +1359,29 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             guides={props.guides}
           />
         ) : null}
-        <span
-          className={cn(
-            "relative flex size-5 shrink-0 items-center justify-center",
-            props.settled && !props.isActive && "opacity-60",
-          )}
-        >
-          {leadingBadge}
-        </span>
-        {agentGroup !== null && driverKind ? (
-          <ProviderInstanceIcon
-            driverKind={driverKind}
-            displayName={
-              providerEntry?.displayName ?? thread.session?.providerName ?? modelInstanceId
-            }
-            accentColor={providerEntry?.accentColor}
-            showBadge={false}
-            iconClassName="size-3 shrink-0 opacity-70"
-          />
-        ) : null}
+        {isChild ? null : (
+          <span
+            className={cn(
+              "relative flex size-5 shrink-0 items-center justify-center",
+              props.settled && !props.isActive && "opacity-60",
+            )}
+          >
+            {leadingIcon}
+          </span>
+        )}
         {title}
         {draftIndicator}
         {isRegeneratingTitle ? (
           <span role="status" className="sr-only">
             Regenerating title
           </span>
+        ) : null}
+        {props.descendantCount > 0 && !props.childrenExpanded ? (
+          <FoldedAgentsMark
+            needYou={props.agentsNeedYou}
+            working={props.agentsWorking}
+            still={status === "working"}
+          />
         ) : null}
         {props.descendantCount > 0 ? (
           <button
@@ -1331,46 +1393,41 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             }
             onClick={handleToggleChildrenClick}
             onDoubleClick={(event) => event.stopPropagation()}
-            className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-0.5 text-2xs text-sidebar-muted-foreground hover:text-sidebar-foreground"
+            className="inline-flex h-5 shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1 text-2xs text-sidebar-muted-foreground tabular-nums hover:bg-sidebar-foreground/8 hover:text-sidebar-foreground"
           >
-            <ChevronRightIcon
+            <CornerDownRightIcon
               aria-hidden
-              className={cn("size-3 transition-transform", props.childrenExpanded && "rotate-90")}
+              className={cn("size-3", props.childrenExpanded && "text-sidebar-foreground")}
             />
+            {props.descendantCount}
           </button>
+        ) : null}
+        {isRemote && props.showProject && !isChild ? (
+          <EnvironmentMachineIcon
+            role="img"
+            aria-label={machineLabel}
+            data-sidebar-machine=""
+            kind={props.environmentMachine}
+            className="size-3 shrink-0 text-sidebar-muted-foreground"
+          />
         ) : null}
         {terminalStatusIcon}
         {prBadge}
         <SidebarThreadRowControls
           resting={
             <>
-              {isUnread ? (
-                <span
+              {statusMark ? (
+                <SidebarStatusMark
+                  kind={statusMark.kind}
+                  label={statusMark.label}
+                  size={isChild ? "xs" : "sm"}
+                />
+              ) : thread.backgroundLiveness === "monitoring" ? (
+                <EyeIcon
                   role="img"
-                  aria-label="Unread"
-                  className="size-[7px] shrink-0 rounded-full bg-primary"
+                  aria-label="Monitoring"
+                  className="size-3.5 text-sidebar-muted-foreground"
                 />
-              ) : null}
-              {isRemote ? (
-                <EnvironmentMachineIcon
-                  aria-hidden
-                  kind={props.environmentMachine}
-                  className="size-3 text-sidebar-muted-foreground"
-                />
-              ) : null}
-              {agentGroup !== null ? (
-                <span
-                  className={cn(
-                    "text-2xs tabular-nums",
-                    agentGroup === "needs-you"
-                      ? "text-warning-foreground"
-                      : agentGroup === "failed"
-                        ? "text-destructive-foreground"
-                        : "text-sidebar-muted-foreground",
-                  )}
-                >
-                  {agentTimeLabel(thread, agentGroup, nowMs)}
-                </span>
               ) : (
                 <span className="text-2xs text-sidebar-muted-foreground tabular-nums">
                   {props.settled ? settledTimeLabel(thread, nowMs) : threadTimeLabel(thread, nowMs)}
@@ -1407,27 +1464,30 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
             </>
           }
         />
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          {driverKind ? (
+            <ProviderInstanceIcon
+              driverKind={driverKind}
+              displayName={
+                providerEntry?.displayName ?? thread.session?.providerName ?? modelInstanceId
+              }
+              accentColor={providerEntry?.accentColor}
+              showBadge={showInstanceBadge && !isChild}
+              iconClassName={isChild ? "size-3 opacity-70" : "size-3.5 opacity-85"}
+              badgeClassName="right-[-0.1875rem] bottom-[-0.1875rem] h-2.5 min-w-2.5 px-0.5 text-5xs"
+            />
+          ) : null}
+        </span>
         {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
-        {hasAgentLine ? (
-          // The chat's agents at a glance, and the branch they work on, under the title.
-          <span
-            data-sidebar-row-agents=""
-            className="flex min-w-0 basis-full items-center gap-2 pl-6.5 text-2xs text-sidebar-muted-foreground"
-          >
-            <AgentGroupSummary counts={agentCounts} />
-            {thread.branch ? (
-              <span className="ml-auto min-w-0 truncate text-branch">{thread.branch}</span>
-            ) : null}
-          </span>
-        ) : null}
       </TooltipTrigger>
       <SidebarThreadTooltip
         thread={thread}
         nowMs={nowMs}
         project={props.project}
         projectDisplayName={props.projectDisplayName}
-        environmentLabel={props.environmentLabel}
+        environmentLabel={isRemote ? machineLabel : props.environmentLabel}
         environmentMachine={props.environmentMachine}
+        agentSummary={props.descendantCount > 0 ? agentSummaryLabel(agentCounts) : null}
         providerEntry={providerEntry}
         showInstanceBadge={showInstanceBadge}
         modelInstanceId={modelInstanceId}
@@ -1526,13 +1586,6 @@ const SidebarProjectFolderRow = memo(function SidebarProjectFolderRow(props: {
         onKeyDown={handleKeyDown}
         onContextMenu={handleContextMenu}
       >
-        <ChevronRightIcon
-          aria-hidden
-          className={cn(
-            "size-3 shrink-0 text-sidebar-muted-foreground transition-transform",
-            props.expanded && "rotate-90",
-          )}
-        />
         <button
           type="button"
           aria-label={`Change icon and color for ${group.displayName}`}
@@ -1561,7 +1614,7 @@ const SidebarProjectFolderRow = memo(function SidebarProjectFolderRow(props: {
             machineByEnvironmentId={props.machineByEnvironmentId}
           />
         ) : null}
-        {props.expanded ? (
+        {props.expanded && props.sortOrder === DEFAULT_FOLDER_SORT_ORDER ? null : props.expanded ? (
           <span
             data-folder-sort-label=""
             className="shrink-0 text-2xs font-normal text-sidebar-muted-foreground group-hover/sidebar-row:hidden group-focus-visible/sidebar-row:hidden group-has-[:focus-visible]/sidebar-row:hidden"
@@ -1612,6 +1665,13 @@ const SidebarProjectFolderRow = memo(function SidebarProjectFolderRow(props: {
             <EllipsisIcon className="size-3.5" />
           </SidebarRowAction>
         </span>
+        <ChevronDownIcon
+          aria-hidden
+          className={cn(
+            "size-3 shrink-0 text-sidebar-muted-foreground opacity-70 transition-transform",
+            !props.expanded && "-rotate-90",
+          )}
+        />
       </div>
     </SidebarProjectHoverCard>
   );
@@ -1654,51 +1714,7 @@ const SidebarFolderSearchField = memo(function SidebarFolderSearchField(props: {
   );
 });
 
-/**
- * The "Needs you · N" label at the top of a project folder. Unlike Settled it
- * never collapses: these trees are the ones the user must not miss.
- */
-const SidebarNeedsYouGroupLabel = memo(function SidebarNeedsYouGroupLabel(props: {
-  count: number;
-}) {
-  return (
-    <div
-      data-testid="sidebar-needs-you-group"
-      className="flex h-6 w-full items-center gap-1.5 rounded-md pr-2 pl-2 text-2xs text-sidebar-muted-foreground select-none"
-    >
-      <span className="flex size-5 shrink-0 items-center justify-center">
-        <HandIcon aria-hidden className="size-3" />
-      </span>
-      <span className="min-w-0 flex-1 truncate">
-        Needs you · <span className="tabular-nums">{props.count}</span>
-      </span>
-    </div>
-  );
-});
-
-/**
- * The label above one status group of a chat's agents ("Working", "Needs you", "Failed").
- * The connector runs through it, so the agent tree stays one line.
- */
-const SidebarAgentGroupLabel = memo(function SidebarAgentGroupLabel(props: {
-  group: AgentStatusGroup;
-}) {
-  return (
-    <div
-      data-testid="sidebar-agent-group"
-      className="relative flex h-5 items-end pb-0.5 pl-7 text-3xs font-medium tracking-wide text-sidebar-muted-foreground uppercase select-none"
-    >
-      <span
-        aria-hidden
-        className={cn(CONNECTOR_CLASS_NAME, "inset-y-0 border-l")}
-        style={{ left: connectorLeftPx(1) }}
-      />
-      {AGENT_STATUS_GROUP_LABEL[props.group]}
-    </div>
-  );
-});
-
-/** "Done (N)": a chat's finished agents, folded by default, newest first when open. */
+/** "N done": a chat's finished agents, folded by default, newest first when open. */
 const SidebarDoneGroupRow = memo(function SidebarDoneGroupRow(props: {
   leadKey: string;
   count: number;
@@ -1733,9 +1749,8 @@ const SidebarDoneGroupRow = memo(function SidebarDoneGroupRow(props: {
         className={cn("size-3 shrink-0", props.expanded && "rotate-90")}
       />
       <span className="min-w-0 flex-1 truncate">
-        Done (<span className="tabular-nums">{props.count}</span>)
+        <span className="tabular-nums">{props.count}</span> done
       </span>
-      <span className="shrink-0 text-3xs">newest first</span>
     </button>
   );
 });
@@ -1797,6 +1812,10 @@ const SidebarRockBotHeader = memo(function SidebarRockBotHeader(props: {
   );
 });
 
+const scrollSearchResultIntoView = (node: HTMLElement | null) => {
+  node?.scrollIntoView({ block: "nearest" });
+};
+
 const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   thread: SidebarThreadSummary;
   nowMinute: string;
@@ -1805,9 +1824,10 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   environmentLabel: string | null;
   environmentMachine: EnvironmentMachineKind;
   providerEntryByInstanceId: ReadonlyMap<string, ProviderInstanceEntry>;
-  isHighlighted: boolean;
+  resultIndex: number;
+  resultKeys: ReadonlyArray<string>;
+  highlight: SearchHighlight;
   isRouteActive: boolean;
-  resultId: string;
   searchMatch: EnvironmentThreadSearchMatch | null;
   searchQuery: string;
   onHighlight: () => void;
@@ -1815,6 +1835,16 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   onFileDropThreads: (threadRef: ScopedThreadRef, files: File[]) => void;
 }) {
   const { thread } = props;
+  // Rows follow the highlight themselves, so moving it does not render the sidebar.
+  const isHighlighted = useStore(
+    props.highlight,
+    ({ key }) => activeSearchResultIndex(props.resultKeys, key, false) === props.resultIndex,
+  );
+  const isKeyboardHighlighted = useStore(
+    props.highlight,
+    ({ key, scrollIntoView }) =>
+      scrollIntoView && activeSearchResultIndex(props.resultKeys, key, false) === props.resultIndex,
+  );
   const nowMs = Date.parse(`${props.nowMinute}:00.000Z`);
   const accessibility = resolveSidebarRowAccessibility({
     title: thread.title,
@@ -1824,7 +1854,7 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
   });
   const threadRef = (() => scopeThreadRef(thread.environmentId, thread.id))();
   const { leaseLiveStatus, rowRef } = useSidebarRowSubscriptionLease(
-    props.isHighlighted || props.isRouteActive,
+    isHighlighted || props.isRouteActive,
   );
   // Same details tooltip as the regular rows: a search hit is still a thread,
   // and the hover card is how you disambiguate identically-titled results.
@@ -1879,26 +1909,31 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
     return () => window.removeEventListener("dragend", clearFileDrag);
   }, [isFileDragOver]);
   return (
-    <li role="presentation" className="list-none" {...fileDropHandlers}>
+    <li
+      role="presentation"
+      className="list-none"
+      ref={isKeyboardHighlighted ? scrollSearchResultIntoView : undefined}
+      {...fileDropHandlers}
+    >
       <Tooltip>
         <TooltipTrigger
           render={
             <button
               ref={rowRef}
-              id={props.resultId}
+              id={searchResultElementId(props.resultIndex)}
               type="button"
               role="option"
               // aria-activedescendant options: focus stays on the search input,
               // which owns all keyboard interaction for the listbox.
               tabIndex={-1}
-              aria-selected={props.isHighlighted}
+              aria-selected={isHighlighted}
               aria-current={accessibility.current}
               aria-label={accessibility.label}
               onMouseMove={props.onHighlight}
               onClick={props.onSelect}
               className={cn(
                 "flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-2 py-1 text-left text-row outline-none",
-                props.isHighlighted || props.isRouteActive
+                isHighlighted || props.isRouteActive
                   ? "bg-sidebar-foreground/12 text-sidebar-foreground"
                   : "text-sidebar-foreground/80 hover:bg-sidebar-foreground/6 hover:text-sidebar-foreground",
                 isFileDragOver && "ring-1 ring-inset ring-primary/70",
@@ -1938,6 +1973,7 @@ const SidebarSearchResultRow = memo(function SidebarSearchResultRow(props: {
           projectDisplayName={props.projectDisplayName}
           environmentLabel={props.environmentLabel}
           environmentMachine={props.environmentMachine}
+          agentSummary={null}
           providerEntry={providerEntry}
           showInstanceBadge={showInstanceBadge}
           modelInstanceId={modelInstanceId}
@@ -1969,6 +2005,7 @@ type ProjectMenuAction =
   | "project-settings";
 
 export default function Sidebar() {
+  const gt = useGT();
   const projects = useProjects();
   const threads = useThreadShells();
   // Agents their lead runs inside its own provider session read as working from the lead's shell.
@@ -2090,7 +2127,11 @@ export default function Sidebar() {
           ] as const,
       ),
     ))();
-  const projectGroups = useSidebarProjectGroups();
+  // The machines hidden with the title row's environment filter drop out of every list below.
+  const excludedEnvironmentIdList = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const excludedEnvironmentIds = new Set(excludedEnvironmentIdList);
+  const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
+  const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
   // Rows that move between a folder's groups, arrive or leave glide into place (auto-animate
   // FLIPs the list's children on DOM changes and respects reduced motion on its own).
   const animatedListsRef = useRef(new WeakSet<HTMLElement>());
@@ -2143,6 +2184,10 @@ export default function Sidebar() {
   // sidebar (Settings) and app restarts keep it.
   const projectScopeKey = useUiStateStore((store) => store.sidebarProjectScopeKey);
   const setProjectScopeKey = useUiStateStore((store) => store.setSidebarProjectScopeKey);
+  const changeEnvironmentFilter = (next: ReadonlySet<EnvironmentId>) => {
+    clearSelection();
+    useUiStateStore.setState({ sidebarExcludedEnvironmentIds: [...next] });
+  };
   const switchProject = useSwitchProjectScope();
   // {value, label} items let Base UI drive the combobox selection contract
   // while the popup search filters the same collection.
@@ -2192,10 +2237,22 @@ export default function Sidebar() {
   // only after every catalog environment has a live project snapshot.
   const allProjectSnapshotsReady = useAllEnvironmentProjectSnapshotsReady();
   useEffect(() => {
-    if (projectScopeKey !== null && allProjectSnapshotsReady && scopedProjectGroup === null) {
+    // A project only an excluded machine holds is hidden, not gone.
+    if (
+      projectScopeKey !== null &&
+      allProjectSnapshotsReady &&
+      scopedProjectGroup === null &&
+      !hasEnvironmentFilter
+    ) {
       setProjectScopeKey(null);
     }
-  }, [allProjectSnapshotsReady, projectScopeKey, scopedProjectGroup, setProjectScopeKey]);
+  }, [
+    allProjectSnapshotsReady,
+    hasEnvironmentFilter,
+    projectScopeKey,
+    scopedProjectGroup,
+    setProjectScopeKey,
+  ]);
   // Count-only subscription: the parent needs "are there draft rows" for the
   // empty state, while SidebarDraftBlock owns the per-keystroke content
   // subscription.
@@ -2214,6 +2271,7 @@ export default function Sidebar() {
       if (!composerDraftHasUserContent(store.draftsByThreadKey[draftKey])) {
         continue;
       }
+      if (excludedEnvironmentIds.has(session.environmentId)) continue;
       if (
         scopedProjectKeys !== null &&
         !scopedProjectKeys.has(`${session.environmentId}:${session.projectId}`)
@@ -2265,25 +2323,28 @@ export default function Sidebar() {
     threads.filter(
       (thread) =>
         thread.archivedAt === null &&
+        !excludedEnvironmentIds.has(thread.environmentId) &&
         // Side chats live in their parent's dock and RockBot behind its rail button.
         thread.kind == null &&
         (scopedProjectKeys === null || scopedProjectKeys.has(physicalProjectKeyOf(thread))),
     ))();
-  // The smart strip: one pass over the listed threads, re-run only when a shell or a
-  // visit changes. Rows never subscribe to it.
   const isThreadUnseen = (thread: EnvironmentThreadShell) =>
     hasUnseenTurnCompletion({
       latestTurn: thread.latestTurn,
       lastVisitedAt: threadLastVisitedAtById[threadKeyOf(thread)],
     });
-  const attentionCounts = (() =>
-    countSidebarAttention(visibleThreads, isThreadUnseen, agentRecordOf))();
   // A RockBot chat sits in the scratch folder only to keep its agent out of every
   // repository, so rows name RockBot rather than "No project".
   const projectOfThread = (thread: SidebarThreadSummary) =>
     thread.kind === "orchestrator"
       ? null
       : (projectByKey.get(physicalProjectKeyOf(thread)) ?? null);
+  const projectColorOfThread = (thread: SidebarThreadSummary) => {
+    const group = projectGroupByScopeKey.get(
+      folderKeyByPhysicalProjectKey.get(physicalProjectKeyOf(thread)) ?? "",
+    );
+    return group ? resolveProjectGroupColor(group) : null;
+  };
   const projectNameOfThread = (thread: SidebarThreadSummary) =>
     thread.kind === "orchestrator"
       ? "RockBot"
@@ -2291,25 +2352,12 @@ export default function Sidebar() {
   // RockBot's chats stand in for the project tree while one of them is open.
   const rockBotChats = (() => rockBotChatsForRoute(threads, routeThreadRef))();
   const openRockBot = useOpenRockBot(rockBotChats?.[0]?.environmentId ?? null);
-  const [attentionFilter, setAttentionFilter] = useState<SidebarAttentionFilter | null>(null);
-  // A strip filter keeps the matching chats and agents and the chats they sit in, not
-  // their other agents, and opens every fold on the way.
-  const attentionSelection = (() =>
-    attentionFilter === null
-      ? null
-      : selectThreadTreeSearchMatches({
-          threads: visibleThreads,
-          threadKeyOf,
-          parentKeyOf: parentThreadKeyOf,
-          matches: (thread) =>
-            resolveSidebarAttention(thread, isThreadUnseen, agentRecordOf(thread)) ===
-            attentionFilter,
-          includeDescendants: false,
-        }))();
-  const listedThreads = (() =>
-    attentionSelection === null
-      ? visibleThreads
-      : visibleThreads.filter((thread) => attentionSelection.keys.has(threadKeyOf(thread))))();
+  const sidebarView = useUiStateStore((store) => store.sidebarView);
+  const setSidebarView = (view: SidebarView) => {
+    // A range picked in one view's order means nothing in the other's.
+    clearSelection();
+    useUiStateStore.setState({ sidebarView: view });
+  };
 
   // Threads on servers without settlement support never classify as settled:
   // they could not be un-settled from here.
@@ -2361,7 +2409,7 @@ export default function Sidebar() {
   const tree = (() =>
     buildSidebarThreadTree({
       projects: scopedProjectGroup ? [scopedProjectGroup] : projectGroups,
-      threads: listedThreads,
+      threads: visibleThreads,
       projectKeyOf: (group) => group.projectKey,
       threadKeyOf,
       parentKeyOf: parentThreadKeyOf,
@@ -2535,39 +2583,49 @@ export default function Sidebar() {
 
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
   const [threadSearchQuery, setThreadSearchQuery] = useState("");
-  const [activeSearchResultIndex, setActiveSearchResultIndex] = useState(0);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const clearSearchHistoryRef = useRef<HTMLButtonElement>(null);
+  const recentSearches = useSearchQueryHistoryStore((state) => state.queries);
+  const [searchHighlight] = useState(createSearchHighlight);
   const isSearchingThreads = threadSearchQuery.trim().length > 0;
+  const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const searchEnvironmentIds = (() =>
     environments
-      .filter((environment) => environment.connection.phase === "connected")
+      .filter(
+        (environment) =>
+          environment.connection.phase === "connected" &&
+          !excludedEnvironmentIds.has(environment.environmentId),
+      )
       .map((environment) => environment.environmentId))();
   // useThreadSearch owns the debounce and the two-character floor.
   const threadSearch = useThreadSearch(searchEnvironmentIds, threadSearchQuery);
   const threadSearchMatchByKey = (() =>
     new Map(threadSearch.matches.map((match) => [threadSearchMatchKey(match), match] as const)))();
-  const threadSearchResults = (() =>
-    searchSidebarThreads(
-      // Inside RockBot, search finds RockBot chats.
-      rockBotChats ?? visibleThreads,
-      threadSearchQuery,
-      new Set(threadSearchMatchByKey.keys()),
-    ))();
-  const threadSearchResultOrderKey = threadSearchResults.map(threadKeyOf).join("\0");
-
-  const [previousSearchResultOrderKey, setPreviousSearchResultOrderKey] = useState(
-    threadSearchResultOrderKey,
+  // Ranked as the command palette ranks threads: by title, branch, project or pull request, then
+  // threads listed only because their messages match.
+  const { results: threadSearchResults, contentMatches: threadContentResults } = searchThreadList(
+    // Inside RockBot, search finds RockBot chats.
+    rockBotChats ?? visibleThreads,
+    threadSearchQuery,
+    new Map([...threadSearchMatchByKey.keys()].map((key) => [key, { leads: false }])),
+    undefined,
+    {
+      projectTitleOf: projectNameOfThread,
+      // Keeps the unvirtualized list bounded when a query matches a large project's name.
+      titleLimit: 50,
+    },
   );
-  if (previousSearchResultOrderKey !== threadSearchResultOrderKey) {
-    setPreviousSearchResultOrderKey(threadSearchResultOrderKey);
-    setActiveSearchResultIndex(0);
-  }
-
-  useEffect(() => {
-    if (!isSearchingThreads || threadSearchResultOrderKey.length === 0) return;
-    document
-      .getElementById(`sidebar-thread-search-result-${activeSearchResultIndex}`)
-      ?.scrollIntoView({ block: "nearest" });
-  }, [activeSearchResultIndex, isSearchingThreads, threadSearchResultOrderKey]);
+  const searchResultKeys = showRecentSearches
+    ? recentSearches
+    : threadSearchResults.map(threadKeyOf);
+  const readActiveSearchResultIndex = () =>
+    activeSearchResultIndex(searchResultKeys, searchHighlight.getState().key, showRecentSearches);
+  const highlightSearchResult = (index: number, isKeyboard: boolean) =>
+    searchHighlight.setState({
+      key: searchResultKeys[index] ?? null,
+      isKeyboard,
+      scrollIntoView: isKeyboard,
+    });
 
   // One folder search at a time. It filters that folder's active and settled
   // threads (child agents included) by title, PR, and message text, reusing
@@ -2634,7 +2692,6 @@ export default function Sidebar() {
         ))();
   const isThreadExpanded = (threadKey: string) =>
     searchExpandedThreadKeys.has(threadKey) ||
-    attentionSelection?.keys.has(threadKey) === true ||
     (threadExpansionOverrides.get(threadKey) ?? autoExpandedLeadKeys.has(threadKey));
   // Rows get a stable toggle; it reads the current state through a ref.
   const isThreadExpandedRef = useRef(isThreadExpanded);
@@ -2646,7 +2703,7 @@ export default function Sidebar() {
     setThreadExpansionOverrides((current) => new Map(current).set(threadKey, !expanded));
   };
   // A chat's Done group folds by default. A chevron click overrides that for the session;
-  // opening a finished agent, a folder search or a strip filter opens it.
+  // opening a finished agent or a folder search opens it.
   const [doneExpansionOverrides, setDoneExpansionOverrides] = useState<
     ReadonlyMap<string, boolean>
   >(() => new Map());
@@ -2658,7 +2715,6 @@ export default function Sidebar() {
     return agent && agentGroupOf(agent) === "done" ? ancestors.at(-1)! : null;
   })();
   const isDoneExpanded = (leadKey: string) =>
-    attentionFilter !== null ||
     folderSearchResult !== null ||
     (doneExpansionOverrides.get(leadKey) ?? leadKey === routeDoneLeadKey);
   // Changes only with the Done state, so only Done rows see a new callback.
@@ -2688,6 +2744,8 @@ export default function Sidebar() {
     routeThreadKey === null
       ? null
       : (sidebarThreadAncestorKeys(tree, routeThreadKey).at(-1) ?? routeThreadKey))();
+  const routeFolderKey =
+    routeRootKey === null ? null : (tree.folderKeyByThreadKey.get(routeRootKey) ?? null);
   // What each folder renders below its header. A collapsed Settled group still
   // shows the open thread's tree, so settling the thread you are reading never
   // hides it; a folder search opens the group when a match is inside.
@@ -2704,8 +2762,7 @@ export default function Sidebar() {
       const searched = folderSearchResult?.folderKey === folderKey ? folderSearchResult : null;
       const settledOpen = searched
         ? searched.settledHasMatch
-        : attentionFilter !== null ||
-          projectExpandedById[settledGroupPreferenceKey(folderKey)] === true;
+        : projectExpandedById[settledGroupPreferenceKey(folderKey)] === true;
       const settled = searched?.settled ?? sections.settled;
       views.set(folderKey, {
         needsYou: searched?.needsYou ?? sections.needsYou,
@@ -2719,6 +2776,36 @@ export default function Sidebar() {
     return views;
   })();
 
+  const inboxVersion = useSyncExternalStore(inboxReturns.subscribe, inboxReturns.getSnapshot);
+  // Inbox: every chat in scope but the settled ones, which stay in their folders. The open chat
+  // shows even when settled, and even while its group is folded, so it never leaves the list.
+  const inbox = (() => {
+    const nodes = tree.folders
+      .flatMap((folder) => folder.nodes)
+      .filter((node) => !settledThreadKeys.has(node.key) || node.key === routeRootKey);
+    return arrangeInbox(
+      nodes,
+      (thread) => ({
+        needsUser: isSidebarThreadWaitingOnUser(thread),
+        working: isThreadWorking(thread),
+        failed: resolveSidebarThreadStatus(thread) === "failed",
+        unseen: isThreadUnseen(thread),
+      }),
+      inboxVersion,
+    );
+  })();
+  const isGroupExpanded = (id: string) => projectExpandedById[id] !== false;
+  const toggleGroup = (id: string, expanded: boolean) => setProjectExpanded(id, expanded);
+  const listedGroupNodes = (
+    id: string,
+    nodes: ReadonlyArray<SidebarThreadTreeNode<EnvironmentThreadShell>>,
+  ) => (isGroupExpanded(id) ? nodes : nodes.filter((node) => node.key === routeRootKey));
+  const inboxGroupLabel: Record<InboxGroup, string> = {
+    "needs-you": gt`Needs you`,
+    done: gt`Done`,
+    working: gt`Working`,
+    earlier: gt({ context: "sidebar group of chats already read" })`Earlier`,
+  };
   // Rendered rows top to bottom: keyboard traversal, jump shortcuts, and
   // shift-range selection all follow what the user sees.
   const orderedThreadKeys = (() => {
@@ -2728,7 +2815,11 @@ export default function Sidebar() {
         for (const row of chatRowsOf(node)) if (row.kind === "thread") keys.push(row.key);
       }
     };
-    push(tree.pinned);
+    push(listedGroupNodes(PINNED_GROUP_ID, tree.pinned));
+    if (sidebarView === "inbox") {
+      for (const group of INBOX_GROUPS) push(listedGroupNodes(inboxGroupId(group), inbox[group]));
+      return keys;
+    }
     for (const folder of tree.folders) {
       const view = folderViewByKey.get(folder.key);
       if ((folderExpandedByKey.get(folder.key) ?? true) && view) {
@@ -2816,44 +2907,76 @@ export default function Sidebar() {
     void router.navigate({ to: "/draft/$draftId", params: { draftId } });
   };
 
+  const changeThreadSearch = (query: string) => {
+    setThreadSearchQuery(query);
+    searchHighlight.setState({ key: null, isKeyboard: false, scrollIntoView: true });
+  };
   const clearThreadSearch = () => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    setThreadSearchQuery("");
-    setActiveSearchResultIndex(0);
+    changeThreadSearch("");
   };
   // The query and its results stay, so the next result is one click away.
   const selectThreadSearchResult = (thread: EnvironmentThreadShell) => {
     useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    navigateToThread(scopeThreadRef(thread.environmentId, thread.id));
+    const ref = scopeThreadRef(thread.environmentId, thread.id);
+    // A row listed for a message match opens find on it, as the palette does.
+    const match = threadContentResults.includes(thread)
+      ? threadSearchMatchByKey.get(
+          threadSearchMatchKey({ environmentId: thread.environmentId, threadId: thread.id }),
+        )
+      : undefined;
+    const query = threadSearch.query;
+    void navigateToThread(ref);
+    if (match) openThreadFindOnQuery(scopedThreadKey(ref), findForMessageMatch(match, query));
   };
   const handleThreadSearchKeyDown = (event: ReactKeyboardEvent<HTMLInputElement>) => {
     // IME composition uses the same keys; committing a candidate must not
     // move the highlight or navigate away mid-compose.
-    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Enter" && threadSearchResults.length === 0)
-      useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
-    if (event.key === "Escape" && isSearchingThreads) {
-      event.preventDefault();
+    if (event.nativeEvent.isComposing || event.keyCode === 229) {
+      if (event.key === "Escape") event.stopPropagation();
+      return;
+    }
+    if (event.key === "Escape") {
+      const hasQuery = threadSearchQuery.length > 0;
+      const isModified = event.metaKey || event.ctrlKey || event.altKey || event.shiftKey;
+      // After a held Escape clears the field, its repeats must not close the sheet or page behind it.
+      if (
+        !isSearchingThreads &&
+        !showRecentSearches &&
+        !hasQuery &&
+        (isModified || !event.repeat)
+      ) {
+        return;
+      }
       event.stopPropagation();
-      clearThreadSearch();
+      if (isModified) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      if (hasQuery) clearThreadSearch();
+      else event.currentTarget.blur();
       return;
     }
-    if (threadSearchResults.length === 0) return;
-    if (event.key === "ArrowDown") {
-      event.preventDefault();
-      setActiveSearchResultIndex((index) => (index + 1) % threadSearchResults.length);
+    const count = searchResultKeys.length;
+    if (count === 0) {
+      if (event.key === "Enter" && isSearchingThreads)
+        useSearchQueryHistoryStore.getState().remember(threadSearchQuery);
       return;
     }
-    if (event.key === "ArrowUp") {
+    const activeIndex = readActiveSearchResultIndex();
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      setActiveSearchResultIndex(
-        (index) => (index - 1 + threadSearchResults.length) % threadSearchResults.length,
-      );
+      const step = event.key === "ArrowDown" ? 1 : -1;
+      const from = activeIndex < 0 && step < 0 ? 0 : activeIndex;
+      highlightSearchResult((from + step + count) % count, true);
       return;
     }
-    if (event.key === "Enter") {
+    if (event.key === "Enter" && activeIndex >= 0) {
       event.preventDefault();
-      const result = threadSearchResults[activeSearchResultIndex];
+      if (showRecentSearches) {
+        changeThreadSearch(recentSearches[activeIndex]!);
+        return;
+      }
+      const result = threadSearchResults[activeIndex];
       if (result) selectThreadSearchResult(result);
     }
   };
@@ -3331,6 +3454,10 @@ export default function Sidebar() {
               isSnoozed: false,
               canSnoozeNow: false,
               isRegeneratingTitle,
+              canMoveWorkspace: canMoveThreadWorkspace(thread),
+              canContinueElsewhere:
+                threadCanStartHandoff(thread.handoff) &&
+                readCanMoveThreads(threadRef.environmentId),
               isRunning:
                 thread.session?.status === "running" && thread.session.activeTurnId != null,
               hasCompletedRun: canMarkLatestRunUnread(thread.latestRun),
@@ -3420,6 +3547,12 @@ export default function Sidebar() {
         }
         case "rename":
           startThreadRename(threadRef, thread.title);
+          return;
+        case "move-workspace":
+          openThreadWorkspaceDialog(threadRef, "project");
+          return;
+        case "continue-elsewhere":
+          openThreadHandoffDialog(threadRef);
           return;
         case "regenerate-title": {
           if (isRegeneratingTitle) return;
@@ -3698,8 +3831,9 @@ export default function Sidebar() {
     // One project: nothing to pick, create immediately. Shift+click creates
     // directly in the current project even with several projects.
     if (
+      event?.shiftKey ||
       shouldCreateNewThreadInCurrentProject(
-        event?.shiftKey ?? false,
+        hasEnvironmentFilter,
         projectGroups.length,
         projectGroups.length,
       )
@@ -3739,6 +3873,7 @@ export default function Sidebar() {
     entry: SidebarThreadRowEntry<EnvironmentThreadShell>,
     sortable: SortableNodeBag | undefined,
     settled: boolean,
+    showProject = false,
   ) => {
     const { node } = entry;
     const thread = node.thread;
@@ -3765,10 +3900,13 @@ export default function Sidebar() {
           serverConfigs.get(thread.environmentId)?.environment.capabilities.threadPinning === true
         }
         settled={settled}
+        showProject={showProject}
+        projectColor={showProject ? projectColorOfThread(thread) : null}
         isActive={routeThreadKey === threadKey}
         openPullRequestsInRightPanel={routeThreadRef !== null}
         jumpLabel={showThreadJumpHints ? (jumpLabelByKey.get(threadKey) ?? null) : null}
         currentEnvironmentId={primaryEnvironmentId}
+        showMachine={showProjectEnvironments}
         environmentLabel={environmentLabelById.get(thread.environmentId) ?? null}
         environmentMachine={environmentMachineById.get(thread.environmentId) ?? "server"}
         project={projectOfThread(thread)}
@@ -3801,6 +3939,7 @@ export default function Sidebar() {
     node: SidebarThreadTreeNode<EnvironmentThreadShell>,
     sortable?: SortableNodeBag,
     settled = false,
+    showProject = false,
   ) => {
     const rows = chatRowsOf(node);
     return (
@@ -3819,22 +3958,22 @@ export default function Sidebar() {
       >
         {/* Always a nested list, so expanding child agents never remounts the parent row. */}
         <ul role="group" className="flex flex-col">
-          {rows.map((entry) => (
-            <li key={entry.key} className="list-none">
-              {entry.kind === "thread" ? (
-                renderThreadRow(entry.row, sortable, settled)
-              ) : entry.kind === "group" ? (
-                <SidebarAgentGroupLabel group={entry.group} />
-              ) : (
-                <SidebarDoneGroupRow
-                  leadKey={entry.leadKey}
-                  count={entry.count}
-                  expanded={entry.expanded}
-                  onToggle={toggleDoneGroup}
-                />
-              )}
-            </li>
-          ))}
+          {rows.map((entry) =>
+            entry.kind === "group" ? null : (
+              <li key={entry.key} className="list-none">
+                {entry.kind === "thread" ? (
+                  renderThreadRow(entry.row, sortable, settled, showProject)
+                ) : (
+                  <SidebarDoneGroupRow
+                    leadKey={entry.leadKey}
+                    count={entry.count}
+                    expanded={entry.expanded}
+                    onToggle={toggleDoneGroup}
+                  />
+                )}
+              </li>
+            ),
+          )}
         </ul>
       </li>
     );
@@ -3985,48 +4124,64 @@ export default function Sidebar() {
       <SidebarChromeHeader
         isElectron={isElectron}
         actions={
-          <>
-            {/* The rail is the project filter beside the sidebar; phones have no rail. */}
-            {projectGroups.length > 0 ? (
-              <div className="md:hidden">{projectScopePicker}</div>
-            ) : null}
-            <SidebarNewMenu
-              onNewChat={handleNewThreadClick}
-              newChatDisabled={projects.length === 0}
-              newChatShortcutLabel={newThreadShortcutLabel}
-              onNewFolder={newFolderAvailable ? openNewFolder : null}
-              onAddProject={openAddProjectCommandPalette}
-            />
-          </>
+          // The rail is the project filter beside the sidebar; phones have no rail.
+          projectGroups.length > 0 ? <div className="md:hidden">{projectScopePicker}</div> : null
         }
       />
       <SidebarContent
         className="min-h-full"
         fixedHeader={
-          <SidebarGroup className="z-[1]">
+          <SidebarGroup
+            className="z-[1]"
+            onBlur={(event) => {
+              const next = event.relatedTarget;
+              if (
+                next &&
+                (event.currentTarget.contains(next) || next === clearSearchHistoryRef.current)
+              ) {
+                return;
+              }
+              setSearchFocused(false);
+              if (showRecentSearches) searchHighlight.setState({ key: null, scrollIntoView: true });
+            }}
+          >
             <div className="flex flex-col gap-2">
               <SidebarThreadHeader
+                actions={
+                  <>
+                    <ViewCodeEnvironmentFilter
+                      environments={environments}
+                      excludedEnvironmentIds={excludedEnvironmentIds}
+                      machineByEnvironmentId={environmentMachineById}
+                      primaryEnvironmentId={primaryEnvironmentId}
+                      onChange={changeEnvironmentFilter}
+                    />
+                    <SidebarNewMenu
+                      onNewChat={handleNewThreadClick}
+                      newChatDisabled={projects.length === 0}
+                      newChatShortcutLabel={newThreadShortcutLabel}
+                      onNewFolder={newFolderAvailable ? openNewFolder : null}
+                      onAddProject={openAddProjectCommandPalette}
+                    />
+                  </>
+                }
                 searchFieldRef={headerSearchRef}
                 paletteShortcutLabel={paletteShortcutLabel}
                 searchInputRef={threadSearchInputRef}
                 searchQuery={threadSearchQuery}
-                onSearchQueryChange={(value) => {
-                  setThreadSearchQuery(value);
-                  setActiveSearchResultIndex(0);
-                }}
+                onSearchQueryChange={changeThreadSearch}
+                onSearchFocus={() => setSearchFocused(true)}
                 onSearchKeyDown={handleThreadSearchKeyDown}
                 isSearching={isSearchingThreads}
-                searchResultCount={threadSearchResults.length}
-                activeSearchResultIndex={activeSearchResultIndex}
+                searchResultKeys={searchResultKeys}
+                searchHighlight={searchHighlight}
                 onClearSearch={clearThreadSearch}
               />
-              {isSearchingThreads || rockBotChats !== null ? null : (
-                <SidebarAttentionStrip
-                  needsYou={attentionCounts["needs-you"]}
-                  working={attentionCounts.working}
-                  fresh={attentionCounts.new}
-                  active={attentionFilter}
-                  onChange={setAttentionFilter}
+              {isSearchingThreads || showRecentSearches || rockBotChats !== null ? null : (
+                <SidebarViewSwitch
+                  view={sidebarView}
+                  needsYou={inbox["needs-you"].length}
+                  onChange={setSidebarView}
                 />
               )}
             </div>
@@ -4034,7 +4189,40 @@ export default function Sidebar() {
         }
       >
         <SidebarGroup className="flex-1" role="presentation">
-          {isSearchingThreads ? (
+          {showRecentSearches ? (
+            <>
+              <SidebarRecentSearches
+                queries={recentSearches}
+                highlight={searchHighlight}
+                onHighlight={(index) => {
+                  if (readActiveSearchResultIndex() !== index) highlightSearchResult(index, false);
+                }}
+                onSelect={(query) => {
+                  changeThreadSearch(query);
+                  threadSearchInputRef.current?.focus();
+                }}
+              />
+              <div className="mt-2 pl-0.5">
+                <Button
+                  ref={clearSearchHistoryRef}
+                  size="xs-multiline"
+                  variant="ghost-muted"
+                  onPointerDown={(event) => event.preventDefault()}
+                  onBlur={() => {
+                    setSearchFocused(false);
+                    searchHighlight.setState({ key: null, scrollIntoView: true });
+                  }}
+                  onClick={() => {
+                    changeThreadSearch("");
+                    useSearchQueryHistoryStore.getState().clear();
+                    threadSearchInputRef.current?.focus();
+                  }}
+                >
+                  <span className="text-xs font-normal opacity-75">{gt`Clear search history`}</span>
+                </Button>
+              </div>
+            </>
+          ) : isSearchingThreads ? (
             threadSearchResults.length > 0 ? (
               <TooltipProvider
                 key="sidebar-thread-search-tooltips-150"
@@ -4065,9 +4253,10 @@ export default function Sidebar() {
                           providerEntriesByEnvironment.get(thread.environmentId) ??
                           EMPTY_PROVIDER_ENTRIES
                         }
-                        isHighlighted={activeSearchResultIndex === index}
+                        resultIndex={index}
+                        resultKeys={searchResultKeys}
+                        highlight={searchHighlight}
                         isRouteActive={routeThreadKey === threadKey}
-                        resultId={`sidebar-thread-search-result-${index}`}
                         searchMatch={
                           threadSearchMatchByKey.get(
                             threadSearchMatchKey({
@@ -4076,8 +4265,8 @@ export default function Sidebar() {
                             }),
                           ) ?? null
                         }
-                        searchQuery={threadSearchQuery}
-                        onHighlight={() => setActiveSearchResultIndex(index)}
+                        searchQuery={threadSearch.query}
+                        onHighlight={() => highlightSearchResult(index, false)}
                         onSelect={() => selectThreadSearchResult(thread)}
                         onFileDropThreads={handleThreadFileDrop}
                       />
@@ -4090,7 +4279,11 @@ export default function Sidebar() {
                 role="status"
                 className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
               >
-                {threadSearch.isPending ? "Searching thread messages…" : "No threads found"}
+                {threadSearch.isPending
+                  ? gt`Searching thread messages…`
+                  : threadSearch.failed
+                    ? gt`Couldn't search thread messages`
+                    : gt`No threads found`}
               </p>
             )
           ) : rockBotChats !== null ? (
@@ -4143,17 +4336,24 @@ export default function Sidebar() {
                   presentational while preserving every descendant control.
                   The sidebar's navigation landmark carries the "Threads" name. */}
               <ul role="presentation" className="flex flex-col gap-px" ref={attachListAnimation}>
-                {attentionFilter === null ? (
-                  <SidebarDraftBlock
-                    key="draft-sessions"
-                    projectDisplayNameByKey={projectDisplayNameByKey}
-                    scopedProjectKeys={scopedProjectKeys}
-                    routeDraftId={routeDraftIdForRows}
-                    onNavigateToDraft={navigateToDraft}
-                  />
-                ) : null}
+                <SidebarDraftBlock
+                  key="draft-sessions"
+                  projectDisplayNameByKey={projectDisplayNameByKey}
+                  scopedProjectKeys={scopedProjectKeys}
+                  routeDraftId={routeDraftIdForRows}
+                  onNavigateToDraft={navigateToDraft}
+                />
                 {tree.pinned.length > 0 ? (
                   <>
+                    <li className="list-none">
+                      <SidebarGroupHeader
+                        id={PINNED_GROUP_ID}
+                        label={gt`Pinned`}
+                        count={tree.pinned.length}
+                        expanded={isGroupExpanded(PINNED_GROUP_ID)}
+                        onToggle={toggleGroup}
+                      />
+                    </li>
                     <DndContext
                       sensors={dndSensors}
                       collisionDetection={closestCenter}
@@ -4162,7 +4362,7 @@ export default function Sidebar() {
                     >
                       <SidebarDragLifecycle onUnmount={cancelPinnedDrag} />
                       <SortableContext items={pinnedKeys} strategy={verticalListSortingStrategy}>
-                        {tree.pinned.map((node) => (
+                        {listedGroupNodes(PINNED_GROUP_ID, tree.pinned).map((node) => (
                           <SortablePinnedNode
                             key={node.key}
                             id={node.key}
@@ -4172,44 +4372,65 @@ export default function Sidebar() {
                               optimisticPinnedOrder !== null
                             }
                           >
-                            {(bag) => renderThreadNode(node, bag)}
+                            {(bag) => renderThreadNode(node, bag, false, true)}
                           </SortablePinnedNode>
                         ))}
                       </SortableContext>
                     </DndContext>
-                    <li
-                      aria-hidden
-                      data-testid="sidebar-pinned-divider"
-                      className="mx-2 my-1 h-px list-none bg-sidebar-border/60"
-                    />
                   </>
                 ) : null}
-                {tree.folders.map((folder) => {
+                {sidebarView === "inbox"
+                  ? INBOX_GROUPS.map((group) => {
+                      const id = inboxGroupId(group);
+                      const nodes = inbox[group];
+                      return nodes.length === 0 ? null : (
+                        <li key={id} className="list-none">
+                          <SidebarGroupHeader
+                            id={id}
+                            label={inboxGroupLabel[group]}
+                            count={nodes.length}
+                            expanded={isGroupExpanded(id)}
+                            onToggle={toggleGroup}
+                          />
+                          <ul
+                            role="group"
+                            aria-label={inboxGroupLabel[group]}
+                            className="flex flex-col gap-px"
+                            ref={attachListAnimation}
+                          >
+                            {listedGroupNodes(id, nodes).map((node) =>
+                              renderThreadNode(
+                                node,
+                                undefined,
+                                settledThreadKeys.has(node.key),
+                                true,
+                              ),
+                            )}
+                          </ul>
+                        </li>
+                      );
+                    })
+                  : null}
+                {(sidebarView === "projects" ? tree.folders : []).map((folder) => {
                   const expanded = folderExpandedByKey.get(folder.key) ?? true;
                   const view = folderViewByKey.get(folder.key);
                   const sections = folderSectionsByKey.get(folder.key);
                   const searching = folderSearch?.folderKey === folder.key;
-                  const activeDraft =
-                    attentionFilter === null && !searching
-                      ? resolveViewCodeActiveDraft({
-                          draftId: routeDraftIdForRows,
-                          session: activeDraftSession,
-                          projectRefs: folder.project.memberProjectRefs,
-                          threads: visibleThreads,
-                        })
-                      : null;
-                  // A strip filter lists only folders holding a match.
-                  if (
-                    attentionFilter !== null &&
-                    (view?.needsYou.length ?? 0) +
-                      (view?.active.length ?? 0) +
-                      (view?.settledCount ?? 0) ===
-                      0
-                  ) {
-                    return null;
-                  }
+                  const activeDraft = !searching
+                    ? resolveViewCodeActiveDraft({
+                        draftId: routeDraftIdForRows,
+                        session: activeDraftSession,
+                        projectRefs: folder.project.memberProjectRefs,
+                        threads: visibleThreads,
+                      })
+                    : null;
                   return (
-                    <li key={folder.key} className="list-none">
+                    <li
+                      key={folder.key}
+                      data-sidebar-folder=""
+                      data-current={folder.key === routeFolderKey ? "" : undefined}
+                      className="list-none"
+                    >
                       <SidebarProjectFolderRow
                         group={folder.project}
                         expanded={expanded}
@@ -4253,10 +4474,9 @@ export default function Sidebar() {
                         <FoldFrame
                           folded={!expanded}
                           full={
-                            // Indented past the folder's chevron, so its chats sit under its icon.
                             <ul
                               role="group"
-                              className="ms-4.5 flex flex-col gap-px pb-1"
+                              className="flex flex-col gap-px"
                               ref={attachListAnimation}
                             >
                               {activeDraft ? (
@@ -4277,11 +4497,6 @@ export default function Sidebar() {
                                   }
                                   onNavigate={navigateToDraft}
                                 />
-                              ) : null}
-                              {view.needsYou.length > 0 ? (
-                                <li className="list-none">
-                                  <SidebarNeedsYouGroupLabel count={view.needsYou.length} />
-                                </li>
                               ) : null}
                               {view.needsYou.map((node) => renderThreadNode(node))}
                               {view.active.map((node) => renderThreadNode(node))}
@@ -4317,17 +4532,21 @@ export default function Sidebar() {
             </TooltipProvider>
           )}
           {!isSearchingThreads &&
+          !showRecentSearches &&
           rockBotChats === null &&
-          attentionFilter !== null &&
-          orderedThreadKeys.length === 0 ? (
+          sidebarView === "inbox" &&
+          projects.length > 0 &&
+          !hasEnvironmentFilter &&
+          tree.pinned.length === 0 &&
+          INBOX_GROUPS.every((group) => inbox[group].length === 0) ? (
             <p
               role="status"
               className="px-2 py-6 text-center text-xs text-sidebar-muted-foreground"
             >
-              Nothing here right now
+              {gt`No open chats`}
             </p>
           ) : null}
-          {!isSearchingThreads && rockBotChats === null && !hasAnyRows ? (
+          {!isSearchingThreads && !showRecentSearches && rockBotChats === null && !hasAnyRows ? (
             <div className="flex flex-col items-center gap-2 px-2 py-6 text-center text-xs text-muted-foreground/60">
               {projects.length === 0 ? (
                 <>
@@ -4339,6 +4558,17 @@ export default function Sidebar() {
                   >
                     <PlusIcon className="-mx-0.5 size-3" />
                     Add project
+                  </button>
+                </>
+              ) : hasEnvironmentFilter ? (
+                <>
+                  <span>{gt`No threads in the selected environments`}</span>
+                  <button
+                    type="button"
+                    onClick={() => changeEnvironmentFilter(new Set())}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-sidebar-border px-2.5 py-1 text-2xs font-medium text-sidebar-muted-foreground transition-colors hover:bg-sidebar-foreground/6 hover:text-sidebar-foreground"
+                  >
+                    {gt`Show all environments`}
                   </button>
                 </>
               ) : (

@@ -8,7 +8,7 @@ Client Protocol mode. Droid uses your Factory account and its own model catalog.
 Install [Droid](https://docs.factory.ai/cli/getting-started/quickstart) on the machine
 running your environment, then run `droid` once in a terminal and log in. To use an API
 key instead, set `FACTORY_API_KEY` in the provider instance's environment variables in
-**Settings > Providers**. Turn Droid on there, and set **Binary path** if
+**Settings > Providers**. Turn Droid on there, and set **Command** if
 `droid` is not on the server's `PATH`.
 
 If Droid is not signed in, starting a thread fails with a message telling you to log
@@ -27,8 +27,8 @@ while it is working, so follow-ups wait for the current turn to finish.
 ## Approvals
 
 ViewCode maps [permission modes](./permission-modes.md) to Droid's autonomy levels:
-**Supervised** auto-approves only reads, **Auto-accept edits** uses low autonomy,
-**Auto** uses medium autonomy, and **Full access** uses high autonomy. If your
+**Ask me first** auto-approves only reads, **Edit freely** uses low autonomy,
+**Ask when unsure** uses medium autonomy, and **Never ask** uses high autonomy. If your
 organization caps autonomy, ViewCode uses the highest level it allows.
 
 Droid threads get ViewCode's agent tools (child agents, agent messaging and reviews).

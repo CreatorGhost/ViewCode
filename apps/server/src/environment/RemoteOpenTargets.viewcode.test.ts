@@ -12,6 +12,7 @@ import * as Option from "effect/Option";
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { describe, expect } from "vite-plus/test";
 
+import * as ProcessRunner from "../processRunner.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as RemoteOpenTargets from "./RemoteOpenTargets.ts";
 import * as TailscaleAccess from "./TailscaleAccess.ts";
@@ -26,9 +27,13 @@ const layer = (input: { readonly tailscaleEnabled: boolean }) =>
     Layer.provideMerge(TailscaleAccess.layer),
     Layer.provideMerge(
       Layer.mergeAll(
-        Layer.succeed(
-          ChildProcessSpawner.ChildProcessSpawner,
-          ChildProcessSpawner.make(() => Effect.die(new Error("tailscale ran"))),
+        ProcessRunner.layer.pipe(
+          Layer.provideMerge(
+            Layer.succeed(
+              ChildProcessSpawner.ChildProcessSpawner,
+              ChildProcessSpawner.make(() => Effect.die(new Error("tailscale ran"))),
+            ),
+          ),
         ),
         Layer.succeed(NetService.NetService, {
           canListenOnHost: () => Effect.succeed(true),

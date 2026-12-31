@@ -1,16 +1,15 @@
 import { useAtomValue } from "@effect/atom-react";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect } from "react";
-import { Atom } from "effect/reactivity";
-
-import {
-  reconcilePendingThreadOrder,
-  type PendingThreadOrder,
-} from "../features/threads/threadOrder";
-import { getThreadListOrderedSection } from "../features/threads/threadList";
 import { appAtomRegistry } from "./atom-registry";
 import { environmentServerConfigsAtom } from "./server";
-import { environmentThreadShells } from "./threads";
 import { queuedThreadKeysAtom } from "./use-thread-outbox";
+import {
+  type PendingThreadOrder,
+  reconcilePendingThreadOrder,
+} from "../features/threads/threadOrder";
+import { getThreadListOrderedSection } from "../features/threads/threadList";
+import { environmentThreadShells } from "./threads";
 
 // Covers lifecycle commands before a cross-section move can acquire an order hold.
 export const threadArrangementOpenAtom = Atom.make(false).pipe(Atom.keepAlive);

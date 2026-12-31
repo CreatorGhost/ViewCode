@@ -4,19 +4,19 @@
  *
  * @module DesktopManagedPolicy
  */
-import type { ManagedPolicyDocument } from "@t3tools/contracts";
+import * as NodeModule from "node:module";
+
+import type { ManagedPolicyDocument } from "@t3tools/contracts/managedPolicy";
 import {
   layerWindowsRegistry,
   ManagedPolicyFileError,
   readManagedPolicy,
-  WindowsRegistry,
 } from "@t3tools/shared/managedPolicyFile";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
-import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { ChildProcessSpawner } from "effect/process";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
 
@@ -31,23 +31,40 @@ export class DesktopManagedPolicy extends Context.Service<
   }
 >()("@t3tools/desktop/app/DesktopManagedPolicy") {}
 
+const requireAtRuntime = NodeModule.createRequire(import.meta.url);
+
+// ViewCode: Electron is loaded on the first fetch, so backend configuration stays free of its runtime.
+// Chromium trusts the certificates the OS does, which a corporate proxy may rely on; Node does not.
+// It works only once Electron is ready, and layers read the policy before that.
+const layerSystemHttpClient = FetchHttpClient.layer.pipe(
+  Layer.provide(
+    Layer.succeed(FetchHttpClient.Fetch, async (url, init) => {
+      const electron = requireAtRuntime("electron") as typeof import("electron");
+      await electron.app.whenReady();
+      return electron.net.fetch(String(url), { ...init, cache: "no-store", credentials: "omit" });
+    }),
+  ),
+);
+
 export const layer = Layer.effect(
   DesktopManagedPolicy,
   Effect.gen(function* () {
     const { platform } = yield* DesktopEnvironment.DesktopEnvironment;
     const read = yield* Effect.cached(
       readManagedPolicy(platform).pipe(
-        Effect.provideService(FileSystem.FileSystem, yield* FileSystem.FileSystem),
-        Effect.provideService(
-          ChildProcessSpawner.ChildProcessSpawner,
-          yield* ChildProcessSpawner.ChildProcessSpawner,
+        Effect.provideContext(
+          yield* Effect.context<Effect.Services<ReturnType<typeof readManagedPolicy>>>(),
         ),
-        Effect.provideService(WindowsRegistry, yield* WindowsRegistry),
       ),
     );
     return DesktopManagedPolicy.of({ read });
   }),
-).pipe(Layer.provide(layerWindowsRegistry(() => import("ffi-rs"))));
+).pipe(
+  Layer.provide([
+    layerWindowsRegistry(async () => requireAtRuntime("ffi-rs") as typeof import("ffi-rs")),
+    layerSystemHttpClient,
+  ]),
+);
 
 /** A machine with `policy` deployed, one whose policy cannot be used, or none. */
 export const layerTest = (policy?: ManagedPolicyDocument | ManagedPolicyFileError) =>

@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { makeWindow } from "@t3tools/shared/usageFormat";
 
 import { cn } from "~/lib/utils";

@@ -63,7 +63,7 @@ package) and typecheck those packages. No repo-wide runs.
 
 ## Smoke-test the fragile areas
 
-On a dev server with copied data ([Test data](../../AGENTS.md#test-data)):
+On a dev server with copied data ([Test data](../../AGENTS.md#protect-the-running-app)):
 
 - Quick connect with a long thread: it opens without a reconnect loop.
 - The Usage page: Limits shows one card per provider with pace rows.

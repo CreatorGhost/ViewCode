@@ -63,6 +63,8 @@ For a command-line server, check the installed package and restart it with your
 usual options. For a desktop build that cannot apply an update, replace it with
 the matching ViewCode build manually.
 
+If the desktop app reports incompatible migrations, use the last build that wrote the database or a compatible update. Check that only one server owns the home.
+
 ## Update providers
 
 **Settings → Providers** shows provider updates for the selected environment.

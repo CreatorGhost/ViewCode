@@ -1,13 +1,16 @@
-import type { NavigationState, PartialState } from "@react-navigation/native";
+import type { NavigationAction, NavigationState, PartialState } from "@react-navigation/native";
 
 import {
   dispatchRootStackReset,
-  resetRootStack,
   rootStackState,
   type RootStackNavigation,
 } from "../../lib/root-stack-reset";
+import type { SettingsContentParamList } from "../../Stack";
+import { SETTINGS_PAGE_TARGETS, type SettingsPageTarget } from "./components/settings-page-targets";
+import { openSettingsPage } from "./viewcodeSettingsNavigation";
 
-type RootParams = ReactNavigation.RootParamList;
+// ViewCode: Settings pages are routes of the Settings sheet, not of the root stack.
+type RootParams = SettingsContentParamList;
 
 /** Settings routes that open as modals over whatever is on screen, not as Settings pages. */
 const SETTINGS_MODAL_ROUTES = new Set(["SettingsLegal", "SettingsAuth", "SettingsWaitlist"]);
@@ -23,6 +26,61 @@ export type SettingsPageName = Exclude<SettingsRouteName, "Settings">;
 
 export function isSettingsRoute(name: string): boolean {
   return name.startsWith("Settings") && !SETTINGS_MODAL_ROUTES.has(name);
+}
+
+const SETTINGS_PAGE_TARGET_SET: ReadonlySet<string> = new Set(SETTINGS_PAGE_TARGETS);
+
+const SETTINGS_ROW_TARGET: Readonly<Record<string, SettingsPageTarget | null>> = {
+  SettingsEnvironmentDetail: "SettingsEnvironments",
+  SettingsEnvironmentNew: "SettingsEnvironments",
+  SettingsLinkEnvironment: "SettingsEnvironments",
+  SettingsLinkedEnvironments: "SettingsEnvironments",
+  SettingsEnvironmentRoute: "SettingsEnvironments",
+  SettingsEnvironmentDiagnosis: "SettingsEnvironments",
+  SettingsPullRequestRouting: "SettingsEnvironments",
+  SettingsAccessClient: "SettingsAccess",
+  SettingsAccessPermissions: "SettingsAccess",
+  SettingsPairingLink: "SettingsAccess",
+  SettingsProjectGrouping: "SettingsOrganization",
+  SettingsLanguage: "SettingsOrganization",
+  SettingsVoiceAdvanced: "SettingsVoice",
+  SettingsVoiceModels: "SettingsVoice",
+  SettingsProviderEnvironments: "SettingsProviderAccounts",
+  SettingsProvider: "SettingsProviderAccounts",
+  SettingsProviderModels: "SettingsProviderAccounts",
+  SettingsProviderSessions: "SettingsProviderAccounts",
+  SettingsUsageSource: "SettingsProviderAccounts",
+  SettingsTextGenerator: "SettingsProviderAccounts",
+  SettingsTextGeneratorModels: "SettingsProviderAccounts",
+  SettingsEnvironmentNewThreads: "SettingsThreads",
+  SettingsEnvironmentAgentBehavior: "SettingsThreads",
+  SettingsModel: "SettingsThreads",
+  SettingsScheduledTaskNew: "SettingsScheduledTasks",
+  SettingsScheduledTaskEdit: "SettingsScheduledTasks",
+  SettingsScheduledTaskBranch: "SettingsScheduledTasks",
+  SettingsScheduledTaskThread: "SettingsScheduledTasks",
+  SettingsScheduledTaskModel: "SettingsScheduledTasks",
+  SettingsToolsServer: "SettingsTools",
+  SettingsSourceControlHost: "SettingsEnvironmentSourceControl",
+  SettingsSourceControlProvider: "SettingsEnvironmentSourceControl",
+  SettingsIssueTrackerOverview: "SettingsEnvironmentSourceControl",
+  SettingsIssueTracker: "SettingsEnvironmentSourceControl",
+  SettingsModelPicker: "SettingsEnvironmentSourceControl",
+  SettingsClientStorage: "SettingsAbout",
+  SettingsDiagnostics: "SettingsAbout",
+  SettingsOpenSourceLicenses: "SettingsAbout",
+  SettingsOpenSourceLicense: "SettingsAbout",
+  SettingsUsage: null,
+  SettingsUsageAccount: null,
+};
+
+/** The top-level Settings sidebar row that owns `routeName`, or `null` when none does. */
+export function selectedSettingsRowTarget(routeName: string | null): SettingsPageTarget | null {
+  if (routeName === null) return null;
+  if (Object.hasOwn(SETTINGS_ROW_TARGET, routeName)) {
+    return SETTINGS_ROW_TARGET[routeName] ?? null;
+  }
+  return SETTINGS_PAGE_TARGET_SET.has(routeName) ? (routeName as SettingsPageTarget) : null;
 }
 
 /**
@@ -72,7 +130,7 @@ type RouteLike = { readonly name: string; readonly key?: string; readonly params
  */
 export function settingsNavigationState<State extends { readonly routes: readonly RouteLike[] }>(
   state: State,
-  page: SettingsPageName | undefined,
+  page: string | undefined,
   params?: object,
   key?: string,
 ) {
@@ -109,13 +167,27 @@ export function settingsLinkAction(
   };
 }
 
-/** Opens one Settings page in the Settings tab, from anywhere outside it. */
+/** Opens one Settings page from anywhere outside Settings, in ViewCode's Settings sheet. */
 export function openSettings<Name extends SettingsPageName>(
-  navigation: RootStackNavigation,
+  navigation: { readonly dispatch: (action: NavigationAction) => void },
+  page: Name,
+  ...args: SettingsPageArgs<Name>
+) {
+  openSettingsPage(navigation, page, ...args);
+}
+
+/**
+ * Opens a Settings page on top of the current one. `navigate` over the union of every page is
+ * past TypeScript's 25-member overload limit, so the name is checked here, one page at a time.
+ * The action is written out, as `CommonActions.navigate` builds it: importing that would pull
+ * react-native into this module's unit tests.
+ */
+export function pushSettingsPage<Name extends SettingsPageName>(
+  navigation: { readonly dispatch: (action: NavigationAction) => void },
   page: Name,
   ...[params]: SettingsPageArgs<Name>
 ) {
-  resetRootStack(navigation, (state) => settingsNavigationState(state, page, params));
+  navigation.dispatch({ type: "NAVIGATE", payload: { name: page, params } });
 }
 
 /**

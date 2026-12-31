@@ -1,9 +1,10 @@
-import { type ToolActivityIcon } from "@t3tools/contracts";
+import type { ToolActivityIcon } from "@t3tools/contracts/providerRuntime";
 import { use, useState, type ReactNode } from "react";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { OutgoingAgentMessageCard } from "./AgentMessageCard";
 import { SpawnedAgentRows } from "./SpawnedAgentRows";
-import { ToolActivityIconView, type WorkEntryIconName } from "./TimelineToolActivityIcon";
+import type { WorkEntryIconName } from "@t3tools/client-runtime/work-log/entry-icon";
+import { ToolActivityIconView } from "./TimelineToolActivityIcon";
 import { WorkLogRail, useWorkLogRailEnds } from "./WorkLog";
 import { TimelineRowCtx, type TimelineWorkEntry } from "./timelineRowContext";
 

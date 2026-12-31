@@ -1,44 +1,34 @@
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import { useAndroidControlSizing } from "../../components/useAndroidControlSizing";
-import type { ThreadMoveDestination } from "../threads/threadOrder";
-import { computeThreadMoveAvailability } from "../threads/threadOrder";
 import { LegendList, type LegendListRef } from "@legendapp/list/react-native";
-import { type EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 import {
-  threadSearchMatchKey,
   type EnvironmentThreadSearchMatch,
+  threadSearchMatchKey,
 } from "@t3tools/client-runtime/state/thread-search";
-import {
-  type EnvironmentId,
-  resolveEnvironmentMachineKind,
-  type SidebarProjectGroupingMode,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
-  Platform,
-  useWindowDimensions,
-  View,
   type GestureResponderEvent,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
+  View,
+  useWindowDimensions,
 } from "react-native";
 import type { SwipeableMethods } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
+import { useFocusEffect } from "@react-navigation/native";
+import type { FolderSortOrder } from "@t3tools/client-runtime/state/thread-arrangement";
+import { type ThreadMoveDestination, computeThreadMoveAvailability } from "../threads/threadOrder";
 import { EmptyState } from "../../components/EmptyState";
-import { MaterialFloatingActionButton } from "../../components/MaterialFloatingActionButton";
 import type { WorkspaceEnvironment, WorkspaceState } from "../../state/workspaceModel";
-import type { SavedRemoteConnection } from "../../lib/connection";
 import { scopedProjectKey } from "../../lib/scopedEntities";
-import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
-import { useThreadSearch } from "../../state/queries";
 import { useThreadJumpShortcuts } from "../keyboard/threadKeyboardShortcuts";
 import { usePendingThreadOrder } from "../../state/thread-order";
-import { environmentServerConfigsAtom } from "../../state/server";
 import type { PendingNewTask } from "../../state/use-pending-new-tasks";
 import { useQueuedThreadKeys } from "../../state/use-thread-outbox";
 import {
@@ -49,10 +39,22 @@ import {
 import { useThreadRowProviderInstanceResolver } from "../threads/thread-provider-instance";
 import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import type { ThreadPrPresentation } from "../../state/thread-pr-presentation";
-import { getThreadListOrderedSection } from "../threads/threadList";
 import { useThreadListShelfPreferences } from "../threads/use-thread-list-shelf-preferences";
 import type { HomeListFilterMenuEnvironment } from "./home-list-filter-menu";
-import type { FolderSortOrder } from "@t3tools/client-runtime/state/thread-arrangement";
+import {
+  type HomeProjectSortOrder,
+  buildHomeProjectScopes,
+  sortHomeProjectScopes,
+} from "./homeThreadList";
+import { createSwipeRowActivation } from "./swipe-row-activation";
+import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
+import { useAndroidControlSizing } from "../../components/useAndroidControlSizing";
+import { MaterialFloatingActionButton } from "../../components/MaterialFloatingActionButton";
+import type { SavedRemoteConnection } from "../../lib/connection";
+import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
+import { useThreadSearch } from "../../state/queries";
+import { environmentServerConfigsAtom } from "../../state/server";
+import { getThreadListOrderedSection } from "../threads/threadList";
 import {
   HomeFolderAgentGroupLabel,
   HomeFolderAgentsDoneRow,
@@ -61,23 +63,16 @@ import {
   HomeFolderChildRow,
   HomeFolderHeader,
   HomeFolderSettledRow,
+  HomeStatusFilterChips,
 } from "./home-folder-rows";
 import {
+  type HomeFolderListItem,
+  type HomeStatusFilter,
   buildHomeFolderList,
   countHomeStatusFilters,
   homeFolderListItemsAreEqual,
   resolveHomeAgentModelLabel,
-  type HomeFolderListItem,
-  type HomeStatusFilter,
 } from "./homeFolderList";
-import { HomeStatusFilterChips } from "./home-folder-rows";
-import {
-  buildHomeProjectScopes,
-  sortHomeProjectScopes,
-  type HomeProjectSortOrder,
-} from "./homeThreadList";
-import { createSwipeRowActivation } from "./swipe-row-activation";
-import { SwipeableScrollGateProvider, useSwipeableScrollGate } from "./thread-swipe-actions";
 import { buildLeadAgentMenuActions, isAgentMenuEvent } from "../agents/agentMenus";
 import { useAgentControlActions } from "../agents/useAgentControlActions";
 import { useAgentControlByThreadKey } from "../../state/agentControl";

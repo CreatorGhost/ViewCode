@@ -3,7 +3,7 @@ import { reviewFindingEntries, reviewIssueOrder } from "@t3tools/client-runtime/
 import { describe, expect, it } from "vite-plus/test";
 
 import { reviewCommentContextReference } from "../../lib/composerContextRecords";
-import { formatInlineContextReference } from "../../lib/composerContextReferences";
+import { formatInlineContextReference } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   firstFindingToReveal,
   placeReviewFindings,

@@ -8,25 +8,27 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2ContextHandoff,
-  type OrchestrationV2DomainEvent,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ContextHandoff,
+  OrchestrationV2DomainEvent,
+  OrchestrationV2ThreadProjection,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../config.ts";
+import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as DelegateLaunches from "./DelegateLaunches.ts";
 import * as GitWorkflow from "../git/GitWorkflowService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import * as ProviderAuthService from "../provider/ProviderAuthService.ts";
@@ -320,27 +322,33 @@ function makeForkHarness() {
         Layer.mock(GitWorkflow.GitWorkflowService)({
           pruneWorktrees: () => Effect.void,
           createWorktree: () => Effect.succeed({} as never),
+          repositoryRoot: () => Effect.succeed("/tmp/fork"),
         }),
         Layer.mock(ProjectService.ProjectService)({
-          getById: () => Effect.succeedSome({ workspaceRoot: "/tmp/fork" } as never),
+          getById: () =>
+            Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
         }),
         Layer.mock(ProjectStore.ProjectStoreV2)({
-          get: () => Effect.succeedSome({ workspaceRoot: "/tmp/fork" } as never),
+          get: () =>
+            Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
         }),
         BackgroundCompactionService.layer,
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
           getThreadRecords: () => Effect.succeed(projection),
-          getTurnStartContext: () => Effect.succeed(withConversation()),
+          getTurnStartContext: () =>
+            Effect.succeed({ ...withConversation(), omittedCompletedRuns: false }),
           getRuntimeRecoveryProjection: () => Effect.succeed(withConversation()),
           getTurnStartHistory: () => Effect.succeed([]),
           getInheritedBackgroundTurnItems: () => Effect.succeed([]),
           // The fork carries the source run it was cut from.
           getForkSourceRunIds: () => Effect.succeed([sourceRunId]),
+          getBoundedHandoffItems: () => Effect.succeed([]),
           getRun: (_threadId, id) =>
             Effect.succeed(projection.runs.find((entry) => entry.id === id)),
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open: () => Effect.succeed(session as never),
+          holdForTurnStart: (_hold, effect) => effect,
         }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),
@@ -365,7 +373,16 @@ function makeForkHarness() {
     projection: () => projection,
     start: Effect.gen(function* () {
       yield* (yield* ProviderTurnStart.ProviderTurnStartServiceV2).start({ threadId, runId });
-    }).pipe(Effect.provide(layer.pipe(Layer.provide(NodeCrypto.layerSecureRandom)))),
+    }).pipe(
+      Effect.provide(
+        layer.pipe(
+          Layer.provide(NodeCrypto.layerSecureRandom),
+          Layer.provide(
+            DelegateLaunches.layer.pipe(Layer.provide(ProviderInstanceRegistry.layerEmpty)),
+          ),
+        ),
+      ),
+    ),
   };
 }
 

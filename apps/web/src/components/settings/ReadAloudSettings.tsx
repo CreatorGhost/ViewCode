@@ -1,11 +1,10 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS, DEFAULT_SERVER_SETTINGS } from "@t3tools/contracts/settings";
 import {
-  DEFAULT_CLIENT_SETTINGS,
-  DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
   type VoiceModelTier,
   type VoiceModelTierState,
   VOICE_MODEL_TIERS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/voiceModels";
 import { useState } from "react";
 
 import {
@@ -64,10 +63,15 @@ function megabytes(bytes: number): string {
 /** Settings -> Appearance -> Read aloud. Hidden where no voice can read. */
 export function ReadAloudSettings() {
   if (!isReadAloudSupported()) return null;
-  return <ReadAloudSettingsSection />;
+  return (
+    <SettingsSection id="appearance-read-aloud" title="Read aloud">
+      <ViewCodeReadAloudRows />
+    </SettingsSection>
+  );
 }
 
-function ReadAloudSettingsSection() {
+/** The reply speaker button's engine, voice, speed and speak mode; Settings -> Voice shows them too. */
+export function ViewCodeReadAloudRows() {
   const searchableSetting = useSearchableSetting();
   const settings = useScopedSettings();
   const updateSettings = useUpdateScopedSettings();
@@ -109,7 +113,7 @@ function ReadAloudSettingsSection() {
   };
 
   return (
-    <SettingsSection id="appearance-read-aloud" title="Read aloud">
+    <>
       <SettingsRow
         {...searchableSetting("read-aloud-engine")}
         description="The natural voice runs on your device. It downloads once from ViewCode's GitHub release and is kept on the computer running ViewCode. The system voice needs no download."
@@ -289,7 +293,7 @@ function ReadAloudSettingsSection() {
           </Select>
         }
       />
-    </SettingsSection>
+    </>
   );
 }
 

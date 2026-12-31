@@ -1,45 +1,47 @@
+import { useAtomValue } from "@effect/atom-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { ApprovalRequestId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
+import {
+  type PendingThreadRequests,
+  appendUnsentAnswers,
+  displacedCustomAnswer,
+  seedUserInputDraftAnswers,
+} from "@t3tools/client-runtime/state/thread-requests";
+import * as Atom from "effect/reactivity/Atom";
 import { Alert } from "react-native";
-import { useServerConfigs } from "./entities";
+import type { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
 import {
   questionAttachmentDraftKey,
   questionAttachmentDraftPrefix,
   questionAttachmentPreparationAtom,
 } from "./question-attachments";
-import { composerDraftsAtom, clearComposerDraft } from "./use-composer-drafts";
 import {
-  composerAttachmentUploadsAtom,
+  clearComposerDraft,
+  composerDraftsAtom,
+  getComposerDraftSnapshot,
+  setComposerDraftText,
+} from "./use-composer-drafts";
+import {
   composerAttachmentUploadBlockReason,
+  composerAttachmentUploadsAtom,
   composerAttachmentsStillUploading,
 } from "./composer-attachment-uploads";
-import { useAtomValue } from "@effect/atom-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-
-import {
-  ApprovalRequestId,
-  RuntimeRequestId,
-  type ProviderApprovalDecision,
-  type UserInputQuestion,
-} from "@t3tools/contracts";
-import {
-  type PendingThreadRequests,
-  seedUserInputDraftAnswers,
-} from "@t3tools/client-runtime/state/thread-requests";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
-
 import { threadEnvironment } from "../state/threads";
-import { scopedRequestKey } from "../lib/scopedEntities";
 import {
+  type PendingUserInputDraftAnswer,
   buildPendingUserInputAnswers,
   setPendingUserInputCustomAnswer,
   togglePendingUserInputOptionSelection,
-  type PendingUserInputDraftAnswer,
 } from "../lib/threadActivity";
 import { appAtomRegistry } from "./atom-registry";
 import { useSelectedThreadPendingRequests } from "./use-thread-detail";
 import { useThreadSelection } from "./use-thread-selection";
 import { useAtomCommand } from "./use-atom-command";
 import { readEnvironmentScope } from "./session";
+import { useServerConfigs } from "./entities";
+import { scopedRequestKey, scopedThreadKey } from "../lib/scopedEntities";
 
 const EMPTY_PENDING_REQUESTS: PendingThreadRequests = { approvals: [], userInputs: [] };
 
@@ -47,23 +49,23 @@ const userInputDraftsByRequestKeyAtom = Atom.make<
   Record<string, Record<string, PendingUserInputDraftAnswer>>
 >({}).pipe(Atom.keepAlive, Atom.withLabel("mobile:user-input-drafts"));
 
+/** Returns the typed answer text the option replaced, "" when none. */
 function setUserInputDraftOption(
   requestKey: string,
   question: UserInputQuestion,
   value: string,
-): void {
+): string {
   const current = appAtomRegistry.get(userInputDraftsByRequestKeyAtom);
+  const draft = current[requestKey]?.[question.id];
+  const next = togglePendingUserInputOptionSelection(question, draft, value);
   appAtomRegistry.set(userInputDraftsByRequestKeyAtom, {
     ...current,
     [requestKey]: {
       ...current[requestKey],
-      [question.id]: togglePendingUserInputOptionSelection(
-        question,
-        current[requestKey]?.[question.id],
-        value,
-      ),
+      [question.id]: next,
     },
   });
+  return displacedCustomAnswer(draft, next);
 }
 
 function setUserInputDraftCustomAnswer(
@@ -229,7 +231,18 @@ export function useSelectedThreadRequests() {
       }
 
       const requestKey = scopedRequestKey(selectedThreadShell.environmentId, requestId);
-      setUserInputDraftOption(requestKey, question, value);
+      // The typed text is the user's own words: keep it in the thread's draft, not nowhere.
+      const displaced = setUserInputDraftOption(requestKey, question, value);
+      if (displaced) {
+        const threadKey = scopedThreadKey(
+          selectedThreadShell.environmentId,
+          selectedThreadShell.id,
+        );
+        setComposerDraftText(
+          threadKey,
+          appendUnsentAnswers(getComposerDraftSnapshot(threadKey).text, [displaced]),
+        );
+      }
     },
     [selectedThreadShell],
   );
@@ -299,7 +312,7 @@ export function useSelectedThreadRequests() {
     if (userInputResponsesInFlight.current.has(responseKey)) return;
     const attachmentsByQuestionId = new Map<
       string,
-      import("@t3tools/contracts").UserInputAttachments[string]
+      import("@t3tools/contracts/providerPolicy").UserInputAttachments[string]
     >();
     for (const question of activePendingUserInput.questions) {
       const key = questionAttachmentDraftKey(

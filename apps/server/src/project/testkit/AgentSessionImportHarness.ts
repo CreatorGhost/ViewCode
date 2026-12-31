@@ -6,12 +6,8 @@ import * as Context from "effect/Context";
 import * as Option from "effect/Option";
 import * as DateTime from "effect/DateTime";
 import * as SqlClient from "effect/sql/SqlClient";
-import {
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as ServerConfig from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
@@ -94,6 +90,7 @@ export function layer<R>(source: Layer.Layer<R>) {
             .pipe(
               Effect.mapError(() => new Orchestrator.OrchestratorProjectionError({ threadId: id })),
             ),
+        getThreadLinkMetadata: (ids) => store.getThreadLinkMetadata(ids).pipe(Effect.orDie),
       }),
     ),
   );

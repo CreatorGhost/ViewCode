@@ -1,14 +1,9 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
-import {
-  CommandId,
-  EnvironmentId,
-  ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerLifecycleStreamEvent,
-} from "@t3tools/contracts";
+import { CommandId, EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ServerLifecycleStreamEvent } from "@t3tools/contracts/server";
 import type { ProviderInstance } from "@t3tools/provider-core/server/driver";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
@@ -16,7 +11,7 @@ import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Stream from "effect/Stream";
-import { HttpServer } from "effect/http";
+import * as HttpServer from "effect/http/HttpServer";
 import * as HttpClient from "effect/http/HttpClient";
 import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as DeviceService from "./device/DeviceService.ts";
@@ -145,8 +140,8 @@ const runStartup = (scenario: Scenario) =>
         }),
         Layer.mock(ProviderRegistry.ProviderRegistry)({
           getProviders: Effect.succeed([
-            { instanceId: codex, enabled: true, disabledByAdmin: scenario === "admin" },
-            { instanceId: custom, enabled: true },
+            { instanceId: codex, enabled: true, models: [], disabledByAdmin: scenario === "admin" },
+            { instanceId: custom, enabled: true, models: [] },
           ] as never),
         }),
         Layer.mock(CheckpointStore.CheckpointStore)({}),
@@ -176,6 +171,7 @@ const runStartup = (scenario: Scenario) =>
         Layer.mock(ManagedProjectFolders.ManagedProjectFolders)({
           namedProjectsRoot: "/unused-managed-projects",
           folderForThread: () => Effect.succeedNone,
+          relocateScratchProject: Effect.void,
         }),
         Layer.mock(TerminalManager.TerminalManager)({ close: () => Effect.void }),
         Layer.mock(ProjectSetupScriptRunner.ProjectSetupScriptRunner)({
@@ -347,6 +343,7 @@ const runStartup = (scenario: Scenario) =>
           DirectEndpoints.DirectEndpoints.of({
             resolve: () => Effect.succeed([]),
             resolveAvailable: () => Effect.succeed([]),
+            subscribeChanges: Effect.succeed(Stream.empty),
           }),
         ),
         Layer.mock(ServerLifecycleEvents.ServerLifecycleEvents)({

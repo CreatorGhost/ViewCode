@@ -1,11 +1,11 @@
 import { useAtomValue } from "@effect/atom-react";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProviderConsumeResetCreditOutcome,
   ProviderConsumeResetCreditInput,
-  ServerProvider,
   ServerProviderResetCredits,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerUsageLimits";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { formatDuration, limitsNotice, usageRefreshNotice } from "@t3tools/shared/usageLimits";
 import { buildRailUsageCardRows } from "@t3tools/shared/usagePace";
 import { type ReactNode, useEffect, useEffectEvent, useRef, useState } from "react";
@@ -102,7 +102,7 @@ export function AccountLimits(props: {
           className="min-h-11 justify-center"
           onPress={() => void Linking.openURL(externalUsage.url).catch(() => undefined)}
         >
-          <Text className="text-sm font-t3-medium text-primary">Manage usage</Text>
+          <Text className="text-sm font-t3-medium text-primary-text">Manage usage</Text>
         </Pressable>
       ) : null}
       {props.footer}

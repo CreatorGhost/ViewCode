@@ -1,4 +1,4 @@
-import { type RuntimeMode } from "@t3tools/contracts";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { expect, it, vi } from "vite-plus/test";
@@ -47,23 +47,21 @@ it("reaches Permissions with arrow keys, previews, and picks with Enter", async 
   await userEvent.tab();
   await expect.element(trigger).toHaveFocus();
   await userEvent.keyboard("{ArrowDown}");
-  const supervised = page.getByRole("menuitemradio", { name: "Supervised" });
+  const supervised = page.getByRole("menuitemradio", { name: "Ask me first" });
   await expect.element(supervised).toHaveFocus();
   await expect
     .element(supervised)
-    .toHaveAccessibleDescription("Ask before commands and file changes.");
+    .toHaveAccessibleDescription("Asks before every edit and command.");
 
   await userEvent.keyboard("{ArrowRight}");
-  await expect
-    .element(page.getByRole("menuitemradio", { name: "Auto-accept edits" }))
-    .toHaveFocus();
+  await expect.element(page.getByRole("menuitemradio", { name: "Edit freely" })).toHaveFocus();
   await userEvent.keyboard("{ArrowLeft}{ArrowLeft}");
-  await expect.element(page.getByRole("menuitemradio", { name: "Supervised" })).toHaveFocus();
+  await expect.element(page.getByRole("menuitemradio", { name: "Ask me first" })).toHaveFocus();
 
   await userEvent.keyboard("{ArrowDown}{Enter}");
   await expect.element(screen.getByRole("status")).toHaveTextContent("auto-accept-edits");
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
+    .element(page.getByRole("menuitemradio", { name: "Ask me first" }))
     .not.toBeInTheDocument();
   await expect.element(trigger).toHaveFocus();
 });
@@ -84,22 +82,22 @@ function ContextPermissions() {
 
 it("opens permissions directly from the context strip and applies a supported mode", async () => {
   await using screen = await render(<ContextPermissions />, { router: false }); // no routes involved
-  await userEvent.click(screen.getByRole("button", { name: "Permissions: Full access" }));
+  await userEvent.click(screen.getByRole("button", { name: "Permissions: Never ask" }));
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Full access" }))
+    .element(page.getByRole("menuitemradio", { name: "Never ask" }))
     .toHaveAttribute("aria-checked", "true");
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Auto", exact: true }))
+    .element(page.getByRole("menuitemradio", { name: "Ask when unsure", exact: true }))
     .not.toBeInTheDocument();
-  await userEvent.click(page.getByRole("menuitemradio", { name: "Supervised" }));
-  const trigger = screen.getByRole("button", { name: "Permissions: Supervised" });
+  await userEvent.click(page.getByRole("menuitemradio", { name: "Ask me first" }));
+  const trigger = screen.getByRole("button", { name: "Permissions: Ask me first" });
   await expect.element(trigger).toBeVisible();
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
+    .element(page.getByRole("menuitemradio", { name: "Ask me first" }))
     .not.toBeInTheDocument();
   await userEvent.click(trigger);
   await expect
-    .element(page.getByRole("menuitemradio", { name: "Supervised" }))
+    .element(page.getByRole("menuitemradio", { name: "Ask me first" }))
     .toHaveAttribute("aria-checked", "true");
   await userEvent.keyboard("{Escape}");
   await expect.element(trigger).toHaveFocus();
@@ -129,7 +127,7 @@ it("focuses the checked permission and navigates with Left and Right arrows in a
   });
 
   await vi.waitFor(() => {
-    expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Full access");
+    expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Never ask");
   });
 
   const press = (key: string) =>
@@ -141,8 +139,8 @@ it("focuses the checked permission and navigates with Left and Right arrows in a
     });
 
   await press("ArrowLeft");
-  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Auto");
+  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Ask when unsure");
 
   await press("ArrowRight");
-  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Full access");
+  expect(popoutWindow.document.activeElement?.getAttribute("aria-label")).toBe("Never ask");
 });

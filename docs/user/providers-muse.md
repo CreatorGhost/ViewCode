@@ -5,7 +5,7 @@ Muse Code is disabled by default. Install
 environment, then run `muse login` as the account that runs ViewCode.
 
 Open **Settings → Providers** in the web or desktop app, select the environment,
-and enable **Muse Code**. Set **Binary path** if Muse is not on the host's `PATH`.
+and enable **Muse Code**. Set **Command** if Muse is not on the host's `PATH`.
 Refresh provider status after installation or login, then select Muse in a
 thread's model picker.
 
@@ -45,9 +45,9 @@ can use under **Custom models** in the instance settings.
 
 ## Permissions and limitations
 
-Muse offers three [permission modes](./permission-modes.md): **Supervised** asks
-before commands and edits, **Auto** uses Muse's own reviewer, and **Full access**
-runs them without asking. Muse has no equivalent of **Auto-accept edits**, so it
+Muse offers three [permission modes](./permission-modes.md): **Ask me first** asks
+before commands and edits, **Ask when unsure** uses Muse's own reviewer, and **Never ask**
+runs them without asking. Muse has no equivalent of **Edit freely**, so it
 is not offered.
 
 Muse can use ViewCode's tools. If Muse cannot reach them, the turn continues

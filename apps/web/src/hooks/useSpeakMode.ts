@@ -1,13 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentThread as ThreadProjection } from "@t3tools/client-runtime/state/models";
 import { scopeThread } from "@t3tools/client-runtime/viewcodeThread";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_SERVER_SETTINGS,
-  type EnvironmentId,
   type ServerSettings,
   type SpeakMode,
-} from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+} from "@t3tools/contracts/settings";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useState } from "react";
 
 import { speakReadAloud } from "~/lib/readAloudPlayer";

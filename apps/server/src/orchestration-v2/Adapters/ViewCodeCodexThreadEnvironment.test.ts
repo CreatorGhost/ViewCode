@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { McpProviderSessionConfig } from "@t3tools/provider-core/server/mcpSession";
 import { describe, expect, it } from "@effect/vitest";
 import * as Effect from "effect/Effect";

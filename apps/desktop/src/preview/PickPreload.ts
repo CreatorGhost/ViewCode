@@ -1,6 +1,6 @@
 // oxlint-disable effecttsgo/global-date, effecttsgo/global-timers -- This isolated Electron preload does not run inside an Effect runtime.
 import { ipcRenderer } from "electron";
-import { matchesKeybindingShortcut } from "@t3tools/shared/keybindingMatching";
+import { matchesKeybindingShortcut, resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 import type {
   DesktopPreviewAnnotationTheme,
   DesktopPreviewAnnotationVoiceConfig,
@@ -15,7 +15,7 @@ import type {
   PreviewAnnotationStrokeTarget,
   PreviewAnnotationStyleChange,
   PreviewAnnotationSubmission,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/ipc";
 
 import { createAnnotationIdSource } from "./AnnotationIds.ts";
 import { resolveAnnotationSubmission } from "./AnnotationKeyboard.ts";
@@ -43,6 +43,7 @@ import {
   ELEMENT_PICKED_CHANNEL,
   HUMAN_INPUT_CHANNEL,
   POINTER_DOWN_HOST_CHANNEL,
+  REPORT_FOCUS_CHANNEL,
   PAGE_UNHANDLED_SHORTCUT_CHANNEL,
   RECORDING_CURSOR_CHANNEL,
   RECORDING_POINTER_CHANNEL,
@@ -153,6 +154,8 @@ interface SelectedElement {
   element: Element;
   outline: HTMLDivElement;
   label: HTMLDivElement;
+  // Number shown on the label; matches `pin` in the submitted payload.
+  pin: number;
   // Inline style before the first edit; null until something is edited.
   baselineCssText: string | null;
   editedProperties: Set<string>;
@@ -223,6 +226,30 @@ const reportHumanKeyInput = (event: KeyboardEvent): void => {
 
 window.addEventListener("pointerdown", reportHumanPointerInput, true);
 window.addEventListener("keydown", reportHumanKeyInput, true);
+
+/**
+ * Blink reports frame focus only when its focused frame changes, so once Chromium has lost that
+ * report a click cannot send it again. Focus passes through a throwaway frame and back.
+ */
+const reportFrameFocus = (): void => {
+  let focused = document.activeElement;
+  // Focus in a child frame was a change, which Blink has reported.
+  if (focused?.matches("iframe, frame, object, embed")) return;
+  while (focused?.shadowRoot?.activeElement) focused = focused.shadowRoot.activeElement;
+  // Moving focus would close the list this press opened; the next press elsewhere reports it.
+  if (focused instanceof HTMLSelectElement) return;
+  const host = document.createElement("div");
+  const relay = document.createElement("iframe");
+  host.style.cssText = "position:fixed;width:0;height:0;overflow:hidden";
+  host.attachShadow({ mode: "closed" }).append(relay);
+  // Everything outside an open modal is inert and takes no focus.
+  (document.activeElement?.closest("dialog:modal") ?? document.documentElement).append(host);
+  relay.contentWindow?.focus();
+  window.focus();
+  host.remove();
+  if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
+};
+ipcRenderer.on(REPORT_FOCUS_CHANNEL, reportFrameFocus);
 
 // Capture runs before a page can stop the event; the task delay lets every page
 // listener call preventDefault before the host is told the key went unhandled.
@@ -380,27 +407,36 @@ function positionBox(node: HTMLElement, rect: PreviewAnnotationRect): void {
   node.style.height = `${rect.height}px`;
 }
 
+// Top-layer boxes are laid out against the viewport, so their ancestors never clip them. A merely
+// fixed ancestor is not enough: a transformed container above it still clips it.
+const isTopLayer = (element: Element): boolean =>
+  element.matches(":popover-open, :modal, :fullscreen");
+
 function visibleElementRect(element: Element): PreviewAnnotationRect {
   const rect = element.getBoundingClientRect();
   let left = Math.max(0, rect.left);
   let top = Math.max(0, rect.top);
   let right = Math.min(document.documentElement.clientWidth, rect.right);
   let bottom = Math.min(document.documentElement.clientHeight, rect.bottom);
-  if (getComputedStyle(element).position !== "fixed") {
+  if (getComputedStyle(element).position !== "fixed" && !isTopLayer(element)) {
     for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
       if (ancestor === document.body || ancestor === document.documentElement) break;
       const style = getComputedStyle(ancestor);
-      const bounds = ancestor.getBoundingClientRect();
-      const clipLeft = bounds.left + ancestor.clientLeft;
-      const clipTop = bounds.top + ancestor.clientTop;
-      if (style.overflowX !== "visible") {
-        left = Math.max(left, clipLeft);
-        right = Math.min(right, clipLeft + ancestor.clientWidth);
+      // A display:contents ancestor has no box, so it clips nothing, though its overflow still reads.
+      if (style.display !== "contents") {
+        const bounds = ancestor.getBoundingClientRect();
+        const clipLeft = bounds.left + ancestor.clientLeft;
+        const clipTop = bounds.top + ancestor.clientTop;
+        if (style.overflowX !== "visible") {
+          left = Math.max(left, clipLeft);
+          right = Math.min(right, clipLeft + ancestor.clientWidth);
+        }
+        if (style.overflowY !== "visible") {
+          top = Math.max(top, clipTop);
+          bottom = Math.min(bottom, clipTop + ancestor.clientHeight);
+        }
       }
-      if (style.overflowY !== "visible") {
-        top = Math.max(top, clipTop);
-        bottom = Math.min(bottom, clipTop + ancestor.clientHeight);
-      }
+      if (isTopLayer(ancestor)) break;
     }
   }
   return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
@@ -434,7 +470,7 @@ function updateSelectedVisual(target: SelectedElement): void {
     target.label.style.display = "none";
     return;
   }
-  target.label.textContent = describeRawElement(target.element);
+  target.label.textContent = `${target.pin} · ${describeRawElement(target.element)}`;
   target.label.style.display = "block";
   target.label.style.transform = `translate(${Math.max(4, rect.x)}px, ${Math.max(4, rect.y - 22)}px)`;
 }
@@ -695,6 +731,11 @@ function startAnnotation(
   let voiceBusy = false;
   let voiceAvailable = false;
   let voiceKeyCode: string | null = null;
+  // Show and tell: the editor is open before any target, and dictation starts once it can.
+  const showAndTell = voice?.showAndTell === true;
+  let voiceAutoStart = showAndTell;
+  // The live transcript while recording; null when the provider does not stream one.
+  let voicePreview: string | null = null;
   let pendingVoiceSubmission: PreviewAnnotationSubmission | null = null;
   let voiceSubmissionReady = false;
   const micIcon: Parameters<typeof createSvg>[1] = [
@@ -862,6 +903,11 @@ function startAnnotation(
     voiceBusy = state.blocksSubmission;
     voiceAvailable = state.available;
     comment.readOnly = state.freezesEditor;
+    voicePreview = state.phase === "recording" ? state.preview : null;
+    if (voiceAutoStart && state.available) {
+      voiceAutoStart = false;
+      if (state.phase === "idle") sendVoice("start");
+    }
     if (state.draft) {
       voiceSubmissionReady = pendingVoiceSubmission !== null;
       comment.value = state.draft.text;
@@ -993,6 +1039,42 @@ function startAnnotation(
   const strokes: PreviewAnnotationStrokeTarget[] = [];
   const styleChanges = new Map<string, PreviewAnnotationStyleChange>();
   const toolButtons = new Map<AnnotationTool, HTMLButtonElement>();
+  // Target ids in the order they were made. A pin is the position here, so removing one closes
+  // the gap. The badges are overlay marks, so the screenshot shows them.
+  const pinOrder: string[] = [];
+  const saidAtPin = new Map<string, string>();
+  const shapeBadges = new Map<string, HTMLDivElement>();
+  const addPin = (id: string, shape?: PreviewAnnotationRect): number => {
+    pinOrder.push(id);
+    const said = voicePreview?.trim().split(/\s+/).slice(-12).join(" ").slice(-200);
+    if (said) saidAtPin.set(id, said);
+    if (shape) {
+      const badge = createLabel();
+      badge.textContent = String(pinOrder.length);
+      badge.style.transform = `translate(${Math.max(4, shape.x)}px, ${Math.max(4, shape.y - 22)}px)`;
+      root.appendChild(badge);
+      shapeBadges.set(id, badge);
+    }
+    return pinOrder.length;
+  };
+  const removePin = (id: string): void => {
+    const index = pinOrder.indexOf(id);
+    if (index < 0) return;
+    pinOrder.splice(index, 1);
+    saidAtPin.delete(id);
+    shapeBadges.get(id)?.remove();
+    shapeBadges.delete(id);
+    for (const target of selected.values()) {
+      target.pin = pinOrder.indexOf(target.id) + 1;
+      updateSelectedVisual(target);
+    }
+    for (const [shapeId, badge] of shapeBadges)
+      badge.textContent = String(pinOrder.indexOf(shapeId) + 1);
+  };
+  const pinFields = (id: string): { pin: number; said?: string } => {
+    const said = saidAtPin.get(id);
+    return { pin: pinOrder.indexOf(id) + 1, ...(said === undefined ? {} : { said }) };
+  };
   // Chromium draws a PDF in its own viewer frame, so pointer and key input over it
   // never reaches this document. A transparent layer above the viewer catches the
   // pointer and takes focus for Escape and the tool keys. A PDF has no elements to
@@ -1030,21 +1112,26 @@ function startAnnotation(
   comment.addEventListener("input", () => {
     resizeComment();
     sendVoice("sync");
+    if (showAndTell) updateStatus();
   });
 
+  const hasTargets = (): boolean => selected.size > 0 || regions.length > 0 || strokes.length > 0;
+  // Show and tell may submit words alone; a dictation still running counts as words on the way.
+  const canSubmit = (): boolean =>
+    hasTargets() || (showAndTell && (voiceBusy || comment.value.trim().length > 0));
   const updateStatus = (): void => {
-    const hasTargets = selected.size > 0 || regions.length > 0 || strokes.length > 0;
-    if (!hasTargets && voiceBusy) {
+    const editorOpen = hasTargets() || showAndTell;
+    if (!editorOpen && voiceBusy) {
       pendingVoiceSubmission = null;
       sendVoice("cancel");
     }
-    editor.style.display = hasTargets ? "flex" : "none";
-    submit.disabled = !hasTargets || voicePhase === "preparing" || pendingCapture;
-    submit.style.opacity = hasTargets ? "1" : "0.45";
-    adjust.disabled = !hasTargets;
+    editor.style.display = editorOpen ? "flex" : "none";
+    submit.disabled = !canSubmit() || voicePhase === "preparing" || pendingCapture;
+    submit.style.opacity = canSubmit() ? "1" : "0.45";
+    adjust.disabled = selected.size === 0;
     stylePanel.style.display = editorExpanded && selected.size > 0 ? "grid" : "none";
     queueEditorLayout();
-    if (hasTargets && !editorWasShown) {
+    if (editorOpen && !editorWasShown) {
       editorWasShown = true;
       window.setTimeout(() => comment.focus({ preventScroll: true }), 0);
     }
@@ -1089,6 +1176,7 @@ function startAnnotation(
   const removeSelected = (target: SelectedElement): void => {
     restoreBaseline(target);
     selected.delete(target.element);
+    removePin(target.id);
     target.outline.remove();
     target.label.remove();
     for (const [key, change] of styleChanges) {
@@ -1103,11 +1191,13 @@ function startAnnotation(
       element,
       outline: createBox(PRIMARY, PRIMARY_FILL),
       label: createLabel(),
+      pin: 0,
       baselineCssText: null,
       editedProperties: new Set(),
       rect: rectFromDomRect(element.getBoundingClientRect()),
     };
     selected.set(element, target);
+    target.pin = addPin(target.id);
     root.append(target.outline, target.label);
     updateSelectedVisual(target);
     if (editorExpanded) {
@@ -1450,8 +1540,12 @@ function startAnnotation(
 
   const positionCompactEditor = (): void => {
     const bounds = getAnnotationBounds();
-    if (!bounds) return;
     const editorRect = editor.getBoundingClientRect();
+    if (!bounds) {
+      // Show and tell before the first target: under the toolbar.
+      applyEditorPosition({ left: (window.innerWidth - editorRect.width) / 2, top: 56 });
+      return;
+    }
     const gap = 8;
     const candidates = [
       { left: bounds.x + bounds.width + gap, top: bounds.y },
@@ -1589,6 +1683,7 @@ function startAnnotation(
     if (regionIndex >= 0) {
       const [removed] = regions.splice(regionIndex, 1);
       root.querySelector(`[data-region-id="${removed?.id}"]`)?.remove();
+      if (removed) removePin(removed.id);
       updateStatus();
       return true;
     }
@@ -1602,6 +1697,7 @@ function startAnnotation(
     if (strokeIndex >= 0) {
       const [removed] = strokes.splice(strokeIndex, 1);
       svg.querySelector(`[data-stroke-id="${removed?.id}"]`)?.remove();
+      if (removed) removePin(removed.id);
       updateStatus();
       return true;
     }
@@ -1735,11 +1831,14 @@ function startAnnotation(
           regionBox.setAttribute("data-region-id", region.id);
           positionBox(regionBox, rect);
           root.appendChild(regionBox);
+          addPin(region.id, rect);
         }
       }
     } else if (tool === "draw" && activeStroke) {
-      if (activeStroke.target.points.length > 1) strokes.push(activeStroke.target);
-      else activeStroke.group.remove();
+      if (activeStroke.target.points.length > 1) {
+        strokes.push(activeStroke.target);
+        addPin(activeStroke.target.id, activeStroke.target.bounds);
+      } else activeStroke.group.remove();
       activeStroke = null;
     }
     dragStart = null;
@@ -1856,15 +1955,27 @@ function startAnnotation(
     event.stopImmediatePropagation();
     sendVoice("key", event);
   };
+  let composingIn: EventTarget | null = null;
+  shadowRoot.addEventListener("compositionstart", (event) => {
+    composingIn = event.target;
+  });
+  shadowRoot.addEventListener("compositionend", () => {
+    composingIn = null;
+  });
   const onKeyDown = (event: KeyboardEvent): void => {
+    // Some browsers drop isComposing on an Escape the input method still owns.
+    if (event.key === "Escape" && composingIn && composingIn === shadowRoot.activeElement) return;
+    const isComposing = event.isComposing || event.keyCode === 229;
     // Only the keyboard drives dictation; a page cannot synthesize the chord or Escape.
-    if (voice && event.isTrusted && !event.isComposing && event.keyCode !== 229) {
+    if (voice && event.isTrusted && !isComposing) {
       if (event.key === "Escape" && voiceBusy) {
         event.preventDefault();
         event.stopImmediatePropagation();
-        voiceKeyCode = null;
-        pendingVoiceSubmission = null;
-        sendVoice("key", event);
+        if (!event.repeat) {
+          voiceKeyCode = null;
+          pendingVoiceSubmission = null;
+          sendVoice("key", event);
+        }
         return;
       }
       if (voiceAvailable && editor.style.display !== "none" && isDictationChord(event)) {
@@ -1875,17 +1986,26 @@ function startAnnotation(
         return;
       }
     }
-    if (event.key === "Escape" && !event.isComposing) {
+    const hasModifier =
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      event.getModifierState?.("AltGraph") === true;
+    if (event.key === "Escape" && !hasModifier && !isComposing) {
       event.preventDefault();
       event.stopPropagation();
-      teardown(true);
+      if (!event.repeat) teardown(true);
       return;
     }
     if (shadowRoot.activeElement?.matches("input, textarea, select")) return;
-    if (event.key === "v") tool = "select";
-    else if (event.key === "r") tool = "marquee";
-    else if (event.key === "d") tool = "draw";
-    else if (event.key === "e") tool = "erase";
+    if (isComposing || hasModifier) return;
+    // Only a letter falls back to its physical key; Dvorak's "." on KeyE is not E.
+    const keys = /^\p{L}$/u.test(event.key) ? resolveEventKeys(event) : new Set<string>();
+    if (keys.has("v")) tool = "select";
+    else if (keys.has("r")) tool = "marquee";
+    else if (keys.has("d")) tool = "draw";
+    else if (keys.has("e")) tool = "erase";
     else return;
     refreshToolButtons();
   };
@@ -1902,15 +2022,14 @@ function startAnnotation(
       }
       return;
     }
-    if (pendingCapture || (selected.size === 0 && regions.length === 0 && strokes.length === 0))
-      return;
+    if (pendingCapture || !canSubmit()) return;
     pendingCapture = true;
     submit.disabled = true;
     submit.textContent = "Capturing…";
     // Snapshot the submitted comment before context lookup lets the user edit it.
     const submittedComment = comment.value.trim();
-    const submittedRegions = [...regions];
-    const submittedStrokes = [...strokes];
+    const submittedRegions = regions.map((region) => ({ ...region, ...pinFields(region.id) }));
+    const submittedStrokes = strokes.map((stroke) => ({ ...stroke, ...pinFields(stroke.id) }));
     const submittedStyleChanges = Array.from(styleChanges.values(), (change) => ({ ...change }));
     void Promise.all(
       Array.from(selected.values()).map(async (target) => {
@@ -1922,6 +2041,7 @@ function startAnnotation(
         }
         return {
           id: target.id,
+          ...pinFields(target.id),
           element,
           rect: target.element.isConnected
             ? rectFromDomRect(target.element.getBoundingClientRect())
@@ -1977,7 +2097,7 @@ function startAnnotation(
       shadowRoot.activeElement === comment ? resolveAnnotationSubmission(event, sendEnabled) : null;
     if (!submission) return;
     event.preventDefault();
-    submitAnnotation(submission);
+    if (!event.repeat) submitAnnotation(submission);
   };
 
   window.addEventListener("pointermove", onPointerMove, { capture: true, passive: false });

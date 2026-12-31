@@ -43,7 +43,7 @@ APK and install it (Android asks you to allow installs from your browser once).
 
 ## Connect to your computer
 
-On the computer, open **Connect phone → Anywhere → Quick connect** (see
+On the computer, open **Connect device → Phone → Anywhere → Quick connect** (see
 [Remote access](./remote-access.md#quick-connect)). In the ViewCode app choose
 **Add environment** and scan the code.
 

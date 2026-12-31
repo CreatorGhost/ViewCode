@@ -1,3 +1,20 @@
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import {
+  USAGE_CONTRACT_VERSION,
+  type UsageSummary,
+  type UsageSummaryInput,
+} from "@t3tools/contracts/usage";
+import { refreshUsage } from "@t3tools/client-runtime/state/usage";
+import { type EnvironmentUsage, type MergedUsage, mergeUsage } from "@t3tools/shared/usageMerge";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { useCallback, useMemo } from "react";
+import { useAtomValue } from "@effect/atom-react";
+import * as Option from "effect/Option";
+import { appAtomRegistry } from "./atom-registry";
+import { environmentPresentations } from "./presentation";
+import { serverEnvironment } from "./server";
+
 /**
  * Multi-environment usage state.
  *
@@ -9,22 +26,6 @@
  *
  * @module state/usage
  */
-import { useAtomValue } from "@effect/atom-react";
-import {
-  USAGE_CONTRACT_VERSION,
-  type EnvironmentId,
-  type UsageSummary,
-  type UsageSummaryInput,
-} from "@t3tools/contracts";
-import { refreshUsage } from "@t3tools/client-runtime/state/usage";
-import { mergeUsage, type EnvironmentUsage, type MergedUsage } from "@t3tools/shared/usageMerge";
-import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { useCallback, useMemo } from "react";
-
-import { appAtomRegistry } from "./atom-registry";
-import { environmentPresentations } from "./presentation";
-import { serverEnvironment } from "./server";
 
 export interface EnvironmentUsageStatus {
   readonly environmentId: EnvironmentId;

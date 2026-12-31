@@ -1,4 +1,4 @@
-import { KeyRoundIcon, ShieldCheckIcon } from "lucide-react";
+import { KeyRoundIcon, ShieldCheckIcon, ShieldEllipsisIcon } from "lucide-react";
 
 import { OnePasswordIcon, type Icon } from "../Icons";
 
@@ -18,7 +18,7 @@ export const SECRET_PROVIDER_KINDS: Readonly<
 > = {
   one_password: { name: "1Password", icon: OnePasswordIcon },
   bitwarden: { name: "Bitwarden", icon: ShieldCheckIcon },
-  bitwarden_secrets_manager: { name: "Bitwarden Secrets Manager", icon: ShieldCheckIcon },
+  bitwarden_secrets_manager: { name: "Bitwarden Secrets Manager", icon: ShieldEllipsisIcon },
 };
 
 export function secretProviderKindIcon(kind: string): Icon {

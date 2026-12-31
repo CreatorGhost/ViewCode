@@ -1,5 +1,5 @@
 import { Toolbar } from "@base-ui/react/toolbar";
-import { type ProviderInstanceId } from "@t3tools/contracts";
+import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { memo, type Dispatch, type SetStateAction, useLayoutEffect, useRef, useState } from "react";
 import { msg, T, useMessages } from "gt-react";
 import { PlusIcon, StarIcon } from "lucide-react";
@@ -173,7 +173,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
     }
     setSelectedIndicatorTop(selectedItem.offsetTop + selectedItem.offsetHeight / 2 - 10);
   }, [
-    // Adding, removing or reordering providers moves the selected item, so the indicator re-measures.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- adding, removing or reordering providers moves the selected item, so the indicator re-measures
     props.instanceEntries,
     props.selectedInstanceId,
     showFavorites,
@@ -286,7 +286,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
                   )}
                   onClick={props.onAddProvider}
                   type="button"
-                  aria-label={m(msg("Add provider"))}
+                  aria-label={m(msg("Add an AI account"))}
                 >
                   <PlusIcon className="size-5 shrink-0" aria-hidden />
                 </Toolbar.Button>
@@ -297,7 +297,7 @@ export const ModelPickerSidebar = memo(function ModelPickerSidebar(props: {
               sideOffset={PICKER_TOOLTIP_SIDE_OFFSET}
               align="center"
             >
-              <T>Add provider</T>
+              <T>Add an AI account</T>
             </TooltipPopup>
           </Tooltip>
         </div>

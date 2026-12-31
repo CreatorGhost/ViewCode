@@ -3,7 +3,7 @@ import type { DatabaseMigrationProgress } from "./server.ts";
 import type { PreviewCaptureFailureEncoded } from "./previewCapture.ts";
 
 import { SnapShotSource } from "./chatAttachment.ts";
-import { EnvironmentId, PortSchema, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import { EnvironmentId, PortSchema, ThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
 import { BrowserProfileId } from "./browserProfile.ts";
 import type {
   BrowserImportResult,
@@ -41,42 +41,8 @@ export type QuitShortcutHintEvent =
   | { readonly state: "down"; readonly mode: Exclude<QuitConfirmationMode, "direct"> }
   | { readonly state: "up" };
 
-export interface ContextMenuItemSchemaType {
-  readonly id: string;
-  readonly label: string;
-  readonly detail?: string;
-  readonly destructive?: boolean;
-  readonly disabled?: boolean;
-  readonly header?: boolean;
-  readonly icon?: string;
-  readonly iconImage?: string;
-  readonly separatorBefore?: boolean;
-  readonly checked?: boolean;
-  readonly children?: readonly ContextMenuItemSchemaType[];
-}
-
-export const ContextMenuItemSchema: Schema.Codec<ContextMenuItemSchemaType> = Schema.Struct({
-  id: Schema.String,
-  label: Schema.String,
-  detail: Schema.optionalKey(Schema.String),
-  destructive: Schema.optionalKey(Schema.Boolean),
-  disabled: Schema.optionalKey(Schema.Boolean),
-  header: Schema.optionalKey(Schema.Boolean),
-  icon: Schema.optionalKey(Schema.String),
-  iconImage: Schema.optionalKey(Schema.String),
-  separatorBefore: Schema.optionalKey(Schema.Boolean),
-  checked: Schema.optionalKey(Schema.Boolean),
-  children: Schema.optionalKey(
-    Schema.Array(
-      Schema.suspend((): Schema.Codec<ContextMenuItemSchemaType> => ContextMenuItemSchema),
-    ),
-  ),
-});
-
-// Native menus opened from the keyboard select their first item, which is what
-// moves a screen reader into the menu. Electron assumes a mouse unless told.
-export const ContextMenuSource = Schema.Literals(["mouse", "keyboard"]);
-export type ContextMenuSource = typeof ContextMenuSource.Type;
+/** A menu opened from the keyboard focuses its first item, which moves a screen reader into it. */
+export type ContextMenuSource = "mouse" | "keyboard";
 
 export type DesktopUpdateStatus =
   | "disabled"
@@ -253,6 +219,8 @@ export type DesktopSnapShot = typeof DesktopSnapShot.Type;
 
 export const DesktopSnapShotAnimationDestination = Schema.Struct({
   id: DesktopSnapShotId,
+  /** The thread pop-out window `viewportFrame` is in; absent for the main window. */
+  popoutName: Schema.optional(Schema.String),
   viewportFrame: Schema.Struct({
     x: Schema.Number,
     y: Schema.Number,
@@ -365,6 +333,8 @@ export const DesktopCliCommandStateSchema = Schema.Struct({
   pathSetup: Schema.optionalKey(Schema.Struct({ file: Schema.String, added: Schema.Boolean })),
   /** The app's bundled `t3` launcher, which runs without Node or a PATH entry. */
   launcherPath: Schema.NullOr(Schema.String),
+  /** In WSL-only mode the command is installed in this distro, where the app's server runs. */
+  wslDistro: Schema.optionalKey(Schema.String),
 });
 export type DesktopCliCommandState = typeof DesktopCliCommandStateSchema.Type;
 
@@ -912,7 +882,24 @@ export const PreviewAnnotationPointSchema: Schema.Codec<PreviewAnnotationPoint> 
   y: Schema.Number,
 });
 
-export interface PreviewAnnotationElementTarget {
+/**
+ * `pin` is the number drawn on the target in the screenshot, shared across elements, regions
+ * and strokes in the order the user made them. `said` is the tail of the live transcript when
+ * the target was made during dictation.
+ */
+export interface PreviewAnnotationPin {
+  pin?: number;
+  said?: string;
+}
+export const PREVIEW_ANNOTATION_SAID_MAX_CHARS = 200;
+const previewAnnotationPinFields = {
+  pin: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1))),
+  said: Schema.optionalKey(
+    Schema.String.check(Schema.isMaxLength(PREVIEW_ANNOTATION_SAID_MAX_CHARS)),
+  ),
+};
+
+export interface PreviewAnnotationElementTarget extends PreviewAnnotationPin {
   id: string;
   element: PickedElementPayload;
   rect: PreviewAnnotationRect;
@@ -923,9 +910,10 @@ export const PreviewAnnotationElementTargetSchema: Schema.Codec<PreviewAnnotatio
     id: Schema.String,
     element: PickedElementPayloadSchema,
     rect: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
-export interface PreviewAnnotationRegionTarget {
+export interface PreviewAnnotationRegionTarget extends PreviewAnnotationPin {
   id: string;
   rect: PreviewAnnotationRect;
 }
@@ -934,9 +922,10 @@ export const PreviewAnnotationRegionTargetSchema: Schema.Codec<PreviewAnnotation
   Schema.Struct({
     id: Schema.String,
     rect: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
-export interface PreviewAnnotationStrokeTarget {
+export interface PreviewAnnotationStrokeTarget extends PreviewAnnotationPin {
   id: string;
   color: string;
   width: number;
@@ -951,6 +940,7 @@ export const PreviewAnnotationStrokeTargetSchema: Schema.Codec<PreviewAnnotation
     width: Schema.Number,
     points: Schema.Array(PreviewAnnotationPointSchema),
     bounds: PreviewAnnotationRectSchema,
+    ...previewAnnotationPinFields,
   });
 
 export interface PreviewAnnotationStyleChange {
@@ -1163,6 +1153,27 @@ export const DesktopMediaReadSchema = Schema.Struct({
 });
 export type DesktopMediaRead = typeof DesktopMediaReadSchema.Type;
 
+export const DesktopCopyFileInputSchema = Schema.Struct({
+  /** Where `path` is; both are null for media that is not a file of an environment. */
+  environmentId: Schema.NullOr(Schema.String),
+  path: Schema.NullOr(Schema.String),
+  /** Serves the same file, for one that is not on this computer. */
+  url: Schema.String,
+  name: Schema.String,
+});
+export type DesktopCopyFileInput = typeof DesktopCopyFileInputSchema.Type;
+
+/** `superseded`: a newer copy took over the clipboard before this one finished. */
+export const DesktopCopyFileResultSchema = Schema.Literals([
+  "copied",
+  "superseded",
+  "fetch-failed",
+  "web-page",
+  "write-failed",
+  "clipboard-failed",
+]);
+export type DesktopCopyFileResult = typeof DesktopCopyFileResultSchema.Type;
+
 /** `value` is the resolved locale from `prepare` and the transcript from `transcribe`. */
 export const DesktopAppleSpeechResultSchema = Schema.Union([
   Schema.Struct({ ok: Schema.Literal(true), value: Schema.String }),
@@ -1190,6 +1201,34 @@ export const SystemSettingsPaneSchema = Schema.Literals([
 ]);
 export type SystemSettingsPane = typeof SystemSettingsPaneSchema.Type;
 
+export const DesktopThreadNotificationTarget = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID(4)),
+  environmentId: EnvironmentId.check(Schema.isMaxLength(512)),
+  threadId: ThreadId.check(Schema.isMaxLength(512)),
+  sideChatParentId: Schema.NullOr(ThreadId.check(Schema.isMaxLength(512))),
+});
+export type DesktopThreadNotificationTarget = typeof DesktopThreadNotificationTarget.Type;
+
+export const DesktopThreadNotification = Schema.Struct({
+  ...DesktopThreadNotificationTarget.fields,
+  visitedAtMs: Schema.NullOr(Schema.Finite),
+  completion: Schema.Boolean,
+  tag: Schema.String.check(Schema.isPattern(/^[a-f0-9]{16}$/)),
+  title: Schema.String.check(Schema.isMaxLength(128)),
+  body: Schema.String.check(Schema.isMaxLength(1024)),
+});
+export type DesktopThreadNotification = typeof DesktopThreadNotification.Type;
+
+export type DesktopThreadNotificationEvent =
+  | { type: "activated"; target: DesktopThreadNotificationTarget }
+  | { type: "failed"; notification: DesktopThreadNotification }
+  | {
+      type: "restore";
+      notifications: ReadonlyArray<
+        Pick<DesktopThreadNotification, "id" | "tag" | "environmentId" | "threadId" | "visitedAtMs">
+      >;
+    };
+
 export interface DesktopBridge {
   isCustomFrontend?: () => boolean;
   restoreBundledFrontend?: () => Promise<void>;
@@ -1208,9 +1247,19 @@ export interface DesktopBridge {
   restartAudioService?: () => Promise<boolean>;
   setNotificationBadge: (badge: { count: number; image: string | null }) => Promise<void>;
   onNotificationBadgeClear: (listener: () => void) => () => void;
+  /** Used only on Windows, where Electron drops clicks on a web notification that timed out. */
+  threadNotifications?: {
+    /** Returns whether native delivery started. Windows can report a failure later. */
+    show: (notification: DesktopThreadNotification) => Promise<boolean>;
+    close: (id: string) => Promise<void>;
+    setReady: (ready: boolean) => Promise<void>;
+    onEvent: (listener: (event: DesktopThreadNotificationEvent) => void) => () => void;
+  };
   onSystemResume: (listener: () => void) => () => void;
   onTrackpadScrollBegin: (listener: () => void) => () => void;
   onTrackpadScrollEnd: (listener: () => void) => () => void;
+  /** Chromium can hold a `localStorage` write in memory for up to a minute; this commits it to disk. */
+  flushLocalStorage?: () => Promise<void>;
   /**
    * Renderer `window.focus()` cannot raise an Electron window, and on Wayland
    * only the main process can spend a notification click's activation token.
@@ -1238,7 +1287,8 @@ export interface DesktopBridge {
   setLocalEnvironmentEnabled: (enabled: boolean) => Promise<void>;
   /** The environment ID recorded in this app's T3 home, such as its own machine's background service. */
   getHostEnvironmentId?: () => Promise<string | null>;
-  getLocalEnvironmentBearerToken: () => Promise<string>;
+  /** `rejectedToken` is one the local server refused: it is replaced, never returned again. */
+  getLocalEnvironmentBearerToken: (rejectedToken?: string) => Promise<string>;
   /**
    * Opens a WebSocket to a `t3code-backend:` URL through the main process,
    * which dials the backend's socket. Absent on hosts without local backends.
@@ -1311,11 +1361,6 @@ export interface DesktopBridge {
   pickProjectFavicon: (initialPath?: string) => Promise<string | null>;
   pickThemeFiles: () => Promise<readonly PickedThemeFile[] | null>;
   setTheme: (theme: DesktopTheme) => Promise<void>;
-  showContextMenu: <T extends string>(
-    items: readonly ContextMenuItem<T>[],
-    position?: { x: number; y: number },
-    source?: ContextMenuSource,
-  ) => Promise<T | null>;
   receiveProviderAuthCallback: (authorizationUrl: string) => Promise<string>;
   cancelProviderAuthCallback: (authorizationUrl: string) => Promise<void>;
   startFileDrag: (input: { environmentId: EnvironmentId; path: string }) => Promise<boolean>;
@@ -1324,6 +1369,10 @@ export interface DesktopBridge {
   readMedia: (url: string) => Promise<DesktopMediaRead | null>;
   /** Writes a PNG from the main process; the renderer's clipboard rejects writes while the window is unfocused. */
   writeClipboardPng: (png: Uint8Array) => Promise<void>;
+  /** Puts a file itself on the OS clipboard; absent in desktop versions without it. */
+  copyFile?: (input: DesktopCopyFileInput) => Promise<DesktopCopyFileResult>;
+  /** Consumes a native Ctrl+V in a WSL desktop window when Chromium supplied no paste data. */
+  takeWslImagePaste?: () => Promise<Uint8Array | null>;
   openSystemSettings: (pane: SystemSettingsPane) => Promise<boolean>;
   checkSystemPermission: (pane: SystemSettingsPane) => Promise<boolean>;
   probeRemoteEditors: () => Promise<readonly EditorId[]>;
@@ -1342,6 +1391,11 @@ export interface DesktopBridge {
     threadPopoutName?: string,
   ) => () => void;
   getWindowZoomFactor: () => number;
+  /**
+   * Whether the main window is out of view, which its page cannot see while a pop-out is open or
+   * an agent captures a browser tab.
+   */
+  onWindowHiddenStateChange: (listener: (hidden: boolean) => void) => () => void;
   getUpdateState: () => Promise<DesktopUpdateState>;
   /** `minimumVersion` is a track switch's checked release; nothing older is offered after. */
   setUpdateChannel: (
@@ -1388,6 +1442,8 @@ export const DESKTOP_PREVIEW_RECORDING_CAPTURE_TRIGGER = "__t3DesktopPreviewReco
 export const DesktopPreviewAnnotationVoiceConfigSchema = Schema.Struct({
   sessionId: Schema.String.check(Schema.isMaxLength(64)),
   shortcuts: Schema.Array(KeybindingShortcut).check(Schema.isMaxLength(16)),
+  /** Show and tell: the editor opens before any target and dictation starts by itself. */
+  showAndTell: Schema.optional(Schema.Boolean),
 });
 export type DesktopPreviewAnnotationVoiceConfig =
   typeof DesktopPreviewAnnotationVoiceConfigSchema.Type;
@@ -1480,7 +1536,9 @@ export interface DesktopPreviewBridge {
   setShown: (tabId: string, shown: boolean) => Promise<void>;
   /** Tells the tab's server whether its webview is drawn at full detail for a capture. */
   setCaptureDrawn: (tabId: string, drawn: boolean) => Promise<void>;
+  /** Closes DevTools when they are already open. */
   openDevTools: (tabId: string) => Promise<void>;
+  closeDevTools: (tabId: string) => Promise<void>;
   clearCookies: (environmentId: EnvironmentId, profileId?: string) => Promise<void>;
   clearCache: (environmentId: EnvironmentId, profileId?: string) => Promise<void>;
   getPreviewConfig: (
@@ -1570,6 +1628,7 @@ export interface LocalApi {
       items: readonly ContextMenuItem<T>[],
       position?: { x: number; y: number },
       source?: ContextMenuSource,
+      options?: { minWidth: number },
     ) => Promise<T | null>;
     close: () => Promise<void>;
   };

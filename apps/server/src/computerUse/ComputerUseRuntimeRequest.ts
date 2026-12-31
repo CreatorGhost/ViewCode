@@ -1,4 +1,5 @@
-import type { ProviderApprovalDecision, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import type { RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

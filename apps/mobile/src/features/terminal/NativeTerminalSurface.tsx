@@ -1,15 +1,14 @@
 import { memo, useCallback, useEffect, useRef } from "react";
 import {
+  type LayoutChangeEvent,
+  type NativeSyntheticEvent,
   Pressable,
   ScrollView,
   TextInput,
-  View,
-  type LayoutChangeEvent,
-  type NativeSyntheticEvent,
   type TextInputInstance,
+  View,
   type ViewProps,
 } from "react-native";
-
 import { AppText as Text } from "../../components/AppText";
 import { MOBILE_TYPOGRAPHY } from "../../lib/typography";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
@@ -18,9 +17,9 @@ import {
   resolveNativeTerminalSurfaceView,
 } from "./nativeTerminalModule";
 import {
+  type TerminalTheme,
   buildGhosttyThemeConfig,
   getMobileTerminalTheme,
-  type TerminalTheme,
 } from "./terminalTheme";
 import { terminalDebugLog } from "./terminalDebugLog";
 
@@ -63,8 +62,8 @@ function estimateGridSize(input: {
 const FallbackTerminalSurface = memo(function FallbackTerminalSurface(props: TerminalSurfaceProps) {
   const fontSize = props.fontSize ?? MOBILE_TYPOGRAPHY.label.fontSize;
   const inputRef = useRef<TextInputInstance>(null);
-  const { themeAppearance, themeId } = useAppearancePreferences();
-  const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance);
+  const { themeAppearance, themeId, customThemes } = useAppearancePreferences();
+  const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance, customThemes);
   const statusLabel = props.isRunning
     ? "Native terminal unavailable. Using text fallback."
     : "Open terminal to start a shell.";
@@ -176,8 +175,8 @@ const FallbackTerminalSurface = memo(function FallbackTerminalSurface(props: Ter
 
 export const TerminalSurface = memo(function TerminalSurface(props: TerminalSurfaceProps) {
   const fontSize = props.fontSize ?? MOBILE_TYPOGRAPHY.label.fontSize;
-  const { themeAppearance, themeId, monoFontFamily } = useAppearancePreferences();
-  const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance);
+  const { themeAppearance, themeId, customThemes, monoFontFamily } = useAppearancePreferences();
+  const theme = props.theme ?? getMobileTerminalTheme(themeId, themeAppearance, customThemes);
   const { onInput, onResize } = props;
   const NativeTerminalSurfaceView = resolveNativeTerminalSurfaceView();
   const hasNativeSurface = Boolean(NativeTerminalSurfaceView);
@@ -217,6 +216,7 @@ export const TerminalSurface = memo(function TerminalSurface(props: TerminalSurf
   if (NativeTerminalSurfaceView) {
     return (
       <View style={props.style}>
+        {/* oxlint-disable-next-line react/static-components -- resolves to one native view for the app's lifetime */}
         <NativeTerminalSurfaceView
           appearanceScheme={themeAppearance}
           autoFocus={props.autoFocus ?? true}

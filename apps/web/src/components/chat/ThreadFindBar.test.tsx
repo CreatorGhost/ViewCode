@@ -31,8 +31,8 @@ import { ThreadFindBar } from "./ThreadFindBar";
 let renderer: ReactTestRenderer | null = null;
 const focus = vi.fn();
 const select = vi.fn();
-const next = vi.fn();
-const previous = vi.fn();
+const inputNode = { focus, select };
+const step = vi.fn();
 
 const props = (): ComponentProps<typeof ThreadFindBar> => ({
   open: true,
@@ -45,8 +45,8 @@ const props = (): ComponentProps<typeof ThreadFindBar> => ({
   settled: true,
   focusRequestId: 1,
   onQueryChange: () => {},
-  onNext: next,
-  onPrevious: previous,
+  stepRef: { current: null },
+  onStep: step,
   onClose: () => {},
 });
 
@@ -54,7 +54,7 @@ function render(input: ComponentProps<typeof ThreadFindBar>) {
   act(() => {
     const element = <ThreadFindBar {...input} />;
     if (renderer) renderer.update(element);
-    else renderer = create(element, { createNodeMock: () => ({ focus, select }) });
+    else renderer = create(element, { createNodeMock: () => inputNode });
   });
 }
 
@@ -78,8 +78,7 @@ describe("ThreadFindBar with v2 server search", () => {
     for (let matchCount = 3; matchCount < 12; matchCount++) render({ ...initial, matchCount });
     expect(focus).toHaveBeenCalledTimes(1);
     expect(select).toHaveBeenCalledTimes(1);
-    expect(next).not.toHaveBeenCalled();
-    expect(previous).not.toHaveBeenCalled();
+    expect(step).not.toHaveBeenCalled();
     render({ ...initial, focusRequestId: 2 });
     expect(focus).toHaveBeenCalledTimes(2);
     expect(select).toHaveBeenCalledTimes(2);
@@ -95,7 +94,7 @@ describe("ThreadFindBar with v2 server search", () => {
         input.props.onKeyDown({
           key: "Enter",
           shiftKey,
-          nativeEvent: { isComposing, keyCode },
+          nativeEvent: { key: "Enter", shiftKey, isComposing, keyCode, target: inputNode },
           preventDefault,
           stopPropagation,
         }),
@@ -103,12 +102,11 @@ describe("ThreadFindBar with v2 server search", () => {
     };
     key(false, true);
     key(false, false, 229);
-    expect(next).not.toHaveBeenCalled();
+    expect(step).not.toHaveBeenCalled();
     expect(preventDefault).not.toHaveBeenCalled();
     key();
     key(true);
-    expect(next).toHaveBeenCalledTimes(1);
-    expect(previous).toHaveBeenCalledTimes(1);
+    expect(step.mock.calls).toEqual([[1], [-1]]);
     expect(preventDefault).toHaveBeenCalledTimes(2);
     expect(stopPropagation).toHaveBeenCalledTimes(2);
   });

@@ -1,10 +1,9 @@
 import type { ThemeName } from "uniwind";
-
 import { resolveTextScaleVariables } from "./appearancePreferences";
 import {
-  resolveFontFamilyVariables,
   type MobileFontId,
   type MobileMonoFontId,
+  resolveFontFamilyVariables,
 } from "./fontFamilies";
 import {
   DEFAULT_MOBILE_THEME_ID,
@@ -51,8 +50,11 @@ export function getMobileUniwindThemeName(
   appearance: MobileThemeAppearance,
 ): MobileUniwindThemeName {
   return (
-    themeId === DEFAULT_MOBILE_THEME_ID || themeId === "material-you"
-      ? appearance
+    themeId === DEFAULT_MOBILE_THEME_ID ||
+    themeId === "material-you" ||
+    themeId.startsWith("custom:")
+      ? // Added themes have no generated stylesheet; their variables are scoped over the base one.
+        appearance
       : `${themeId}-${appearance}`
   ) as MobileUniwindThemeName;
 }

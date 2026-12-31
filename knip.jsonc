@@ -11,6 +11,8 @@
       "entry": [
         // CodeRabbit loads its configuration by filename.
         ".coderabbit.config.ts",
+        // scripts/i18n-untranslated.ts passes it to `vp lint --config`.
+        "vite.i18n-audit.config.ts",
         ".github/scripts/thread-transfer-report.cjs",
         ".github/scripts/pr-limits.cjs",
         ".github/scripts/test-delta.cjs",
@@ -26,7 +28,7 @@
       // Knip loads its preprocessor through a CLI option; native verification and
       // worktree setup (from t3.json) run directly. release-desktop.yml bundles the
       // Windows verify script with esbuild through a path knip does not trace,
-      // electron-builder loads the macOS signer and the Linux afterPack hook by path, and mobile-e2e.ts runs
+      // electron-builder loads the macOS signer and the macOS and Linux afterPack hooks by path, and mobile-e2e.ts runs
       // agent-device's CLI by path, and mobile-behavior.ts spawns its runner by path.
       // release-desktop.yml runs the desktop launch check through xvfb-run, which knip
       // does not trace. ViewCode: build.sh, the npm pack step and the relay CLI run
@@ -34,9 +36,11 @@
       "entry": [
         // These fixture scripts are injected into a browser page by path.
         "fixtures/*/*.js",
+        "generate-mobile-wrapped.ts",
         "knip-schemas.ts",
         "linux-after-pack.ts",
         "mac-local-sign-after-pack.ts",
+        "macos-after-pack.ts",
         "mobile-behavior/fake-fx.ts",
         "mobile-behavior/run.ts",
         "mobile-native-client.ts",
@@ -66,9 +70,10 @@
         "src/viewcode-computer.ts!",
         "src/viewcode-browser.ts!",
         "src/viewcode-review.ts!",
+        // The server reads these scripts as text and embeds them in the CLI bundle.
+        "src/**/*.raw.{js,mjs,cjs}!",
         "scripts/cli.ts",
         "scripts/fetch-expo-schema.ts",
-        "scripts/probe-claude-fork-local-rollback-replay.ts",
         "scripts/update-test-shard-weights.ts",
         "scripts/verify-background-live.ts",
         "src/provider/testFixtures/*.mjs",
@@ -131,6 +136,8 @@
       // its own Vite config.
       "entry": [
         "src/epubPreviewMain.tsx!",
+        "src/components/wrapped/mobileWrappedEntry.tsx!",
+        "src/components/wrapped/mobileWrappedUtilsShim.ts!",
         "scripts/warm-dep-cache.ts",
         "test/fixtures/**/*.mjs",
         "vite/brand-lab.config.ts",
@@ -145,6 +152,7 @@
         // (its sidebar, welcome wizard and Usage page). Kept so upstream merges apply.
         "src/components/Sidebar.logic.ts": ["exports"],
         "src/components/Sidebar.snooze.ts": ["exports"],
+        "src/components/sidebar/SidebarSearchResults.tsx": ["exports"],
         "src/components/chat/threadContextDrag.ts": ["exports"],
         "src/components/usage/UsageLimits.tsx": ["exports"],
         "src/onboarding/projectImport.logic.ts": ["exports"],
@@ -184,6 +192,7 @@
         "src/components/ProjectComboboxRow.tsx",
         "src/components/settings/ThemeWireframe.tsx",
         "src/components/Sidebar.motion.ts",
+        "src/components/sidebar/SidebarEnvironmentFilter.tsx",
         "src/components/sidebar/SidebarFolderDrop.tsx",
         "src/components/sidebar/SidebarListMarkers.tsx",
         "src/components/sidebar/SidebarProjectFolderHeader.tsx",
@@ -206,15 +215,17 @@
       "ignoreDependencies": ["@astrojs/check", "@t3tools/docs"],
     },
     "apps/mobile-nitro": {
-      // A ui primitive the trial's thread and PR screens adopt next; nothing renders it yet.
       // Nitro UI loads the bundler plugin by its path in app.json.
-      "ignore": ["src/ui/EnvironmentConnectionNotice.tsx", "bundler/stripImportMetaEnv.ts"],
+      "ignore": ["bundler/stripImportMetaEnv.ts"],
     },
     "apps/mobile": {
+      // Read the resolver and transformer without bundling WebViews or generating licenses.
+      "metro": { "config": ["metro.base.js", "package.json"] },
       // Expo loads plugins and the fingerprint config by string; Metro embeds the browser entry in the native WebView.
       "entry": [
         "index.ts!",
         "fingerprint.config.js",
+        "metro.config.js!",
         "plugins/*.cjs",
         "scripts/generate-device-stream.mts",
         "src/features/devices/device-stream.browser.ts!",
@@ -230,6 +241,23 @@
       // navigation, thread view and settings replaced. Kept so upstream merges
       // apply; anything else unused is still reported.
       "ignoreFiles": [
+        "src/features/agent-awareness/liveActivityEnvironment.ts",
+        "src/features/app-store/reviewPrompt.ts",
+        "src/features/app-store/storeUpdate.ts",
+        "src/features/app-store/StoreUpdateToast.tsx",
+        "src/features/home/RecentSearchList.tsx",
+        "src/features/keyboard/ThreadJumpHintBadge.tsx",
+        "src/features/keyboard/usePageKeyboardHeight.ts",
+        "src/features/threads/ThreadGroupEditSheet.tsx",
+        "src/features/threads/use-environment-projects-loading.ts",
+        "src/features/threads/useForkFromRun.ts",
+        "src/features/threads/useThreadChipIcons.ts",
+        "src/features/wrapped/WrappedHorizonVisuals.tsx",
+        "src/features/wrapped/WrappedRouteScreen.tsx",
+        "src/native/iosLaunchURL.ts",
+        "src/state/composerAttachmentLimits.ts",
+        "src/state/wrapped-notice.ts",
+        "src/state/wrapped.ts",
         "src/components/ui/TreeRow.tsx",
         "src/features/threads/agentThreadRowLayout.ts",
         "src/features/threads/useSubagentStop.ts",
@@ -506,6 +534,13 @@
         "src/preload.mjs",
       ],
     },
+    "infra/state-key": {
+      "entry": ["alchemy.run.ts!"],
+    },
+    "infra/status": {
+      // Alchemy bundles each Worker from the module that defines it.
+      "entry": ["alchemy.run.ts!", "src/adminWorker.ts!", "src/publicWorker.ts!"],
+    },
     "infra/relay": {
       // Alchemy loads src/worker.ts as the Worker entry and reads its default export.
       "entry": ["alchemy.run.ts!", "src/persistence/schema.ts!", "src/worker.ts!"],
@@ -546,7 +581,9 @@
     "packages/shared": {
       "includeEntryExports": true,
       // The HTML render generator bundles these entries by path.
-      "entry": ["src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage}.js!"],
+      "entry": [
+        "src/htmlRender/{bootstrap,escape,filePreviewScroll,nativeOpenImage,selection}.js!",
+      ],
       // ViewCode: upstream's mobile theme picker uses these; ViewCode's picker replaced that one.
       "ignoreIssues": {
         "src/mobileTheme.ts": ["exports"],

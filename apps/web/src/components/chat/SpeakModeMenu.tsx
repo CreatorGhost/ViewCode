@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { AudioLinesIcon, VolumeOffIcon } from "lucide-react";
 
 import { useSpeakMode } from "~/hooks/useSpeakMode";

@@ -16,35 +16,40 @@ moved, is refused rather than clicked.
 
 ## Turn it on
 
-Open **Settings → Integrations → Computer use** and choose:
+Open **Settings → Devices** and scroll to **Let the agent use this computer**. You can also open the
+command palette and run **Let the agent use this computer…**, or search Settings for "computer use".
+Pick a tile:
 
-- **Observe only**: agents can list windows, read a window's controls and take screenshots.
-- **Observe and control**: agents can also act on what they observed.
+- **Off**: agents cannot see or touch your apps.
+- **Can look**: agents can list windows, read a window's controls and take screenshots.
+- **Can look and click**: agents can also act on what they see.
 
 The setting belongs to the environment, so it applies to the machine that runs that server, even
 when you are connected from another device. Turning it off stops computer actions at once. Any
 change reaches a thread at its next message: ViewCode restarts that thread's agent session first,
 keeping the conversation, and notes the restart in the thread.
 
-On macOS, grant ViewCode **Accessibility** in **System Settings → Privacy & Security** for
-reading and controlling windows, and **Screen Recording** for screenshots. The settings section
-checks the permission fresh each time it opens; use **Check again** after changing it. Development
-builds are ad-hoc signed, so macOS can forget the grant after every rebuild even though the switch in
-System Settings still looks on. Remove ViewCode from the list and add it again.
+On macOS, ViewCode needs **Accessibility** for reading and controlling windows, and **Screen
+Recording** for screenshots. Each one shows as a row under the tiles: press **Allow in System
+Settings**, turn ViewCode on there, and the row gets a tick when you come back. Use **Check again**
+if it does not. On a remote machine, grant both in **System Settings → Privacy & Security** on that
+machine. Development builds are ad-hoc signed, so macOS can forget the grant after every rebuild
+even though the switch in System Settings still looks on. Remove ViewCode from the list and add it
+again.
 
-To see what agents have done, open **Recent actions** in the same settings section. It lists the
-last 100 computer actions on that machine, newest first, with the command, how it ended and
-whether it took your focus. It never includes typed text, labels or window contents, and a server
-restart clears it. **Getting started** in the same section repeats these steps.
+Everything else is under **More** below the tiles. **Recent actions** lists the last 100 computer
+actions on that machine, newest first, with the command, how it ended and whether it took your
+focus. It never includes typed text, labels or window contents, and a server restart clears it.
+**Getting started** repeats these steps.
 
 ## Approvals
 
-Observing never asks. With **Observe and control**, **Ask before computer input** in the same
-settings section decides when an input action asks for your approval in the conversation. The
+Looking never asks. With **Can look and click**, **Ask before computer input** under **More**
+decides when an input action asks for your approval in the conversation. The
 prompt shows the app, the window and the control it will act on. Text the agent wants to type is
 counted, not shown.
 
-- **Follow thread permissions** (default): in **Full access** threads, routine actions run without
+- **Follow thread permissions** (default): in **Never ask** threads, routine actions run without
   asking; in every other mode, each input action asks. **Allow for the rest of this turn** covers
   routine actions until the current turn ends.
 - **Only for risky actions**: only input that looks destructive asks, in any permission mode. That
@@ -61,7 +66,7 @@ environment is waiting for you, agents cannot send input at all, so an agent can
 approval for itself, whether in ViewCode, in a browser tab showing ViewCode or on a mirrored
 screen.
 
-**Show on screen** in the same section decides whether agents may bring windows to the front.
+**Show on screen** under **More** decides whether agents may bring windows to the front.
 With **Whenever needed** (default) they do so for clicks, keyboard shortcuts and typing. With **Ask
 once per task**, the first such action in a response asks whether to show the task on screen or
 keep it in the background; in the background the agent can only act on controls by reference and
@@ -80,7 +85,7 @@ approval. Other commands still ask as usual.
 
 These rules apply to `viewcode-computer`. macOS grants Accessibility and Screen Recording to
 ViewCode as a whole, and programs an agent starts from its shell run as part of ViewCode, so an
-agent with **Full access** to the shell could reach those permissions another way. Turn the
+agent with **Never ask** to the shell could reach those permissions another way. Turn the
 permissions off in System Settings when you are not using computer use.
 
 ## Limits
@@ -93,7 +98,7 @@ permissions off in System Settings when you are not using computer use.
   reference.
 - In a sandboxed permission mode, Codex's sandbox blocks `viewcode-computer` from reaching
   ViewCode, so the agent reruns it outside the sandbox and ViewCode approves that for you. If it
-  still cannot connect, use **Full access** for that thread.
+  still cannot connect, use **Never ask** for that thread.
 - Menu bars and open context menus are not listed as their own entries. An agent opens a menu
   and chooses from it using a screenshot.
 - A window on another desktop (Space) or in full screen can be read by reference where it is,

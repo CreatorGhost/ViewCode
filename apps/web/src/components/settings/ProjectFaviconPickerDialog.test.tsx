@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -44,7 +44,8 @@ vi.mock("@effect/atom-react", () => ({
   useAtomValue: () => ({}),
 }));
 
-vi.mock("~/state/server", () => ({
+vi.mock("~/state/server", async (original) => ({
+  ...(await original<typeof import("~/state/server")>()),
   primaryServerKeybindingsAtom: Symbol("keybindings"),
 }));
 

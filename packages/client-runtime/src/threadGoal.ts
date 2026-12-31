@@ -4,7 +4,7 @@
  * `thread.meta.update`; only `/goal run` sends a message, the same visible one as the Run goal
  * controls.
  */
-import { THREAD_GOAL_MAX_CHARS, type ThreadGoal } from "@t3tools/contracts";
+import { THREAD_GOAL_MAX_CHARS, type ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 
 export const THREAD_SLASH_COMMANDS = [
   { command: "goal", description: "Set, edit, run, pause, resume or clear this thread's goal" },

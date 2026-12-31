@@ -1,13 +1,13 @@
+import { EventId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  EventId,
-  ProjectId,
   REVIEW_FINDING_RATING_ACTIVITY_KIND,
   type ReviewFindingRatingActivityPayload,
+} from "@t3tools/contracts/reviewFindings";
+import {
   type ReviewSkill,
   ReviewSkill as ReviewSkillSchema,
   SubmitReviewSkillInput,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewSkill";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 

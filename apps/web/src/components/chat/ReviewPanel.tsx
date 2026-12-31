@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  ReviewFindingRating,
-  ScopedThreadRef,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { ReviewFindingRating } from "@t3tools/contracts/reviewFindings";
 import {
   agentReviewTargetChoices,
   agentReviewTargetKey,

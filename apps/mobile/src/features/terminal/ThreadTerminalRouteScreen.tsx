@@ -1,14 +1,9 @@
-import { DEFAULT_TERMINAL_ID, EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
-import { SymbolView } from "../../components/AppSymbol";
-import { ScreenHeader } from "../../components/ScreenHeader";
-import { StackActions, useNavigation, type StaticScreenProps } from "@react-navigation/native";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
+import type { KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
+import { StackActions, type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Platform, Pressable, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { AppText as Text } from "../../components/AppText";
-import { TerminalContextSheet } from "./TerminalContextSheet";
-import { hasNativeTerminalSurface } from "./nativeTerminalModule";
 import * as Clipboard from "expo-clipboard";
 import * as Schema from "effect/Schema";
 import {
@@ -17,7 +12,19 @@ import {
   KeyboardStickyView,
   useKeyboardState,
 } from "react-native-keyboard-controller";
-
+import { useThreadServersMenu } from "../threads/useThreadServersMenu";
+import { createTerminalPasteSession } from "./terminalPaste";
+import {
+  type HostPlatform,
+  type PendingModifier,
+  hostPlatformFromOs,
+  resolveModifiedTerminalInput,
+} from "./terminalInput";
+import { SymbolView } from "../../components/AppSymbol";
+import { useUnadjustedBottomInset } from "../../components/ui/useBarInset";
+import { AppText as Text } from "../../components/AppText";
+import { TerminalContextSheet } from "./TerminalContextSheet";
+import { hasNativeTerminalSurface } from "./nativeTerminalModule";
 import {
   ComposerToolbarButton,
   ComposerToolbarRow,
@@ -26,15 +33,10 @@ import {
 import { EmptyState } from "../../components/EmptyState";
 import { GlassSurface } from "../../components/GlassSurface";
 import { LoadingScreen } from "../../components/LoadingScreen";
-import { MaterialScreenContent } from "../../components/MaterialScreenContent";
-import { MaterialButton } from "../../components/MaterialButton";
-import { MaterialIconButton } from "../../components/MaterialIconButton";
-import { environmentCatalog } from "../../connection/catalog";
 import { useEnvironmentPresentation } from "../../state/presentation";
 import { terminalEnvironment } from "../../state/terminal";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useServerConfigs } from "../../state/entities";
-import { useWorkspaceState } from "../../state/workspace";
 import {
   MAX_TERMINAL_FONT_SIZE,
   MIN_TERMINAL_FONT_SIZE,
@@ -47,38 +49,41 @@ import {
   useKnownTerminalSessions,
 } from "../../state/use-terminal-session";
 import { useThreadSelection } from "../../state/use-thread-selection";
-import { useSelectedThreadDetail } from "../../state/use-thread-detail";
 import { EnvironmentConnectionNotice } from "../connection/EnvironmentConnectionNotice";
 import { TerminalSurface } from "./NativeTerminalSurface";
 import { getMobileTerminalTheme } from "./terminalTheme";
-import { terminalDebugLog } from "./terminalDebugLog";
 import {
-  getTerminalBufferReplayKey,
-  getTerminalSurfaceReplayBuffer,
-  TERMINAL_BUFFER_REPLAY_STABILITY_DELAY_MS,
-} from "./terminalBufferReplay";
-import {
+  type PendingTerminalLaunch,
   resolveTerminalOpenLocation,
   takePendingTerminalLaunch,
-  type PendingTerminalLaunch,
 } from "./terminalLaunchContext";
 import {
+  type TerminalMenuSession,
   basename,
   buildTerminalMenuSessions,
   getTerminalStatusLabel,
   nextOpenTerminalId,
   previousLiveTerminalId,
   resolveTerminalSessionLabel,
-  type TerminalMenuSession,
 } from "./terminalMenu";
-import {
-  hostPlatformFromOs,
-  resolveModifiedTerminalInput,
-  type HostPlatform,
-  type PendingModifier,
-} from "./terminalInput";
-import { createTerminalPasteSession } from "./terminalPaste";
 import { cacheTerminalGridSize, getCachedTerminalGridSize } from "./terminalUiState";
+import { ScreenHeader } from "../../components/ScreenHeader";
+import { MaterialScreenContent } from "../../components/MaterialScreenContent";
+import { MaterialButton } from "../../components/MaterialButton";
+import { MaterialIconButton } from "../../components/MaterialIconButton";
+import { environmentCatalog } from "../../connection/catalog";
+import { useWorkspaceState } from "../../state/workspace";
+import { useSelectedThreadDetail } from "../../state/use-thread-detail";
+import { terminalDebugLog } from "./terminalDebugLog";
+import {
+  TERMINAL_BUFFER_REPLAY_STABILITY_DELAY_MS,
+  getTerminalBufferReplayKey,
+  getTerminalSurfaceReplayBuffer,
+} from "./terminalBufferReplay";
+
+// Reads for these stay off: the servers menu is disabled without a route thread.
+const NO_ENVIRONMENT_ID = EnvironmentId.make("none");
+const NO_THREAD_ID = ThreadId.make("none");
 
 function TerminalHeader(props: {
   readonly subtitle: string;
@@ -93,6 +98,7 @@ function TerminalHeader(props: {
   readonly onIncreaseFontSize: () => void;
   readonly onOpenNewTerminal: () => void;
   readonly onSelectTerminal: (terminalId: string) => void;
+  readonly serversMenu: ReturnType<typeof useThreadServersMenu>;
 }) {
   return (
     <ScreenHeader
@@ -154,6 +160,7 @@ function TerminalHeader(props: {
                     subtitle: `Start another shell in ${basename(props.workspaceRoot) ?? "this workspace"}`,
                     onPress: props.onOpenNewTerminal,
                   },
+                  ...(props.serversMenu ? [props.serversMenu] : []),
                 ],
               },
             ]
@@ -240,7 +247,6 @@ type ThreadTerminalRouteScreenProps = StaticScreenProps<{
 }>;
 
 export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps) {
-  const insets = useSafeAreaInsets();
   const navigation = useNavigation();
   const writeTerminal = useAtomCommand(terminalEnvironment.write, "terminal write");
   const resizeTerminal = useAtomCommand(terminalEnvironment.resize, "terminal resize");
@@ -278,6 +284,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
     appearance,
     themeAppearance: appearanceScheme,
     themeId,
+    customThemes,
     setTerminalFontSize,
     themeVariables,
   } = useAppearancePreferences();
@@ -567,7 +574,14 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
     [hostOs, selectedEnvironmentConnection?.environmentLabel],
   );
 
-  const terminalTheme = getMobileTerminalTheme(themeId, appearanceScheme);
+  const serversMenu = useThreadServersMenu(
+    {
+      environmentId: routeEnvironmentId ?? NO_ENVIRONMENT_ID,
+      threadId: routeThreadId ?? NO_THREAD_ID,
+    },
+    routeEnvironmentId !== null && routeThreadId !== null,
+  );
+  const terminalTheme = getMobileTerminalTheme(themeId, appearanceScheme, customThemes);
   const pendingModifier =
     pendingModifierState.terminalId === terminalId ? pendingModifierState.value : null;
   const headerSubtitle = selectedThreadProject?.title ?? "";
@@ -610,6 +624,9 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
       ? !isAccessoryDismissed &&
         (!SHOWCASE_ENABLED || keyboardFocusRequest > 0 || keyboardState.isVisible)
       : !SHOWCASE_ENABLED;
+  // Android reports a floating or hardware keyboard as visible at height 0. The accessory then
+  // rests above the navigation bar, as the composer does.
+  const accessoryRestInset = useUnadjustedBottomInset();
   const terminalBottomInset =
     (keyboardState.isVisible ? keyboardState.height : 0) +
     (isAccessoryVisible ? TERMINAL_ACCESSORY_HEIGHT : 0);
@@ -1208,6 +1225,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
         onIncreaseFontSize={handleIncreaseFontSize}
         onOpenNewTerminal={handleOpenNewTerminal}
         onSelectTerminal={handleSelectTerminal}
+        serversMenu={serversMenu}
       />
 
       <MaterialScreenContent>
@@ -1219,7 +1237,7 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
                 ? themeVariables["--color-card-alt"]
                 : terminalTheme.background,
             paddingBottom:
-              Platform.OS === "android" && !keyboardState.isVisible ? insets.bottom : 0,
+              !keyboardState.isVisible || keyboardState.height === 0 ? accessoryRestInset : 0,
           }}
         >
           {!isEnvironmentReady ? (
@@ -1301,8 +1319,8 @@ export function ThreadTerminalRouteScreen(props: ThreadTerminalRouteScreenProps)
               ) : null}
               {isAccessoryVisible ? (
                 <KeyboardStickyView
-                  style={{ position: "absolute", bottom: 0, left: 0, right: 0 }}
-                  offset={{ closed: 0, opened: 0 }}
+                  style={{ position: "absolute", bottom: accessoryRestInset, left: 0, right: 0 }}
+                  offset={{ closed: 0, opened: accessoryRestInset }}
                 >
                   <View
                     className="border-t"

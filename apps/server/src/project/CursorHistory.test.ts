@@ -7,13 +7,10 @@ import * as NodePath from "node:path";
 import * as NodeSqlite from "node:sqlite";
 import * as NodeURL from "node:url";
 
-import * as NodeServices from "@effect/platform-node/NodeServices";
 import { afterAll, expect, it } from "@effect/vitest";
-import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Layer from "effect/Layer";
-import * as Option from "effect/Option";
 import * as TestClock from "effect/testing/TestClock";
 
 import * as ProviderSessionRuntime from "../persistence/ProviderSessionRuntime.ts";
@@ -358,7 +355,7 @@ it.layer(integrationLayer)("Cursor import", (it) => {
         ["user", "Fix it please."],
       ]);
       expect(thread.modelSelection.instanceId).toBe("cursor");
-      expect(Option.getOrThrow(yield* runtimes.getByThreadId({ threadId }))).toMatchObject({
+      expect((yield* runtimes.list()).find((row) => row.threadId === threadId)).toMatchObject({
         providerName: "cursor",
         providerInstanceId: "cursor",
         resumeCursor: null,

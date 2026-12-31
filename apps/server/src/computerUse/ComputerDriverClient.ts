@@ -39,7 +39,7 @@ import {
   ComputerUseRect,
   ComputerUseWindowKind,
   type ComputerUseError,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/computerUse";
 import { HostProcessOnShutdown } from "@t3tools/shared/hostProcess";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

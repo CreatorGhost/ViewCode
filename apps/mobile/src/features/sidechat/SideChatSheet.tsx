@@ -1,3 +1,5 @@
+import { threadErrorText } from "@t3tools/client-runtime/state/threads";
+import { m } from "../../i18n/messages";
 import { requestOlderThreadTurns } from "../../state/threads";
 import { threadHasOlderTurns } from "@t3tools/client-runtime/viewcodeThreadAtoms";
 import type { LegendListRef } from "@legendapp/list/react-native";
@@ -15,7 +17,8 @@ import {
   type SidechatPreference,
 } from "@t3tools/client-runtime/state/sidechat";
 
-import { EnvironmentId, type MessageId, type ModelSelection, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, type MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Option from "effect/Option";
 import { useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
@@ -142,7 +145,9 @@ function SideChatContent({ route }: SideChatSheetProps) {
   );
   const contentPresentation = projectThreadContentPresentation({
     hasDetail: detail !== null,
-    detailError: Option.getOrNull(detailState.error),
+    detailError: Option.getOrNull(
+      Option.map(detailState.error, (error) => threadErrorText(error, m)),
+    ),
     detailDeleted: detailState.status === "deleted",
     connectionState: connectionPhase,
   });

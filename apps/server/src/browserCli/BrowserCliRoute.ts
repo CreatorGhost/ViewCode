@@ -18,7 +18,9 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import * as Record from "effect/Record";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import * as HttpRouter from "effect/http/HttpRouter";
+import * as HttpServerRequest from "effect/http/HttpServerRequest";
+import * as HttpServerResponse from "effect/http/HttpServerResponse";
 
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

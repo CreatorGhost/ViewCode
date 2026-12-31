@@ -1,4 +1,4 @@
-import { EventId, RunId, TurnItemId, ThreadId } from "@t3tools/contracts";
+import { EventId, RunId, TurnItemId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 import { makeThread, fixStarted, threadRef } from "./reviewFixUndo.test-fixtures";
 import {

@@ -1,4 +1,5 @@
-import { AgentControlError, WS_METHODS, type UsageResumeInput } from "@t3tools/contracts";
+import { AgentControlError, type UsageResumeInput } from "@t3tools/contracts/agentControl";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as UsageResume from "../agents/UsageResume.ts";
 export const make = Effect.gen(function* () {

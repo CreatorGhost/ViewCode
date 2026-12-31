@@ -1,20 +1,19 @@
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as ManagedRuntime from "effect/ManagedRuntime";
-
 import { layerRemoteHttpClient } from "@t3tools/client-runtime/rpc";
-
 import * as Tracing from "../features/observability/tracing";
 import * as NativeWebSocket from "../native/nativeWebSocket";
 import * as Persistence from "../persistence/layer";
-import { cryptoLayer } from "./cryptoLayer";
-import { disposeOnFoundationReplace, type FoundationHotModule } from "./foundation-fast-refresh";
+import { type FoundationHotModule, disposeOnFoundationReplace } from "./foundation-fast-refresh";
 import { isProtectedDataAvailableSync, whenProtectedDataAvailable } from "./protectedData";
+import { cryptoLayer } from "./cryptoLayer";
 import { disabledRelayClientLayer } from "./viewcodeManagedRelay";
+import { liveFetch } from "./liveFetch";
 
 declare const module: { readonly hot?: FoundationHotModule } | undefined;
 
-const layerHttpClient = layerRemoteHttpClient(fetch);
+const layerHttpClient = layerRemoteHttpClient(liveFetch);
 
 type RuntimeLayerSource =
   | typeof disabledRelayClientLayer

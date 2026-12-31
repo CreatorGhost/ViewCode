@@ -16,6 +16,12 @@ Only one server may use a home directory at a time. The default is
 previously selected a different home. Uninstalling the npm package does not
 remove that data.
 
+## Configure the service environment
+
+ViewCode installs no service of its own, so it has no `service.env` file. Set variables such as
+`T3CODE_PORT` or provider keys in whatever starts the server: your shell, the systemd unit, the
+LaunchAgent or the scheduled task. Restart the server after changing them.
+
 ## Host health notices
 
 When the host is in trouble, the sidebar (or a pill at the bottom of the thread
@@ -36,6 +42,8 @@ stay. A machine running an older server can't tell when a problem clears, so the
 only the timed choices are offered and a swipe hides the pill for an hour.
 
 ## Reclaim database space
+
+**Settings → Labs → Delete old tool calls** permanently removes older tool details and reasoning above 1 GiB, including inactive subagent output after two days and ordinary thread output after 30. Messages remain. Turn this off on each host to stop deletion.
 
 ViewCode automatically prunes old internal history while keeping conversations. Older databases that still hold freed space show a **Reclaim** button in **Settings → Maintenance** when at least 1 GiB is reclaimable (pauses the server/agents during repair).
 

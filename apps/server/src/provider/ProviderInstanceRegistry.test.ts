@@ -7,20 +7,25 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   EnvironmentId,
-  type ClaudeSettings,
-  type CodexSettings,
+  ProviderSessionId,
+  RunAttemptId,
+  ThreadId,
+  TurnItemId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   ProviderDriverKind,
+  ProviderInstanceId,
   type ProviderInstanceConfig,
   type ProviderInstanceConfigMap,
   type ResolvedProviderInstanceEnvironment,
-  ProviderInstanceId,
-  SecretProviderId,
-  SettingsSecretValue,
-  type SecretReference,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerInstance";
+import { SecretProviderId, type SecretReference } from "@t3tools/contracts/secretReference";
+import type { ClaudeSettings, CodexSettings } from "@t3tools/contracts/settings";
+import { SettingsSecretValue } from "@t3tools/contracts/settingsSecretValue";
 import * as ProviderLatestVersions from "@t3tools/provider-core/server/ProviderLatestVersions";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as HostProcess from "@t3tools/shared/HostProcess";
+import { SpawnExecutableResolution } from "@t3tools/shared/shell";
 import { AdminPolicyRef } from "@t3tools/shared/viewcodeAdminPolicy";
 import * as DateTime from "effect/DateTime";
 import * as Deferred from "effect/Deferred";
@@ -35,20 +40,23 @@ import * as Path from "effect/Path";
 import * as PubSub from "effect/PubSub";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
-import * as ChildProcess from "effect/process/ChildProcess";
-import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
-import { HttpClient, HttpClientResponse } from "effect/http";
-
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import * as ServerConfig from "../config.ts";
+import * as DelegateLaunches from "../orchestration-v2/DelegateLaunches.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import { ClaudeDriver, type ClaudeDriverEnv } from "./Drivers/ClaudeDriver.ts";
 import { CodexDriver, type CodexDriverEnv } from "./Drivers/CodexDriver.ts";
 import * as ModelManifest from "./ModelManifest.ts";
 import * as ResetCreditCoordinator from "./resetCreditCoordinator.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { makeProviderInstanceRegistry } from "./ProviderInstanceRegistry.ts";
+import {
+  makeProviderInstanceRegistry,
+  ProviderInstanceRegistry,
+} from "./ProviderInstanceRegistry.ts";
 import { ProviderDriverError } from "./Errors.ts";
+import * as ProviderRegistry from "./ProviderRegistry.ts";
 import * as ProviderInstallationGate from "./ProviderInstallationGate.ts";
 import * as ProviderOrchestrationAdapterInfrastructure from "./ProviderOrchestrationAdapterInfrastructure.ts";
 import * as PortScanner from "../preview/PortScanner.ts";
@@ -56,6 +64,8 @@ import * as ProviderHostLive from "./ProviderHostLive.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as SecretResolver from "@t3tools/secret-provider-core/server/SecretResolver";
 import type { AnyProviderDriver, ProviderInstance } from "@t3tools/provider-core/server/driver";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 const layerTestHttpClient = Layer.succeed(
   HttpClient.HttpClient,
@@ -206,6 +216,7 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
     SecretResolver.layer({ drivers: [], secretProviders: Effect.succeed({}) }),
     CodexInstallation.CodexInstallation.layer.pipe(
       Layer.provide(Layer.succeed(HostProcess.Environment, {})),
+      Layer.provide(ServerSettings.layerTest()),
     ),
   ).pipe(
     Layer.provideMerge(
@@ -358,6 +369,96 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       expect(readerSnapshot.investigatesCheckout).toBe(true);
       expect(writerSnapshot.investigatesCheckout).toBe(false);
     }).pipe(Effect.provide(layerTest)),
+  );
+
+  const drainCases = ["last session", "removal", "failed swap", "access change", "rotated secret"];
+  it.effect.each(drainCases)("drains old catalogs on %s", (reason) =>
+    Effect.gen(function* () {
+      const instanceId = ProviderInstanceId.make("account-a");
+      let failCreate = false;
+      const driver: typeof CodexDriver = {
+        ...CodexDriver,
+        create: (input) => {
+          if (failCreate) {
+            return Effect.fail(
+              new ProviderDriverError({
+                driver: CodexDriver.driverKind,
+                instanceId,
+                detail: "failed swap",
+              }),
+            );
+          }
+          return CodexDriver.create(input).pipe(
+            Effect.map((instance) => ({
+              ...instance,
+              orchestrationAdapter: {
+                ...instance.orchestrationAdapter,
+                openSession: () => Effect.never,
+              },
+            })),
+          );
+        },
+      };
+      const rotate = reason === "rotated secret";
+      const secret = { provider: SecretProviderId.make("personal"), reference: "key" };
+      const entry = {
+        driver: driver.driverKind,
+        // ViewCode refuses to launch a provider that is off.
+        enabled: true,
+        ...(rotate && { environment: [{ name: "KEY", value: secret, sensitive: true }] }),
+        ...(reason !== "last session" && { config: { customModels: ["old"] } }),
+      };
+      const { registry, mutator } = yield* makeProviderInstanceRegistry({
+        drivers: [driver],
+        configMap: {},
+      }).pipe(
+        Effect.provideService(SecretResolver.SecretResolver, {
+          label: (provider) => Effect.succeed(provider),
+          read: () => Effect.succeed([rotate && failCreate ? "new-key" : "old-key"]),
+          invalidate: () => Effect.void,
+        }),
+      );
+      yield* mutator.reconcile({ [instanceId]: entry });
+      const first = (yield* registry.getInstance(instanceId))!.orchestrationAdapter;
+      const ended = yield* first.retired!.pipe(Effect.forkChild({ startImmediately: true }));
+      const open = (id: string) =>
+        first
+          .openSession({
+            threadId: ThreadId.make(id),
+            providerSessionId: ProviderSessionId.make(id),
+            modelSelection: { instanceId, model: "old" },
+            runtimePolicy: { runtimeMode: "full-access", interactionMode: "default", cwd: null },
+          })
+          .pipe(Effect.scoped);
+      const a = yield* open("a").pipe(Effect.forkChild({ startImmediately: true }));
+      const b = yield* open("b").pipe(Effect.forkChild({ startImmediately: true }));
+      const next = { ...entry, config: { customModels: ["new"] } };
+      if (reason === "failed swap" || rotate) {
+        failCreate = true;
+        yield* mutator.reconcile({ [instanceId]: next });
+        expect(yield* registry.getInstance(instanceId)).toBeUndefined();
+        if (rotate) return yield* Fiber.join(ended);
+        failCreate = false;
+      }
+      yield* mutator.reconcile({ [instanceId]: next });
+      expect((yield* registry.getInstance(instanceId))!.orchestrationAdapter).not.toBe(first);
+      yield* first.superseded!;
+      yield* Fiber.interrupt(a);
+      expect(ended.pollUnsafe()).toBeUndefined();
+      expect(yield* Effect.flip(open("stale"))).toMatchObject({
+        _tag: "ProviderAdapterOpenSessionError",
+        providerSessionId: "stale",
+      });
+      if (reason === "removal") yield* mutator.reconcile({});
+      else if (reason === "access change") {
+        yield* mutator.reconcile({ [instanceId]: { ...next, usageAccess: "allowed" } });
+      } else yield* Fiber.interrupt(b);
+      yield* Fiber.join(ended);
+    }).pipe(
+      // ViewCode also refuses one whose CLI is missing, as it is on a test machine.
+      Effect.provideService(SpawnExecutableResolution, (command) => command),
+      Effect.provide(layerTest),
+    ),
   );
 
   it.effect("retires the adapter only when a runtime setting changes", () =>
@@ -538,6 +639,260 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
       expect(effortLabels.some((label) => label.includes("capped"))).toBe(false);
       expect(snapshot.auth).toMatchObject({ status: "authenticated", email: "test@example.com" });
       expect(snapshot.usageLimits?.windows[0]?.usedPercent).toBe(100);
+    }).pipe(Effect.provide(layerTest)),
+  );
+
+  it.effect("a Claude token's usage limit holds delegates only on that token", () =>
+    Effect.gen(function* () {
+      if (yield* HostProcess.isWindows) return;
+
+      const fixtures = yield* makeTildeProviderFixtures();
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const otherHomePath = yield* fs.makeTempDirectoryScoped();
+      for (const [homePath, organizationUuid] of [
+        [fixtures.claudeHomePath, "org-a"],
+        [otherHomePath, "org-b"],
+      ] as const) {
+        yield* fs.writeFileString(
+          path.join(homePath, ".claude.json"),
+          JSON.stringify({ oauthAccount: { organizationUuid } }),
+        );
+      }
+      const limited = ProviderInstanceId.make("token_a");
+      const sameToken = ProviderInstanceId.make("token_a_again");
+      const otherToken = ProviderInstanceId.make("token_b");
+      const savedLogin = ProviderInstanceId.make("saved_login");
+      const projectOnly = ProviderInstanceId.make("project_only");
+      const settingsToken = ProviderInstanceId.make("settings_token");
+      const relative = ProviderInstanceId.make("relative_token");
+      const cwd = yield* fs.makeTempDirectoryScoped();
+      const otherCwd = yield* fs.makeTempDirectoryScoped();
+      const setWorkspaceToken = (token: string, directory = cwd, file = "launch.json") =>
+        fs.writeFileString(
+          path.join(directory, file),
+          JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: token } }),
+        );
+      yield* setWorkspaceToken("fake-token-c", otherCwd);
+      const entry = (
+        token = "",
+        homePath = fixtures.claudeHomePath,
+        launchArgs = "",
+      ): ProviderInstanceConfig => ({
+        driver: ProviderDriverKind.make("claudeAgent"),
+        enabled: true,
+        usageAccess: "allowed",
+        environment: [{ name: "CLAUDE_CODE_OAUTH_TOKEN", value: token, sensitive: false }],
+        config: makeClaudeConfig({
+          enabled: true,
+          binaryPath: fixtures.claudeBinaryPath,
+          homePath,
+          launchArgs,
+        }),
+      });
+      const { registry } = yield* makeProviderInstanceRegistry<ClaudeDriverEnv>({
+        drivers: [ClaudeDriver],
+        configMap: {
+          [limited]: entry("fake-token-a"),
+          [sameToken]: entry("fake-token-a", otherHomePath),
+          [otherToken]: entry("fake-token-b", fixtures.claudeHomePath, "--setting-sources user"),
+          [savedLogin]: entry(),
+          [projectOnly]: entry(
+            "fake-token-f",
+            fixtures.claudeHomePath,
+            "--setting-sources=project,local",
+          ),
+          [relative]: entry("fake-token-a", fixtures.claudeHomePath, "--settings launch.json"),
+          [settingsToken]: entry(
+            "fake-token-a",
+            fixtures.claudeHomePath,
+            `--settings '{"env":{"CLAUDE_CODE_OAUTH_TOKEN":"fake-token-c"}}'`,
+          ),
+        },
+      });
+      for (const instance of yield* registry.listInstances) yield* instance.snapshot.refresh;
+      const saved = (yield* registry.getInstance(savedLogin))!;
+      const reports = Layer.effect(
+        ProviderRegistry.ProviderRegistry,
+        Effect.map(ProviderRegistry.ProviderRegistry, (empty) =>
+          ProviderRegistry.ProviderRegistry.of({
+            ...empty,
+            getProviders: saved.snapshot.getSnapshot.pipe(Effect.map((provider) => [provider])),
+          }),
+        ),
+      ).pipe(Layer.provide(ProviderRegistry.layerEmpty));
+
+      yield* Effect.gen(function* () {
+        const launches = yield* DelegateLaunches.DelegateLaunches;
+        const acquire = (id: ProviderInstanceId, directory = cwd) =>
+          launches.acquire(id, ThreadId.make("parent"), RunAttemptId.make(id), {
+            cwd: Effect.succeed(directory),
+            capacity: 5,
+            release: Effect.void,
+          });
+        const canStart = (id: ProviderInstanceId, directory = cwd) =>
+          acquire(id, directory).pipe(
+            Effect.flatMap((grant) => grant.valid),
+            Effect.scoped,
+          );
+        yield* acquire(limited);
+        const now = yield* DateTime.now;
+        const refusal = {
+          id: TurnItemId.make("weekly-limit"),
+          providerThreadId: null,
+          startedAt: now,
+          updatedAt: now,
+          status: "failed",
+          failure: {
+            class: "usage_limit",
+            code: null,
+            message: "You've hit your weekly limit",
+            retryable: false,
+            resetAt: DateTime.formatIso(DateTime.add(now, { days: 2 })),
+          },
+        } as const;
+        yield* launches.observe(limited, refusal);
+        // The other home's saved organization must not read as a new login for the token.
+        yield* TestClock.adjust("1 second");
+        yield* (yield* registry.getInstance(sameToken))!.snapshot.refresh;
+        for (const id of [limited, sameToken]) {
+          expect(yield* Effect.flip(acquire(id))).toMatchObject({ _tag: "DelegateQuotaExceeded" });
+        }
+        for (const id of [otherToken, savedLogin, settingsToken]) {
+          expect(yield* canStart(id)).toBe(true);
+        }
+        // Only a change in the waiting delegate's own checkout should release it.
+        const workspace = {
+          cwd,
+          timedRetries: new Map<string, number>(),
+          isUsageReportCurrent: (key?: string) => Effect.succeed(key !== undefined),
+        };
+        yield* setWorkspaceToken("fake-token-parked");
+        yield* launches.observe(
+          relative,
+          {
+            ...refusal,
+            failure: {
+              ...refusal.failure,
+              resetAt: DateTime.formatIso(DateTime.add(now, { minutes: 4 })),
+            },
+          },
+          workspace,
+        );
+        const parked = yield* Deferred.make<void>();
+        const waiting = yield* launches
+          .acquire(relative, ThreadId.make("parent"), RunAttemptId.make("parked"), {
+            cwd: Effect.succeed(cwd),
+            capacity: 5,
+            release: Deferred.succeed(parked, undefined),
+          })
+          .pipe(Effect.forkScoped);
+        yield* Deferred.await(parked);
+        expect(yield* canStart(relative, otherCwd)).toBe(true);
+        expect(waiting.pollUnsafe()).toBeUndefined();
+        yield* setWorkspaceToken("fake-token-b");
+        expect(yield* canStart(relative, otherCwd)).toBe(true);
+        expect(waiting.pollUnsafe()).toBeDefined();
+        const grant = yield* Fiber.join(waiting);
+        expect(yield* grant.valid).toBe(true);
+        // A relative file selects B despite the process limit on A. Its refusal belongs to B.
+        yield* launches.observe(relative, refusal, workspace);
+        expect(yield* Effect.flip(acquire(otherToken))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        yield* setWorkspaceToken("fake-token-a");
+        expect(yield* Effect.flip(grant.retry)).toMatchObject({ _tag: "DelegateQuotaExceeded" });
+        // Project settings override the saved login, local settings override the project,
+        // and an explicit --settings token still wins over both.
+        const project = yield* fs.makeTempDirectoryScoped();
+        yield* fs.makeDirectory(path.join(project, ".claude"));
+        yield* setWorkspaceToken("fake-token-b", project, ".claude/settings.json");
+        expect(yield* Effect.flip(acquire(savedLogin, project))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        expect(yield* canStart(settingsToken, project)).toBe(true);
+        yield* setWorkspaceToken("fake-token-c", project, ".claude/settings.local.json");
+        expect(yield* canStart(savedLogin, project)).toBe(true);
+        // This instance explicitly disabled both project and local settings.
+        expect(yield* Effect.flip(acquire(otherToken, project))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        yield* launches.observe(savedLogin, refusal, { ...workspace, cwd: project });
+        expect(yield* Effect.flip(acquire(settingsToken))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        expect(yield* canStart(savedLogin)).toBe(true);
+        // A nested checkout uses root-local settings only when Claude trusts their owner.
+        const nested = path.join(project, "nested");
+        yield* fs.makeDirectory(nested);
+        yield* fs.makeDirectory(path.join(project, ".git"));
+        const rootLogin = saved.usageLimitKeyForCwd!(nested);
+        expect(yield* rootLogin).toBeDefined();
+        expect(
+          yield* rootLogin.pipe(Effect.provideService(HostProcess.UserId, -1)),
+        ).toBeUndefined();
+        // An explicit empty local override masks both the project and the process token.
+        yield* setWorkspaceToken("", project, ".claude/settings.local.json");
+        expect(yield* canStart(sameToken, project)).toBe(true);
+        yield* launches.observe(sameToken, refusal, { ...workspace, cwd: project });
+        expect(yield* Effect.flip(acquire(sameToken, project))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        // The saved login's later probe can confirm only its own pre-restart refusal.
+        yield* saved.snapshot.applyUsageLimits({
+          checkedAt: DateTime.formatIso(yield* DateTime.now),
+          complete: true,
+          windows: [
+            {
+              id: "five_hour",
+              kind: "session",
+              label: "Session",
+              usedPercent: 100,
+              resetsAt: refusal.failure.resetAt,
+            },
+          ],
+        });
+        const restored = { updatedAt: now, resetAt: refusal.failure.resetAt, model: "sonnet" };
+        yield* launches.observe(savedLogin, restored);
+        expect(yield* Effect.flip(acquire(savedLogin))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        const setUserToken = (token: string) =>
+          fs.writeFileString(
+            path.join(fixtures.claudeHomePath, "settings.json"),
+            JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: token } }),
+          );
+        yield* setUserToken("fake-token-e");
+        yield* launches.observe(savedLogin, restored);
+        expect(yield* canStart(savedLogin)).toBe(true);
+        yield* setUserToken("fake-token-a");
+        expect(yield* Effect.flip(acquire(savedLogin))).toMatchObject({
+          _tag: "DelegateQuotaExceeded",
+        });
+        // The same home file is excluded for this instance, so its process token stays usable.
+        expect(yield* canStart(projectOnly)).toBe(true);
+        // A token edited in Claude's settings while the server runs is another account.
+        yield* fs.writeFileString(
+          path.join(otherHomePath, "settings.json"),
+          JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: "fake-token-d" } }),
+        );
+        const rotating = (yield* registry.getInstance(sameToken))!;
+        const binary = path.join(fixtures.claudeHomePath, "..", "claude.mjs");
+        yield* fs.rename(binary, binary + ".offline");
+        expect((yield* rotating.snapshot.refresh).auth.status).toBe("unknown");
+        yield* launches.observe(
+          sameToken,
+          { ...refusal, updatedAt: yield* DateTime.now },
+          {
+            timedRetries: new Map(),
+            isUsageReportCurrent: () => Effect.succeed(false),
+          },
+        );
+        expect(yield* canStart(sameToken)).toBe(true);
+      }).pipe(
+        Effect.provide(DelegateLaunches.layer.pipe(Layer.provide(reports))),
+        Effect.provideService(ProviderInstanceRegistry, registry),
+      );
     }).pipe(Effect.provide(layerTest)),
   );
 
@@ -791,6 +1146,19 @@ describe("ProviderInstanceRegistry — multi-instance codex slice", () => {
         const after = yield* instance!.snapshot.refresh;
         expect(after.usageLimits?.resetCredits?.nextCreditId).toBe("grant_a");
         expect(after.auth.workspaceId).toBe("fake-org");
+
+        // A token is another account, so the saved login's resets are not its own.
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const { homePath } = entry.config as ClaudeSettings;
+        yield* fs.writeFileString(
+          path.join(homePath, "settings.json"),
+          JSON.stringify({ env: { CLAUDE_CODE_OAUTH_TOKEN: "fake-token" } }),
+        );
+        yield* instance!.invalidateCaches ?? Effect.void;
+        const withToken = yield* instance!.snapshot.refresh;
+        expect(withToken.usageLimits?.windows).not.toHaveLength(0);
+        expect(withToken.usageLimits?.resetCredits).toBeUndefined();
       }).pipe(Effect.provideService(HostProcess.Platform, "linux"), Effect.provide(layerTest)),
   );
 

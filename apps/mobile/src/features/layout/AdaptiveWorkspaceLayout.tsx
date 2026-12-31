@@ -1,18 +1,16 @@
-import type { ThreadListFilters } from "../../persistence/mobile-preferences";
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
-
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ThreadId, type SidebarProjectGroupingMode } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { SidebarProjectGroupingMode } from "@t3tools/contracts/settings";
 import { useAtomValue } from "@effect/atom-react";
-import { useFocusEffect } from "@react-navigation/native";
 import {
   CommonActions,
   NavigationContext,
   NavigationRouteContext,
   StackActions,
+  useFocusEffect,
   useNavigation,
 } from "@react-navigation/native";
 import {
+  type ReactNode,
   createContext,
   use,
   useCallback,
@@ -20,32 +18,30 @@ import {
   useMemo,
   useRef,
   useState,
-  type ReactNode,
 } from "react";
-import { Platform, useWindowDimensions, View } from "react-native";
-import Animated, {
+import { Platform, View, useWindowDimensions } from "react-native";
+import Animated from "react-native-reanimated";
+import {
   runOnJS,
   useAnimatedStyle,
   useDerivedValue,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { AsyncResult } from "effect/reactivity";
-
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/viewcodeThread";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
+import { AndroidHomeFabLayout } from "../home/AndroidHomeFab";
 import {
-  deriveFileInspectorPaneLayout,
-  deriveLayout,
-  deriveWorkspacePaneLayout,
   type FileInspectorPaneLayout,
   type Layout,
   type WorkspaceAuxiliaryPaneRole,
   type WorkspacePaneLayout,
+  deriveFileInspectorPaneLayout,
+  deriveLayout,
+  deriveWorkspacePaneLayout,
 } from "../../lib/viewcodeLayout";
-import {
-  resolveThreadSelectionNavigationAction,
-  resolveThreadSelectionOverlayState,
-} from "../../lib/adaptive-navigation";
-import { scopedThreadKey } from "../../lib/scopedEntities";
+import type { ThreadListFilters } from "../../persistence/mobile-preferences";
 import { mobilePreferencesAtom } from "../../state/preferences";
 import {
   DEFAULT_MOBILE_PROJECT_GROUPING_SETTINGS,
@@ -55,14 +51,18 @@ import {
   parseActiveThreadPath,
   useHardwareKeyboardCommand,
 } from "../keyboard/hardwareKeyboardCommands";
-import { AndroidHomeFabLayout } from "../home/AndroidHomeFab";
 import { HomeListOptionsProvider } from "../home/home-list-options";
-import { ThreadNavigationSidebar } from "../threads/ThreadNavigationSidebar";
-import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 import { RenderErrorBoundary, RenderFailureView } from "../../components/RenderErrorBoundary";
 import { WORKSPACE_PANE_TIMING } from "./workspace-pane-animation";
 import { WorkspaceInspectorPane } from "./workspace-inspector-pane";
 import { WorkspaceContentWidthContext } from "./workspace-content-width";
+import {
+  resolveThreadSelectionNavigationAction,
+  resolveThreadSelectionOverlayState,
+} from "../../lib/adaptive-navigation";
+import { scopedThreadKey } from "../../lib/scopedEntities";
+import { ThreadNavigationSidebar } from "../threads/ThreadNavigationSidebar";
+import { useOpenThreadPullRequests } from "../threads/use-open-thread-pull-requests";
 
 interface AdaptiveWorkspaceContextValue {
   readonly layout: Layout;

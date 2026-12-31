@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   countAgentGroups,
-  countSidebarAttention,
   flattenChatRows,
   hasUnseenCompletion,
   resolveAgentStatusGroup,
@@ -240,22 +239,6 @@ describe("flattenChatRows", () => {
       failed: 0,
       done: 3,
     });
-  });
-});
-
-describe("countSidebarAttention", () => {
-  it("counts each thread once, the most urgent state winning", () => {
-    const threads = [
-      shell("asks", { turn: "running", hasPendingUserInput: true }),
-      shell("runs", { turn: "running" }),
-      shell("finished-unseen"),
-      shell("finished-seen"),
-      shell("failed", { turn: "error" }),
-    ];
-    const unseen = new Set(["finished-unseen"]);
-    expect(
-      countSidebarAttention(threads as never[], (thread: Shell) => unseen.has(thread.id)),
-    ).toEqual({ "needs-you": 1, working: 1, new: 1 });
   });
 });
 

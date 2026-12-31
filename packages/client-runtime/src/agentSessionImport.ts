@@ -1,4 +1,4 @@
-import type { AgentSessionSummary } from "@t3tools/contracts";
+import type { AgentSessionSummary } from "@t3tools/contracts/agentSessions";
 
 export function sessionKey(
   session: Pick<AgentSessionSummary, "providerInstanceId" | "providerSessionId">,

@@ -4,12 +4,9 @@ import {
   normalizeDevinToolCall,
   extractDevinSubagentUpdate,
 } from "@t3tools/provider-acp-registry/server";
-import {
-  DevinSettings,
-  DroidSettings,
-  ProviderDriverKind,
-  type OrchestrationV2ProviderCapabilities,
-} from "@t3tools/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { DevinSettings, DroidSettings } from "@t3tools/contracts/settings";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -56,7 +53,7 @@ export type ViewCodeAcpDriverEnv =
   | McpProviderSessions.McpProviderSessions
   | ProviderEventLoggers.ProviderEventLoggers;
 
-export const ViewCodeAcpCapabilities = {
+const ViewCodeAcpCapabilities = {
   ...AcpProviderCapabilities,
   sessions: { ...AcpProviderCapabilities.sessions, supportsModelSwitchInSession: true },
   tools: { ...AcpProviderCapabilities.tools, supportsMcpTools: true },
@@ -74,6 +71,7 @@ export const DroidDriver: ProviderDriver<DroidSettings, ViewCodeAcpDriverEnv> = 
     Effect.gen(function* () {
       const driver = DroidDriver.driverKind;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const random = yield* SecureRandom.SecureRandom;
       const fileSystem = yield* FileSystem.FileSystem;
       const path = yield* Path.Path;
       const environment = yield* mergeProviderInstanceEnvironment(input.environment);
@@ -104,7 +102,7 @@ export const DroidDriver: ProviderDriver<DroidSettings, ViewCodeAcpDriverEnv> = 
               runtimeInput.mcpSession,
             ),
             childProcessSpawner: spawner,
-          }),
+          }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
         applyModelSelection: ({ runtime, modelSelection }) =>
           configureDroidSession({
             runtime,
@@ -137,7 +135,7 @@ export const DroidDriver: ProviderDriver<DroidSettings, ViewCodeAcpDriverEnv> = 
             childProcessSpawner: spawner,
             cwd,
             clientInfo: { name: "viewcode-text", version: "0.1.0" },
-          }),
+          }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
         configure: (runtime, modelSelection) =>
           configureDroidSession({
             runtime,
@@ -195,6 +193,7 @@ export const DevinDriver: ProviderDriver<DevinSettings, ViewCodeAcpDriverEnv> = 
     Effect.gen(function* () {
       const driver = DevinDriver.driverKind;
       const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+      const random = yield* SecureRandom.SecureRandom;
       const environment = yield* mergeProviderInstanceEnvironment(input.environment);
       const settings = { ...input.config, enabled: input.enabled };
       const continuationIdentity = defaultProviderContinuationIdentity({
@@ -237,7 +236,7 @@ export const DevinDriver: ProviderDriver<DevinSettings, ViewCodeAcpDriverEnv> = 
               runtimeInput.mcpSession,
             ),
             childProcessSpawner: spawner,
-          }),
+          }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
         applyModelSelection: ({ runtime, modelSelection }) =>
           configureDevinSession({
             runtime,
@@ -265,7 +264,7 @@ export const DevinDriver: ProviderDriver<DevinSettings, ViewCodeAcpDriverEnv> = 
             childProcessSpawner: spawner,
             cwd,
             clientInfo: { name: "viewcode-text", version: "0.1.0" },
-          }),
+          }).pipe(Effect.provideService(SecureRandom.SecureRandom, random)),
         configure: (runtime, selection) =>
           configureDevinSession({
             runtime,

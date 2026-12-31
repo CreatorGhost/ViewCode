@@ -3,17 +3,17 @@ import { assert, describe, it } from "@effect/vitest";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
-  ClaudeSettings,
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-  type OrchestrationV2AppThread,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2AppThread } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { ClaudeSettings } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -30,6 +30,7 @@ import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import { makeClaudeAdapter, type ClaudeAgentSdkQueryOptions } from "./ClaudeAdapter.ts";
 import { ClaudeSdkFrames as F } from "./ClaudeQueryFake.ts";
@@ -48,6 +49,10 @@ const runtimePolicy = {
 const NATIVE_SESSION = "11111111-1111-4111-8111-111111111111";
 const decodeSettings = Schema.decodeEffect(ClaudeSettings);
 
+type CompactionItem = Extract<
+  Extract<ProviderAdapter.ProviderAdapterEvent, { type: "turn_item.updated" }>["turnItem"],
+  { type: "compaction" }
+>;
 type SubagentUpdated = Extract<ProviderAdapter.ProviderAdapterEvent, { type: "subagent.updated" }>;
 
 const startClaudeTurn = Effect.gen(function* () {
@@ -71,6 +76,7 @@ const startClaudeTurn = Effect.gen(function* () {
           return {
             messages: Stream.fromQueue(frames),
             offer: () => Effect.void,
+            hasListeningServer: Effect.succeed(false),
             setModel: () => Effect.void,
             applyFlagSettings: () => Effect.void,
             setPermissionMode: () => Effect.void,
@@ -103,13 +109,16 @@ const startClaudeTurn = Effect.gen(function* () {
   const providerThread = yield* runtime.ensureThread({ threadId, modelSelection, runtimePolicy });
   const subagentUpdates = yield* Queue.unbounded<SubagentUpdated>();
   const turnsEnded = yield* Queue.unbounded<void>();
+  const compactions = yield* Queue.unbounded<CompactionItem>();
   yield* runtime.events.pipe(
     Stream.runForEach((event) =>
       event.type === "subagent.updated"
         ? Queue.offer(subagentUpdates, event)
-        : event.type === "turn.terminal"
-          ? Queue.offer(turnsEnded, undefined)
-          : Effect.void,
+        : event.type === "turn_item.updated" && event.turnItem.type === "compaction"
+          ? Queue.offer(compactions, event.turnItem)
+          : event.type === "turn.terminal"
+            ? Queue.offer(turnsEnded, undefined)
+            : Effect.void,
     ),
     Effect.forkScoped,
   );
@@ -170,6 +179,7 @@ const startClaudeTurn = Effect.gen(function* () {
     nextSubagentUpdate,
     offer: (frame: unknown) => Queue.offer(frames, frame as SDKMessage),
     turnEnded: Queue.take(turnsEnded),
+    nextCompaction: Queue.take(compactions),
     hasPendingBackgroundWork: runtime.hasPendingBackgroundWork ?? Effect.succeed(false),
     startSecondTurn: (runtimeMode: "full-access" | "auto", model = modelSelection.model) =>
       runtime.startTurn({
@@ -206,6 +216,61 @@ describe("ClaudeAdapter (ViewCode)", () => {
       assert.include(append, VIEWCODE_DIAGRAMS_GUIDANCE);
       assert.include(append, VIEWCODE_DRAFTS_GUIDANCE);
     }).pipe(Effect.scoped, Effect.provide(layer)),
+  );
+
+  // "What was kept": Claude reports a compaction's summary only through its PostCompact hook.
+  it.effect(
+    "keeps the summary Claude's PostCompact hook reports on the compaction it belongs to",
+    () =>
+      Effect.gen(function* () {
+        const claude = yield* startClaudeTurn;
+        const report = (summary: string) =>
+          Effect.forEach(
+            (claude.opened[0]?.hooks?.PostCompact ?? []).flatMap((matcher) => matcher.hooks),
+            (hook) =>
+              Effect.promise((signal) =>
+                hook(
+                  {
+                    hook_event_name: "PostCompact",
+                    session_id: NATIVE_SESSION,
+                    transcript_path: "/tmp/transcript.jsonl",
+                    cwd: "/tmp",
+                    trigger: "auto",
+                    compact_summary: summary,
+                  },
+                  undefined,
+                  { signal },
+                ),
+              ),
+            { discard: true },
+          );
+        const boundary = F.compactBoundary({
+          trigger: "auto",
+          pre_tokens: 182_000,
+          post_tokens: 14_000,
+        });
+
+        yield* claude.offer(F.status("compacting"));
+        assert.equal((yield* claude.nextCompaction).status, "running");
+        yield* report("KEPT: the refund endpoint and its tests.");
+        yield* claude.offer(boundary);
+        assert.deepInclude(yield* claude.nextCompaction, {
+          status: "completed",
+          summary: "KEPT: the refund endpoint and its tests.",
+          beforeTokenCount: 182_000,
+          afterTokenCount: 14_000,
+        });
+
+        // A summary that arrives after its boundary is dropped, never shown on the next compaction.
+        yield* report("LATE summary of the first compaction.");
+        yield* TestClock.adjust(5);
+        yield* claude.offer(F.status("compacting"));
+        assert.equal((yield* claude.nextCompaction).status, "running");
+        yield* claude.offer(boundary);
+        const second = yield* claude.nextCompaction;
+        assert.equal(second.status, "completed");
+        assert.isUndefined(second.summary);
+      }).pipe(Effect.scoped, Effect.provide(layer)),
   );
 
   // Switching mode or model refused every message until the background work ended.

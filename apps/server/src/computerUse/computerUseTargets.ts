@@ -12,7 +12,7 @@
  */
 import * as NodeCrypto from "node:crypto";
 
-import type { ComputerUseRect } from "@t3tools/contracts";
+import type { ComputerUseRect } from "@t3tools/contracts/computerUse";
 
 import type { DriverElement, DriverWindow } from "./ComputerDriver.ts";
 

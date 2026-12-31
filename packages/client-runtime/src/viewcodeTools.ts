@@ -1,7 +1,5 @@
-import {
-  type OrchestrationThreadActivity,
-  ViewcodeToolsUnavailableDetail,
-} from "@t3tools/contracts";
+import { ViewcodeToolsUnavailableDetail } from "@t3tools/contracts/providerRuntime";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

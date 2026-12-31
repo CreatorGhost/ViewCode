@@ -2,18 +2,17 @@ import {
   managedRuntimeModeDenial,
   providerRuntimeModeLimitMessage,
 } from "@t3tools/client-runtime/contract-labels";
-import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
+import type { ManagedPolicySummary } from "@t3tools/contracts/managedPolicy";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
-  type ManagedPolicySummary,
-  type ProviderOptionDescriptor,
   type ProviderRuntimeModeLimit,
-  providerRuntimeModeLimit,
   type ProviderRuntimeModeLimits,
-  type RuntimeMode,
-} from "@t3tools/contracts";
+  providerRuntimeModeLimit,
+} from "@t3tools/contracts/server";
 import { mSource, msg } from "gt-react-native";
-
-import { m, type MessageResolver } from "../../i18n/messages";
+import { selectableProviderOptionChoices } from "@t3tools/client-runtime/model-traits";
+import type { ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type MessageResolver, m } from "../../i18n/messages";
 
 /**
  * Desktop-oriented effort keywords that don't belong in the phone picker.
@@ -29,22 +28,22 @@ export const RUNTIME_MODE_CHOICES: ReadonlyArray<{
 }> = [
   {
     mode: "approval-required",
-    label: msg("Supervised"),
+    label: msg("Ask me first"),
     description: msg("Ask before commands and file changes."),
   },
   {
     mode: "auto-accept-edits",
-    label: msg("Auto-accept edits"),
+    label: msg("Edit freely"),
     description: msg("Auto-approve edits, ask before other actions."),
   },
   {
     mode: "auto",
-    label: msg("Auto"),
+    label: msg("Ask when unsure"),
     description: msg("Supported providers approve routine actions; others still ask."),
   },
   {
     mode: "full-access",
-    label: msg("Full access"),
+    label: msg("Never ask"),
     description: msg("Allow commands and edits without prompts."),
   },
 ];

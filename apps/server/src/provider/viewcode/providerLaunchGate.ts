@@ -1,10 +1,8 @@
-import {
-  AcpRegistryOperationError,
-  ProviderSetupError,
-  TextGenerationError,
-  type ProviderDriverKind,
-  type ServerProvider,
-} from "@t3tools/contracts";
+import { AcpRegistryOperationError } from "@t3tools/contracts/acpRegistry";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { ProviderSetupError } from "@t3tools/contracts/providerSetup";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import * as Effect from "effect/Effect";
 import * as Stream from "effect/Stream";
 import { ProviderAdapterProtocolError } from "@t3tools/provider-core/server/ProviderAdapter";

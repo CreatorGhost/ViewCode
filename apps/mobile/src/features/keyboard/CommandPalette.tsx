@@ -1,6 +1,6 @@
 import { useNavigation } from "@react-navigation/native";
 import type { EnvironmentThreadSearchMatch } from "@t3tools/client-runtime/state/thread-search";
-import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts";
+import { THREAD_JUMP_KEYBINDING_COMMANDS } from "@t3tools/contracts/keybindings";
 import { threadPullRequestSearchTerms } from "@t3tools/client-runtime/thread-pull-requests";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -58,6 +58,8 @@ const ACTION_ICONS: Record<string, AppSymbolName> = {
   appearance: "paintbrush",
   environments: "desktopcomputer",
   usage: "chart.bar.xaxis",
+  tools: "wrench.and.screwdriver",
+  arrangeThreads: "line.3.horizontal",
   archive: "archivebox",
   files: "doc.text",
   terminal: "terminal",
@@ -189,6 +191,13 @@ export function CommandPalette(props: {
         run: () => navigation.navigate("NewTaskSheet", { screen: "NewTask" }),
       },
       {
+        key: "arrangeThreads",
+        kind: "action",
+        title: "Arrange threads",
+        searchTerms: ["reorder", "organize", "pin", "group", "sort"],
+        run: () => runCommand("arrangeThreads"),
+      },
+      {
         key: "addProject",
         kind: "action",
         title: "Add project",
@@ -226,6 +235,17 @@ export function CommandPalette(props: {
           navigation.navigate("SettingsSheet", {
             screen: "SettingsContent",
             params: { screen: "SettingsEnvironments" },
+          }),
+      },
+      {
+        key: "tools",
+        kind: "action",
+        title: "MCP servers",
+        searchTerms: ["tools", "mcp", "sign in", "oauth"],
+        run: () =>
+          navigation.navigate("SettingsSheet", {
+            screen: "SettingsContent",
+            params: { screen: "SettingsTools" },
           }),
       },
       {

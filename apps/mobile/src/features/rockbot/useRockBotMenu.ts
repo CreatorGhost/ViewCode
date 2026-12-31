@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { rockBotChatsIn } from "@t3tools/client-runtime/state/rockbot";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useNavigation } from "@react-navigation/native";
 
 import { rockBotEnvironment } from "../../state/rockbot";

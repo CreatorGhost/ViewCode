@@ -7,17 +7,16 @@ import {
   CommandId,
   EventId,
   MessageId,
-  type ModelSelection,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
-  type SpeakMode,
-  TextGenerationError,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { TextGenerationError } from "@t3tools/contracts/git";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { SpeakMode } from "@t3tools/contracts/settings";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -295,6 +294,7 @@ const runScenario = (scenario: Scenario) =>
           Layer.mock(CheckpointService.CheckpointServiceV2)({
             repositoryScopes: () => Effect.succeed([]),
             capturesSoFar: () => Effect.succeed(0),
+            hitSizeLimit: () => Effect.succeed(false),
             capture: (input) =>
               Effect.succeed({
                 id: CheckpointId.make("checkpoint:spoken-summary-1"),

@@ -1,14 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   generateSpreadPinOrderKeys,
   pinOrderKeyBetween,
 } from "@t3tools/client-runtime/viewcodeThreadSort";
-import type { EnvironmentId } from "@t3tools/contracts";
-
 import {
+  type OrderRow,
   computeThreadMoveAvailability,
   createThreadMovePlanner,
-  type OrderRow,
 } from "./threadOrder";
 
 // The batch availability computation must answer exactly what the reference

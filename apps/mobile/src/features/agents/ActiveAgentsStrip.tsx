@@ -8,7 +8,8 @@ import {
   type ChildAgentRecord,
 } from "@t3tools/client-runtime/state/child-agents";
 
-import type { AgentControlState, EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { AgentControlState } from "@t3tools/contracts/agentControl";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { memo, useMemo, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 

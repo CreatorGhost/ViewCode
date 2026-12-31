@@ -3,20 +3,21 @@ import {
   EventId,
   NodeId,
   MessageId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
   RunAttemptId,
   RunId,
   RuntimeRequestId,
   TurnId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2DomainEvent,
   OrchestrationV2DomainEvent as DomainEvent,
   type OrchestrationV2Run,
   type OrchestrationV2ProviderThread,
-  type ProviderRuntimeEvent,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import type { ProviderRuntimeEvent } from "@t3tools/contracts/providerRuntime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";

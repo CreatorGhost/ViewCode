@@ -1,15 +1,18 @@
 import {
   EnvironmentId,
   MessageId,
-  type OrchestrationV2ThreadProjection,
-  type OrchestrationV2ThreadShell,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type {
+  OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { parseAgentMessage } from "@t3tools/shared/agentMessages";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -24,6 +27,8 @@ import * as RemoteDelegation from "../peer/RemoteDelegation.ts";
 import * as RockBotConfirmation from "../rockbot/RockBotConfirmation.ts";
 import * as ScheduledTaskService from "../scheduledTasks/ScheduledTaskService.ts";
 import * as SecretRequests from "../secrets/SecretRequests.ts";
+import * as ServerConfig from "../config.ts";
+import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import type * as McpInvocationContext from "./McpInvocationContext.ts";
@@ -122,6 +127,9 @@ const scope: McpInvocationContext.McpInvocationScope = {
 function harness(input: {
   readonly projections: ReadonlyArray<OrchestrationV2ThreadProjection>;
   readonly answer: boolean;
+  readonly replayed?: boolean;
+  readonly timelineItems?: ReadonlyArray<unknown>;
+  readonly turnItemDetail?: unknown;
 }) {
   const sent: Array<string> = [];
   const asked: Array<RockBotConfirmation.RockBotConfirmationRequest> = [];
@@ -146,12 +154,31 @@ function harness(input: {
           getProjectThreadRecords: (request) => get(request.threadId),
           getRunCount: () => Effect.succeed(1),
           getTimelinePage: () =>
-            Effect.succeed({ items: [], totalItems: 0, hasMore: false, hasEarlier: false }),
+            Effect.succeed({
+              items: input.timelineItems ?? [],
+              totalItems: input.timelineItems?.length ?? 0,
+              hasMore: false,
+              hasEarlier: false,
+            } as never),
+          getTurnItem: () => Effect.succeed((input.turnItemDetail ?? null) as never),
           sendToThread: (request) => {
             sent.push(request.text);
             return Effect.succeed({
               run: { id: "run-sent", status: "queued" },
               delivery: "started",
+              // A replayed command answers with what its first send stored.
+              dispatch: {
+                sequence: 1,
+                replayed: input.replayed === true,
+                storedEvents: [
+                  {
+                    event: {
+                      type: "message.updated",
+                      payload: { id: request.messageId, text: request.text },
+                    },
+                  },
+                ],
+              },
             } as unknown as ThreadManagementService.ThreadManagementSendResult);
           },
         } satisfies Partial<ThreadManagementService.ThreadManagementService["Service"]>),
@@ -165,7 +192,9 @@ function harness(input: {
           list: () => Effect.succeed([]),
         }),
         NodeCrypto.layer,
-      ),
+        SqlitePersistence.layerMemory,
+        ServerConfig.layerTest(process.cwd(), { prefix: "t3-peer-exchange-" }),
+      ).pipe(Layer.provide(NodeServices.layer)),
     ),
   );
   const run = <A, E>(
@@ -212,6 +241,18 @@ describe("messages between chats the user started separately", () => {
       body: "I need your artifact.",
     });
     expect(sent[0]).toContain("not from your user");
+  });
+
+  it("accepts a retried send whose stored text is the envelope it was wrapped in", async () => {
+    const { run } = harness({
+      projections: [projection(embedded, "embedded"), projection(counterfactual, "other")],
+      answer: true,
+      replayed: true,
+    });
+    const result = await run((service) =>
+      service.sendToThread(scope, { threadId: counterfactual, message: "I need your artifact.\n" }),
+    );
+    expect(result.delivery).toBe("started");
   });
 
   it("sends nothing when the user says no", async () => {
@@ -303,5 +344,37 @@ describe("messages between chats the user started separately", () => {
       }),
     );
     expect(asked).toMatchObject([{ title: "Read other", acceptLabel: "Allow" }]);
+  });
+
+  // The wire leaves a compaction's summary for a click in the app; an agent must still get it.
+  it("gives an agent the compaction summary the wire leaves out", async () => {
+    const compaction = {
+      id: "item-compaction",
+      type: "compaction",
+      threadId: embedded,
+      runId: "run-embedded",
+      status: "completed",
+      ordinal: 1,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const { run } = harness({
+      projections: [projection(embedded, "embedded")],
+      answer: true,
+      timelineItems: [
+        {
+          position: 1,
+          visibility: "local",
+          sourceThreadId: embedded,
+          sourceItemId: compaction.id,
+          item: { ...compaction, summaryOmitted: true },
+        },
+      ],
+      turnItemDetail: { item: { ...compaction, summary: "Refund endpoint exists and is tested." } },
+    });
+    const read = await run((service) =>
+      service.readThread(scope, { threadId: embedded, view: "activity" }),
+    );
+    expect(JSON.stringify(read)).toContain("Refund endpoint exists and is tested.");
   });
 });

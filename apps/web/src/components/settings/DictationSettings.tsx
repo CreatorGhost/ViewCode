@@ -1,8 +1,6 @@
-import {
-  DEFAULT_CLIENT_SETTINGS,
-  DICTATION_MODEL_KEY,
-  type EnvironmentId,
-} from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DICTATION_MODEL_KEY } from "@t3tools/contracts/voiceModels";
 import {
   type AtomCommandResult,
   isAtomCommandInterrupted,
@@ -69,7 +67,7 @@ export function DictationSettings() {
 }
 
 /** The speech model's download: progress, retry, cancel and removal. */
-function DictationModelStatus({ environmentId }: { environmentId: EnvironmentId | null }) {
+export function DictationModelStatus({ environmentId }: { environmentId: EnvironmentId | null }) {
   const { state, unavailable } = useVoiceModels(environmentId);
   const download = useAtomCommand(voiceModelEnvironment.download, { reportFailure: false });
   const cancel = useAtomCommand(voiceModelEnvironment.cancel, { reportFailure: false });

@@ -1,5 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off globalTimers:off - owned by the Electron main process.
-import type { DesktopComputerUseCursor } from "@t3tools/contracts";
+import type { DesktopComputerUseCursor } from "@t3tools/contracts/resourceTelemetry";
 import * as Context from "effect/Context";
 
 /** One input-transparent panel. Each thread's one-shot motion and idle timer live in its renderer. */

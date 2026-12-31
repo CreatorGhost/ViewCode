@@ -1,10 +1,10 @@
 import { renderCodexDirectivesForCopy } from "@t3tools/client-runtime/codex-markdown-directives";
+import type { ReadAloudVoice } from "@t3tools/contracts/settings";
 import {
   DEFAULT_VOICE_MODEL_TIER,
-  type ReadAloudVoice,
   type VoiceModelTier,
   type VoiceModelsState,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/voiceModels";
 import type { Nodes } from "mdast";
 import * as Schema from "effect/Schema";
 import remarkGfm from "remark-gfm";

@@ -1,5 +1,5 @@
 import { deriveViewcodeToolsNotice } from "@t3tools/client-runtime/viewcode-tools";
-import type { OrchestrationThreadActivity } from "@t3tools/contracts";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import { WrenchIcon } from "lucide-react";
 import { useState } from "react";
 

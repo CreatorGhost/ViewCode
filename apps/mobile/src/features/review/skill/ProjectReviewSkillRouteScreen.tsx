@@ -4,14 +4,13 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
-  type ProjectId,
   REVIEW_SKILL_MAX_LESSON_CHARS,
   type ReviewSkill,
   type ReviewSkillEdit,
   type ReviewSkillLesson,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/reviewSkill";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";

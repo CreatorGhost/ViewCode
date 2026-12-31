@@ -1,5 +1,5 @@
 import type { ReviewFindingEntry } from "@t3tools/client-runtime/review-findings";
-import type { ReviewFindingRating, ReviewFindingSeverity } from "@t3tools/contracts";
+import type { ReviewFindingRating, ReviewFindingSeverity } from "@t3tools/contracts/reviewFindings";
 import {
   fencedCode,
   type PostedReviewFinding,

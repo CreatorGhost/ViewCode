@@ -1,4 +1,4 @@
-import type { ReviewFindingSeverity } from "@t3tools/contracts";
+import type { ReviewFindingSeverity } from "@t3tools/contracts/reviewFindings";
 
 export type ReviewIssueGroup<T> = {
   readonly severity: ReviewFindingSeverity;

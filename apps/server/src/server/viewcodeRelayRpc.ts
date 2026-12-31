@@ -1,9 +1,9 @@
-import {
-  WS_METHODS,
-  type ViewCodeRelaySetupStartInput,
-  type ViewCodeRelayChooseAccountInput,
-  type ViewCodeRelayRemoveInput,
-} from "@t3tools/contracts";
+import type {
+  ViewCodeRelaySetupStartInput,
+  ViewCodeRelayChooseAccountInput,
+  ViewCodeRelayRemoveInput,
+} from "@t3tools/contracts/remoteAccess";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import * as Effect from "effect/Effect";
 import * as Setup from "../relay/ViewCodeRelaySetup.ts";
 export const make = Effect.gen(function* () {

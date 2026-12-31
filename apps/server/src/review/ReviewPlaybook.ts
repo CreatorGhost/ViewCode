@@ -8,7 +8,8 @@
  * can sit inside an asar the agent's shell cannot open. The state directory is a real folder on the
  * machine the agent runs on, in dev, `dist`, the desktop app and the executable alike.
  */
-import { AGENT_REVIEW_MODES, type AgentReviewMode } from "@t3tools/contracts";
+import type { AgentReviewMode } from "@t3tools/contracts/reviewFindings";
+import { AGENT_REVIEW_MODES } from "@t3tools/contracts/viewcodeReview";
 import * as Clock from "effect/Clock";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

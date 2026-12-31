@@ -1,4 +1,7 @@
-import type { OrchestrationV2AppThread, OrchestrationV2ThreadShell } from "@t3tools/contracts";
+import type {
+  OrchestrationV2AppThread,
+  OrchestrationV2ThreadShell,
+} from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 export const SIDECHAT_IDLE_EXPIRY_MS = 24 * 60 * 60 * 1_000;

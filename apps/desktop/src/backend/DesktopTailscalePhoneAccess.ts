@@ -1,4 +1,4 @@
-import type { DesktopTailscalePhoneAccess as PhoneAccess } from "@t3tools/contracts";
+import type { DesktopTailscalePhoneAccess as PhoneAccess } from "@t3tools/contracts/ipc";
 import { HostProcessEnvironment, HostProcessPlatform } from "@t3tools/shared/hostProcess";
 import { isCommandAvailable } from "@t3tools/shared/shell";
 import { findTailscaleExecutable, readTailscaleStatus } from "@t3tools/tailscale";

@@ -1,17 +1,11 @@
-import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
-
 import type { OrchestrationThreadShell } from "../viewcodeThread.ts";
 
-import {
-  isChildAgentRunning,
-  resolveEffectiveAgentStatus,
-  type ChildAgentRecord,
-} from "./childAgents.ts";
+import { resolveEffectiveAgentStatus, type ChildAgentRecord } from "./childAgents.ts";
 import type { SidebarThreadRowEntry, SidebarThreadTreeNode } from "./threadTree.ts";
 
 /**
  * How a project folder orders its chats and the agents inside each chat, and
- * the "Needs you / Working / New" counts above the list. Shared by the web
+ * which finishes the user has not seen. Shared by the web
  * sidebar and the mobile Home list so both arrange a folder the same way.
  * Generic over the row record; callers pass the thread shell through
  * accessors where needed.
@@ -275,45 +269,6 @@ export function flattenChatRows<T>(
     visitSubtree(child, 1, index === lastRenderedIndex, []);
   });
   return rows;
-}
-
-/** What the smart strip above the list counts, and what it filters to. */
-export type SidebarAttentionFilter = "needs-you" | "working" | "new";
-
-export type SidebarAttentionCounts = Readonly<Record<SidebarAttentionFilter, number>>;
-
-type AttentionInput = Pick<
-  OrchestrationThreadShell,
-  "session" | "latestTurn" | "hasPendingApprovals" | "hasPendingUserInput"
->;
-
-/**
- * The one strip item a thread (chat or agent) counts toward, if any: waiting
- * on the user (approval or question) outranks working, which outranks a
- * finish the user has not seen yet.
- */
-export function resolveSidebarAttention<T extends AttentionInput>(
-  thread: T,
-  isUnseen: (thread: T) => boolean,
-  record?: ChildAgentRecord | undefined,
-): SidebarAttentionFilter | null {
-  if (threadOwnNeed(thread) !== null) return "needs-you";
-  if (isChildAgentRunning(thread, record)) return "working";
-  return isUnseen(thread) ? "new" : null;
-}
-
-/** Counts every listed thread once, chats and agents alike. */
-export function countSidebarAttention<T extends AttentionInput>(
-  threads: ReadonlyArray<T>,
-  isUnseen: (thread: T) => boolean,
-  recordOf?: (thread: T) => ChildAgentRecord | undefined,
-): SidebarAttentionCounts {
-  const counts = { "needs-you": 0, working: 0, new: 0 };
-  for (const thread of threads) {
-    const attention = resolveSidebarAttention(thread, isUnseen, recordOf?.(thread));
-    if (attention !== null) counts[attention] += 1;
-  }
-  return counts;
 }
 
 /**

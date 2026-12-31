@@ -51,6 +51,7 @@ export const COMPOSER_CONTEXT_SHORT_STRING_MAX_CHARS = 2_048;
 export const COMPOSER_CONTEXT_TAG_NAME_MAX_CHARS = 255;
 export const COMPOSER_CONTEXT_PREVIEW_ELEMENTS_MAX = 50;
 export const COMPOSER_CONTEXT_PREVIEW_STYLE_CHANGES_MAX = 200;
+export const COMPOSER_CONTEXT_PREVIEW_PINS_MAX = 200;
 
 export const ComposerContextId = TrimmedNonEmptyString.check(
   Schema.isMaxLength(CONTEXT_ID_MAX_CHARS),
@@ -180,6 +181,10 @@ export const PreviewAnnotationContextRecord = Schema.Struct({
   ),
   regionCount: Schema.optionalKey(NonNegativeInt),
   strokeCount: Schema.optionalKey(NonNegativeInt),
+  // One English line per numbered pin in the screenshot, read by the agent.
+  pins: Schema.optionalKey(
+    Schema.Array(ShortString).check(Schema.isMaxLength(COMPOSER_CONTEXT_PREVIEW_PINS_MAX)),
+  ),
   styleChangeDetails: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

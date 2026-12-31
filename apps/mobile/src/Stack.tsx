@@ -98,7 +98,33 @@ import {
 } from "./features/threads/ThreadSettingsSheet";
 import { NewTaskFlowProvider } from "./features/threads/new-task-flow-provider";
 import { NewTaskRouteScreen } from "./features/threads/NewTaskRouteScreen";
+import { SettingsAccessClientRouteScreen } from "./features/settings/access/SettingsAccessClientRouteScreen";
+import {
+  SettingsAccessPermissionsRouteScreen,
+  SettingsAccessRouteScreen,
+} from "./features/settings/access/SettingsAccessRouteScreen";
+import { SettingsPairingLinkRouteScreen } from "./features/settings/access/SettingsPairingLinkRouteScreen";
 import { SettingsAppearanceRouteScreen } from "./features/settings/SettingsAppearanceRouteScreen";
+import { SettingsConnectionRouteScreen } from "./features/settings/SettingsConnectionRouteScreen";
+import { SettingsDiffsRouteScreen } from "./features/settings/SettingsDiffsRouteScreen";
+import {
+  SettingsEnvironmentDiagnosisRouteScreen,
+  SettingsLinkedEnvironmentsRouteScreen,
+  SettingsPullRequestRoutingRouteScreen,
+} from "./features/settings/SettingsEnvironmentSubpages";
+import { SettingsLinkEnvironmentRouteScreen } from "./features/settings/SettingsLinkEnvironmentRouteScreen";
+import { SettingsModelPickerRouteScreen } from "./features/settings/SettingsModelPickerRouteScreen";
+import { SettingsModelRouteScreen } from "./features/settings/ModelSetting";
+import { SettingsProviderAccountsRouteScreen } from "./features/settings/SettingsProviderAccountsRouteScreen";
+import { SettingsProviderEnvironmentsRouteScreen } from "./features/settings/SettingsProviderEnvironmentsRouteScreen";
+import { SettingsProviderModelsRouteScreen } from "./features/settings/SettingsProviderModelsRouteScreen";
+import { SettingsProviderRouteScreen } from "./features/settings/SettingsProviderRouteScreen";
+import { SettingsProviderSessionsRouteScreen } from "./features/settings/SettingsProviderSessionsRouteScreen";
+import { SettingsTextGeneratorModelsRouteScreen } from "./features/settings/SettingsTextGeneratorModelsRouteScreen";
+import { SettingsTextGeneratorRouteScreen } from "./features/settings/SettingsTextGeneratorRouteScreen";
+import { SettingsToolsRouteScreen } from "./features/settings/SettingsToolsRouteScreen";
+import { SettingsToolsServerRouteScreen } from "./features/settings/SettingsToolsServerRouteScreen";
+import { SettingsUsageSourceRouteScreen } from "./features/settings/SettingsUsageSourceRouteScreen";
 import { SettingsClientStorageRouteScreen } from "./features/settings/SettingsClientStorageRouteScreen";
 import { SettingsDiagnosticsRouteScreen } from "./features/diagnostics/SettingsDiagnosticsRouteScreen";
 import { SettingsEnvironmentDetailRouteScreen } from "./features/settings/SettingsEnvironmentDetailRouteScreen";
@@ -111,7 +137,9 @@ import {
 } from "./features/settings/SettingsServerControlsRouteScreen";
 import { SettingsLabsRouteScreen } from "./features/settings/ThreadSettingsSections";
 import {
+  SettingsIssueTrackerOverviewRouteScreen,
   SettingsIssueTrackerRouteScreen,
+  SettingsSourceControlHostRouteScreen,
   SettingsSourceControlProviderRouteScreen,
 } from "./features/settings/SettingsSourceControlDetailRouteScreens";
 import { SettingsLanguageRouteScreen } from "./features/settings/SettingsLanguageRouteScreen";
@@ -225,6 +253,20 @@ const SHEET_GLASS_HEADER_OPTIONS: AppScreenOptions = {
   unstable_navigationItemStyle: undefined,
 };
 
+// A searchable picker over a Settings page. A form sheet on Android leaves the page's header
+// peeking above it once the keyboard opens, so there it is pushed.
+const SETTINGS_PICKER_SHEET_OPTIONS: AppScreenOptions = {
+  ...SHEET_GLASS_HEADER_OPTIONS,
+  headerBackVisible: false,
+  ...(Platform.OS === "android"
+    ? { presentation: "card" as const }
+    : {
+        ...FORM_SHEET_PRESENTATION_OPTIONS,
+        sheetAllowedDetents: [0.75, 0.92],
+        sheetGrabberVisible: true,
+      }),
+};
+
 const LEGAL_DOCUMENT_HEADER_OPTIONS: AppScreenOptions = {
   ...SHEET_SOLID_HEADER_OPTIONS,
   headerBackVisible: false,
@@ -259,6 +301,106 @@ const SettingsContentStack = createNativeStackNavigator({
       screen: SettingsEnvironmentDetailRouteScreen,
       linking: "environments/:environmentId",
       options: { title: "Environment" },
+    }),
+    SettingsEnvironmentRoute: createNativeStackScreen({
+      screen: SettingsConnectionRouteScreen,
+      options: { title: "Route" },
+    }),
+    SettingsEnvironmentDiagnosis: createNativeStackScreen({
+      screen: SettingsEnvironmentDiagnosisRouteScreen,
+      options: { title: "What went wrong" },
+    }),
+    SettingsLinkedEnvironments: createNativeStackScreen({
+      screen: SettingsLinkedEnvironmentsRouteScreen,
+      options: { title: "Linked environments" },
+    }),
+    SettingsLinkEnvironment: createNativeStackScreen({
+      screen: SettingsLinkEnvironmentRouteScreen,
+      options: { title: "Link an environment" },
+    }),
+    SettingsPullRequestRouting: createNativeStackScreen({
+      screen: SettingsPullRequestRoutingRouteScreen,
+      options: { title: "Pull request routing" },
+    }),
+    SettingsAccess: createNativeStackScreen({
+      screen: SettingsAccessRouteScreen,
+      linking: "access",
+      options: { title: "Sharing & access" },
+    }),
+    SettingsAccessClient: createNativeStackScreen({
+      screen: SettingsAccessClientRouteScreen,
+      options: { title: "Client" },
+    }),
+    SettingsAccessPermissions: createNativeStackScreen({
+      screen: SettingsAccessPermissionsRouteScreen,
+      options: { title: "Your permissions" },
+    }),
+    SettingsPairingLink: createNativeStackScreen({
+      screen: SettingsPairingLinkRouteScreen,
+      options: { title: "New pairing link" },
+    }),
+    SettingsProviderAccounts: createNativeStackScreen({
+      screen: SettingsProviderAccountsRouteScreen,
+      linking: "provider-accounts",
+      options: { title: "Providers" },
+    }),
+    SettingsProviderEnvironments: createNativeStackScreen({
+      screen: SettingsProviderEnvironmentsRouteScreen,
+      options: { title: "Account" },
+    }),
+    SettingsProvider: createNativeStackScreen({
+      screen: SettingsProviderRouteScreen,
+      options: { title: "Provider" },
+    }),
+    SettingsProviderModels: createNativeStackScreen({
+      screen: SettingsProviderModelsRouteScreen,
+      options: { title: "Models" },
+    }),
+    SettingsProviderSessions: createNativeStackScreen({
+      screen: SettingsProviderSessionsRouteScreen,
+      options: { title: "Native sessions" },
+    }),
+    SettingsUsageSource: createNativeStackScreen({
+      screen: SettingsUsageSourceRouteScreen,
+      options: { title: "Usage source" },
+    }),
+    SettingsTextGenerator: createNativeStackScreen({
+      screen: SettingsTextGeneratorRouteScreen,
+      options: { title: "Text generator" },
+    }),
+    SettingsTextGeneratorModels: createNativeStackScreen({
+      screen: SettingsTextGeneratorModelsRouteScreen,
+      options: SETTINGS_PICKER_SHEET_OPTIONS,
+    }),
+    SettingsTools: createNativeStackScreen({
+      screen: SettingsToolsRouteScreen,
+      linking: "tools",
+      options: { title: "Tools" },
+    }),
+    SettingsToolsServer: createNativeStackScreen({
+      screen: SettingsToolsServerRouteScreen,
+      options: { title: "MCP server" },
+    }),
+    SettingsModel: createNativeStackScreen({
+      screen: SettingsModelRouteScreen,
+      options: SETTINGS_PICKER_SHEET_OPTIONS,
+    }),
+    SettingsModelPicker: createNativeStackScreen({
+      screen: SettingsModelPickerRouteScreen,
+      options: SETTINGS_PICKER_SHEET_OPTIONS,
+    }),
+    SettingsDiffs: createNativeStackScreen({
+      screen: SettingsDiffsRouteScreen,
+      linking: "diffs",
+      options: { title: "Diffs" },
+    }),
+    SettingsSourceControlHost: createNativeStackScreen({
+      screen: SettingsSourceControlHostRouteScreen,
+      options: { title: "Provider" },
+    }),
+    SettingsIssueTrackerOverview: createNativeStackScreen({
+      screen: SettingsIssueTrackerOverviewRouteScreen,
+      options: { title: "Issue tracker" },
     }),
     SettingsEnvironmentSourceControl: createNativeStackScreen({
       screen: SettingsEnvironmentSourceControlRouteScreen,
@@ -1133,8 +1275,22 @@ const navigationPathConfig = {
   screens: createPathConfigForStaticNavigation(RootStack) ?? {},
 };
 
+/**
+ * Upstream's Settings pages sit on its root stack and open each other with
+ * `navigation.navigate("Settings…")`. The same call works between pages of ViewCode's Settings
+ * sheet, so their names join the root list. From outside the sheet it reaches nothing: use
+ * `openSettingsPage` there (`settingsNavigation.viewcode.test.ts` checks it).
+ */
+type RootNavigatorType = Omit<RootStackType, "config"> & {
+  readonly config: Omit<RootStackType["config"], "groups"> & {
+    readonly groups: {
+      readonly settings: { readonly screens: (typeof SettingsContentStack)["config"]["screens"] };
+    };
+  };
+};
+
 declare module "@react-navigation/native" {
-  interface RootNavigator extends RootStackType {}
+  interface RootNavigator extends RootNavigatorType {}
 }
 
 /** The pages of ViewCode's Settings sheet; see `openSettingsPage`. */

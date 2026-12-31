@@ -1,4 +1,4 @@
-import type { AgentSessionHiddenReason } from "@t3tools/contracts";
+import type { AgentSessionHiddenReason } from "@t3tools/contracts/agentSessions";
 
 export const HIDDEN_REASON_LABELS: Record<AgentSessionHiddenReason, string> = {
   subagent: "Sub-agent",

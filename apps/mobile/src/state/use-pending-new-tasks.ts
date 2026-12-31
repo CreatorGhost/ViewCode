@@ -1,18 +1,17 @@
 import { useAtomValue } from "@effect/atom-react";
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
-import { Atom } from "effect/reactivity";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
-
 import {
-  buildPendingNewTasks,
   type PendingNewTask,
   type ThreadOutboxSendGate,
+  buildPendingNewTasks,
 } from "./pending-new-tasks-model";
-import { environmentSession, sessionHasScope } from "./session";
 import { flattenQueuedThreadMessages } from "./thread-outbox-model";
-import { composerDraftsAtom } from "./use-composer-drafts";
 import { threadOutboxShellStatusesAtom, useThreadOutboxMessages } from "./use-thread-outbox";
+import { environmentSession, sessionHasScope } from "./session";
 import { workspaceConnections } from "./workspace";
+import { composerDraftsAtom } from "./use-composer-drafts";
 
 export type {
   PendingDraftTask,

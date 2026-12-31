@@ -1,11 +1,13 @@
 import {
   ModelSelection,
+  type ModelSelection as ModelSelectionType,
+} from "@t3tools/contracts/modelSelection";
+import {
   ProviderInteractionMode,
   RuntimeMode,
-  type ModelSelection as ModelSelectionType,
   type ProviderInteractionMode as ProviderInteractionModeType,
   type RuntimeMode as RuntimeModeType,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/providerPolicy";
 import * as Equal from "effect/Equal";
 import * as Schema from "effect/Schema";
 

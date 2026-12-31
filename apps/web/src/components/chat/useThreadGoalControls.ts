@@ -1,6 +1,7 @@
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isViewCodePanelThreadPreparing } from "./ensureViewCodePanelThread";
-import type { EnvironmentId, ThreadGoal, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ThreadGoal } from "@t3tools/contracts/viewcodeThreadMetadata";
 import { threadGoalUpdate, type GoalCommandAction } from "@t3tools/client-runtime/threadGoal";
 
 import { useComposerDraftStore, type ComposerThreadTarget } from "../../composerDraftStore";

@@ -1,4 +1,4 @@
-import { useNavigation, usePreventRemove, type StaticScreenProps } from "@react-navigation/native";
+import { type StaticScreenProps, useNavigation, usePreventRemove } from "@react-navigation/native";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, View } from "react-native";
 import {
@@ -7,13 +7,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { AppText as Text } from "../../components/AppText";
 import { useProjects } from "../../state/entities";
-import { useAtomCommand } from "../../state/use-atom-command";
 import { useWorkspaceState } from "../../state/workspace";
 import { vcsEnvironment } from "../../state/vcs";
 import { checkoutNewTaskBranch } from "./checkout-new-task-branch";
-import { NativeStackScreenOptions } from "../../native/StackHeader";
-
 import { NewTaskDraftScreen } from "./NewTaskDraftScreen";
+import { useAtomCommand } from "../../state/use-atom-command";
+import { NativeStackScreenOptions } from "../../native/StackHeader";
 
 type NewTaskDraftRouteParams = {
   readonly environmentId?: string | string[];

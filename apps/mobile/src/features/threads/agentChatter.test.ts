@@ -1,4 +1,4 @@
-import { ApprovalRequestId, MessageId } from "@t3tools/contracts";
+import { ApprovalRequestId, MessageId } from "@t3tools/contracts/baseSchemas";
 import { formatAgentMessage } from "@t3tools/shared/agentMessages";
 import { describe, expect, it } from "vite-plus/test";
 

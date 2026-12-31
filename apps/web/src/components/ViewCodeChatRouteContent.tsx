@@ -4,7 +4,6 @@ import type { ThreadRouteTarget } from "../threadRoutes";
 import { SplitChatSurface } from "../splitView/SplitChatSurface";
 import { useActiveSplit } from "../splitView/useSplitView";
 import { ThreadTabsHost } from "./tabs/OpenThreadTabs";
-import { RecentThreadSwitcher } from "./tabs/RecentThreadSwitcher";
 
 export function ViewCodeChatRouteContent({
   target,
@@ -16,12 +15,7 @@ export function ViewCodeChatRouteContent({
   const split = useActiveSplit();
   return (
     <>
-      {target ? (
-        <>
-          <ThreadTabsHost />
-          <RecentThreadSwitcher />
-        </>
-      ) : null}
+      {target ? <ThreadTabsHost /> : null}
       {target?.kind === "server" && split ? (
         <SplitChatSurface pair={split.pair} focusedIndex={split.focusedIndex} />
       ) : (

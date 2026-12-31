@@ -5,20 +5,19 @@ import {
   CheckpointScopeId,
   NodeId,
   RunId,
-  type OrchestrationV2ThreadProjection,
   EnvironmentId,
   EventId,
   MessageId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderSessionId,
   ProviderThreadId,
-  REVIEW_FIX_STARTED_ACTIVITY_KIND,
   ThreadId,
   TurnId,
   TurnItemId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { REVIEW_FIX_STARTED_ACTIVITY_KIND } from "@t3tools/contracts/reviewFindings";
 import * as DateTime from "effect/DateTime";
 const threadRef = {
   environmentId: EnvironmentId.make("undo-environment"),

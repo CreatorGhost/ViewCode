@@ -1,13 +1,37 @@
-import type { AgentMcpServer, EnvironmentId, McpServerConfig } from "@t3tools/contracts";
+import {
+  draftProblem,
+  draftProblemCopy,
+  EVERY_AGENT_NOTE,
+  initialDraft,
+  keepsSavedValue,
+  newVariableDraft,
+  PROJECT_AGENTS_NOTE,
+  saveServerDraft,
+  siblingServers,
+  STARTUP_HINT,
+  STARTUP_LABEL,
+  takenServerNames,
+  type McpServerDraft,
+  type McpServerDraftProblem,
+  type McpServerFormMode,
+  type McpVariableDraft,
+} from "@t3tools/client-runtime/mcp-server-form";
+import { canSetMcpStartup } from "@t3tools/client-runtime/tools-settings";
+import type { AgentMcpServer, McpServerConfig } from "@t3tools/contracts/agentTools";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";
-import { PlusIcon, XIcon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { useManagedPolicy } from "../../state/managedPolicy";
 import { formatEnvironmentQueryError } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
+import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
 import {
   Dialog,
   DialogDescription,
@@ -19,37 +43,41 @@ import {
 } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
-import { Textarea } from "../ui/textarea";
+import { Switch } from "../ui/switch";
 import { ToggleGroup, ToggleGroupItem } from "../ui/toggle-group";
 import { toastManager } from "../ui/toast";
-import {
-  configOf,
-  draftOf,
-  draftProblem,
-  keepsSavedValue,
-  newVariableDraft,
-  type McpServerDraft,
-  type McpServerDraftProblem,
-  type McpVariableDraft,
-} from "./mcpServerForm.logic";
+import { cn } from "../../lib/utils";
+import { ArgumentRows } from "./ArgumentRows";
+import { ConnectAppPicker } from "./ConnectAppPicker";
+import { connectAction, draftUsesMore, isProblemUnderMore } from "./connectApps";
 
-type Mode =
-  | { readonly kind: "add" }
-  | { readonly kind: "edit"; readonly name: string; readonly config: McpServerConfig }
-  | { readonly kind: "import"; readonly name: string; readonly server: AgentMcpServer };
+/** What the dialog shows: the app tiles, or the form for one server. */
+type McpServerDialogView =
+  | { readonly kind: "pick" }
+  | {
+      readonly kind: "form";
+      readonly mode: McpServerFormMode;
+      /** A popular app's name and address, filled in for a new server. */
+      readonly preset?: { readonly name: string; readonly url: string; readonly label: string };
+      /** Reached from the tiles, so it can go back to them. */
+      readonly fromPicker: boolean;
+    };
 
 /** Adding, editing and importing an environment's MCP servers, which every agent there gets. */
 export function useMcpServerDialog(options: {
   readonly environmentId: EnvironmentId;
-  /** The environment's server names. */
-  readonly names: ReadonlySet<string>;
   /** After a server is added, by hand or from an agent's config. */
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
 }) {
-  const [session, setSession] = useState<{ readonly mode: Mode; readonly id: number } | null>(null);
+  const [session, setSession] = useState<{
+    readonly view: McpServerDialogView;
+    readonly id: number;
+  } | null>(null);
   // Never reset, so a save that finishes late can't match a dialog opened after it.
   const sessions = useRef(0);
-  const open = (mode: Mode) => setSession({ mode, id: ++sessions.current });
+  const show = (view: McpServerDialogView) => setSession({ view, id: ++sessions.current });
+  const open = (mode: McpServerFormMode, fromPicker = false) =>
+    show({ kind: "form", mode, fromPicker });
   const dialog = (
     <Dialog
       open={session !== null}
@@ -58,12 +86,27 @@ export function useMcpServerDialog(options: {
       }}
     >
       <DialogPopup className="max-w-xl">
-        {session === null ? null : (
+        {session === null ? null : session.view.kind === "pick" ? (
+          <ConnectAppPicker
+            environmentId={options.environmentId}
+            onImport={(server, name) => open({ kind: "import", name, server }, true)}
+            onPopular={(app, name) =>
+              show({
+                kind: "form",
+                mode: { kind: "add" },
+                preset: { name, url: app.url, label: app.name },
+                fromPicker: true,
+              })
+            }
+            onCustom={() => open({ kind: "add" }, true)}
+          />
+        ) : (
           <McpServerForm
             key={session.id}
-            mode={session.mode}
+            mode={session.view.mode}
             environmentId={options.environmentId}
-            names={options.names}
+            {...(session.view.preset === undefined ? {} : { preset: session.view.preset })}
+            {...(session.view.fromPicker ? { onBack: () => show({ kind: "pick" }) } : {})}
             {...(options.onAdded === undefined ? {} : { onAdded: options.onAdded })}
             // A save that finishes after this dialog was replaced leaves the new one open.
             onClose={() => setSession((current) => (current?.id === session.id ? null : current))}
@@ -73,34 +116,27 @@ export function useMcpServerDialog(options: {
     </Dialog>
   );
   return {
-    add: () => open({ kind: "add" }),
-    edit: (name: string, config: McpServerConfig) => open({ kind: "edit", name, config }),
+    /** Opens on the app tiles; each tile leads to the form that adds it. */
+    add: () => show({ kind: "pick" }),
+    edit: (name: string, config: McpServerConfig, projectId?: ProjectId) =>
+      open({ kind: "edit", name, config, projectId }),
     importServer: (server: AgentMcpServer, name: string) => open({ kind: "import", name, server }),
     dialog,
   };
 }
 
-function initialDraft(mode: Mode): McpServerDraft {
-  switch (mode.kind) {
-    case "add":
-      return draftOf("");
-    case "edit":
-      return draftOf(mode.name, mode.config.transport);
-    case "import":
-      return draftOf(mode.name, mode.server.transport);
-  }
-}
-
 function McpServerForm({
   mode,
   environmentId,
-  names,
+  preset,
+  onBack,
   onAdded,
   onClose,
 }: {
-  readonly mode: Mode;
+  readonly mode: McpServerFormMode;
   readonly environmentId: EnvironmentId;
-  readonly names: ReadonlySet<string>;
+  readonly preset?: { readonly name: string; readonly url: string; readonly label: string };
+  readonly onBack?: () => void;
   readonly onAdded?: (name: string, config: McpServerConfig) => void;
   readonly onClose: () => void;
 }) {
@@ -109,11 +145,21 @@ function McpServerForm({
   const formId = useId();
   const save = useAtomCommand(serverEnvironment.updateSettings, { reportFailure: false });
   const signOut = useAtomCommand(serverEnvironment.mcpGatewaySignOut, { reportFailure: false });
-  const [draft, setDraft] = useState(() => initialDraft(mode));
+  const settings = useAtomValue(serverEnvironment.settingsValueAtom(environmentId));
+  const names = new Set(Object.keys(siblingServers(settings, mode)));
+  const [draft, setDraft] = useState((): McpServerDraft => {
+    const initial = initialDraft(mode, settings);
+    return preset === undefined
+      ? initial
+      : { ...initial, name: preset.name, kind: "http", url: preset.url };
+  });
+  // ViewCode: headers, variables, startup and client registration wait under More.
+  const [moreOpen, setMoreOpen] = useState(() => draftUsesMore(draft));
+  const canSetStartup = canSetMcpStartup(useManagedPolicy(environmentId));
   const [attempted, setAttempted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
-  const taken = new Set([...names].filter((name) => mode.kind !== "edit" || name !== mode.name));
+  const taken = takenServerNames(mode, names);
   // Another client or an agent can remove the server while this is open, and saving would add it
   // back. Once gone it stays gone, so a replacement with the same name is never overwritten.
   const [removed, setRemoved] = useState(false);
@@ -132,25 +178,26 @@ function McpServerForm({
   const submit = async () => {
     setAttempted(true);
     if (removed || draftProblem(draft, taken) !== undefined) return;
-    const name = draft.name.trim();
-    const config = configOf(draft, mode.kind === "edit" ? mode.config : undefined);
     setSaving(true);
     setFailure(null);
-    // T3's sign-in belongs to the server's address: a new one would strand the old grant, out of
-    // reach of Sign out and Remove, and moving back would revive it. So it goes first.
-    const previous = mode.kind === "edit" ? mode.config.transport : undefined;
-    const moved =
-      previous?.type === "http" &&
-      (config.transport.type !== "http" || config.transport.url !== previous.url);
-    const signedOut = moved ? await signOut({ environmentId, input: { server: name } }) : undefined;
-    const result =
-      signedOut?._tag === "Failure"
-        ? signedOut
-        : await save({
-            environmentId,
-            input: { patch: { mcpServers: { [name]: config } } },
-          });
+    const { name, config, result } = await saveServerDraft(mode, draft, {
+      signOut: (input) => signOut({ environmentId, input }),
+      save: (patch) => save({ environmentId, input: { patch } }),
+      hasServer: (server) =>
+        Object.hasOwn(
+          siblingServers(
+            appAtomRegistry.get(serverEnvironment.settingsValueAtom(environmentId)),
+            mode,
+          ),
+          server,
+        ),
+      canSetStartup,
+    });
     setSaving(false);
+    if (result === null) {
+      setRemoved(true);
+      return;
+    }
     if (result._tag === "Failure") {
       setFailure(formatEnvironmentQueryError(result.cause, m));
       return;
@@ -164,21 +211,31 @@ function McpServerForm({
   };
 
   const http = draft.kind === "http";
+  const showMore = moreOpen || isProblemUnderMore(problem);
   return (
     <>
       <DialogHeader>
         <DialogTitle>
-          {mode.kind === "add"
-            ? gt`Add an MCP server`
-            : mode.kind === "edit"
-              ? gt`Edit ${{ server: mode.name }}`
-              : gt`Add ${{ server: mode.name }} to ViewCode`}
+          {preset !== undefined
+            ? gt`Connect ${{ app: preset.label }}`
+            : mode.kind === "add"
+              ? gt({ context: "title for connecting an app by its command or URL" })`Custom app`
+              : mode.kind === "edit"
+                ? gt`Edit ${{ server: mode.name }}`
+                : gt`Add ${{ server: mode.name }} to ViewCode`}
         </DialogTitle>
         <DialogDescription>
           {mode.kind === "import" ? (
             <T>Every agent gets it from ViewCode. The agent's own config stays as it is.</T>
           ) : (
-            <T>Every agent in this environment gets it.</T>
+            <>
+              {mode.kind === "add" && preset === undefined ? (
+                <>
+                  <T>An MCP server.</T>{" "}
+                </>
+              ) : null}
+              {m(mode.kind === "edit" && mode.projectId ? PROJECT_AGENTS_NOTE : EVERY_AGENT_NOTE)}
+            </>
           )}
         </DialogDescription>
       </DialogHeader>
@@ -202,7 +259,7 @@ function McpServerForm({
               onChange={(event) => update({ name: event.target.value })}
             />
           </Field>
-          {mode.kind === "add" ? (
+          {mode.kind === "add" && preset === undefined ? (
             <ToggleGroup
               aria-label={gt`How ViewCode reaches it`}
               value={[draft.kind]}
@@ -238,6 +295,7 @@ function McpServerForm({
                 problem={problem?.field === "command" ? problem : undefined}
               >
                 <Input
+                  dir="ltr"
                   value={draft.command}
                   autoComplete="off"
                   spellCheck={false}
@@ -246,157 +304,201 @@ function McpServerForm({
                   onChange={(event) => update({ command: event.target.value })}
                 />
               </Field>
-              <Field label={<T>Arguments, one per line</T>}>
-                <Textarea
-                  value={draft.args}
-                  rows={3}
-                  spellCheck={false}
-                  onChange={(event) => update({ args: event.target.value })}
-                />
-              </Field>
+              <ArgumentRows rows={draft.args} onChange={(args) => update({ args })}>
+                {({ title, description, addButton, list }) => (
+                  <div className="grid gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label render={<span />} className="grow basis-0">
+                        {title}
+                      </Label>
+                      {addButton}
+                    </div>
+                    {list}
+                    <p className="text-xs text-muted-foreground">{description}</p>
+                  </div>
+                )}
+              </ArgumentRows>
             </>
           )}
-          <div className="grid gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label render={<span />}>
-                {http ? <T>Headers</T> : <T>Environment variables</T>}
-              </Label>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => update({ variables: [...draft.variables, newVariableDraft()] })}
-              >
-                <PlusIcon aria-hidden />
-                {http ? <T>Add header</T> : <T>Add variable</T>}
-              </Button>
-            </div>
-            {draft.variables.map((variable) => (
-              <VariableRow
-                key={variable.id}
-                variable={variable}
-                http={http}
-                problem={
-                  problem?.field === "variable" && problem.id === variable.id ? problem : undefined
-                }
-                onChange={(patch) => updateVariable(variable.id, patch)}
-                onRemove={() =>
-                  update({ variables: draft.variables.filter(({ id }) => id !== variable.id) })
-                }
+          <Collapsible data-advanced open={showMore} onOpenChange={setMoreOpen}>
+            <CollapsibleTrigger
+              render={<Button size="sm" variant="ghost" className="-ml-2 w-fit" />}
+            >
+              <ChevronRightIcon
+                aria-hidden
+                className={cn("transition-transform", showMore && "rotate-90")}
               />
-            ))}
-            <p className="text-xs text-muted-foreground">
-              <T>
-                Write <code>{"${NAME}"}</code> to read a value from the environment's variables
-                instead of saving it here.
-              </T>
-            </p>
-          </div>
-          {http ? (
-            <div className="grid gap-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <Label render={<span />}>
-                  <T>Client registration</T>
-                </Label>
-                <ToggleGroup
-                  aria-label={gt`Client registration`}
-                  value={[draft.oauth.manual ? "manual" : "automatic"]}
-                  onValueChange={(values) => {
-                    const choice = values[0];
-                    if (choice === "automatic" || choice === "manual") {
-                      update({ oauth: { ...draft.oauth, manual: choice === "manual" } });
-                    }
-                  }}
-                >
-                  <ToggleGroupItem value="automatic">
-                    <T>Automatic</T>
-                  </ToggleGroupItem>
-                  <ToggleGroupItem value="manual">
-                    <T>Manual</T>
-                  </ToggleGroupItem>
-                </ToggleGroup>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                {draft.oauth.manual ? (
-                  <T>
-                    Use a client you registered with the server, for servers such as Google's that
-                    don't let ViewCode register one.
-                  </T>
-                ) : (
-                  <T>
-                    ViewCode registers a client itself when the server signs in with OAuth and
-                    allows it.
-                  </T>
+              {gt({ context: "section of optional MCP server settings" })`More`}
+            </CollapsibleTrigger>
+            <CollapsiblePanel animate={false}>
+              <div className="grid gap-4 pt-3">
+                <div className="grid gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <Label render={<span />} className="grow basis-0">
+                      {http ? <T>Headers</T> : <T>Environment variables</T>}
+                    </Label>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        update({ variables: [...draft.variables, newVariableDraft()] })
+                      }
+                    >
+                      <PlusIcon aria-hidden />
+                      {http ? <T>Add header</T> : <T>Add variable</T>}
+                    </Button>
+                  </div>
+                  {draft.variables.map((variable) => (
+                    <VariableRow
+                      key={variable.id}
+                      variable={variable}
+                      http={http}
+                      problem={
+                        problem?.field === "variable" && problem.id === variable.id
+                          ? problem
+                          : undefined
+                      }
+                      onChange={(patch) => updateVariable(variable.id, patch)}
+                      onRemove={() =>
+                        update({
+                          variables: draft.variables.filter(({ id }) => id !== variable.id),
+                        })
+                      }
+                    />
+                  ))}
+                  <p className="text-xs text-muted-foreground">
+                    <T>
+                      Write <code>{"${NAME}"}</code> to read a value from the environment's
+                      variables instead of saving it here.
+                    </T>
+                  </p>
+                </div>
+                {http ? null : (
+                  <label className="flex items-start justify-between gap-6 text-sm">
+                    <span className="grid gap-0.5">
+                      <span className="font-medium">{m(STARTUP_LABEL)}</span>
+                      <span className="text-xs text-muted-foreground">{m(STARTUP_HINT)}</span>
+                    </span>
+                    <Switch
+                      checked={draft.eager}
+                      disabled={saving || !canSetStartup}
+                      onCheckedChange={(eager) => update({ eager })}
+                    />
+                  </label>
                 )}
-              </p>
-              {draft.oauth.manual ? (
-                <>
-                  <Field
-                    label={<T>Client ID</T>}
-                    problem={problem?.field === "clientId" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.clientId}
-                      autoComplete="off"
-                      spellCheck={false}
-                      aria-invalid={problem?.field === "clientId"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientId: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field label={<T>Client secret</T>}>
-                    <Input
-                      type="password"
-                      value={draft.oauth.clientSecret}
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder={
-                        draft.oauth.secretSaved
-                          ? gt`Saved. Type to replace it.`
-                          : gt`Only if the client has one`
-                      }
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, clientSecret: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={<T>Issuer, if not the server's own</T>}
-                    problem={problem?.field === "issuer" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.issuer}
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="https://"
-                      aria-invalid={problem?.field === "issuer"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, issuer: event.target.value } })
-                      }
-                    />
-                  </Field>
-                  <Field
-                    label={<T>Token endpoint, if not on the issuer's address</T>}
-                    problem={problem?.field === "tokenEndpoint" ? problem : undefined}
-                  >
-                    <Input
-                      value={draft.oauth.tokenEndpoint}
-                      inputMode="url"
-                      autoComplete="off"
-                      spellCheck={false}
-                      placeholder="https://"
-                      aria-invalid={problem?.field === "tokenEndpoint"}
-                      onChange={(event) =>
-                        update({ oauth: { ...draft.oauth, tokenEndpoint: event.target.value } })
-                      }
-                    />
-                  </Field>
-                </>
-              ) : null}
-            </div>
-          ) : null}
+                {http ? (
+                  <div className="grid gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <Label render={<span />}>
+                        <T>Client registration</T>
+                      </Label>
+                      <ToggleGroup
+                        aria-label={gt`Client registration`}
+                        value={[draft.oauth.manual ? "manual" : "automatic"]}
+                        onValueChange={(values) => {
+                          const choice = values[0];
+                          if (choice === "automatic" || choice === "manual") {
+                            update({ oauth: { ...draft.oauth, manual: choice === "manual" } });
+                          }
+                        }}
+                      >
+                        <ToggleGroupItem value="automatic">
+                          <T>Automatic</T>
+                        </ToggleGroupItem>
+                        <ToggleGroupItem value="manual">
+                          <T>Manual</T>
+                        </ToggleGroupItem>
+                      </ToggleGroup>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      {draft.oauth.manual ? (
+                        <T>
+                          Use a client you registered with the server, for servers such as Google's
+                          that don't let ViewCode register one.
+                        </T>
+                      ) : (
+                        <T>
+                          ViewCode registers a client itself when the server signs in with OAuth and
+                          allows it.
+                        </T>
+                      )}
+                    </p>
+                    {draft.oauth.manual ? (
+                      <>
+                        <Field
+                          label={<T>Client ID</T>}
+                          problem={problem?.field === "clientId" ? problem : undefined}
+                        >
+                          <Input
+                            value={draft.oauth.clientId}
+                            autoComplete="off"
+                            spellCheck={false}
+                            aria-invalid={problem?.field === "clientId"}
+                            onChange={(event) =>
+                              update({ oauth: { ...draft.oauth, clientId: event.target.value } })
+                            }
+                          />
+                        </Field>
+                        <Field label={<T>Client secret</T>}>
+                          <Input
+                            type="password"
+                            value={draft.oauth.clientSecret}
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder={
+                              draft.oauth.secretSaved
+                                ? gt`Saved. Type to replace it.`
+                                : gt`Only if the client has one`
+                            }
+                            onChange={(event) =>
+                              update({
+                                oauth: { ...draft.oauth, clientSecret: event.target.value },
+                              })
+                            }
+                          />
+                        </Field>
+                        <Field
+                          label={<T>Issuer, if not the server's own</T>}
+                          problem={problem?.field === "issuer" ? problem : undefined}
+                        >
+                          <Input
+                            value={draft.oauth.issuer}
+                            inputMode="url"
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder="https://"
+                            aria-invalid={problem?.field === "issuer"}
+                            onChange={(event) =>
+                              update({ oauth: { ...draft.oauth, issuer: event.target.value } })
+                            }
+                          />
+                        </Field>
+                        <Field
+                          label={<T>Token endpoint, if not on the issuer's address</T>}
+                          problem={problem?.field === "tokenEndpoint" ? problem : undefined}
+                        >
+                          <Input
+                            value={draft.oauth.tokenEndpoint}
+                            inputMode="url"
+                            autoComplete="off"
+                            spellCheck={false}
+                            placeholder="https://"
+                            aria-invalid={problem?.field === "tokenEndpoint"}
+                            onChange={(event) =>
+                              update({
+                                oauth: { ...draft.oauth, tokenEndpoint: event.target.value },
+                              })
+                            }
+                          />
+                        </Field>
+                      </>
+                    ) : null}
+                  </div>
+                ) : null}
+              </div>
+            </CollapsiblePanel>
+          </Collapsible>
           {mode.kind === "import" && mode.server.dropped.length > 0 ? (
             <p className="text-xs text-muted-foreground">
               {gt`ViewCode doesn't keep these settings: ${{ settings: mode.server.dropped.join(", ") }}.`}
@@ -415,11 +517,17 @@ function McpServerForm({
         </form>
       </DialogPanel>
       <DialogFooter variant="bare">
-        <Button variant="outline" onClick={onClose}>
-          <T>Cancel</T>
+        <Button variant="outline" onClick={onBack ?? onClose}>
+          {onBack === undefined ? <T>Cancel</T> : <T>Back</T>}
         </Button>
         <Button type="submit" form={formId} disabled={saving || removed} aria-busy={saving}>
-          {mode.kind === "edit" ? <T>Save</T> : <T>Add server</T>}
+          {mode.kind === "edit" ? (
+            <T>Save</T>
+          ) : connectAction(draft) === "sign-in" ? (
+            <T>Sign in</T>
+          ) : (
+            <T context="verb, connects an app to ViewCode">Connect</T>
+          )}
         </Button>
       </DialogFooter>
     </>
@@ -445,40 +553,10 @@ function Field({
 }
 
 function ProblemText({ problem }: { readonly problem: McpServerDraftProblem }) {
-  const message = (() => {
-    switch (problem.field) {
-      case "name":
-        return problem.reason === "taken" ? (
-          <T>ViewCode already has a server with this name.</T>
-        ) : (
-          <T>Use lowercase letters, digits, - and _, starting with a letter.</T>
-        );
-      case "command":
-        return <T>Enter the command that starts the server.</T>;
-      case "url":
-        return problem.reason === "missing" ? (
-          <T>Enter the server's URL.</T>
-        ) : (
-          <T>Enter an http:// or https:// URL.</T>
-        );
-      case "clientId":
-        return <T>Enter the client ID you registered.</T>;
-      case "issuer":
-      case "tokenEndpoint":
-        return <T>Enter an http:// or https:// URL.</T>;
-      case "variable":
-        return problem.reason === "name" ? (
-          <T>Give it a name without spaces.</T>
-        ) : problem.reason === "duplicate" ? (
-          <T>This name is already used above.</T>
-        ) : (
-          <T>Enter a value, or remove it.</T>
-        );
-    }
-  })();
+  const m = useMessages();
   return (
     <span role="alert" className="text-xs text-destructive-foreground">
-      {message}
+      {m(draftProblemCopy(problem))}
     </span>
   );
 }
@@ -514,6 +592,7 @@ function VariableRow({
           onChange={(event) => onChange({ name: event.target.value })}
         />
         <Input
+          dir="ltr"
           size="sm"
           className="min-w-0 flex-1"
           type={variable.sensitive ? "password" : "text"}

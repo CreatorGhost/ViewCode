@@ -1,5 +1,5 @@
 import { collectAgentTree } from "@t3tools/client-runtime/state/child-agents";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
 /** An explicit null is a draft pane, which must never inherit the focused route's tree. */
 export function agentStopState<

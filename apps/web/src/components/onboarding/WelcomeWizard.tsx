@@ -3,15 +3,20 @@ import { ProviderPicker } from "./ProviderPicker";
 import { resolveProviderSetup } from "@t3tools/client-runtime/provider-picker";
 import { useAuth } from "@clerk/react";
 import { useAtomValue } from "@effect/atom-react";
-import type {
-  AgentSessionProjectCandidate,
-  EnvironmentId,
-  ProjectId,
-  ProviderInstanceId,
-  ScopedProjectRef,
-  ServerConfig,
-  ServerProvider,
-} from "@t3tools/contracts";
+import type { AgentSessionProjectCandidate } from "@t3tools/contracts/agentSessions";
+import {
+  type EnvironmentId,
+  type ProjectId,
+  CommandId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import type { ScopedProjectRef } from "@t3tools/contracts/environment";
+import {
+  type ProviderInstanceId,
+  defaultInstanceIdForDriver,
+  ProviderDriverKind,
+} from "@t3tools/contracts/providerInstance";
+import type { ServerConfig, ServerProvider } from "@t3tools/contracts/server";
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
@@ -19,12 +24,9 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthTerminalOperateScope,
-  CommandId,
-  defaultInstanceIdForDriver,
   AuthOrchestrationOperateScope,
-  ProviderDriverKind,
-  ThreadId,
-} from "@t3tools/contracts";
+  AuthSettingsWriteScope,
+} from "@t3tools/contracts/auth";
 import * as Schema from "effect/Schema";
 import {
   ArrowRightIcon,
@@ -75,12 +77,10 @@ import {
 import { terminalEnvironment } from "../../state/terminal";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { connectPairing } from "../../connection/onboarding";
-import { getProviderSummary } from "../settings/providerStatus";
+import { getProviderSummary } from "@t3tools/client-runtime/provider-status";
 import { providerClients } from "../settings/providerDriverMeta";
 import { ChatGptWelcomeCoordinator } from "../settings/ChatGptWelcomeCoordinator";
 import { AddManagedCodexAccountDialog, CodexSetupSection } from "../settings/CodexSetupSection";
-import { readCodexSetupMode } from "../settings/CodexSetupSection.logic";
-import { buildProviderInstanceUpdatePatch } from "../settings/SettingsPanels.logic";
 import { TerminalViewport } from "../ThreadTerminalDrawer";
 import { CloudEnvironmentConnectRows } from "../cloud/CloudEnvironmentConnectList";
 import { presentSavedCloudEnvironmentConnection } from "../cloud/cloudEnvironmentConnectionPresentation";
@@ -103,7 +103,14 @@ import {
   ImportSessionsDialog,
   type ImportSessionsTarget,
 } from "../agentSessions/ImportSessionsDialog";
-import { formatRelativeTime } from "../../timestampFormat";
+import {
+  planProviderInstanceUpdate,
+  readCodexSetupMode,
+  withCodexSetupMode,
+} from "@t3tools/client-runtime/provider-instance-settings";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import { mSource } from "gt-react";
+import { usePersistEnvironmentProviderInstanceMutation } from "../../hooks/useSettings";
 
 type WizardStep = "connection" | "agents" | "import";
 const NO_ENVIRONMENTS: readonly EnvironmentId[] = [];
@@ -885,7 +892,7 @@ function OnboardingCodexSetup({
   readonly onAutoStartConsumed: () => void;
 }) {
   const canOperateTerminal = useEnvironmentScope(environmentId, AuthTerminalOperateScope);
-  const update = useAtomCommand(serverEnvironment.updateSettings, "Codex setup settings");
+  const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
   const instanceId =
     createdAccount?.instanceId ??
     provider?.instanceId ??
@@ -895,36 +902,18 @@ function OnboardingCodexSetup({
     driver: ProviderDriverKind.make("codex"),
     config: createdAccount ? { enabled: true, setupMode: "managed" } : {},
   };
-  const mode = readCodexSetupMode(instance.config);
-  const existingChosen =
-    mode === "existing" &&
-    instance.config !== null &&
-    typeof instance.config === "object" &&
-    "setupMode" in instance.config &&
-    instance.config.setupMode === "existing";
-  const changeMode = (setupMode: "managed" | "existing") => {
-    void update({
-      environmentId,
-      input: {
-        patch: buildProviderInstanceUpdatePatch({
-          settings,
-          instanceId,
-          instance: {
-            ...instance,
-            enabled: true,
-            config: {
-              ...(instance.config !== null && typeof instance.config === "object"
-                ? instance.config
-                : {}),
-              enabled: true,
-              setupMode,
-            },
-          },
-        }),
-      },
+  const switchToCodexCli = () => {
+    const { patch, providerInstanceMutation } = planProviderInstanceUpdate({
+      settings,
+      providers: serverConfig.providers,
+      instanceId,
+      previous: instance,
+      next: withCodexSetupMode(instance, "existing"),
+      canWriteSettings: readEnvironmentScope(environmentId, AuthSettingsWriteScope),
     });
+    void persistProviderInstance(providerInstanceMutation, patch);
   };
-  return existingChosen ? (
+  return readCodexSetupMode(instance.config) === "existing" ? (
     <AgentCard
       driver="codex"
       provider={provider}
@@ -933,16 +922,21 @@ function OnboardingCodexSetup({
       onOpenTerminal={onOpenTerminal}
     />
   ) : (
-    <CodexSetupSection
-      autoStart={createdAccount?.autoStart === true}
-      onAutoStartConsumed={onAutoStartConsumed}
-      environmentId={environmentId}
-      instanceId={instanceId}
-      provider={provider}
-      mode={mode}
-      enabled={provider?.enabled ?? true}
-      onModeChange={changeMode}
-    />
+    <>
+      <CodexSetupSection
+        autoStart={createdAccount?.autoStart === true}
+        onAutoStartConsumed={onAutoStartConsumed}
+        environmentId={environmentId}
+        instanceId={instanceId}
+        provider={provider}
+        enabled={provider?.enabled ?? true}
+      />
+      {createdAccount ? null : (
+        <Button size="xs" variant="ghost-muted" onClick={switchToCodexCli}>
+          Use the installed Codex CLI instead
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -1775,8 +1769,7 @@ function ImportRowMeta({
   readonly threadCount: number;
   readonly lastActiveAt: string | null;
 }) {
-  const relative = lastActiveAt === null ? null : formatRelativeTime(lastActiveAt);
-  const age = relative === null ? "" : relative.suffix === null ? "now" : relative.value;
+  const age = lastActiveAt === null ? "" : formatCompactRelativeTime(lastActiveAt, mSource);
   return (
     <span className="ml-auto grid shrink-0 grid-cols-[1rem_1rem_2.5rem_2.25rem] items-center gap-x-1 text-xs text-muted-foreground tabular-nums">
       <span className="flex size-4 items-center justify-center">

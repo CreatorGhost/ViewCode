@@ -1,10 +1,7 @@
-import {
-  ApprovalRequestId,
-  type OrchestrationThreadActivity,
-  ProviderApprovalOption,
-  ProviderRequestKind,
-  UserInputQuestion,
-} from "@t3tools/contracts";
+import { ApprovalRequestId } from "@t3tools/contracts/baseSchemas";
+import { ProviderApprovalOption, ProviderRequestKind } from "@t3tools/contracts/providerPolicy";
+import { UserInputQuestion } from "@t3tools/contracts/providerRuntime";
+import type { OrchestrationThreadActivity } from "@t3tools/contracts/viewcodeActivity";
 import * as Option from "effect/Option";
 import * as Predicate from "effect/Predicate";
 import * as Schema from "effect/Schema";
