@@ -325,10 +325,12 @@ function makeForkHarness() {
           repositoryRoot: () => Effect.succeed("/tmp/fork"),
         }),
         Layer.mock(ProjectService.ProjectService)({
-          getById: () => Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
+          getById: () =>
+            Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
         }),
         Layer.mock(ProjectStore.ProjectStoreV2)({
-          get: () => Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
+          get: () =>
+            Effect.succeedSome({ workspaceRoot: "/tmp/fork", trackedFolders: [] } as never),
         }),
         BackgroundCompactionService.layer,
         Layer.mock(ProjectionStore.ProjectionStoreV2)({
@@ -340,11 +342,13 @@ function makeForkHarness() {
           getInheritedBackgroundTurnItems: () => Effect.succeed([]),
           // The fork carries the source run it was cut from.
           getForkSourceRunIds: () => Effect.succeed([sourceRunId]),
+          getBoundedHandoffItems: () => Effect.succeed([]),
           getRun: (_threadId, id) =>
             Effect.succeed(projection.runs.find((entry) => entry.id === id)),
         }),
         Layer.mock(ProviderSessionManager.ProviderSessionManagerV2)({
           open: () => Effect.succeed(session as never),
+          holdForTurnStart: (_hold, effect) => effect,
         }),
         Layer.mock(ProviderAuthService.ProviderAuthService)({
           tryHandlePromptCommand: () => Effect.succeed(false),

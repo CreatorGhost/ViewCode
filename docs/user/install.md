@@ -215,7 +215,7 @@ On macOS the profile must be installed for the device, not a single user: ViewCo
 reads `/Library/Managed Preferences/dev.viewcode.app.plist`.
 
 Provider keys are `codex`, `claudeAgent`, `cursor`, `grok`, `opencode`,
-`antigravity`, `commandCode`, `droid`, `devin`, `pi` and `muse`; `acpRegistry`
+`antigravity`, `commandCode`, `droid`, `devin`, `pi`, `muse` and `githubCopilot`; `acpRegistry`
 blocks every agent added from the ACP registry. Only `"allowed": false` blocks.
 Users cannot lift the policy from settings or the environment. A policy file that
 cannot be read is reported in the server log and blocks nothing. For the other policy keys, see

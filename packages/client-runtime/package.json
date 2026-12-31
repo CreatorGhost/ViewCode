@@ -492,7 +492,8 @@
     "./viewcodeThreadSort": {
       "types": "./src/viewcodeThreadSort.ts",
       "default": "./src/viewcodeThreadSort.ts"
-    }
+    },
+    "./cloud-environment-presentation": "./src/cloudEnvironmentPresentation.ts"
   },
   "dependencies": {
     "@pierre/diffs": "catalog:",

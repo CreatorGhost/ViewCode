@@ -184,33 +184,36 @@ const make = Effect.gen(function* () {
   const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
   const settingsService = yield* ServerSettings.ServerSettingsService;
   const ceiling = settingsService.managedPolicy?.limits?.maxRuntimeMode;
-  const readCompletedSources = Effect.fn("readCompletedAgentSessionSources")(function* (
-    projectId: ProjectId,
-  ) {
-    const runtimeRows = yield* runtimes.list();
-    // The thread's project owns its transcripts: a linked worktree import records the worktree as cwd.
-    // A deleted thread's transcripts are not imported any more, so the scan reads them again.
-    const importedRows = runtimeRows.flatMap((runtime) => {
-      const sources = AgentSessionScanner.decodeImportedTranscriptPayload(
-        runtime.runtimePayload,
-      ).pipe(
-        Option.flatMapNullishOr((payload) => payload.importedTranscripts),
-        Option.getOrElse(() => []),
-      );
-      return sources.length === 0 ? [] : [{ threadId: runtime.threadId, sources }];
-    });
-    const completedSources: Array<(typeof importedRows)[number]["sources"][number]> = [];
-    for (let offset = 0; offset < importedRows.length; offset += THREAD_METADATA_BATCH_SIZE) {
-      const batch = importedRows.slice(offset, offset + THREAD_METADATA_BATCH_SIZE);
-      const threads = yield* orchestrator.getThreadLinkMetadata(batch.map(({ threadId }) => threadId));
-      for (const { threadId, sources } of batch) {
-        if (threads[threadId]?.projectId === projectId) {
-          for (const source of sources) completedSources.push(source);
+  const readCompletedSources = Effect.fn("readCompletedAgentSessionSources")(
+    function* (projectId: ProjectId) {
+      const runtimeRows = yield* runtimes.list();
+      // The thread's project owns its transcripts: a linked worktree import records the worktree as cwd.
+      // A deleted thread's transcripts are not imported any more, so the scan reads them again.
+      const importedRows = runtimeRows.flatMap((runtime) => {
+        const sources = AgentSessionScanner.decodeImportedTranscriptPayload(
+          runtime.runtimePayload,
+        ).pipe(
+          Option.flatMapNullishOr((payload) => payload.importedTranscripts),
+          Option.getOrElse(() => []),
+        );
+        return sources.length === 0 ? [] : [{ threadId: runtime.threadId, sources }];
+      });
+      const completedSources: Array<(typeof importedRows)[number]["sources"][number]> = [];
+      for (let offset = 0; offset < importedRows.length; offset += THREAD_METADATA_BATCH_SIZE) {
+        const batch = importedRows.slice(offset, offset + THREAD_METADATA_BATCH_SIZE);
+        const threads = yield* orchestrator.getThreadLinkMetadata(
+          batch.map(({ threadId }) => threadId),
+        );
+        for (const { threadId, sources } of batch) {
+          if (threads[threadId]?.projectId === projectId) {
+            for (const source of sources) completedSources.push(source);
+          }
         }
       }
-    }
-    return completedSources;
-  }, Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-projects", cause })));
+      return completedSources;
+    },
+    Effect.mapError((cause) => new AgentSessionScanError({ operation: "read-projects", cause })),
+  );
 
   const importRecentAgentThreads = Effect.fn("importRecentAgentThreadsV2")(function* (
     input: AgentSessionImportInput,

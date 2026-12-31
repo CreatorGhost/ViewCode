@@ -611,7 +611,8 @@ specific rollback command.
 GitHub transport uses upstream's API providers. The ViewCode routing boundary
 pins one credential for a repository operation, including its mutations and
 stack-rebase ownership decisions. Repository visibility probes can choose a
-second authenticated account; explicit credentials remain authoritative. Never
+second authenticated account; explicit credentials, and upstream's per-owner and
+per-repository login rules from Settings, remain authoritative. Never
 call `gh auth switch`. SSH aliases such as `github.com-work` must resolve to the
 actual API host while preserving repository/account selection. An Enterprise
 host without a `github` label is GitHub only because discovery claimed it, so
@@ -1377,6 +1378,9 @@ rail, markers and chips.
 All clients share protocol 2. Web and desktop use the same native client state;
 mobile keeps ViewCode's shell: its screens, navigation and thread model
 (`viewcodeThread`/`viewcodeThreadAtoms`), adapting contracts and commands.
+Upstream's settings pages (providers, tools, sharing, environments, usage sources) open
+inside ViewCode's Settings sheet; `settingsNavigation.viewcode.test.ts` fails when a page
+opened by name is not mounted there. Mobile Home has no thread groups.
 Upstream mobile modules that do not depend on that model (voice input session,
 i18n, theme helpers, `components/ui` previews) are taken as they are. ViewCode's
 composers keep the dictation toolbar upstream replaced, as
@@ -1396,13 +1400,15 @@ layout changes stay excluded with the navigation redesign.
 approval or question, never a failure or a ready plan. Thread shells, sidebar and
 rail counts, mobile Home, phone notifications and MCP `needsYou` all call it.
 Count a thread's own need; a lead shows its blocked agents' need without counting
-them again.
+them again. The web Inbox group of that name is a place in the list, not that
+definition: it also holds a failure the user has not opened yet.
 
 Remote use is a first-class path. Do not bake origins into Vite bundles.
 Pairing links are credentials: never consume the owner's link while testing or
 publish it in logs/reports.
 
-Doctor/triage and their suggestions, Settings command installation, Nightly/Discord/beta
+T3 Code Wrapped (its page, palette entry, `/wrapped` and phone entry), Doctor/triage and
+their suggestions, Settings command installation, Nightly/Discord/beta
 notices, T3 Connect promotions and anonymous-usage onboarding copy stay hidden.
 Database cleanup is documented as a deliberate manual task, not an automatic
 upgrade side effect.
@@ -1416,8 +1422,8 @@ of `plutil` or `defaults` is the kind of launch endpoint security on managed Mac
 flags. Settings, the instance registry and launch gate, provider installation
 probes and account switching each check it; a new provider path must too.
 
-Anonymous analytics default to disabled with no bundled collection key; explicit
-operator configuration is required to enable collection. Native CLI self-update
+Anonymous analytics send nothing: upstream's collector is not a default here, so an
+operator has to name one in `T3CODE_TELEMETRY_HOST`, and upstream's tier then applies. Native CLI self-update
 and background-service installation stay behind `nativeCliManagedRuntime` until
 ViewCode has its own release source. Upstream's managed runtime resolver downloads
 T3 binaries, so enabling that path would replace the fork. Manual npm guidance

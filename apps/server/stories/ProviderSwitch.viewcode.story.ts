@@ -28,10 +28,7 @@ describe("ViewCode: access mode after a handoff", () => {
     },
   });
   const { antigravity, claude } = story.providers;
-  const refused = Story.rejected(
-    "OrchestratorDispatchError",
-    /has an active turn/,
-  );
+  const refused = Story.rejected("OrchestratorDispatchError", /has an active turn/);
 
   it.effect.each([
     { from: "auto", to: "full-access", claudeStays: true },

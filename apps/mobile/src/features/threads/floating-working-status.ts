@@ -1,4 +1,7 @@
-import { THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE, type ThreadSyncError } from "@t3tools/client-runtime/state/threads";
+import {
+  THREAD_TOO_LARGE_FOR_CONNECTION_MESSAGE,
+  type ThreadSyncError,
+} from "@t3tools/client-runtime/state/threads";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 
 /**

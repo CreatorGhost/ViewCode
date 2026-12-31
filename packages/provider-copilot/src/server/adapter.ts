@@ -2325,6 +2325,8 @@ export const makeCopilotAdapter = Effect.fn("makeCopilotAdapter")(function* (
               harness: "GitHub Copilot CLI",
               agentFeedback: mcp === undefined ? "off" : agentFeedback,
               runtimePolicy: policy,
+              // ViewCode: the session's PATH carries the browser CLI when the user allows it.
+              browserCli: McpProviderSession.browserCliAvailable(mcp),
             }),
           ]
             .filter((part) => part !== undefined)
