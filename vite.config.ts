@@ -1,3 +1,6 @@
+// oxlint-disable effecttsgo/node-builtin-import -- build config reading the mobile tsconfig.
+import * as NodeFS from "node:fs";
+
 import "vite-plus/test/config";
 import { viewcodeProductPolicy } from "./packages/shared/src/viewcodeProductPolicy.ts";
 import { defineConfig } from "vite-plus";
@@ -5,9 +8,17 @@ import { remoteCacheUrl } from "./infra/task-cache/src/remoteCache.ts";
 import { cachedTestTasks } from "./scripts/lib/cached-tests.ts";
 import { cliTestFiles } from "./scripts/lib/cli-test-files.ts";
 import viewcodeLintBaseline from "./viewcode-lint-baseline.json" with { type: "json" };
-import mobileTsconfig from "./apps/mobile/tsconfig.json" with { type: "json" };
 import packageConfig from "./vite.package.config.ts";
 import legacyMockSoupAllowlist from "./oxlint-plugin-t3code/legacy-mock-soup-allowlist.json" with { type: "json" };
+
+// ViewCode: CI's sparse checkouts load this config without apps/mobile, so read the file only
+// where it exists; without the app there is nothing to ignore.
+const mobileTsconfigUrl = new URL("./apps/mobile/tsconfig.json", import.meta.url);
+const dormantMobileFiles: ReadonlyArray<string> = NodeFS.existsSync(mobileTsconfigUrl)
+  ? (JSON.parse(NodeFS.readFileSync(mobileTsconfigUrl, "utf8")).exclude as ReadonlyArray<string>)
+      .filter((path) => path.startsWith("src/"))
+      .map((path) => `apps/mobile/${path}`)
+  : [];
 
 // Directories whose tests belong to a package's own test config. desktop also
 // owns the kde-snap-shot tests through its `include`.
@@ -405,9 +416,7 @@ export default defineConfig({
       "apps/server/src/diagrams/stackDiagramSkill.generated.ts",
       // ViewCode: upstream mobile files ViewCode does not ship stay in the tree so merges apply,
       // outside the mobile tsconfig; type-aware lint would only report them against ViewCode code.
-      ...mobileTsconfig.exclude
-        .filter((path) => path.startsWith("src/"))
-        .map((path) => `apps/mobile/${path}`),
+      ...dormantMobileFiles,
     ],
     plugins: [
       "eslint",

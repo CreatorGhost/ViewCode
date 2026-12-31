@@ -86,6 +86,19 @@ function audioCppProblem() {
   const pins = audioCppPins(readFileSync(AUDIO_CPP_PINS, "utf8"));
   const before = audioCppPins(run("git", ["show", `HEAD^1:${AUDIO_CPP_PINS}`]));
   if (JSON.stringify(pins) === JSON.stringify(before)) return null;
+  // ViewCode: pins an upstream merge brings are T3 Code's own choice; only ViewCode's changes are checked.
+  if (process.env.GITHUB_REPOSITORY !== "pingdotgg/t3code") {
+    const raw = ["-H", "Accept: application/vnd.github.raw"];
+    const upstream = run("gh", [
+      "api",
+      `repos/pingdotgg/t3code/contents/${AUDIO_CPP_PINS}`,
+      ...raw,
+    ]);
+    if (JSON.stringify(pins) === JSON.stringify(audioCppPins(upstream))) {
+      console.log(`${AUDIO_CPP_PINS}: the same pins as pingdotgg/t3code.`);
+      return null;
+    }
+  }
   const { repo } = AUDIO_CPP;
   const release = JSON.parse(run("gh", ["api", `repos/${repo}/releases/tags/${pins.version}`]));
   const directory = mkdtempSync(path.join(tmpdir(), "audio-cpp-"));

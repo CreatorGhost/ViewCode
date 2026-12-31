@@ -50,8 +50,8 @@ const question = {
   createdAt: at(30),
 };
 
-const read = chat("Tag search", ATLAS, { latestUserMessageAt: at(9) });
-const older = chat("Import from CSV", HARBOR, { latestUserMessageAt: at(5) });
+const read = chat("Tag search", ATLAS, { latestRunCompletedAt: at(15) });
+const older = chat("Import from CSV", HARBOR);
 const finished = chat("Offline map tiles", ATLAS, { latestRunCompletedAt: at(40) });
 const asks = chat("Refund flow", HARBOR, { pendingRuntimeRequest: question });
 const working = chat("Audit log export", ATLAS, {
@@ -75,7 +75,16 @@ async function openSidebar(open: FakeThread) {
   });
   stack.use(
     installFakeEnvironment(threads, {
-      providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+      providers: [
+        {
+          ...CODEX_PROVIDER,
+          usageLimits: {
+            checkedAt: DateTime.formatIso(at(20)),
+            windows: [{ id: "weekly", kind: "weekly", label: "Weekly", usedPercent: 85 }],
+          },
+        },
+        CLAUDE_PROVIDER,
+      ],
       extraProjects: [
         { id: HARBOR, title: "harbor" },
         { id: ATLAS, title: "atlas" },
@@ -146,4 +155,14 @@ it("steps through chats in the order of the view on screen, and remembers the vi
     .element(page.getByRole("group", { name: "Needs you", exact: true }))
     .not.toBeInTheDocument();
   expect(useUiStateStore.getState().sidebarView).toBe("projects");
+});
+
+it("keeps the usage ring, RockBot, Settings and phone buttons in the rail beside the Inbox", async () => {
+  const { app } = await openSidebar(read);
+  await using _app = app;
+  const rail = page.getByRole("navigation", { name: "App rail" });
+  await expect.element(rail.getByRole("button", { name: /15% left|15% remaining/ })).toBeVisible();
+  for (const name of [/RockBot/, "Settings", "Connect phone"]) {
+    await expect.element(rail.getByRole("button", { name })).toBeVisible();
+  }
 });

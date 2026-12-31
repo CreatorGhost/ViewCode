@@ -61,8 +61,9 @@ import {
   type FolderSortOrder,
 } from "@t3tools/client-runtime/state/thread-arrangement";
 import {
-  groupInboxNodes,
+  arrangeInbox,
   INBOX_GROUPS,
+  inboxReturns,
   type InboxGroup,
 } from "@t3tools/client-runtime/state/viewcode-inbox";
 import {
@@ -114,6 +115,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type AnimationEvent,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -2723,23 +2725,23 @@ export default function Sidebar() {
     return views;
   })();
 
+  const inboxVersion = useSyncExternalStore(inboxReturns.subscribe, inboxReturns.getSnapshot);
   // Inbox: every chat in scope but the settled ones, which stay in their folders. The open chat
   // shows even when settled, and even while its group is folded, so it never leaves the list.
   const inbox = (() => {
     const nodes = tree.folders
       .flatMap((folder) => folder.nodes)
       .filter((node) => !settledThreadKeys.has(node.key) || node.key === routeRootKey);
-    const nodeByKey = new Map(nodes.map((node) => [node.key, node] as const));
-    const newestFirst = sortThreads(
-      nodes.map((node) => node.thread),
-      sidebarThreadSortOrder,
-    ).map((thread) => nodeByKey.get(threadKeyOf(thread))!);
-    return groupInboxNodes(newestFirst, (thread) => ({
-      needsUser: isSidebarThreadWaitingOnUser(thread),
-      working: isThreadWorking(thread),
-      failed: resolveSidebarThreadStatus(thread) === "failed",
-      unseen: isThreadUnseen(thread),
-    }));
+    return arrangeInbox(
+      nodes,
+      (thread) => ({
+        needsUser: isSidebarThreadWaitingOnUser(thread),
+        working: isThreadWorking(thread),
+        failed: resolveSidebarThreadStatus(thread) === "failed",
+        unseen: isThreadUnseen(thread),
+      }),
+      inboxVersion,
+    );
   })();
   const isGroupExpanded = (id: string) => projectExpandedById[id] !== false;
   const toggleGroup = (id: string, expanded: boolean) => setProjectExpanded(id, expanded);

@@ -304,7 +304,7 @@ export const makeCursorAgentAcpRuntime = (
   });
 
 /** A parameterized pick such as `gpt-5.4[reasoning=high]` names its base model first. */
-export function cursorAgentBaseModelId(model: string | null | undefined): string {
+function cursorAgentBaseModelId(model: string | null | undefined): string {
   const trimmed = model?.trim() || "default";
   const bracket = trimmed.indexOf("[");
   return bracket === -1 ? trimmed : trimmed.slice(0, bracket);

@@ -1,3 +1,9 @@
+import type { EnvironmentThreadShell as UpstreamThreadShell } from "./models.ts";
+import {
+  createInboxReturnTracker,
+  sortInboxThreadsByReturn,
+  sortWorkingThreadsBySend,
+} from "./threadInbox.ts";
 import type { SidebarThreadTreeNode } from "./threadTree.ts";
 
 /**
@@ -33,7 +39,7 @@ function treeHas<T>(
  * read chat, or one old failure would hold the top of the inbox for good. Only the lead's own
  * finish counts as Done: its agents report to it, not to the user.
  */
-export function resolveInboxGroup<T>(
+function resolveInboxGroup<T>(
   node: SidebarThreadTreeNode<T>,
   stateOf: (thread: T) => InboxThreadState,
 ): InboxGroup {
@@ -59,4 +65,59 @@ export function groupInboxNodes<T>(
   };
   for (const node of nodes) groups[resolveInboxGroup(node, stateOf)].push(node);
   return groups;
+}
+
+/**
+ * T3 Code's own inbox rules, applied to ViewCode's groups: a chat goes to the top when it comes
+ * back, and one that stops working stays in Working for a moment, so a continuation does not
+ * make it hop to Done and back. Subscribe: that moment ends on a timer.
+ */
+export const inboxReturns = createInboxReturnTracker();
+
+/** ViewCode decides what works and what waits; T3 Code's tracker then times and orders it. */
+function withInboxState<T extends UpstreamThreadShell>(thread: T, state: InboxThreadState): T {
+  return {
+    ...thread,
+    hasPendingApprovals: state.needsUser,
+    hasPendingUserInput: false,
+    hasActionableProposedPlan: false,
+    pendingSubagentRequest: null,
+    pendingGuestMessageCount: 0,
+    remoteWorking: state.working,
+    runtime: null,
+  };
+}
+
+/** `_version` is the tracker's snapshot: it ties a memoized call to the subscription. */
+export function arrangeInbox<T extends UpstreamThreadShell>(
+  nodes: ReadonlyArray<SidebarThreadTreeNode<T>>,
+  stateOf: (thread: T) => InboxThreadState,
+  _version: number,
+): InboxGroups<T> {
+  const states = new Map<T, InboxThreadState>();
+  const upstream = new Map<T, T>();
+  const visit = (node: SidebarThreadTreeNode<T>) => {
+    const state = stateOf(node.thread);
+    states.set(node.thread, state);
+    upstream.set(node.thread, withInboxState(node.thread, state));
+    node.children.forEach(visit);
+  };
+  nodes.forEach(visit);
+  const seen = inboxReturns.observe([...upstream.values()]);
+  const groups = groupInboxNodes(nodes, (thread) => ({
+    ...states.get(thread)!,
+    working: seen.isWorking(upstream.get(thread)!),
+  }));
+  const ordered = (group: InboxGroup, sort: (threads: ReadonlyArray<T>) => ReadonlyArray<T>) => {
+    const nodeOf = new Map(groups[group].map((node) => [upstream.get(node.thread)!, node]));
+    return sort([...nodeOf.keys()]).map((thread) => nodeOf.get(thread)!);
+  };
+  const byReturn = (threads: ReadonlyArray<T>) =>
+    sortInboxThreadsByReturn(threads, seen.returnedAt);
+  return {
+    "needs-you": ordered("needs-you", byReturn),
+    done: ordered("done", byReturn),
+    working: ordered("working", sortWorkingThreadsBySend),
+    earlier: ordered("earlier", byReturn),
+  };
 }

@@ -948,7 +948,9 @@ send as usual. There is no loop or queue behind it.
   `state/viewcodeInbox.ts`). Neither regroups by time. A chat moves as one with its agents. A
   failure counts as Needs you only until the chat is opened, or one old failure would hold the
   top for good. Settled chats stay in Projects. The open chat always shows, even in a folded
-  group. Keyboard traversal and shift-selection follow the view on screen. Grouping, sorting and the attention counts live in
+  group. Order and timing are T3 Code's inbox tracker (`threadInbox.ts`): a chat goes to the top
+  when it comes back and stays in Working for a moment after its run ends. Keyboard traversal
+  and shift-selection follow the view on screen. Grouping, sorting and the attention counts live in
   client-runtime `state/threadArrangement.ts` so web and mobile arrange a folder alike.
 - An agent's group comes from `resolveSpawnedAgentRowStatus`, the status its row in
   the lead's chat shows; an agent with no session and no turn is done, not working.

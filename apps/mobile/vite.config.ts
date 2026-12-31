@@ -106,7 +106,15 @@ export default defineConfig({
   run: {
     tasks: {
       test: splitCompiler
-        ? { command: [], dependsOn: ["test:compiler", "test:runtime"] }
+        ? {
+            command: [],
+            dependsOn: [
+              // ViewCode: the coverage check is dormant while upstreamMobileCompiler is off, and
+              // Vitest fails a project that has no test files.
+              ...(dormantUpstreamFiles.includes(compilerCheck) ? [] : ["test:compiler"]),
+              "test:runtime",
+            ],
+          }
         : { command: "vp test run", cache: testCache },
       "test:runtime": {
         command: "vp test run --project unit --project react",

@@ -20,6 +20,8 @@ export default defineConfig({
   test: {
     ...testWorkerLimit(),
     environment: "node",
+    // ViewCode: the routing benchmark simulates hours and passes 5 s on GitHub's standard runners.
+    testTimeout: 60_000,
     include: ["src/**/*.test.ts", "stories/**/*.story.ts", "benchmarks/**/*.test.ts"],
     setupFiles: [
       "../shared/src/testing/i18n.ts",
