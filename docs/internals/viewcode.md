@@ -1006,6 +1006,12 @@ send as usual. There is no loop or queue behind it.
   the folders in view are all on one (`showMachine`). Bold means a
   finish the user has not seen. Group labels inside a chat's agents were dropped because the
   marks say the same; finished agents still fold behind "N done" beside unfinished ones.
+- A folder's Settled group has one "Archive all" (`settledArchiveTrees` in
+  `sidebar/sidebarFolderSections.logic.ts`, adapted from J3 Code). It always asks first, whatever
+  `confirmThreadArchive` says, and archives each settled tree agents first, then the lead: a
+  single archive takes one thread, and a lead archived alone leaves its agents as top-level
+  chats. A tree with a thread on a connection that cannot operate threads is left out, and the
+  control hides when none is left. Only Projects has the group.
 - Ctrl+Tab is the recent-chat switcher only (`thread.recent.*`, upstream's
   `recentThreads/RecentThreadSwitcher`). Upstream gave the key to `thread.next` and migrated
   saved configs; ViewCode's defaults and `LATE_DEFAULT_KEYBINDINGS` undo both

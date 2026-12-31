@@ -362,7 +362,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
         };
         return (
           <>
-            <div className="group/details-items">
+            <div className="group/details-items pt-1">
               <ThreadDetailsBlocks order={order} blocks={blocks} />
 
               {/* Shown only when no section above has content, so an emptied card can be refilled.

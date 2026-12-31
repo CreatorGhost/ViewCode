@@ -44,11 +44,14 @@ import { mediaReferenceFileName } from "@t3tools/client-runtime/media-reference"
 import { mediaMimeType, mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { createImageFlight, thumbnailAt } from "../../lib/imageFlight";
 
 interface ExpandedImageDialogProps {
   preview: ExpandedImagePreview;
   onClose: () => void;
   onAttachFile?: AttachPreviewFile | undefined;
+  /** The thumbnail that opened the preview; the image grows out of it and returns to it. */
+  thumbnail?: HTMLImageElement | null | undefined;
 }
 
 function AttachPreviewFileButton(props: {
@@ -142,6 +145,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   preview,
   onClose,
   onAttachFile,
+  thumbnail,
 }: ExpandedImageDialogProps) {
   const gt = useGT();
   const [imageOffset, setImageOffset] = useState(0);
@@ -165,11 +169,24 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   // The host unmounts the dialog outright, so Base UI never runs finalFocus. Without
   // this, focus stays on the removed dialog, and the composer that owned the opener
   // reads that as a blur and rests. Preserve mouse focus when Escape closes it.
-  const close = () => {
+  const finishClose = () => {
     flushSync(onClose);
     const { target, focusVisible } = returnFocus;
     if (target?.isConnected) target.focus({ preventScroll: true, focusVisible });
   };
+  // Adapted from J3 Code (MIT). Only an image that can be shown flies, and only inside
+  // the thumbnail's own window; anything else opens and closes as before.
+  const [flight] = useState(() => {
+    const first = preview.images[preview.index];
+    const flies =
+      thumbnail?.ownerDocument === ownerWindow.document &&
+      first?.type !== "video" &&
+      first?.src != null;
+    return createImageFlight(flies ? thumbnail : null, preview.index, preview.images.length);
+  });
+  const close = () => flight.leave(finishClose);
+  // The controls fade in after the image lands, so they wait for it out of sight.
+  const [landed, setLanded] = useState(false);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   // Only a press that starts and ends on the empty area closes; a drag across it does not.
   const emptyAreaPressRef = useRef(false);
@@ -230,10 +247,12 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   useCloseOnBack(editStatus.saving, () => {});
 
   const navigateImage = (direction: -1 | 1) => {
+    if (flight.isLeaving()) return;
     if (editing) {
       if (editStatus.dirty) return;
       exitEdit();
     }
+    flight.depart((((index + direction) % imageCount) + imageCount) % imageCount, direction);
     setImageOffset((current) => current + direction);
   };
 
@@ -262,6 +281,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
   const isVideo = item.type === "video";
   const editTarget = editing && !isVideo ? item.edit : undefined;
   const imageUnavailable = item.src === null || failedImageSrc === item.src;
+  const awaitingImage = flight.fromThumbnail && !landed && !imageUnavailable;
   const openOriginalLink =
     item.originalUrl && resolveExternalWebLinkHost(item.originalUrl) !== null ? (
       <OpenMediaLink originalUrl={item.originalUrl} />
@@ -302,6 +322,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         {...composerFloatingLayerProps}
         variant="media"
         mediaControlsPlacement="inside"
+        data-image-flight={flight.fromThumbnail ? (awaitingImage ? "waiting" : "") : undefined}
         showCloseButton={false}
         bottomStickOnMobile={false}
         className="row-start-1 h-full max-h-[92vh] w-[92vw] max-w-[92vw] items-center justify-center overflow-visible [--media-width:92vw] [--media-height:min(calc((100vh-var(--native-titlebar-height,0px))*0.86),calc(100vh-var(--native-titlebar-height,0px)-160px))] sm:[--media-width:calc(92vw-96px)]"
@@ -340,6 +361,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         {imageCount > 1 && (
           <Button
             type="button"
+            data-media-chrome=""
             size="icon"
             variant="media-navigation"
             className="left-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
@@ -353,6 +375,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         <MediaActions source={actionsSource} showTooltip={false}>
           <div className="relative isolate z-10 flex max-h-full max-w-[var(--media-width)] flex-col items-center">
             <div
+              data-media-chrome=""
               className={cn(
                 "mb-2 flex w-full min-w-[min(14rem,var(--media-width))] items-center gap-2 contain-inline-size",
                 editing && "invisible",
@@ -456,6 +479,14 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
                 src={item.src}
                 name={item.name}
                 mimeType={itemMimeType(item)}
+                onFitted={
+                  flight.fromThumbnail
+                    ? (viewport) => {
+                        setLanded(true);
+                        flight.arrive(viewport);
+                      }
+                    : undefined
+                }
                 onError={() => {
                   setFailedImageSrc(item.src);
                   setEditing(false);
@@ -481,6 +512,7 @@ export const ExpandedImageDialog = memo(function ExpandedImageDialog({
         {imageCount > 1 && (
           <Button
             type="button"
+            data-media-chrome=""
             size="icon"
             variant="media-navigation"
             className="right-0 top-auto bottom-0 translate-y-0 sm:top-1/2 sm:bottom-auto sm:-translate-y-1/2"
@@ -501,6 +533,7 @@ type ExpandedImagePreviewState = {
   readonly threadKey: string;
   readonly preview: ExpandedImagePreview;
   readonly fromTimeline: boolean;
+  readonly thumbnail: HTMLImageElement | null;
 } | null;
 
 const expandedImagePreviewAtom = Atom.make<ExpandedImagePreviewState>(null).pipe(
@@ -525,7 +558,9 @@ export function openExpandedImagePreview(
   preview: ExpandedImagePreview,
   fromTimeline = false,
 ): void {
-  setExpandedImagePreview({ threadKey, preview, fromTimeline });
+  // A timeline image can open after a load, when the click is over but focus is still on it.
+  const thumbnail = thumbnailAt(window.event?.target) ?? thumbnailAt(document.activeElement);
+  setExpandedImagePreview({ threadKey, preview, fromTimeline, thumbnail });
 }
 
 function closeExpandedImagePreview(): void {
@@ -547,12 +582,13 @@ export function ExpandedImageDialogHost({
 }) {
   const state = useAtomValue(expandedImagePreviewAtom);
   if (state?.threadKey !== threadKey) return null;
-  const { preview, fromTimeline } = state;
+  const { preview, fromTimeline, thumbnail } = state;
   return (
     <ExpandedImageDialog
       key={expandedImageKey(preview)}
       preview={preview}
       onClose={closeExpandedImagePreview}
+      thumbnail={thumbnail}
       onAttachFile={fromTimeline ? onAttachFile : undefined}
     />
   );

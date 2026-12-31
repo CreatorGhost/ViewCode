@@ -62,6 +62,7 @@ export function ZoomableImage({
   mimeType,
   onError,
   overlay,
+  onFitted,
   ref,
 }: {
   src: string;
@@ -70,6 +71,9 @@ export function ZoomableImage({
   onError: () => void;
   /** Covers the image at its fitted size; zoom and pan are off while it is shown. */
   overlay?: ReactNode;
+  // Adapted from J3 Code (MIT).
+  /** Called once the loaded image has its final size; it stays hidden until then. */
+  onFitted?: ((viewport: HTMLElement) => void) | undefined;
   ref?: Ref<ZoomableImageHandle>;
 }) {
   const gt = useGT();
@@ -203,6 +207,7 @@ export function ZoomableImage({
           height: height || undefined,
           maxHeight,
           cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
+          visibility: onFitted && !naturalSize.width ? "hidden" : undefined,
         }}
         onClick={(event) => {
           // Pointer capture emits a click after dragging; preserve zoom.
@@ -283,10 +288,17 @@ export function ZoomableImage({
             naturalSize.width ? { width, height } : { maxWidth: "var(--media-width)", maxHeight }
           }
           onLoad={(event) => {
-            setNaturalSize({
+            const size = {
               width: event.currentTarget.naturalWidth,
               height: event.currentTarget.naturalHeight,
-            });
+            };
+            if (!onFitted) {
+              setNaturalSize(size);
+              return;
+            }
+            // The caller measures the viewport, so its fitted size must be in the DOM first.
+            flushSync(() => setNaturalSize(size));
+            if (viewportRef.current) onFitted(viewportRef.current);
           }}
           onError={onError}
         />

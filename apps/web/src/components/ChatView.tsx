@@ -314,6 +314,7 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
+import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
 import { cn } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
@@ -2483,16 +2484,18 @@ export default function ChatView(props: ChatViewProps) {
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
-  const threadPanelPresentation = useStore(
-    chatCanvasStore,
-    (state) =>
-      resolveChatCanvasModel({
-        measurements: selectCanvasMeasurements(state, rightPanelOpen),
-        detailsCardMeasurement: state.detailsCardMeasurement,
-        threadRef: detailsCardThread,
-        preview: canvasPreview,
-        detailsCardInlineOpen: threadPanelInlineOpen,
-      }).detailsCardMode,
+  const threadPanelPresentation = useStore(chatCanvasStore, (state) =>
+    // ViewCode: a canvas wide enough for the inline card still opens the popover, the only
+    // card ViewCode renders unless its product policy allows the inline one.
+    viewcodeProductPolicy.inlineThreadDetails
+      ? resolveChatCanvasModel({
+          measurements: selectCanvasMeasurements(state, rightPanelOpen),
+          detailsCardMeasurement: state.detailsCardMeasurement,
+          threadRef: detailsCardThread,
+          preview: canvasPreview,
+          detailsCardInlineOpen: threadPanelInlineOpen,
+        }).detailsCardMode
+      : "popover",
   );
   const threadPanelOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(

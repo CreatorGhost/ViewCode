@@ -26,6 +26,7 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { ensureLocalApi } from "~/localApi";
+import { NEW_INSTALL_THREAD_DETAILS_ITEMS } from "~/components/chat/threadDetailsItems";
 import { subscribeBrowserClientSettingsWrites } from "~/clientPersistenceStorage";
 import {
   getThemeDefinition,
@@ -61,7 +62,13 @@ type UnifiedSettingsPatch = ServerSettingsPatch & ClientSettingsPatch;
 const clientSettingsListeners = new Set<() => void>();
 const clientSettingsHydrationListeners = new Set<() => void>();
 type ClientSettingsHydrationStatus = "pending" | "ready" | "failed" | "retrying";
-let clientSettingsSnapshot = DEFAULT_CLIENT_SETTINGS;
+// ViewCode: until saved settings load, and for an install that has none, the thread details
+// card starts with its new-install choices. Saved settings replace this whole object.
+export const INITIAL_CLIENT_SETTINGS: ClientSettings = {
+  ...DEFAULT_CLIENT_SETTINGS,
+  threadDetailsItems: NEW_INSTALL_THREAD_DETAILS_ITEMS,
+};
+let clientSettingsSnapshot = INITIAL_CLIENT_SETTINGS;
 let clientSettingsHydrationStatus: ClientSettingsHydrationStatus = "pending";
 let clientSettingsHydrationPromise: Promise<void> | null = null;
 let clientSettingsHydrationGeneration = 0;

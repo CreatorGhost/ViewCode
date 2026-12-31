@@ -1,6 +1,6 @@
 import { FoldFrame } from "./ui/fold-frame";
 import { SidebarThreadRowControls } from "./sidebar/SidebarThreadRowControls";
-import { readEnvironmentScope } from "../state/session";
+import { readEnvironmentScope, useEnvironmentsWithScope } from "../state/session";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   readViewCodeThreadShell as readThreadShell,
@@ -95,6 +95,7 @@ import {
   FolderOpenIcon,
   GitBranchIcon,
   MessageSquareIcon,
+  MicIcon,
   PinIcon,
   PinOffIcon,
   PlusIcon,
@@ -105,7 +106,9 @@ import {
   XIcon,
 } from "lucide-react";
 import { attachListFlip } from "../lib/listFlip";
-import { mSource, useGT } from "gt-react";
+import { useDictationStore } from "../lib/dictationSession";
+import { useVoiceOwnerDictating } from "../speech/voiceInputSession";
+import { mSource, part, plural, useGT } from "gt-react";
 import {
   lazy,
   memo,
@@ -234,11 +237,13 @@ import {
 import { resolveLocalCheckoutBranchMismatch } from "./BranchToolbar.logic";
 import { SidebarPointerSensor } from "./Sidebar.pointer";
 import {
+  archiveSettledTrees,
   collectSidebarTreeThreads,
   filterSidebarFolderSections,
   isSidebarThreadPinnedOnTop,
   isSidebarThreadSettled,
   partitionSidebarFolderNodes,
+  settledArchiveTrees,
   settledGroupPreferenceKey,
   type SidebarFolderSections,
 } from "./sidebar/sidebarFolderSections.logic";
@@ -974,6 +979,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   dragListeners?: SortableNodeBag["listeners"] | undefined;
   isDragging?: boolean | undefined;
 }) {
+  const gt = useGT();
   const {
     isRenaming,
     onArchive,
@@ -1010,6 +1016,14 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   // Unsent composer text on this thread. The open thread shows its own
   // composer, so the marker only decorates rows you have navigated away from.
   const hasUnsentDraft = useThreadHasUnsentDraft(threadRef) && !props.isActive;
+  // Adapted from J3 Code (MIT): the chat a dictation is recording into wears a mic, so a
+  // recording left behind on another chat can be found. Either dictation counts.
+  const voiceDictating = useVoiceOwnerDictating(threadKey);
+  const localDictating = useDictationStore(
+    (store) =>
+      store.ownerKey === threadKey && store.state.phase !== "idle" && store.state.phase !== "error",
+  );
+  const isDictating = voiceDictating || localDictating;
   const clearComposerContent = useComposerDraftStore((store) => store.clearComposerContent);
   const handleDiscardDraftClick = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -1306,6 +1320,14 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
     isActive: props.isActive,
   });
 
+  const dictationIndicator = isDictating ? (
+    <MicIcon
+      role="img"
+      aria-label={gt`Recording`}
+      data-testid={`sidebar-dictation-indicator-${thread.id}`}
+      className="size-3 shrink-0 text-destructive"
+    />
+  ) : null;
   const draftIndicator = hasUnsentDraft ? (
     <SquarePenIcon
       role="img"
@@ -1375,6 +1397,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
           </span>
         )}
         {title}
+        {dictationIndicator}
         {draftIndicator}
         {isRegeneratingTitle ? (
           <span role="status" className="sr-only">
@@ -1768,10 +1791,14 @@ const SidebarSettledGroupRow = memo(function SidebarSettledGroupRow(props: {
   /** A folder search decides the open state while it filters. */
   disabled: boolean;
   onToggle: (folderKey: string) => void;
+  /** Absent when nothing here can be archived, as on a read-only connection. */
+  onArchiveAll?: ((folderKey: string) => void) | undefined;
+  archiving: boolean;
 }) {
-  const { folderKey, onToggle } = props;
+  const gt = useGT();
+  const { folderKey, onToggle, onArchiveAll } = props;
   const handleClick = () => onToggle(folderKey);
-  return (
+  const toggle = (
     <button
       type="button"
       aria-expanded={props.expanded}
@@ -1795,6 +1822,23 @@ const SidebarSettledGroupRow = memo(function SidebarSettledGroupRow(props: {
         className={cn("size-3 shrink-0", props.expanded && "rotate-90")}
       />
     </button>
+  );
+  if (!onArchiveAll) return toggle;
+  // Adapted from J3 Code (MIT): one control archives the whole group. It sits beside the
+  // toggle, not inside it, and shows on hover or focus like a row's own actions.
+  return (
+    <div className="group/settled relative">
+      {toggle}
+      <span className="absolute inset-y-0 right-6 flex items-center opacity-0 group-hover/settled:opacity-100 group-has-[:focus-visible]/settled:opacity-100 pointer-coarse:opacity-100">
+        <SidebarRowAction
+          label={gt`Archive all settled threads`}
+          disabled={props.archiving}
+          onClick={() => onArchiveAll(folderKey)}
+        >
+          <ArchiveIcon className="size-3" />
+        </SidebarRowAction>
+      </span>
+    </div>
   );
 });
 
@@ -3163,6 +3207,71 @@ export default function Sidebar() {
     })();
   };
 
+  // Adapted from J3 Code (MIT): "Archive all" on a folder's Settled group. It always asks
+  // first, whatever the single-archive confirmation setting says.
+  const operableEnvironmentIds = useEnvironmentsWithScope(
+    environments,
+    AuthOrchestrationOperateScope,
+  );
+  const [archivingSettledFolderKey, setArchivingSettledFolderKey] = useState<string | null>(null);
+  const settledArchiveTreesOf = (folderKey: string) =>
+    settledArchiveTrees(folderSectionsByKey.get(folderKey)?.settled ?? [], (thread) =>
+      operableEnvironmentIds.has(thread.environmentId),
+    );
+  const hasArchivableSettledTrees = (folderKey: string) =>
+    settledArchiveTreesOf(folderKey).length > 0;
+  const archiveAllSettled = (folderKey: string) => {
+    void (async () => {
+      const trees = settledArchiveTreesOf(folderKey);
+      const api = readLocalApi();
+      if (trees.length === 0 || !api) return;
+      const count = trees.length;
+      const question = gt`${plural(
+        { count },
+        {
+          one: "Archive the settled thread?",
+          other: part`Archive all ${{ count }} settled threads?`,
+        },
+      )}`;
+      const confirmed = await settlePromise(() =>
+        api.dialogs.confirm(
+          [
+            question,
+            trees.some((tree) => tree.length > 1)
+              ? gt`Their agents are archived with them. You can restore archived threads in Settings.`
+              : gt`You can restore archived threads in Settings.`,
+          ].join("\n"),
+        ),
+      );
+      if (confirmed._tag === "Failure" || !confirmed.value) return;
+      setArchivingSettledFolderKey(folderKey);
+      // A thread that came back to life while the question was open stays.
+      const failures = await archiveSettledTrees(
+        trees.filter((tree) => {
+          const lead = tree.at(-1);
+          return lead !== undefined && settledThreadKeysRef.current.has(threadKeyOf(lead));
+        }),
+        async (thread) =>
+          (await archiveThread(scopeThreadRef(thread.environmentId, thread.id)))._tag !== "Failure",
+      );
+      setArchivingSettledFolderKey(null);
+      if (failures > 0) {
+        toastManager.add(
+          stackedThreadToast({
+            type: "error",
+            title: gt`${plural(
+              { count: failures },
+              {
+                one: "1 settled thread could not be archived",
+                other: part`${{ count: failures }} settled threads could not be archived`,
+              },
+            )}`,
+          }),
+        );
+      }
+    })();
+  };
+
   // Pinned reorder: the only drag the sidebar offers. Rows on servers without
   // pin reordering render in place but cannot be picked up.
   const dragSensorRef = useRef<SidebarPointerSensor | null>(null);
@@ -4510,6 +4619,12 @@ export default function Sidebar() {
                                     expanded={view.settledOpen}
                                     disabled={view.filtering}
                                     onToggle={toggleSettledGroup}
+                                    onArchiveAll={
+                                      !view.filtering && hasArchivableSettledTrees(folder.key)
+                                        ? archiveAllSettled
+                                        : undefined
+                                    }
+                                    archiving={archivingSettledFolderKey === folder.key}
                                   />
                                 </li>
                               ) : null}

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  archiveSettledTrees,
   collectSidebarTreeThreads,
   filterSidebarFolderSections,
   isSidebarThreadPinnedOnTop,
   isSidebarThreadSettled,
   partitionSidebarFolderNodes,
+  settledArchiveTrees,
 } from "./sidebarFolderSections.logic";
 import { buildSidebarThreadTree, type SidebarThreadTreeNode } from "./sidebarThreadTree";
 
@@ -256,4 +258,50 @@ describe("collectSidebarTreeThreads", () => {
       { id: "s", order: 3, settled: true },
     ];
   }
+});
+
+describe("settledArchiveTrees", () => {
+  const threads: TestThread[] = [
+    { id: "active", order: 0 },
+    { id: "working-lead", settled: true, order: 1 },
+    { id: "working-agent", parent: "working-lead", live: true, order: 2 },
+    { id: "lead", settled: true, settledAt: 2, order: 3 },
+    { id: "agent", parent: "lead", order: 4 },
+    { id: "sub-agent", parent: "agent", order: 5 },
+    { id: "solo", settled: true, settledAt: 1, order: 6 },
+  ];
+  const ids = (trees: readonly (readonly TestThread[])[]) =>
+    trees.map((tree) => tree.map((thread) => thread.id));
+
+  it("takes settled trees only, each with its agents before the lead", () => {
+    expect(ids(settledArchiveTrees(sections(threads).settled, () => true))).toEqual([
+      ["sub-agent", "agent", "lead"],
+      ["solo"],
+    ]);
+  });
+
+  it("leaves out a whole tree when one of its threads is read-only", () => {
+    const { settled } = sections(threads);
+    expect(ids(settledArchiveTrees(settled, (thread) => thread.id !== "agent"))).toEqual([
+      ["solo"],
+    ]);
+    expect(settledArchiveTrees(settled, () => false)).toEqual([]);
+  });
+});
+
+describe("archiveSettledTrees", () => {
+  it("keeps a lead whose agent failed and carries on with the next tree", async () => {
+    const archived: string[] = [];
+    const failures = await archiveSettledTrees(
+      [["agent-1", "agent-2", "lead"], ["solo"], ["throws"]],
+      async (id) => {
+        if (id === "throws") throw new Error("offline");
+        if (id === "agent-2") return false;
+        archived.push(id);
+        return true;
+      },
+    );
+    expect(archived).toEqual(["agent-1", "solo"]);
+    expect(failures).toBe(2);
+  });
 });

@@ -84,11 +84,24 @@ export function setThreadDetailsItem(
     : next;
 }
 
+/**
+ * What a new install starts with, saved as explicit choices. `defaultVisible` stays off for these:
+ * an install from before this had no entry for an item it left off, and must keep it off.
+ */
+export const NEW_INSTALL_THREAD_DETAILS_ITEMS: ClientSettings["threadDetailsItems"] = {
+  usage: true,
+  context: true,
+  machineLoad: true,
+};
+
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
-  return THREAD_DETAILS_ITEMS.every((item) => visibility[item.id] === item.defaultVisible);
+  return THREAD_DETAILS_ITEMS.every(
+    (item) =>
+      visibility[item.id] === (NEW_INSTALL_THREAD_DETAILS_ITEMS[item.id] ?? item.defaultVisible),
+  );
 }
 
-// The card's movable blocks. A block in a group shares one section with group neighbors next to it.
+// The card's movable blocks. `threadDetailsSections` decides which share a titled section.
 // Ids are stored in client settings, so never rename one.
 export const THREAD_DETAILS_BLOCKS = [
   { id: "environment", group: "workspace", label: msg("Environment") },
@@ -106,8 +119,9 @@ export const THREAD_DETAILS_BLOCKS = [
   { id: "automations", group: null, label: msg("Automations") },
   { id: "relationships", group: null, label: msg("Lineage and side chats") },
   { id: "tasks", group: null, label: msg("Agent tasks") },
-  { id: "usage", group: null, label: msg("Usage limits") },
+  // Context opens the Usage section.
   { id: "context", group: null, label: msg("Context window") },
+  { id: "usage", group: null, label: msg("Usage limits") },
   {
     id: "machineLoad",
     group: null,
@@ -152,9 +166,9 @@ export function isDefaultThreadDetailsOrder(order: ReadonlyArray<ThreadDetailsBl
   return order.join() === DEFAULT_BLOCK_ORDER.join();
 }
 
-/** Also clears the retired Labs flag, so Usage and Context return to off. */
+/** Returns to what a new install shows. Also clears the retired Labs flag. */
 export const RESET_THREAD_DETAILS_ITEMS = {
-  threadDetailsItems: {},
+  threadDetailsItems: NEW_INSTALL_THREAD_DETAILS_ITEMS,
   threadDetailsOrder: [],
   threadDetailsUsageEnabled: false,
 } satisfies Partial<ClientSettings>;
