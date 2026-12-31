@@ -197,6 +197,20 @@ function sessionStatus(
   }
 }
 
+/**
+ * A fork is its own chat that remembers where it came from; only agents and side chats sit
+ * under a parent. Listing a fork as a child hides it whenever its source is settled or archived.
+ */
+function childParentThreadId(lineage: {
+  readonly parentThreadId: ThreadId | null;
+  readonly relationshipToParent: string | null;
+  readonly sideChat?: boolean | undefined;
+}): ThreadId | null {
+  return lineage.relationshipToParent === "fork" && lineage.sideChat !== true
+    ? null
+    : lineage.parentThreadId;
+}
+
 export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCodeThreadShell {
   const last = thread.latestRunId;
   return {
@@ -242,7 +256,7 @@ export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCod
     hasPendingApprovals: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "approval",
     hasPendingUserInput: runtimeRequestNeed(thread.pendingRuntimeRequest?.kind) === "question",
     hasActionableProposedPlan: thread.hasActionableProposedPlan,
-    parentThreadId: thread.parentThreadId ?? thread.lineage.parentThreadId,
+    parentThreadId: thread.parentThreadId ?? childParentThreadId(thread.lineage),
     kind: thread.kind ?? null,
     goal: thread.viewcodeGoal ?? null,
     debugMode: thread.debugMode ?? false,
@@ -602,7 +616,7 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
       (plan) =>
         plan.kind === "proposed_plan" && (plan.status === "active" || plan.status === "draft"),
     ),
-    parentThreadId: thread.parentThreadId ?? thread.lineage.parentThreadId,
+    parentThreadId: thread.parentThreadId ?? childParentThreadId(thread.lineage),
     kind: thread.kind ?? null,
     goal: thread.viewcodeGoal ?? null,
     debugMode: thread.debugMode ?? false,
