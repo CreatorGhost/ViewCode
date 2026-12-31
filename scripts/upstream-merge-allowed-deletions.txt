@@ -10,3 +10,7 @@ apps/web/src/components/ChatView.modelPick.browser.test.tsx upstream moved the c
 apps/web/src/components/chat/HighlightedTokens.test.ts removed upstream with the shared client code move; no ViewCode lines since the last upstream merge
 apps/web/src/components/settings/ProviderSettingsForm.test.ts moved upstream to packages/client-runtime/src/providerSettingsForm.test.ts, with ViewCode's Cursor and Claude cases
 apps/web/src/vscodeThemeImport.test.ts moved upstream to packages/shared/src/vscodeThemeImport.test.ts; no ViewCode lines since the last upstream merge
+apps/server/src/provider/viewcode/cursorAgentStatus.viewcode.test.ts tested ViewCode's cursor-agent runtime, removed at the owner's request; upstream's Cursor driver is used and guarded by packages/provider-cursor/src/server/adapter.viewcode.test.ts
+apps/server/src/provider/viewcode/cursorCredentialStore.test.ts tested ViewCode's cursor-agent runtime, removed at the owner's request; upstream's Cursor driver is used and guarded by packages/provider-cursor/src/server/adapter.viewcode.test.ts
+apps/server/src/provider/viewcode/cursorDriver.test.ts tested ViewCode's cursor-agent runtime, removed at the owner's request; upstream's Cursor driver is used and guarded by packages/provider-cursor/src/server/adapter.viewcode.test.ts
+apps/server/src/provider/viewcode/cursorDriver.viewcode.test.ts tested ViewCode's cursor-agent runtime, removed at the owner's request; upstream's Cursor driver is used and guarded by packages/provider-cursor/src/server/adapter.viewcode.test.ts
