@@ -1,9 +1,7 @@
-import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   edgeFade,
-  effortBrandForDriver,
   effortRandom,
   effortTrackFrameRate,
   effortTrackKind,
@@ -26,30 +24,19 @@ describe("effortTrackKind", () => {
   });
 });
 
-describe("effortBrandForDriver", () => {
-  it("maps providers to their brand, black-and-white marks to silver", () => {
-    expect(effortBrandForDriver(ProviderDriverKind.make("claudeAgent"))).toBe("claude");
-    expect(effortBrandForDriver(ProviderDriverKind.make("antigravity"))).toBe("antigravity");
-    for (const driver of ["codex", "cursor", "grok", "opencode", "commandCode"]) {
-      expect(effortBrandForDriver(ProviderDriverKind.make(driver))).toBe("silver");
-    }
-    expect(effortBrandForDriver(null)).toBe("purple");
-  });
-
-  it("reads dark on silver's white fill at max, and light again in fusion", () => {
-    const max = effortTrackStyle("supercharged", "silver");
-    expect(max.stopPassed).toBe("rgb(0 0 0 / 0.35)");
-    expect(max.knobEdge).toBe("rgb(0 0 0 / 0.14)");
-    expect(max.titleColor).toBe("var(--foreground)");
-    const fusion = effortTrackStyle("fusion", "silver");
-    expect(fusion.stopPassed).toBe("rgb(255 255 255 / 0.6)");
-    expect(fusion.knobEdge).toBe("transparent");
+describe("effortTrackStyle", () => {
+  it("has one palette, taking no provider: purple at max, gold in fast mode", () => {
+    // The slider once wore each provider's brand at max (ViewCode: it must look the same for all).
+    expect(effortTrackStyle.length).toBe(1);
+    const max = effortTrackStyle("supercharged");
+    expect(max.fillBackground).toBe("rgb(140 87 247)");
+    expect(max.titleColor).toBe("rgb(189 140 255)");
+    expect(max.titleGradient).toBeNull();
+    expect(max.stopPassed).toBe("rgb(255 255 255 / 0.6)");
+    expect(effortTrackStyle("fast").fillBackground).toBe("rgb(237 168 33)");
+    const fusion = effortTrackStyle("fusion");
+    expect(fusion.fillBackground).toContain("linear-gradient");
     expect(fusion.titleGradient).not.toBeNull();
-  });
-
-  it("gives Claude its terracotta at max and gold in fast mode", () => {
-    expect(effortTrackStyle("supercharged", "claude").fillBackground).toBe("rgb(204 107 71)");
-    expect(effortTrackStyle("fast", "claude").fillBackground).toBe("rgb(237 168 33)");
   });
 });
 

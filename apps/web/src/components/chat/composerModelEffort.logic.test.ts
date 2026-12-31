@@ -75,7 +75,9 @@ describe("findEffortDescriptor", () => {
     expect(findEffortDescriptor([{ ...EFFORT, id: "reasoningEffort" }])?.id).toBe(
       "reasoningEffort",
     );
-    expect(findEffortDescriptor([{ ...EFFORT, id: "thought_level" }])?.id).toBe("thought_level");
+    for (const id of ["reasoning", "thinking_level", "thought_level"]) {
+      expect(findEffortDescriptor([{ ...EFFORT, id }])?.id).toBe(id);
+    }
     const custom = { ...EFFORT, id: "agent_depth", role: "reasoning" } as const;
     expect(findEffortDescriptor([CONTEXT_WINDOW, custom])?.id).toBe("agent_depth");
   });
@@ -106,6 +108,60 @@ describe("buildEffortStops", () => {
     ]);
     expect(offersUltracode(CLAUDE_EFFORT)).toBe(true);
     expect(offersUltracode(EFFORT)).toBe(false);
+  });
+
+  it("gives an ACP agent's levels the same names and order as Claude's and Codex's", () => {
+    // Antigravity reports whatever agy sends: ids as labels, and sometimes high to low.
+    const antigravity = {
+      id: "thought_level",
+      label: "Thinking Level",
+      type: "select",
+      role: "reasoning",
+      options: [
+        { id: "HIGH", label: "HIGH" },
+        { id: "medium", label: "medium" },
+        { id: "low", label: "low" },
+      ],
+    } satisfies ProviderOptionDescriptor;
+    expect(buildEffortStops(antigravity)).toEqual([
+      { id: "low", label: "Low" },
+      { id: "medium", label: "Medium" },
+      { id: "HIGH", label: "High" },
+    ]);
+    const codex = {
+      ...EFFORT,
+      id: "reasoningEffort",
+      options: [
+        { id: "xhigh", label: "xhigh" },
+        { id: "none", label: "none" },
+        { id: "minimal", label: "Minimal" },
+      ],
+    } satisfies ProviderOptionDescriptor;
+    expect(buildEffortStops(codex)).toEqual([
+      { id: "none", label: "None" },
+      { id: "minimal", label: "Minimal" },
+      { id: "xhigh", label: "Extra High" },
+    ]);
+    expect(buildEffortStops(EFFORT)).toEqual(
+      EFFORT.options.map(({ id, label }) => ({ id, label })),
+    );
+  });
+
+  it("keeps a provider's own levels, labels and order, and never adds a stop", () => {
+    const own = {
+      ...EFFORT,
+      id: "variant",
+      options: [
+        { id: "default", label: "Default" },
+        { id: "high", label: "Deep think" },
+        { id: "low", label: "low" },
+      ],
+    } satisfies ProviderOptionDescriptor;
+    expect(buildEffortStops(own)).toEqual([
+      { id: "default", label: "Default" },
+      { id: "high", label: "Deep think" },
+      { id: "low", label: "Low" },
+    ]);
   });
 });
 

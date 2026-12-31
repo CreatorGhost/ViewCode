@@ -35,6 +35,7 @@ import {
   handoffLinkBlock,
   handoffLinkBlockLabel,
   handoffTiles,
+  revealMainWindowFrom,
 } from "./ThreadHandoffDialog.logic";
 import { type HandoffLinkStop, ThreadHandoffDialogView } from "./ThreadHandoffDialogView";
 import { useHandoffProject } from "./useHandoffProject";
@@ -45,16 +46,22 @@ export function ThreadHandoffDialogHost() {
   const close = () => threadHandoffDialog.close(request);
   return (
     <DialogWindow key={request.id} onWindowClosed={close}>
-      <ThreadHandoffDialog threadRef={request.threadRef} onClose={close} />
+      <ThreadHandoffDialog
+        threadRef={request.threadRef}
+        initialTarget={request.target ?? null}
+        onClose={close}
+      />
     </DialogWindow>
   );
 }
 
 function ThreadHandoffDialog({
   threadRef,
+  initialTarget,
   onClose,
 }: {
   readonly threadRef: ScopedThreadRef;
+  readonly initialTarget: EnvironmentId | null;
   readonly onClose: () => void;
 }) {
   const gt = useGT();
@@ -71,7 +78,7 @@ function ThreadHandoffDialog({
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const link = useAtomCommand(peerLinkEnvironment.link, { reportFailure: false });
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(threadRef.environmentId));
-  const [picked, setPicked] = useState<EnvironmentId | null>(null);
+  const [picked, setPicked] = useState<EnvironmentId | null>(initialTarget);
   const [linking, setLinking] = useState<{
     readonly environmentId: EnvironmentId;
     readonly busy: boolean;
@@ -110,7 +117,7 @@ function ThreadHandoffDialog({
       hash="linked-environments"
       className="underline"
       onClick={() => {
-        if (view !== window) void window.desktopBridge?.revealWindow();
+        revealMainWindowFrom(view, window);
         onClose();
       }}
     >
@@ -140,7 +147,7 @@ function ThreadHandoffDialog({
         "reason" in error &&
         error.reason === "project_required"
       ) {
-        openThreadHandoffDialog(threadRef);
+        openThreadHandoffDialog(threadRef, target.environmentId);
         return;
       }
       toastManager.add(
@@ -203,6 +210,8 @@ function ThreadHandoffDialog({
         } else setPicked(tile.environmentId);
       }}
       onAdd={() => {
+        // The connect dialog lives in the main window only.
+        revealMainWindowFrom(view, window);
         onClose();
         openConnectDeviceDialog({ device: "computer", direction: "join" });
       }}

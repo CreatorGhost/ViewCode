@@ -1,5 +1,6 @@
 import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 
 type SwitchCandidateThread = Pick<
   EnvironmentThreadShell,
@@ -33,7 +34,8 @@ export function pickProjectSwitchThread<T extends SwitchCandidateThread>(input: 
 }): T | null {
   const byKey = new Map<string, T>();
   for (const thread of input.threads) {
-    if (thread.archivedAt !== null || thread.source.kind != null) continue;
+    if (thread.archivedAt !== null || thread.source.kind != null || isSideChatThread(thread))
+      continue;
     if (input.memberProjectKeys !== null && !input.memberProjectKeys.has(projectRefKey(thread)))
       continue;
     byKey.set(scopedThreadKey(scopeThreadRef(thread.environmentId, thread.id)), thread);
@@ -45,7 +47,9 @@ export function pickProjectSwitchThread<T extends SwitchCandidateThread>(input: 
   const activity = (thread: T) => thread.latestUserMessageAt ?? thread.updatedAt;
   let latest: T | null = null;
   for (const thread of byKey.values()) {
-    if (thread.lineage.parentThreadId !== null) continue;
+    // A fork is a chat of its own; a subagent belongs to its lead. Side chats never got this far.
+    if (thread.lineage.parentThreadId !== null && thread.lineage.relationshipToParent !== "fork")
+      continue;
     if (!latest || activity(thread) > activity(latest)) latest = thread;
   }
   return latest;

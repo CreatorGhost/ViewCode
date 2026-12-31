@@ -80,7 +80,7 @@ import { ProviderInstanceIcon, providerTextColor } from "./ProviderInstanceIcon"
 import { cn } from "~/lib/utils";
 import { ThreadNameLink } from "./ThreadNameLink";
 import { TimelineSystemDivider } from "./TimelineSystemDivider";
-import { subagentResumedSince } from "./V2LifecycleRow.logic";
+import { handoffDetailRetriesOnOpen, subagentResumedSince } from "./V2LifecycleRow.logic";
 import { Button, InlineButton } from "../ui/button";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
 import { T3Wordmark } from "../T3Wordmark";
@@ -938,6 +938,8 @@ function EnvironmentHandoffRow({
               open,
               detail: opened ? loaded : null,
               onOpen: () => {
+                // A failed load stays cached while the row is mounted, so opening again asks again.
+                if (handoffDetailRetriesOnOpen(opened, detail.error)) detail.refresh();
                 setOpened(true);
                 setOpen(true);
               },

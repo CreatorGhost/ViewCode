@@ -18,7 +18,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { forkThreadTitle } from "./forkThread.logic";
 import { waitForThreadShell } from "./useCreateChildAgent";
 
 /**
@@ -44,7 +43,7 @@ export function useForkThreadFromMessage() {
         targetThreadId: threadId,
         sourcePoint: { type: "latest_stable" },
         sourceMessageId: messageId,
-        title: forkThreadTitle(shell.title),
+        // No title: the server names every fork "<source> fork", then from its first message.
         createdBy: "user",
         creationSource: "web",
       },

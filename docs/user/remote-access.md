@@ -18,14 +18,14 @@ Each link works once for five minutes. The other computer's projects and chats t
 appear in the sidebar. If your organization's policy forbids remote clients, the
 dialog shows that instead of **Turn on and restart**. The manual path still works:
 create a pairing link in **Settings → Sharing & access** and add it under
-**Settings → Connections** ([details](#pair-over-a-lan-or-private-network)).
+**Settings → Environments** ([details](#pair-over-a-lan-or-private-network)).
 
 ## Connect your phone
 
 Use a ViewCode mobile build that speaks the same protocol as your server.
 See [ViewCode Android app](./android-app.md) for Android installation.
 Your phone needs no account. On the computer, choose **Connect device** (rail,
-sidebar footer, command palette, or the top of **Settings → Connections**), choose
+sidebar footer, command palette, or the top of **Settings → Environments**), choose
 **Phone**, pick how the phone will reach it, and scan the code from the
 app's **Add environment**.
 
@@ -38,12 +38,12 @@ app's **Add environment**.
   **Turn on Tailscale** enables Tailscale HTTPS and restarts once. Works wherever your
   phone is on your tailnet; phones still have to pair. To have the desktop app turn
   Tailscale HTTPS on by itself at launch whenever Tailscale is signed in, turn on
-  **Turn on Tailscale phone access at launch** in **Settings → Connections**.
+  **Turn on Tailscale phone access at launch** in **Settings → Environments**.
 
 Each code works once for five minutes; choose **New code** for another phone. Keep
 the computer awake and ViewCode running. **Turn off local network access** in the
 dialog restarts ViewCode with no network port again. Phones you already paired
-stay listed under **Settings → Connections → Authorized clients**, where you can
+stay listed under **Settings → Sharing & access → Clients**, where you can
 revoke them.
 
 ## Quick connect
@@ -56,7 +56,7 @@ networks that block tunnels. You pair once; the phone keeps the same address and
 reconnects on its own.
 
 Set it up once from the app: open **Connect device → Phone → Anywhere → Quick connect**
-(or **Set up** next to Quick connect in **Settings → Connections**) and choose
+(or **Set up** next to Quick connect in **Settings → Environments**) and choose
 **Connect with Cloudflare**.
 
 - **Account.** You need a Cloudflare account; the free plan is enough. If you
@@ -150,8 +150,7 @@ viewcode pair
 ```
 
 Scan the QR code on your phone or paste the pairing URL into **Add environment**
-in the receiving app. Connection settings are under **Settings → Connections**
-on web and desktop and **Settings → Environments** on mobile. A loopback address
+in the receiving app. Connection settings are under **Settings → Environments**. A loopback address
 such as `127.0.0.1` reaches only the device opening the link.
 
 Pairing authorizes that device for future connections. Use a fresh one-time link
@@ -183,7 +182,7 @@ later route, ViewCode checks the earlier ones when your network changes, when yo
 return to the app, and every minute, and moves back as soon as one works.
 
 On web and desktop, select the route count under the machine's name in
-**Settings → Connections** to see its routes. Drag a route to change the order,
+**Settings → Environments** to see its routes. Drag a route to change the order,
 or remove it. On mobile, open the machine under **Settings → Environments** to
 see its routes and the one in use, or remove one. Removing a route leaves other
 ways to reach that machine saved.
@@ -194,7 +193,7 @@ On a trusted network, allow ViewCode through Windows Firewall if prompted.
 ### Balance new threads across machines
 
 Auto balance is off by default. On web and desktop, enable it in
-**Settings → Connections → Load balancing** to automatically choose a machine for
+**Settings → Environments → Load balancing** to automatically choose a machine for
 new threads in projects grouped across connected environments. The section
 appears once two or more machines are switched on.
 Each machine starts at **Normal**. Choose **Prefer** to favor it when it has CPU and
@@ -263,7 +262,7 @@ If that port is already in use, choose another with
 ViewCode runs the `tailscale` command only when you use a Tailscale feature: Tailscale
 HTTPS, the Connect device Tailscale option, or opening a file in your editor over
 Tailscale SSH from another machine. Where security software stops apps that run
-Tailscale, turn off **Tailscale** in **Settings → Connections**, or start ViewCode with
+Tailscale, turn off **Tailscale** in **Settings → Environments**, or start ViewCode with
 `VIEWCODE_DISABLE_TAILSCALE=1` to turn it off for that computer whatever the setting
 says. IT can block it for everyone with a [company policy](./install.md#company-policy).
 Tailscale features then say they are off instead of running it.
@@ -428,7 +427,7 @@ Closing the desktop app's last window stops its local server. On Windows and Lin
 ## Desktop app as a remote only
 
 If a computer should only drive work running elsewhere, turn off its local environment. In the
-desktop app, open **Settings → Connections** and switch off **Local
+desktop app, open **Settings → Environments** and switch off **Local
 environment**. ViewCode restarts without a local server: no local agents or terminals run, WSL
 backends stay off, and other devices can no longer connect to this computer. Your projects,
 history, and saved connections are kept, and you keep working through paired remote environments.

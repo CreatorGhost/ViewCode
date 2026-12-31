@@ -3,6 +3,7 @@ import {
   resolveThreadConnectionStatus,
   resolveThreadWorkingStartedAt,
 } from "@t3tools/client-runtime/state/models";
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import { isShownUnderParent } from "@t3tools/client-runtime/state/threads";
 import { type ThreadListSection } from "@t3tools/client-runtime/state/thread-list";
 import {
@@ -903,12 +904,21 @@ export function isSidebarSubagentThread(thread: Pick<SidebarThreadSummary, "line
 }
 
 // ViewCode: a fork is its own conversation, so the sidebar lists it beside its source
-// instead of under it. A sidechat also has a "fork" lineage but stays with its parent.
+// instead of under it. A side chat also has a "fork" lineage but stays with its parent.
 export function isSidebarTopLevelFork(thread: {
-  readonly lineage: Pick<SidebarThreadSummary["lineage"], "relationshipToParent">;
+  readonly lineage: Pick<SidebarThreadSummary["lineage"], "relationshipToParent" | "sideChat">;
   readonly kind?: string | null;
 }): boolean {
-  return thread.lineage.relationshipToParent === "fork" && thread.kind !== "sidechat";
+  return thread.lineage.relationshipToParent === "fork" && !isSideChatThread(thread);
+}
+
+// ViewCode: side chats live with their parent (its dock, or the parent's side chat list) and
+// RockBot behind its rail button, so neither is a sidebar row.
+export function isSidebarListedThread(thread: {
+  readonly lineage: Pick<SidebarThreadSummary["lineage"], "sideChat">;
+  readonly kind?: string | null;
+}): boolean {
+  return thread.kind == null && !isSideChatThread(thread);
 }
 
 export function filterSidebarV2VisibleThreads<

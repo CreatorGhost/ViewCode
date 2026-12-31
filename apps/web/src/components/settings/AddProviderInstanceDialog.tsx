@@ -40,6 +40,7 @@ import {
 import { cn } from "../../lib/utils";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import {
   isAdminBlockedProvider,
@@ -56,6 +57,7 @@ import { Spinner } from "../ui/spinner";
 import { toastManager } from "../ui/toast";
 import { WizardFooter, WizardHeader, WizardPanel, WizardPopup } from "../ui/wizard";
 import { AcpRegistrySearchStep, useAcpRegistrySearch } from "./AcpRegistrySearchStep";
+import { hasOtherAccountConfig, newAccountNeedsOwnHome } from "./addProviderInstance.logic";
 import { AddManagedCodexAccountDialog } from "./CodexSetupSection";
 import { MultipleAccountsNote } from "./MultipleAccountsNote";
 import { ProviderAccentColorPicker } from "./ProviderAccentColorPicker";
@@ -322,6 +324,9 @@ export function AddProviderInstanceDialog({
   const settings = useEnvironmentSettings(environmentId);
   const secretSources = useSecretSources(environmentId);
   const persistProviderInstance = usePersistEnvironmentProviderInstanceMutation(environmentId);
+  const addProviderAccount = useAtomCommand(serverEnvironment.addProviderAccount, {
+    reportFailure: false,
+  });
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
   const serverProviders = useAtomValue(providersIgnoringCheckedAtAtom(environmentId));
   // Drivers the administrator's policy leaves out are not offered at all.
@@ -464,7 +469,7 @@ export function AddProviderInstanceDialog({
     });
     // From the top, so a narrow screen doesn't open past what comes before the name.
     formRef.current?.scrollIntoView({ block: "start" });
-    // The name is asked for only where none can be suggested. Elsewhere it waits under More.
+    // The name is asked for only where none can be suggested. Elsewhere it is filled in already.
     if (next.kind === "command" || next.kind === "agentId") {
       nameRef.current?.focus({ preventScroll: true });
     } else {
@@ -495,13 +500,8 @@ export function AddProviderInstanceDialog({
     if (hasProblem || firstInvalid() !== null) {
       flushSync(() => {
         setAttempted(true);
-        // A name that waits under More is not marked invalid until this render.
-        if (
-          idProblem !== null ||
-          (nameProblem !== null && !asksForName) ||
-          firstInvalid()?.closest("[data-advanced]")
-        )
-          setAdvancedOpen(true);
+        // A field that waits under More is not marked invalid until this render.
+        if (idProblem !== null || firstInvalid()?.closest("[data-advanced]")) setAdvancedOpen(true);
       });
       const requiredInput = formRef.current?.querySelector<HTMLElement>("[data-required] input");
       const target = nameProblem === null && requiredProblem !== null ? requiredInput : null;
@@ -513,18 +513,62 @@ export function AddProviderInstanceDialog({
     setSaveError(null);
     const id = ProviderInstanceId.make(instanceId);
     const name = label.trim();
-    const result = await persistProviderInstance({
-      operation: "create",
-      instanceId: id,
-      instance: newProviderInstance({ ...draft, driver, label }),
-    });
+    const account = {
+      kind: choice.kind,
+      driver,
+      config: draft.config,
+      homeLocked: driverLocks?.configKeys.has("homePath") === true,
+    };
+    const instance = newProviderInstance({ ...draft, driver, label });
+    const failureMessage = (failure: Parameters<typeof squashAtomCommandFailure>[0]) => {
+      const error = squashAtomCommandFailure(failure);
+      return error instanceof Error
+        ? (thrownErrorMessage(error, m) ?? error.message)
+        : gt`The settings update failed.`;
+    };
+    let ownHome = false;
+    let result:
+      | Awaited<ReturnType<typeof persistProviderInstance>>
+      | Awaited<ReturnType<typeof addProviderAccount>>;
+    if (newAccountNeedsOwnHome(account)) {
+      // ViewCode: with no folder chosen the account would sign in as the first one.
+      ownHome = true;
+      result = await addProviderAccount({
+        environmentId,
+        input: {
+          driver: account.driver,
+          instanceId: id,
+          displayName: name,
+          ...(instance.accentColor ? { accentColor: instance.accentColor } : {}),
+        },
+      });
+      if (result._tag === "Success" && hasOtherAccountConfig(draft.config)) {
+        const { homePath, shadowHomePath } = result.value;
+        const saved = await persistProviderInstance({
+          operation: "upsert",
+          instanceId: id,
+          instance: newProviderInstance({
+            ...draft,
+            driver,
+            label,
+            config: { ...draft.config, homePath, ...(shadowHomePath ? { shadowHomePath } : {}) },
+          }),
+        });
+        // The account exists by now, so this is reported without calling the add failed.
+        if (saved._tag === "Failure") {
+          toastManager.add({
+            type: "error",
+            title: gt`The settings update failed.`,
+            description: failureMessage(saved),
+          });
+        }
+      }
+    } else {
+      result = await persistProviderInstance({ operation: "create", instanceId: id, instance });
+    }
     setIsSaving(false);
     if (result._tag === "Failure") {
-      const error = squashAtomCommandFailure(result);
-      const message =
-        error instanceof Error
-          ? (thrownErrorMessage(error, m) ?? error.message)
-          : gt`The settings update failed.`;
+      const message = failureMessage(result);
       if (closed.current) {
         toastManager.add({
           type: "error",
@@ -540,7 +584,10 @@ export function AddProviderInstanceDialog({
     if (
       signInAfterAdding &&
       !closed.current &&
-      (driver === CODEX_DRIVER_KIND || choice.kind === "agent" || choice.kind === "agentId")
+      (ownHome ||
+        driver === CODEX_DRIVER_KIND ||
+        choice.kind === "agent" ||
+        choice.kind === "agentId")
     ) {
       setCreated({ instanceId: id, name });
       return;
@@ -767,7 +814,10 @@ export function AddProviderInstanceDialog({
                           ) : null}
                         </div>
                       </SettingsGroup>
-                    ) : null}
+                    ) : (
+                      // ViewCode: with the name under More too, this step showed nothing to fill in.
+                      <SettingsGroup>{nameRow}</SettingsGroup>
+                    )}
 
                     <Collapsible
                       data-advanced
@@ -786,7 +836,6 @@ export function AddProviderInstanceDialog({
                       {/* WizardPanel already animates its height, so the fold opens without its own. */}
                       <CollapsiblePanel animate={false} keepMounted>
                         <SettingsGroup className="mt-2">
-                          {asksForName ? null : nameRow}
                           <SettingsRow
                             title={gt`Accent color`}
                             description={gt`Optional marker shown in the picker.`}

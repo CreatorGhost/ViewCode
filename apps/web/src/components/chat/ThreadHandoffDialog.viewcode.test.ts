@@ -1,9 +1,19 @@
 import type { LinkableMachine } from "@t3tools/client-runtime/link-request";
 import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { expect, it } from "vite-plus/test";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { expect, it, vi } from "vite-plus/test";
+
+import { appAtomRegistry } from "../../rpc/atomRegistry";
+import { threadHandoffDialog } from "../../state/threadHandoff";
 
 import { buildThreadActionMenuItems, type ThreadActionMenuState } from "../threadActionMenu.logic";
-import { HANDOFF_LINK_ACCESS, handoffLinkBlock, handoffTiles } from "./ThreadHandoffDialog.logic";
+import {
+  HANDOFF_LINK_ACCESS,
+  handoffLinkBlock,
+  handoffTiles,
+  revealMainWindowFrom,
+} from "./ThreadHandoffDialog.logic";
 
 const STUDIO = EnvironmentId.make("env-studio");
 const BOX = EnvironmentId.make("env-box");
@@ -88,4 +98,23 @@ it("calls the menu item Move to another computer", () => {
   expect(items.find((item) => item.id === "continue-elsewhere")?.label).toBe(
     "Move to another computer…",
   );
+});
+
+// After "Allow and move" the server may still need a project: the dialog comes back on the
+// computer just linked, not on an empty choice between every linked one.
+it("reopens with the computer that was just linked already picked", () => {
+  const threadRef = scopeThreadRef(STUDIO, ThreadId.make("thread-1"));
+  threadHandoffDialog.open(threadRef, BOX);
+  const request = appAtomRegistry.get(threadHandoffDialog.atom);
+  expect(request).toMatchObject({ threadRef, target: BOX });
+  if (request) threadHandoffDialog.close(request);
+});
+
+it("raises the main window when a popped-out chat opens Add a computer or Settings", () => {
+  const revealWindow = vi.fn();
+  const main = { desktopBridge: { revealWindow } };
+  revealMainWindowFrom(main, main);
+  expect(revealWindow).not.toHaveBeenCalled();
+  revealMainWindowFrom({}, main);
+  expect(revealWindow).toHaveBeenCalledOnce();
 });

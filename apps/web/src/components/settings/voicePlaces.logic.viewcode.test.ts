@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { resolveListenPlace, resolveTalkPlace } from "./voicePlaces.logic";
+import {
+  resolveListenPlace,
+  resolveTalkPlace,
+  tileAfterDestinationChoice,
+} from "./voicePlaces.logic";
 
 const talk = (input: Partial<Parameters<typeof resolveTalkPlace>[0]>) =>
   resolveTalkPlace({
@@ -31,4 +35,12 @@ describe("Voice settings tiles", () => {
     expect(resolveListenPlace("local", false)).toBe("remote");
     expect(resolveListenPlace("local", true)).toBe("computer");
   });
+});
+
+it("drops a pressed Online tile once Off or another destination is picked under More", () => {
+  // The pressed tile outranks what is saved, so it stayed on "Online service" after picking Off.
+  const pressed = "online";
+  expect(tileAfterDestinationChoice(false) ?? talk({})).toBeNull();
+  expect(tileAfterDestinationChoice(false) ?? resolveListenPlace("off", false)).toBe("computer");
+  expect(tileAfterDestinationChoice(true) ?? resolveListenPlace("off", false)).toBe(pressed);
 });

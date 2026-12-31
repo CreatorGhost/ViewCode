@@ -8,7 +8,7 @@ Existing Cursor SDK settings and threads carry over. The provider ID remains `cu
 
 ## Capabilities and limits
 
-Text can steer a turn. Attachments or mode changes restart it. Never ask disables the sandbox. Windows has no filesystem sandbox. Auto-accept edits can't start there.
+Text can steer a turn. Attachments or mode changes restart it. Never ask disables the sandbox. Windows has no filesystem sandbox. Edit freely can't start there.
 
 Forking uses a [portable handoff](./portable-handoffs.md) into a fresh session.
 

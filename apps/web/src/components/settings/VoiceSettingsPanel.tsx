@@ -95,7 +95,7 @@ import { useReadAloudEnvironmentId } from "~/state/voiceModels";
 import { DictationModelStatus } from "./DictationSettings";
 import { BuiltInDictationTry, EnvironmentDictationTry } from "./VoiceTryDictation";
 import { BuiltInModelDownload, VoiceTile, VoiceTiles, type VoicePlace } from "./VoiceTiles";
-import { resolveTalkPlace } from "./voicePlaces.logic";
+import { resolveTalkPlace, tileAfterDestinationChoice } from "./voicePlaces.logic";
 import { runEnvironmentSpeech } from "../../speech/runEnvironmentSpeech";
 import {
   getTextGenerationModelOptionsByInstance,
@@ -1914,6 +1914,8 @@ export function VoiceSettingsPanel() {
                       onValueChange={(value) => {
                         if (!value) return;
                         const cloud = cloudChoices.find((choice) => choice.value === value);
+                        // The tiles follow this choice, not one pressed earlier.
+                        setPicking(tileAfterDestinationChoice(cloud !== undefined));
                         if (cloud) {
                           setPendingCloud({
                             environmentId: cloud.environment.environmentId,
@@ -1922,6 +1924,9 @@ export function VoiceSettingsPanel() {
                           return;
                         }
                         setPendingCloud(null);
+                        // Built-in dictation owns the microphone while on, so it steps aside.
+                        if (settings.dictationEnabled)
+                          void updateClientSettings({ dictationEnabled: false });
                         const chosen = environmentChoices.find((choice) => choice.value === value);
                         if (value === OFF) chooseAudioDestination(null);
                         else if (value === DEVICE) chooseAudioDestination({ kind: "device" });

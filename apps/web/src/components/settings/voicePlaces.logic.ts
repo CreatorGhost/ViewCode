@@ -20,6 +20,15 @@ export function resolveTalkPlace(input: {
 }
 
 /**
+ * The tile to show after a choice made under More. A tile pressed without saving anything stays
+ * shown on its own, so a destination picked elsewhere has to replace it: an online service keeps
+ * its tile up while its key is asked for, anything else goes back to what is saved.
+ */
+export function tileAfterDestinationChoice(onlineService: boolean): VoicePlace | null {
+  return onlineService ? "online" : null;
+}
+
+/**
  * Which "It talks" tile is in use. The reply's speaker button always reads on this computer;
  * a hosted provider or another computer's model adds the follow-along player.
  */

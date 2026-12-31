@@ -7,6 +7,14 @@ const ACTIVE_SUBAGENT_STATUSES = new Set<OrchestrationV2Subagent["status"]>([
   "waiting",
 ]);
 
+/**
+ * The handoff popup says "close it and open it again" when its load failed. The failed query
+ * stays mounted with the row, so only an explicit refresh on the next open retries it.
+ */
+export function handoffDetailRetriesOnOpen(openedBefore: boolean, error: unknown): boolean {
+  return openedBefore && error !== null && error !== undefined;
+}
+
 /** Claude can reuse resumed agent ids. Active agents supersede outcomes; settled agents must start after notification. */
 export function subagentResumedSince(
   agent: Pick<OrchestrationV2Subagent, "status" | "startedAt">,

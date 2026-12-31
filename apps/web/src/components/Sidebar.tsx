@@ -224,6 +224,7 @@ import {
   useRetainedValue,
   useSidebarRowSubscriptionLease,
   useThreadJumpHintsVisible,
+  isSidebarListedThread,
   isSidebarTopLevelFork,
 } from "./Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "./BranchToolbar.logic";
@@ -2324,8 +2325,7 @@ export default function Sidebar() {
       (thread) =>
         thread.archivedAt === null &&
         !excludedEnvironmentIds.has(thread.environmentId) &&
-        // Side chats live in their parent's dock and RockBot behind its rail button.
-        thread.kind == null &&
+        isSidebarListedThread(thread) &&
         (scopedProjectKeys === null || scopedProjectKeys.has(physicalProjectKeyOf(thread))),
     ))();
   const isThreadUnseen = (thread: EnvironmentThreadShell) =>

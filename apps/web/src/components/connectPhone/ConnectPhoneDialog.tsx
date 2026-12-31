@@ -83,6 +83,7 @@ import {
   resolveConnectPhoneState,
   resolvePairingCodeStatus,
   resolveSelectedMode,
+  resolveJoinResult,
   shouldResumeConnectPhone,
   canTestLanReachability,
 } from "./connectPhone.logic";
@@ -1026,6 +1027,15 @@ function JoinComputerBody() {
   const [error, setError] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const connectPairing = useAtomCommand(connectPairingAtom, { reportFailure: false });
+  // Back and closing the dialog don't stop a connect on its way.
+  const formShown = useRef(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tracks whether this form is still mounted when a connect that outlives it answers
+  useEffect(() => {
+    formShown.current = true;
+    return () => {
+      formShown.current = false;
+    };
+  }, []);
 
   const connect = async (event: FormEvent) => {
     event.preventDefault();
@@ -1037,16 +1047,20 @@ function JoinComputerBody() {
     setConnecting(true);
     setError(null);
     const result = await connectPairing(fields);
-    setConnecting(false);
+    if (formShown.current) setConnecting(false);
     if (result._tag === "Failure") {
       if (isAtomCommandInterrupted(result)) return;
       const cause = squashAtomCommandFailure(result);
-      setError(thrownErrorMessage(cause) ?? "Could not connect to that computer.");
+      const message = thrownErrorMessage(cause) ?? "Could not connect to that computer.";
+      const { errorPlace } = resolveJoinResult({ formShown: formShown.current, error: message });
+      if (errorPlace === "form") setError(message);
+      else toastManager.add({ type: "error", title: message });
       return;
     }
     const label = appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries.get(result.value)
       ?.target.label;
-    useConnectPhoneDialogStore.setState({ open: false });
+    if (resolveJoinResult({ formShown: formShown.current, error: null }).closeDialog)
+      useConnectPhoneDialogStore.setState({ open: false });
     toastManager.add({
       type: "success",
       title: label ? `Connected to ${label}` : "Computer connected",

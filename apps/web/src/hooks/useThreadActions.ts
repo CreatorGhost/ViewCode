@@ -1,3 +1,4 @@
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import {
   gitCommandErrorDetail,
   markedTextEnglish,
@@ -650,9 +651,10 @@ export function useThreadActions() {
     const visited = new Set<ThreadId>([threadRef.threadId, ...removedIds]);
     // Mirror Orchestrator.liveDeletionCascadeIds: side chats and subagents cascade.
     for (const parentId of visited) {
-      for (const { id, lineage } of entries) {
+      for (const entry of entries) {
+        const { id, lineage } = entry;
         if (lineage.parentThreadId !== parentId) continue;
-        if (lineage.sideChat === true || lineage.relationshipToParent === "subagent") {
+        if (isSideChatThread(entry) || lineage.relationshipToParent === "subagent") {
           visited.add(id);
           removedIds.add(id);
         }

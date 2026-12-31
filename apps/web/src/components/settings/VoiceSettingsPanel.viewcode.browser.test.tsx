@@ -60,3 +60,27 @@ it("opens More when one of its settings is not the default", async () => {
     .toBeVisible();
   await expect.element(screen.getByRole("combobox", { name: "Read aloud speed" })).toBeVisible();
 });
+
+it("turns built-in dictation off when Transcribe with picks Off", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...previous, dictationEnabled: true });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <VoiceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "More voice input settings" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "Transcribe with" }));
+  await userEvent.click(screen.getByRole("option", { name: "Off" }));
+  // Built-in dictation owns the microphone while on, so the choice did nothing before.
+  await expect.poll(() => getClientSettings().dictationEnabled).toBe(false);
+  await expect
+    .element(
+      screen
+        .getByRole("group", { name: "Where your speech becomes text" })
+        .getByRole("button", { name: /On this computer/ }),
+    )
+    .toHaveAttribute("aria-pressed", "false");
+});

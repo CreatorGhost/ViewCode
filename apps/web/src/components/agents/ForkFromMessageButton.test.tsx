@@ -77,6 +77,8 @@ describe("exact user-message fork command", () => {
         sourcePoint: { type: "latest_stable" },
       },
     });
+    // "Fork of X" here and "X fork" for a run fork named the two kinds differently.
+    expect(command.input).not.toHaveProperty("title");
     const target: ScopedThreadRef = state.wait.mock.calls[0]![0];
     expect(target).toEqual(scopeThreadRef(source.environmentId, command.input.targetThreadId));
     expect(state.navigate).toHaveBeenCalledWith({

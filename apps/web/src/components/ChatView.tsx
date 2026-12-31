@@ -38,7 +38,10 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { msg, useGT, useMessages, plural, part as gtPart } from "gt-react";
-import { resolveThreadOrigin } from "@t3tools/client-runtime/thread-origin";
+import {
+  originNamedAtTimelineStart,
+  resolveThreadOrigin,
+} from "@t3tools/client-runtime/thread-origin";
 import { useThreadTitle } from "../state/threadTitles";
 import { ChildThreadApprovals } from "./chat/ChildThreadApprovals";
 import {
@@ -375,7 +378,6 @@ import {
 } from "../state/server";
 import { holdBrowserTraceUploads } from "../state/browserTraceUpload";
 import { hostEnvironmentIdAtom } from "../state/primaryEnvironment";
-import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
 import { environmentThreadDetails, threadEnvironment } from "../state/threads";
 import {
   resolveProviderMentionSkillsForCwd,
@@ -3170,13 +3172,23 @@ export default function ChatView(props: ChatViewProps) {
     };
   })();
   const openOriginStable = useStableCallback(() => originLink?.open?.());
-  // A fork names its source where it branched off, and a launch in its first message.
   const timelineOriginLink =
-    originLink === null || originLink.kind === "fork" || originLink.kind === "launched"
+    originLink === null ||
+    origin === null ||
+    !originNamedAtTimelineStart(origin, activeThreadShell?.source ?? {})
       ? null
       : {
           title: originLink.title,
           sideChat: originLink.kind === "side-chat",
+          ...(originLink.kind === "fork"
+            ? {
+                fork: true,
+                relation: {
+                  label: gt`Forked from conversation`,
+                  actionLabel: gt`Open source conversation`,
+                },
+              }
+            : {}),
           ...("environmentLabel" in originLink
             ? { environmentLabel: originLink.environmentLabel }
             : {}),
@@ -3671,7 +3683,14 @@ export default function ChatView(props: ChatViewProps) {
     );
     if (currentRouteThreadKeyRef.current !== routeThreadKey) return;
     if (!target || !canStillFork(composerDraftTargetKey))
-      toastManager.add({ type: "info", title: messages(FORK_UNAVAILABLE) });
+      toastManager.add({
+        type: "info",
+        title: messages(
+          appAtomRegistry.get(
+            environmentThreadDetails.forkUnavailableMessageAtom(routeThreadDetailRef),
+          ),
+        ),
+      });
     else if (consumeCommand()) await onForkFromRunStable(target);
   });
   const onForkLatest = forkTarget ? forkLatest : undefined;

@@ -43,6 +43,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
+  composerScheduleAvailable,
   composerScheduleInput,
   composerScheduleTemplate,
   type ComposerScheduleChoice,
@@ -58,11 +59,14 @@ interface ComposerScheduleButtonProps {
   readonly runtimeMode: RuntimeMode;
   /** The composer is set to start its thread in a new worktree. */
   readonly worktree: boolean;
+  /** The worktree this chat already runs in. */
+  readonly worktreePath: string | null;
+  readonly attachmentCount: number;
 }
 
 /**
  * The clock beside Send: runs what is typed later or on a repeat, as a scheduled task. Shown
- * only with text to schedule, in a project, where this user may save scheduled tasks.
+ * only with text and no files to schedule, in a project, where this user may save scheduled tasks.
  */
 export const ComposerScheduleButton = memo(function ComposerScheduleButton(
   props: ComposerScheduleButtonProps,
@@ -73,7 +77,7 @@ export const ComposerScheduleButton = memo(function ComposerScheduleButton(
     serverEnvironment.upsertScheduledTask.permissionAtom(props.environmentId),
   );
   const { projectId } = props;
-  if (!permitted || projectId === null || props.prompt.trim() === "") return null;
+  if (!permitted || projectId === null || !composerScheduleAvailable(props)) return null;
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
@@ -108,6 +112,7 @@ export const ComposerScheduleButton = memo(function ComposerScheduleButton(
               modelSelection: props.modelSelection,
               runtimeMode: props.runtimeMode,
               worktree: props.worktree,
+              worktreePath: props.worktreePath,
             }}
             onClose={() => setOpen(false)}
           />

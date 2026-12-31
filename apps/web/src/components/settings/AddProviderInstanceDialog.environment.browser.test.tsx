@@ -22,6 +22,7 @@ const settingsHooks = vi.hoisted(() => ({
   read: vi.fn(() => ({ providerInstances: {} })),
   mutate: vi.fn(),
   useMutation: vi.fn(),
+  addAccount: vi.fn(),
 }));
 const preparedAgent = vi.hoisted((): AcpRegistrySearchAgent => ({
   id: "kilo",
@@ -63,6 +64,18 @@ vi.mock(import("../../hooks/useSettings"), async (original) => ({
   useEnvironmentSettings: settingsHooks.read as never,
   usePersistEnvironmentProviderInstanceMutation: settingsHooks.useMutation as never,
 }));
+// ViewCode: a Claude or Codex account with no folder chosen is added with a home of its own.
+vi.mock(import("../../state/use-atom-command"), async (original) => {
+  const actual = await original();
+  const { serverEnvironment } = await import("../../state/server");
+  return {
+    ...actual,
+    useAtomCommand: ((command: unknown, options: never) =>
+      command === serverEnvironment.addProviderAccount
+        ? settingsHooks.addAccount
+        : actual.useAtomCommand(command as never, options)) as never,
+  };
+});
 vi.mock(import("../../state/session"), async (original) => {
   const hasScope = (environmentId: EnvironmentId, scope: string) =>
     environmentId === "remote-device" && scope === "providers:manage" && actions.canManageProviders;
@@ -164,6 +177,10 @@ function setup() {
   settingsHooks.read.mockReset().mockReturnValue({ providerInstances: {} });
   settingsHooks.mutate.mockReset().mockResolvedValue({ _tag: "Success", value: {} });
   settingsHooks.useMutation.mockReset().mockReturnValue(settingsHooks.mutate);
+  settingsHooks.addAccount.mockReset().mockImplementation(async ({ input }) => ({
+    _tag: "Success",
+    value: { instanceId: input.instanceId, homePath: `/state/accounts/${input.instanceId}` },
+  }));
 }
 
 describe("AddProviderInstanceDialog environment routing", () => {
@@ -175,19 +192,16 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await using _screen = await render(dialog());
     await choose("Codex");
     await click("Add account");
-    expect(settingsHooks.mutate).toHaveBeenCalledWith({
-      operation: "create",
-      instanceId: "codex_3",
-      instance: {
-        driver: "codex",
-        enabled: true,
-        displayName: "Codex 3",
-        config: { setupMode: "existing" },
-      },
+    // Saved as a plain instance it had no folder, and so signed in as the first Codex account.
+    expect(settingsHooks.addAccount).toHaveBeenCalledWith({
+      environmentId: remoteEnvironmentId,
+      input: { driver: "codex", instanceId: "codex_3", displayName: "Codex 3" },
     });
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(signInStep()?.textContent).toContain("remote-device/codex_3"));
   });
 
-  it("opens at a preselected provider, with its name under More", async () => {
+  it("opens at a preselected provider, with its name shown and More closed", async () => {
     setup();
     await using _screen = await render(
       <AddProviderInstanceDialog
@@ -200,7 +214,7 @@ describe("AddProviderInstanceDialog environment routing", () => {
     );
     expect(document.querySelector("[data-provider-tile]")).toBeNull();
     expect(button("More").getAttribute("aria-expanded")).toBe("false");
-    await click("More");
+    expect(input("#add-provider-label").closest("[hidden]")).toBeNull();
     expect(input("#add-provider-label").value).toBe("Claude 2");
     await click("Back");
     expect(document.querySelector("[data-provider-tile]")).not.toBeNull();
@@ -209,14 +223,14 @@ describe("AddProviderInstanceDialog environment routing", () => {
   // regression: #2813 the wizard advanced past an invalid instance id
   it("opens More on an invalid ID, then keeps a failed save open with its reason", async () => {
     setup();
-    settingsHooks.mutate.mockResolvedValueOnce({ _tag: "Failure" });
+    settingsHooks.addAccount.mockResolvedValueOnce({ _tag: "Failure" });
     await using _screen = await render(dialog());
     await choose("Claude");
     await click("More");
     await type("#add-provider-instance-id", "1 bad id");
     await click("More");
     await click("Add account");
-    expect(settingsHooks.mutate).not.toHaveBeenCalled();
+    expect(settingsHooks.addAccount).not.toHaveBeenCalled();
     expect(button("More").getAttribute("aria-expanded")).toBe("true");
     expect(document.activeElement).toBe(input("#add-provider-instance-id"));
 
@@ -226,22 +240,32 @@ describe("AddProviderInstanceDialog environment routing", () => {
     await vi.waitFor(() =>
       expect(document.body.textContent).toContain("The settings update failed."),
     );
-    expect(settingsHooks.mutate).toHaveBeenCalledWith({
-      operation: "create",
-      instanceId: "claude_work",
-      instance: {
-        driver: "claudeAgent",
-        enabled: true,
-        displayName: "Claude 2",
-        config: { binaryPath: "/opt/claude" },
-      },
+    expect(settingsHooks.addAccount).toHaveBeenCalledWith({
+      environmentId: remoteEnvironmentId,
+      input: { driver: "claudeAgent", instanceId: "claude_work", displayName: "Claude 2" },
     });
+    expect(settingsHooks.mutate).not.toHaveBeenCalled();
     expect(actions.onOpenChange).not.toHaveBeenCalled();
     expect(actions.toast).not.toHaveBeenCalled();
 
     await click("Back");
     await choose("Claude");
     expect(input("#add-provider-instance-id").value).toBe("claude_work");
+
+    // The retry adds the account, then saves what was typed under More onto its new folder.
+    await click("Add account");
+    await vi.waitFor(() =>
+      expect(settingsHooks.mutate).toHaveBeenCalledWith({
+        operation: "upsert",
+        instanceId: "claude_work",
+        instance: {
+          driver: "claudeAgent",
+          enabled: true,
+          displayName: "Claude 2",
+          config: { binaryPath: "/opt/claude", homePath: "/state/accounts/claude_work" },
+        },
+      }),
+    );
   });
 
   it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {

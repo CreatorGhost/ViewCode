@@ -1,5 +1,6 @@
 import type { ModelCapabilities, ProviderOptionDescriptor } from "@t3tools/contracts/model";
 import type { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { normalizeEffortChoices } from "@t3tools/shared/effortLevels";
 import { getProviderOptionCurrentValue } from "@t3tools/shared/model";
 
 type SelectDescriptor = Extract<ProviderOptionDescriptor, { type: "select" }>;
@@ -53,16 +54,19 @@ export const ULTRACODE_EFFORT = "ultracode";
 const ULTRACODE_SLIDER_LEVEL = "xhigh";
 
 /**
- * The slider's stops: the effort levels, ending at Max. Ultracode moves to its
- * own switch, and prompt-injected values (Ultrathink) are not offered at all;
- * a user who wants one types the keyword.
+ * The slider's stops: the model's own effort levels, lowest on the left, named
+ * the same for every provider. Ultracode moves to its own switch, and
+ * prompt-injected values (Ultrathink) are not offered at all; a user who wants
+ * one types the keyword.
  */
 export function buildEffortStops(descriptor: SelectDescriptor | null): ReadonlyArray<EffortStop> {
   if (!descriptor) return [];
   const injected = descriptor.promptInjectedValues ?? [];
-  return descriptor.options
-    .filter(({ id }) => id !== ULTRACODE_EFFORT && !injected.includes(id))
-    .map(({ id, label }) => ({ id, label }));
+  return normalizeEffortChoices(
+    descriptor.options
+      .filter(({ id }) => id !== ULTRACODE_EFFORT && !injected.includes(id))
+      .map(({ id, label }) => ({ id, label })),
+  );
 }
 
 /** Whether a model's effort offers Ultracode, which then shows as a switch. */

@@ -7,7 +7,7 @@ the thread and can take over at any time.
 
 ## Turn it on
 
-**Agent browser access** in **Settings → Integrations** is on by default. Turn it off for an
+**Agent browser access** in **Settings → Browser** is on by default. Turn it off for an
 environment or a single project to keep agents out of the browser. A change applies when an agent
 session next starts.
 
