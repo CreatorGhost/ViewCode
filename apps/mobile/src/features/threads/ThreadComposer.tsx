@@ -673,8 +673,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     threadId: props.selectedThread.id,
     draftKey: composerOwnerKey,
     canStore: canAddSecret,
-    // ViewCode's chat has no secret-request card for a pasted key to answer.
-    canFill: false,
+    canFill: canOperateThread,
   });
   const [addingSecret, setAddingSecret] = useState<{
     readonly target: ComposerDraftInsertion;

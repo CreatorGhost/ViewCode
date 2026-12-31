@@ -11,6 +11,7 @@ import type {
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { viewCodeThread } from "@t3tools/client-runtime/viewcodeThread";
+import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -154,6 +155,83 @@ describe("ViewCode mobile feed over kept rows", () => {
       previous = kept;
     }
     expect(JSON.stringify(plain(previous!, false))).toContain("src/a.ts");
+  });
+
+  // A plan was dropped from the feed, and a secret or link request was a tool row nobody could
+  // answer. Each is a card at its place in the turn, and a folded turn keeps it on screen.
+  it("puts a proposed plan and each timeline request in the feed as its own card", () => {
+    const turnId = TurnId.make(base.runId);
+    const item = (id: string, fields: object) =>
+      ({ ...base, id: TurnItemId.make(id), ...fields }) as OrchestrationV2TurnItem;
+    const command = item("command", { type: "command_execution", input: "ls", output: "" });
+    const cards = [
+      item("plan", {
+        type: "proposed_plan",
+        planId: "plan:1",
+        markdown: "# Ship it",
+        streaming: false,
+      }),
+      item("secret", {
+        type: "secret_request",
+        label: "API key",
+        reason: "To deploy",
+        secretStatus: "pending",
+        status: "waiting",
+      }),
+      item("link", { type: "link_request", reason: "Reach the build box", status: "waiting" }),
+      item("feedback", { type: "feedback_request", status: "waiting" }),
+      item("handoff", { type: "handoff_request", status: "waiting" }),
+      // The feed orders by time, so each card gets its own second.
+    ].map((card, index) => ({
+      ...card,
+      startedAt: DateTime.makeUnsafe(`2026-06-20T00:00:0${index + 1}.000Z`),
+    }));
+    const reply = {
+      id: MessageId.make("reply"),
+      threadId: v2Projection.thread.id,
+      runId: base.runId,
+      nodeId: null,
+      role: "assistant" as const,
+      text: "Done",
+      attachments: [],
+      streaming: false,
+      createdAt: v2Now,
+      updatedAt: v2Now,
+      createdBy: "agent" as const,
+      creationSource: "mobile" as const,
+    };
+    const thread = viewCodeThread({
+      ...v2Projection,
+      messages: [reply],
+      visibleTurnItems: [command, ...cards].map((entry, position) => ({
+        item: entry,
+        position,
+        visibility: "local" as const,
+        sourceThreadId: entry.threadId,
+        sourceItemId: entry.id,
+      })),
+    });
+    const feed = buildThreadFeed(thread);
+    const latestTurn = {
+      turnId,
+      state: "completed" as const,
+      startedAt: thread.createdAt,
+      completedAt: thread.createdAt,
+    };
+    for (const expandedTurns of [new Set([turnId]), new Set<TurnId>()]) {
+      const rows = deriveThreadFeedPresentation(feed, latestTurn, expandedTurns);
+      expect(
+        rows.flatMap((row) => (row.type === "turn-item-card" ? [row.card.item.type] : [])),
+      ).toEqual(cards.map((card) => card.type));
+      // No card is left behind as a tool row.
+      expect(JSON.stringify(rows.filter((row) => row.type !== "turn-item-card"))).not.toContain(
+        "API key",
+      );
+    }
+    const card = feed.flatMap((row) =>
+      row.type === "activity-group" ? row.activities.map((entry) => entry.workEntry) : [],
+    )[1]?.turnItemCard;
+    expect(card).toMatchObject({ visibility: "local", item: { markdown: "# Ship it" } });
   });
 
   // A fork's notice was a tool row inside a work group, with no way back to the source; a

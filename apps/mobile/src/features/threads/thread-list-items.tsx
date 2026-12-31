@@ -13,7 +13,7 @@ import {
   type ThreadListStatus,
   resolveThreadListSnoozeGateExpiryMs,
   resolveThreadListSnoozeMenuSelection,
-  resolveThreadListStatus,
+  resolveThreadListRowStatus,
   resolveThreadListSwipeActions,
 } from "./threadList";
 import type { ThreadRowProviderInstance } from "./thread-provider-instance";
@@ -83,6 +83,12 @@ const STATUS_LABEL_BY_STATUS: Partial<
     pillClassName: "bg-row-hover",
   },
   failed: { label: "Failed", className: "text-danger-foreground", pillClassName: "bg-danger" },
+  // Finished since the user last opened it; opening the chat clears it.
+  done: {
+    label: "Done",
+    className: "text-adaptive-emerald-700-300",
+    pillClassName: "bg-row-hover",
+  },
 };
 
 // Menus keep lifecycle and title regeneration together. Archive keeps its
@@ -613,7 +619,7 @@ export const ThreadListRow = memo(function ThreadListRow(props: {
     props.inFolderCard === true,
   );
 
-  const status = resolveThreadListStatus(thread);
+  const status = resolveThreadListRowStatus(thread);
   const statusLabel = STATUS_LABEL_BY_STATUS[status];
   // The timestamp is precomputed on the list item (same stamps the settled
   // tail sorts by) so a minute tick only re-renders rows that draw it.

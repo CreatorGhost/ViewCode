@@ -1,6 +1,7 @@
 import {
   EventId,
   MessageId,
+  RunId,
   TurnId,
   type CheckpointRef,
   type EnvironmentId,
@@ -27,6 +28,7 @@ import { runtimeRequestNeed } from "@t3tools/shared/threadNeedsYou";
 import * as DateTime from "effect/DateTime";
 
 import { isSideChatThread } from "./state/sidechat.ts";
+import { hasUnseenCompletion as hasUnseenRunCompletion } from "./state/threadStatus.ts";
 
 export interface OrchestrationMessage {
   readonly id: MessageId;
@@ -118,6 +120,8 @@ export interface ViewCodeThreadShell {
   readonly debugMode?: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** When the user last opened it, on any client. Absent from servers that do not track visits. */
+  readonly lastVisitedAt?: string | null;
   readonly archivedAt: string | null;
   readonly settledOverride: "settled" | "active" | null;
   readonly settledAt: string | null;
@@ -282,6 +286,9 @@ export function viewCodeThreadShell(thread: OrchestrationV2ThreadShell): ViewCod
     debugMode: thread.debugMode ?? false,
     createdAt: iso(thread.createdAt),
     updatedAt: iso(thread.updatedAt),
+    ...(thread.lastVisitedAt === undefined
+      ? {}
+      : { lastVisitedAt: nullableIso(thread.lastVisitedAt) }),
     archivedAt: nullableIso(thread.archivedAt),
     settledOverride: thread.settledOverride,
     settledAt: nullableIso(thread.settledAt),
@@ -315,6 +322,32 @@ export function scopeThreadShell(
   thread: OrchestrationV2ThreadShell,
 ): EnvironmentThreadShell {
   return { ...viewCodeThreadShell(thread), environmentId, source: thread };
+}
+
+/**
+ * Finished since the user last opened it: web's "Done" rule (`state/threadStatus.ts`) over the
+ * shell ViewCode's screens read. A stopped run and a server without visits leave no mark.
+ */
+export function hasUnseenCompletion(
+  thread: Pick<EnvironmentThreadShell, "latestTurn" | "lastVisitedAt" | "source">,
+): boolean {
+  const { latestTurn } = thread;
+  return hasUnseenRunCompletion({
+    latestRun:
+      latestTurn === null
+        ? null
+        : {
+            runId: RunId.make(latestTurn.turnId),
+            requestedAt: latestTurn.requestedAt,
+            startedAt: latestTurn.startedAt,
+            completedAt: latestTurn.completedAt,
+            assistantMessageId: latestTurn.assistantMessageId,
+            // `turnState` folds a cancelled run into "interrupted"; neither counts as finished.
+            status: latestTurn.state === "interrupted" ? "interrupted" : "completed",
+          },
+    lastVisitedAt: thread.lastVisitedAt,
+    source: thread.source,
+  });
 }
 
 // A projection replaces a changed message or item and keeps the rest (see
@@ -507,6 +540,70 @@ function itemMessageFor(row: ProjectedTurnItem): OrchestrationMessage | null {
         };
   presentedItemMessages.set(item, { inherited, message });
   return message;
+}
+
+/**
+ * A turn item web draws as a card of its own: a proposed plan, or a request the user answers in
+ * the timeline (secret, link, feedback, handoff). The payload is the projected row, so phones
+ * mount the same card from the same item. As plain tool rows these could not be answered, and a
+ * plan was not in the feed at all.
+ */
+export const TURN_ITEM_CARD_ACTIVITY_KIND = "viewcode.turn-item-card";
+export type TurnItemCard = ProjectedTurnItem & {
+  readonly item: Extract<
+    OrchestrationV2TurnItem,
+    {
+      readonly type:
+        | "proposed_plan"
+        | "secret_request"
+        | "link_request"
+        | "feedback_request"
+        | "handoff_request";
+    }
+  >;
+};
+
+function isTurnItemCard(row: ProjectedTurnItem): row is TurnItemCard {
+  const type = row.item.type;
+  return (
+    type === "proposed_plan" ||
+    type === "secret_request" ||
+    type === "link_request" ||
+    type === "feedback_request" ||
+    type === "handoff_request"
+  );
+}
+
+/** The card row an activity stands for, or null for any other activity. */
+export function turnItemCardOf(
+  activity: Pick<OrchestrationThreadActivity, "kind" | "payload">,
+): TurnItemCard | null {
+  return activity.kind === TURN_ITEM_CARD_ACTIVITY_KIND ? (activity.payload as TurnItemCard) : null;
+}
+
+const presentedTurnItemCards = new WeakMap<
+  OrchestrationV2TurnItem,
+  {
+    readonly visibility: ProjectedTurnItem["visibility"];
+    readonly activity: OrchestrationThreadActivity;
+  }
+>();
+
+function turnItemCardActivity(row: TurnItemCard): OrchestrationThreadActivity {
+  const { item } = row;
+  const cached = presentedTurnItemCards.get(item);
+  if (cached !== undefined && cached.visibility === row.visibility) return cached.activity;
+  const activity: OrchestrationThreadActivity = {
+    id: EventId.make(`viewcode:item:${item.id}`),
+    tone: "info",
+    kind: TURN_ITEM_CARD_ACTIVITY_KIND,
+    summary: item.title || item.type.replaceAll("_", " "),
+    payload: row,
+    turnId: turnId(item.runId),
+    createdAt: iso(item.startedAt ?? item.updatedAt),
+  };
+  presentedTurnItemCards.set(item, { visibility: row.visibility, activity });
+  return activity;
 }
 
 function activityFor(
@@ -874,9 +971,13 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
       activityLists,
       [
         messageForkActivity(thread),
-        ...items
-          .filter((item) => !reportedNotices.has(item))
-          .map((item) => activityFor(item, pendingRequestIds)),
+        ...projection.visibleTurnItems
+          .filter((row) => !reportedNotices.has(row.item))
+          .map((row) =>
+            isTurnItemCard(row)
+              ? turnItemCardActivity(row)
+              : activityFor(row.item, pendingRequestIds),
+          ),
       ].filter((activity): activity is OrchestrationThreadActivity => activity !== null),
     ),
     proposedPlans: items.flatMap((item) =>

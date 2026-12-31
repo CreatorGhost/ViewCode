@@ -237,6 +237,11 @@ import { type PullRequestFeedEntry, insertPullRequestFeedEntries } from "./pull-
 import { ThreadPullRequestFeedCard } from "./ThreadPullRequestFeedCard";
 import { useThreadFeedPullRequests } from "./useThreadPullRequestFlow";
 import { ReviewFindingsFeedCard } from "../review/findings/ReviewFindingsFeedCard";
+import { FeedbackRequestCard } from "./FeedbackRequestCard";
+import { HandoffRequestCard } from "./HandoffRequestCard";
+import { LinkRequestCard } from "./LinkRequestCard";
+import { ProposedPlanCard } from "./ProposedPlanCard";
+import { SecretRequestCard } from "./SecretRequestCard";
 import { useMarkdownCodeHighlight } from "./markdownCodeHighlightState";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentThreadDetails } from "../../state/threads";
@@ -647,6 +652,7 @@ function MessageAttachmentUnknown(props: { readonly name: string }) {
 
 // Agent rows are one line tall, so they must not share a size estimate with user bubbles.
 function getFeedItemType(entry: RenderedFeedEntry): string {
+  if (entry.type === "turn-item-card") return `turn-item-card:${entry.card.item.type}`;
   if (entry.type !== "message") return entry.type;
   return isAgentMessageEntry(entry) ? "agent-message:in" : `message:${entry.message.role}`;
 }
@@ -1477,6 +1483,7 @@ function renderFeedEntry(
     ThreadFeedProps,
     | "environmentId"
     | "threadId"
+    | "workspaceRoot"
     | "onUseArtifactTemplate"
     | "skills"
     | "dispatchingMessageId"
@@ -1581,6 +1588,46 @@ function renderFeedEntry(
         current={entry.current}
       />
     );
+  }
+
+  if (entry.type === "turn-item-card") {
+    const { item } = entry.card;
+    const cardProps = {
+      environmentId: props.environmentId,
+      projectedItem: entry.card,
+      iconColor: iconSubtleColor,
+    };
+    // Keyed by request: a card holds what the user typed, and must not carry it to another.
+    switch (item.type) {
+      case "secret_request":
+        return <SecretRequestCard key={entry.id} {...cardProps} />;
+      case "link_request":
+        return <LinkRequestCard key={entry.id} {...cardProps} />;
+      case "feedback_request":
+        return <FeedbackRequestCard key={entry.id} {...cardProps} />;
+      case "handoff_request":
+        return <HandoffRequestCard key={entry.id} {...cardProps} />;
+      case "proposed_plan":
+        return item.markdown.trim().length === 0 ? null : (
+          <ProposedPlanCard
+            environmentId={props.environmentId}
+            workspaceRoot={props.workspaceRoot}
+            markdown={item.markdown}
+            renderMarkdown={(markdown) => (
+              <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
+                <AssistantMarkdownContent
+                  markdown={markdown}
+                  environmentId={props.environmentId}
+                  markdownStyles={markdownStyles.assistant}
+                  linkHandlers={props.markdownLinkHandlers}
+                  renderImage={props.renderMarkdownImage}
+                  skills={props.skills}
+                />
+              </MarkdownImageAvailableWidthContext>
+            )}
+          />
+        );
+    }
   }
 
   if (entry.type === "review-findings") {
@@ -3286,6 +3333,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             userBubbleMaxWidth,
             markdownContentWidth,
             skills: props.skills,
+            workspaceRoot: props.workspaceRoot,
             onUseArtifactTemplate: props.onUseArtifactTemplate,
           })}
           {props.worktreeSetup && info.index === setupAnchorIndex ? (
@@ -3335,6 +3383,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       props.environmentId,
       props.onUseArtifactTemplate,
       props.skills,
+      props.workspaceRoot,
       renderMarkdownImage,
       renderViewedImage,
     ],

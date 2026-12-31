@@ -17,9 +17,11 @@ import {
 } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadShell,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
@@ -27,7 +29,14 @@ import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { v2Now, v2Projection, v2ThreadShell } from "./state/orchestrationV2TestFixtures.ts";
 import { EMPTY_ENVIRONMENT_THREAD_STATE } from "./state/threadState.ts";
 import { derivePendingRequests } from "./pendingRequests.ts";
-import { viewCodeThread, viewCodeThreadShell } from "./viewcodeThread.ts";
+import {
+  TURN_ITEM_CARD_ACTIVITY_KIND,
+  hasUnseenCompletion,
+  scopeThreadShell,
+  turnItemCardOf,
+  viewCodeThread,
+  viewCodeThreadShell,
+} from "./viewcodeThread.ts";
 import { foldUserInputActivities } from "./viewcodeWorkLog/userInput.ts";
 import { createViewCodeThreadDetailAtoms } from "./viewcodeThreadAtoms.ts";
 
@@ -162,6 +171,11 @@ describe("ViewCode v2 presentation adapter", () => {
       kind: "tool.completed",
       payload: { toolCallId: command.id, command: "git status", output: "clean" },
     });
+    // The plan is an activity at its place in the turn, carrying its row for the phone's card.
+    expect(thread.activities[1]?.kind).toBe(TURN_ITEM_CARD_ACTIVITY_KIND);
+    expect(turnItemCardOf(thread.activities[1]!)).toBe(projection.visibleTurnItems[1]);
+    expect(turnItemCardOf(thread.activities[0]!)).toBeNull();
+    expect(viewCodeThread({ ...projection }).activities[1]).toBe(thread.activities[1]);
     // A running call reads as one, so the work log can show it live.
     const runningThread = viewCodeThread({
       ...projection,
@@ -540,6 +554,33 @@ describe("ViewCode v2 presentation adapter", () => {
     expect(viewCodeThreadShell(v2ThreadShell).hasPendingUserInput).toBe(false);
   });
 
+  it("marks a chat that finished after the user last opened it, as web's Done does", () => {
+    const at = (time: string) => DateTime.makeUnsafe(`2026-06-20T${time}.000Z`);
+    const finished = {
+      ...v2ThreadShell,
+      latestRunId: runId,
+      status: "completed" as const,
+      latestRunCompletedAt: at("10:00:00"),
+    };
+    const shell = (fields: Partial<OrchestrationV2ThreadShell>) =>
+      scopeThreadShell(EnvironmentId.make("env:unseen"), { ...finished, ...fields });
+    const visitedBefore = shell({ lastVisitedAt: at("09:00:00") });
+    expect(visitedBefore.lastVisitedAt).toBe("2026-06-20T09:00:00.000Z");
+    expect(hasUnseenCompletion(visitedBefore)).toBe(true);
+    // Opening the chat moves the watermark past the completion.
+    expect(hasUnseenCompletion(shell({ lastVisitedAt: at("10:00:01") }))).toBe(false);
+    // Never opened, still running, or stopped by the user: nothing to mark.
+    expect(hasUnseenCompletion(shell({ lastVisitedAt: null }))).toBe(false);
+    expect(
+      hasUnseenCompletion(
+        shell({ lastVisitedAt: at("09:00:00"), status: "running", latestRunCompletedAt: null }),
+      ),
+    ).toBe(false);
+    expect(
+      hasUnseenCompletion(shell({ lastVisitedAt: at("09:00:00"), status: "interrupted" })),
+    ).toBe(false);
+  });
+
   // Mobile's feed caches are keyed by these objects; a fresh object per update re-derives the
   // whole work log and re-renders every row.
   describe("row identity across thread updates", () => {
@@ -619,16 +660,18 @@ describe("ViewCode v2 presentation adapter", () => {
       });
       expect(pending.activities.map((activity) => activity.kind)).toEqual([
         "tool.completed",
+        TURN_ITEM_CARD_ACTIVITY_KIND,
         "approval.requested",
         "user-input.requested",
       ]);
       expect(resolved.activities.map((activity) => activity.kind)).toEqual([
         "tool.completed",
+        TURN_ITEM_CARD_ACTIVITY_KIND,
         "approval.resolved",
         "user-input.requested",
       ]);
-      expect(resolved.activities[2]).toBe(pending.activities[2]);
-      expect(viewCodeThread(first).activities[1]?.kind).toBe("approval.requested");
+      expect(resolved.activities[3]).toBe(pending.activities[3]);
+      expect(viewCodeThread(first).activities[2]?.kind).toBe("approval.requested");
 
       const inherited = viewCodeThread({
         ...first,
@@ -639,6 +682,9 @@ describe("ViewCode v2 presentation adapter", () => {
       });
       expect(pending.messages[0]).not.toHaveProperty("inherited");
       expect(inherited.messages[0]).toMatchObject({ role: "reasoning", inherited: true });
+      // A card answers only in its own thread, so the row's visibility is part of what it shows.
+      expect(turnItemCardOf(inherited.activities[1]!)?.visibility).toBe("inherited");
+      expect(turnItemCardOf(viewCodeThread(first).activities[1]!)?.visibility).toBe("local");
       expect(viewCodeThread(first).messages[0]).not.toHaveProperty("inherited");
     });
 

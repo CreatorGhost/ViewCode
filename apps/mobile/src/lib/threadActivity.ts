@@ -3,6 +3,8 @@ import {
   type ForkActivityPayload,
   type OrchestrationLatestTurn,
   type OrchestrationThread,
+  type TurnItemCard,
+  turnItemCardOf,
 } from "@t3tools/client-runtime/viewcodeThread";
 
 import * as Option from "effect/Option";
@@ -152,6 +154,8 @@ export interface WorkLogEntry {
   htmlRender?: HtmlRenderReference;
   /** The findings a reviewer submitted; renders as a card that opens them. */
   reviewFindings?: ReviewFindingsActivityPayload;
+  /** A plan or a request web draws as its own card; the feed mounts the same card. */
+  turnItemCard?: TurnItemCard;
   /** The models on either side of a handoff, named from the server's provider list. */
   handoff?: WorkLogHandoff;
   /** A fork's notice: the chat a tap opens, its source or the fork made here. */
@@ -297,6 +301,14 @@ export type ThreadFeedEntry =
       readonly createdAt: string;
       readonly turnId: TurnId | null;
       readonly findings: ReviewFindingsActivityPayload;
+    }
+  | {
+      /** A proposed plan, or a secret, link, feedback or handoff request, at its place in the turn. */
+      readonly type: "turn-item-card";
+      readonly id: string;
+      readonly createdAt: string;
+      readonly turnId: TurnId | null;
+      readonly card: TurnItemCard;
     };
 
 export type ThreadFeedAgentMessageEntry = Extract<
@@ -391,6 +403,10 @@ function isAgentMessageActivityGroup(entry: ThreadFeedActivityGroup): boolean {
 
 function isHtmlRenderActivityGroup(entry: ThreadFeedActivityGroup): boolean {
   return entry.activities.some((activity) => activity.workEntry.htmlRender !== undefined);
+}
+
+function isTurnItemCardActivityGroup(entry: ThreadFeedActivityGroup): boolean {
+  return entry.activities.some((activity) => activity.workEntry.turnItemCard !== undefined);
 }
 
 function hasLiveSubagent(entry: ThreadFeedActivityGroup): boolean {
@@ -685,6 +701,8 @@ function toDerivedWorkLogEntry(activity: OrchestrationThreadActivity): DerivedWo
   }
   const reviewFindings = readReviewFindings(activity);
   if (reviewFindings) entry.reviewFindings = reviewFindings;
+  const turnItemCard = turnItemCardOf(activity);
+  if (turnItemCard) entry.turnItemCard = turnItemCard;
   // V2 subagent items reach mobile as tool activities whose payload is the item itself.
   if (payload?.type === "subagent" && typeof payload.subagentId === "string") {
     entry.subagent = payload as unknown as SubagentTurnItem;
@@ -1818,7 +1836,8 @@ function groupAdjacentActivities(entries: ReadonlyArray<RawThreadFeedEntry>): Th
       entry.activity.workEntry.questionAnswer !== undefined ||
       entry.activity.workEntry.agentMessageSent !== undefined ||
       entry.activity.workEntry.htmlRender !== undefined ||
-      entry.activity.workEntry.reviewFindings !== undefined;
+      entry.activity.workEntry.reviewFindings !== undefined ||
+      entry.activity.workEntry.turnItemCard !== undefined;
     if (isStandalone || firstActivityEntry?.turnId !== entry.turnId) {
       flushGroup();
     }
@@ -1955,6 +1974,8 @@ function deriveThreadFeedTurnFolds(
                 isAgentMessageActivityGroup(entry) ||
                 isHtmlRenderActivityGroup(entry) ||
                 isReviewFindingsActivityGroup(entry) ||
+                // A plan is the turn's answer, and a request waits on the user: neither folds.
+                isTurnItemCardActivityGroup(entry) ||
                 // Agents still working outlive the turn that spawned them.
                 hasLiveSubagent(entry))
             ),
@@ -2041,7 +2062,8 @@ export function deriveThreadFeedPresentation(
       entry.type !== "agent-spawn" &&
       entry.type !== "agent-message" &&
       entry.type !== "html-render" &&
-      entry.type !== "review-findings",
+      entry.type !== "review-findings" &&
+      entry.type !== "turn-item-card",
   );
   const activeTailGroup = sourceFeed.findLast(
     (entry) => entry.type !== "message" || !isEmptyMessage(entry),
@@ -2174,6 +2196,7 @@ function activityRunTurnId(entry: ThreadFeedEntry): TurnId | null {
         !activity.workEntry.agentMessageSent &&
         !activity.workEntry.htmlRender &&
         !activity.workEntry.reviewFindings &&
+        !activity.workEntry.turnItemCard &&
         activity.workEntry.tone !== "error",
     )
   ) {
@@ -2558,6 +2581,18 @@ function appendActivityGroupRows(
     const sent = activity.workEntry.agentMessageSent;
     const render = activity.workEntry.htmlRender;
     const findings = activity.workEntry.reviewFindings;
+    const card = activity.workEntry.turnItemCard;
+    if (card !== undefined) {
+      flushGroupableRun(false);
+      result.push({
+        type: "turn-item-card",
+        id: activity.id,
+        createdAt: activity.createdAt,
+        turnId: activity.turnId,
+        card,
+      });
+      continue;
+    }
     if (findings !== undefined) {
       flushGroupableRun(false);
       result.push({

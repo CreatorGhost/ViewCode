@@ -145,6 +145,8 @@ export function createViewCodeThreadShellAtoms(
   return {
     ...native,
     nativeThreadShellsAtom: native.threadShellsAtom,
+    /** The shell as the server sent it: the visit tracker reads its watermark and opens. */
+    nativeThreadShellAtom: native.threadShellAtom,
     threadShellsAtom: presentList(native.threadShellsAtom),
     navigationThreadShellsAtom: presentList(native.navigationThreadShellsAtom),
     threadShellAtom: (ref: ScopedThreadRef) => byRef(threadKey(ref)),
