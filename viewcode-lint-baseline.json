@@ -467,6 +467,7 @@
     "apps/server/src/serverRuntimeStartup.test.ts",
     "apps/server/src/ws.test.ts",
     "apps/web/src/components/ChatMarkdown.threadLinks.browser.test.tsx",
+    "apps/web/src/components/Sidebar.inbox.viewcode.browser.test.tsx",
     "apps/web/src/components/agents/ForkFromMessageButton.test.tsx",
     "apps/web/src/components/chat/ComposerPrimaryActions.availability.browser.test.tsx",
     "apps/web/src/components/chat/ComposerUsageLimitsPopover.accounts.viewcode.browser.test.tsx",

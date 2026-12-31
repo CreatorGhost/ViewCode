@@ -20,6 +20,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     sidebarProjectScopeKeys: [],
     sidebarProjectScopeKey: null,
     folderSortOrderById: {},
+    sidebarView: "inbox",
     sidebarExcludedEnvironmentIds: [],
     threadLastVisitedAtById: {},
     defaultAdvertisedEndpointKey: null,
@@ -72,6 +73,7 @@ describe("parsePersistedState", () => {
   it("hydrates raw UI-owned state without server entities", () => {
     const parsed = parsePersistedState({
       sidebarExcludedEnvironmentIds: ["studio", "", " ", "offline-host", "studio"],
+      sidebarView: "inbox",
       projectExpandedById: {
         logical: false,
         invalid: "no" as unknown as boolean,
@@ -97,6 +99,7 @@ describe("parsePersistedState", () => {
       sidebarProjectScopeKey: null,
       folderSortOrderById: {},
       sidebarExcludedEnvironmentIds: ["studio", "offline-host"],
+      sidebarView: "inbox",
       pullRequestMergeMethod: "merge",
     });
   });
@@ -196,6 +199,7 @@ describe("uiStateStore persistence", () => {
   it("persists raw UI preferences including thread visit markers", () => {
     const state = makeUiState({
       sidebarExcludedEnvironmentIds: [EnvironmentId.make("studio")],
+      sidebarView: "inbox",
       projectExpandedById: {
         logical: false,
       },
@@ -224,6 +228,7 @@ describe("uiStateStore persistence", () => {
       sidebarProjectScopeKey: null,
       folderSortOrderById: {},
       sidebarExcludedEnvironmentIds: ["studio"],
+      sidebarView: "inbox",
       pullRequestMergeMethod: "merge",
     });
     expect(parsePersistedState(persisted)).toEqual({

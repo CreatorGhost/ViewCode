@@ -941,29 +941,32 @@ send as usual. There is no loop or queue behind it.
   sweep sends the agent one message (a repeated command id, so later sweeps are no-ops) and
   settles once a run has ended after the merge. Merges older than six hours settle as before, so
   an update never wakes every old thread at once.
-- The shape is fixed by the user: rail, project folders, chats, each chat's agents.
-  Do not regroup by time. Grouping, sorting and the attention counts live in
+- Two views (user decision), switched above the list and remembered. Projects is the fixed
+  shape: rail, project folders, chats, each chat's agents. Inbox lists every chat across
+  projects by what it wants: Needs you, Done, Working, Earlier (client-runtime
+  `state/viewcodeInbox.ts`). Neither regroups by time. A chat moves as one with its agents. A
+  failure counts as Needs you only until the chat is opened, or one old failure would hold the
+  top for good. Settled chats stay in Projects. The open chat always shows, even in a folded
+  group. Keyboard traversal and shift-selection follow the view on screen. Grouping, sorting and the attention counts live in
   client-runtime `state/threadArrangement.ts` so web and mobile arrange a folder alike.
 - An agent's group comes from `resolveSpawnedAgentRowStatus`, the status its row in
   the lead's chat shows; an agent with no session and no turn is done, not working.
   `sortChatAgents` and `flattenChatRows` must use the same group rule, or a group
   splits into two runs with two labels. Mobile passes one that counts a paused
   agent as Needs you, since it waits for Resume.
-- Labels appear only when a chat's agents span more than one group, and Done folds
-  only beside other groups: a chat whose agents are all done already folds them
-  behind its own disclosure, and a second fold costs a click for nothing. Done opens
-  for the open agent, a folder search and a strip filter.
-- The attention strip counts each thread once (needs you, then working, then new).
-  New is `hasUnseenCompletion`: a thread never opened counts as seen, so a fresh
-  install does not light up its history. The counts are one memo in the sidebar;
-  rows never subscribe, and a row gets its agent counts as four numbers so memoised
-  rows only re-render when their own counts move. A strip filter keeps matches and
-  the chats above them, not a matching chat's other agents
-  (`selectThreadTreeSearchMatches` with `includeDescendants: false`).
+- Rows read in columns: icon, title, pull request, status or time, provider. The status mark
+  replaces the time instead of joining it, and a folded chat shows its agents' most urgent
+  state, so folding never hides one that waits. Outside its folder (Inbox, Pinned) a row leads
+  with its project's icon; inside it, with the machine when that is not this one. Bold means a
+  finish the user has not seen. Group labels inside a chat's agents were dropped because the
+  marks say the same; finished agents still fold behind "N done" beside unfinished ones.
+- A thread never opened counts as seen (`hasUnseenCompletion`), so a fresh install does not
+  light up its history. Rows get their agent counts as four numbers so memoised rows only
+  re-render when their own counts move.
 - Folder sort is per logical project key: web keeps it in `uiStateStore`
   (`folderSortOrderById`, the default stored as no entry), mobile for the session
-  like its other folder state. Recent and Name are plain orders, so they drop the
-  Needs you section on top.
+  like its other folder state. Status lists chats that wait on the user first;
+  Recent and Name are plain orders.
 - macOS traffic lights: the desktop window-controls sync marks `<html data-macos-window-controls>` from
   the desktop bridge (`hidden` in fullscreen), and the layout is CSS keyed on it,
   so a browser previews it by setting the attribute. Do not move the offsets back
@@ -974,8 +977,8 @@ send as usual. There is no loop or queue behind it.
 - The title bar is a native-style strip: lights, then one fixed group of the
   sidebar toggle and back/forward arrows (`SidebarControl` in
   `AppSidebarLayout.tsx`), so it stays put when the sidebar collapses. The sidebar
-  leaves its title row empty for it; "ViewCode" and New sit on the row below
-  (user decision, after Synara and Codex). Title content clears
+  leaves its title row empty for it; search, the environment filter and New
+  share the row below, and the brand shows only on phones. Title content clears
   `--workspace-titlebar-controls-width`, so widening the group means changing that
   one variable. The browser hides its forward stack, so forward availability is
   tracked from router history events (`lib/historyReach.ts`) and starts unavailable

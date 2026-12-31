@@ -81,7 +81,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
           isElectron && "drag-region",
         )}
       />
-      <div className="relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-2 pl-3 md:h-9">
+      <div className="relative flex h-[var(--workspace-topbar-height)] shrink-0 flex-row items-center gap-2 pr-2 pl-3 md:hidden">
         <SidebarTrigger
           // Over the stage artwork: the media viewer's control-on-imagery treatment.
           variant={backdropVariant ? "media-navigation" : "ghost"}

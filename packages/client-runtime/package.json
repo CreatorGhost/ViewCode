@@ -429,6 +429,10 @@
       "types": "./src/state/threadTree.ts",
       "default": "./src/state/threadTree.ts"
     },
+    "./state/viewcode-inbox": {
+      "types": "./src/state/viewcodeInbox.ts",
+      "default": "./src/state/viewcodeInbox.ts"
+    },
     "./state/thread-arrangement": {
       "types": "./src/state/threadArrangement.ts",
       "default": "./src/state/threadArrangement.ts"

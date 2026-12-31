@@ -681,10 +681,6 @@ html[data-theme-id^="viewcode"]:not([data-theme-id=""]) {
     border-radius: var(--vc-row-radius);
     transition: background-color 120ms ease-out;
   }
-  /* A chat with agents carries a second line (their counts and its branch). */
-  [data-testid="sidebar-row"]:has(> [data-sidebar-row-agents]) {
-    height: auto;
-  }
   [data-testid="sidebar-row-child"] {
     height: 1.625rem;
     border-radius: var(--vc-row-radius);
@@ -716,10 +712,23 @@ html[data-theme-id^="viewcode"]:not([data-theme-id=""]) {
      sidebar heavier than the content it leads to. */
   [data-testid="sidebar-project-row"] {
     height: 2rem;
-    margin-top: 0.5rem;
     border-radius: var(--vc-row-radius);
     font-size: 0.8125rem;
     font-weight: 500;
+  }
+  /* Each folder is a quiet block; the one holding the open chat sits on a faint card. */
+  [data-sidebar-folder] {
+    margin: 0.5rem -3px 0;
+    border: 1px solid transparent;
+    border-radius: calc(var(--vc-row-radius) + 3px);
+    padding: 2px;
+    transition:
+      background-color 160ms ease-out,
+      border-color 160ms ease-out;
+  }
+  [data-sidebar-folder][data-current] {
+    border-color: color-mix(in srgb, var(--vc-label) 9%, transparent);
+    background-color: color-mix(in srgb, var(--vc-label) 2.5%, transparent);
   }
   /* Settled groups: a whisper under their project. */
   [data-testid="sidebar-settled-group"] {

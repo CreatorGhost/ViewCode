@@ -555,6 +555,7 @@ export function ThreadPullRequestBadgeControl({
   onOpenList,
   onOpenPullRequest,
   side,
+  iconOnly = false,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   badge: ThreadPullRequestBadge | null;
@@ -567,6 +568,8 @@ export function ThreadPullRequestBadgeControl({
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side?: ThreadLinkBadgeSide | undefined;
+  /** ViewCode's sidebar lines pull requests up as glyphs; the label still names each one. */
+  iconOnly?: boolean;
 }) {
   const m = useMessages();
   const presentation = resolveThreadPullRequestBadgePresentation({ badge, number, url, status }, m);
@@ -585,6 +588,7 @@ export function ThreadPullRequestBadgeControl({
       onOpenList={onOpenList}
       onOpenPullRequest={onOpenPullRequest}
       side={side}
+      iconOnly={iconOnly}
     />
   );
 }
@@ -602,6 +606,7 @@ function PullRequestBadge({
   onOpenList,
   onOpenPullRequest,
   side,
+  iconOnly,
 }: {
   render: ReactElement<{ render?: useRender.RenderProp }>;
   presentation: NonNullable<ReturnType<typeof resolveThreadPullRequestBadgePresentation>>;
@@ -615,6 +620,7 @@ function PullRequestBadge({
   onOpenList: () => void;
   onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
   side: ThreadLinkBadgeSide | undefined;
+  iconOnly: boolean;
 }) {
   const onClick = opensList
     ? (event: MouseEvent<HTMLElement>) => {
@@ -646,7 +652,7 @@ function PullRequestBadge({
       control={control}
       Icon={presentation.Icon}
       toneClassName={presentation.toneClassName}
-      text={presentation.text}
+      text={iconOnly ? null : presentation.text}
       side={side}
     >
       {pullRequests.some((link) => link.source !== "stack-dismissed") ? (
@@ -686,7 +692,8 @@ function ThreadLinkBadge({
   control: ReactElement;
   Icon: ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   toneClassName: string;
-  text: string | number;
+  /** Null shows the glyph alone; the control's own label still names it. */
+  text: string | number | null;
   /** Issue keys show in full; they are what tells neighbouring issues apart. */
   capText?: boolean | undefined;
   side?: ThreadLinkBadgeSide | undefined;
@@ -710,7 +717,9 @@ function ThreadLinkBadge({
     >
       <span className={cn("contents font-normal text-xs tabular-nums", toneClassName)}>
         <Icon aria-hidden className="size-3 shrink-0" />
-        <span className={cn("truncate", capText && "max-w-16")}>{text}</span>
+        {text === null ? null : (
+          <span className={cn("truncate", capText && "max-w-16")}>{text}</span>
+        )}
       </span>
     </SharedTooltipTrigger>
   );

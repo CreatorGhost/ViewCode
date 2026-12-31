@@ -26,6 +26,8 @@ import {
 } from "./SidebarSearchResults";
 
 export interface SidebarThreadHeaderProps {
+  /** Controls at the end of the row: the environment filter and New. */
+  actions?: ReactNode;
   /** Lands on the search field so a popup can anchor to its width. */
   searchFieldRef?: RefObject<HTMLDivElement | null>;
   /** The command palette's shortcut ("⌘K"); null hides the hint. */
@@ -42,6 +44,7 @@ export interface SidebarThreadHeaderProps {
 }
 
 export function SidebarThreadHeader({
+  actions,
   searchFieldRef,
   paletteShortcutLabel,
   searchInputRef,
@@ -57,54 +60,57 @@ export function SidebarThreadHeader({
   const gt = useGT();
 
   return (
-    <div
-      ref={searchFieldRef}
-      className="flex h-8 min-w-0 items-center gap-2 rounded-lg bg-sidebar-foreground/6 pr-1 pl-2.5 text-row text-sidebar-muted-foreground focus-within:bg-sidebar-foreground/9 focus-within:text-sidebar-foreground hover:text-sidebar-foreground"
-    >
-      <SearchIcon className="size-3.5 shrink-0 text-(--sidebar-icon-color)" />
-      <SidebarSearchInput
-        inputRef={searchInputRef}
-        query={searchQuery}
-        onQueryChange={onSearchQueryChange}
-        onFocus={onSearchFocus}
-        onKeyDown={onSearchKeyDown}
-        isSearching={isSearching}
-        resultKeys={searchResultKeys}
-        highlight={searchHighlight}
-      />
-      {isSearching ? (
-        <Button
-          type="button"
-          size="icon-micro"
-          variant="ghost-muted"
-          className="shrink-0"
-          aria-label={gt`Clear thread search`}
-          onClick={() => {
-            onClearSearch();
-            searchInputRef.current?.focus();
-          }}
-        >
-          <XIcon className="size-3" />
-        </Button>
-      ) : paletteShortcutLabel ? (
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                size="micro"
-                variant="ghost-muted"
-                className="shrink-0"
-                aria-label={gt`Command palette (${{ shortcut: paletteShortcutLabel }})`}
-                onClick={() => openCommandPalette()}
-              />
-            }
+    <div className="flex items-center gap-1">
+      <div
+        ref={searchFieldRef}
+        className="flex h-8 flex-1 min-w-0 items-center gap-2 rounded-lg bg-sidebar-foreground/6 pr-1 pl-2.5 text-row text-sidebar-muted-foreground focus-within:bg-sidebar-foreground/9 focus-within:text-sidebar-foreground hover:text-sidebar-foreground"
+      >
+        <SearchIcon className="size-3.5 shrink-0 text-(--sidebar-icon-color)" />
+        <SidebarSearchInput
+          inputRef={searchInputRef}
+          query={searchQuery}
+          onQueryChange={onSearchQueryChange}
+          onFocus={onSearchFocus}
+          onKeyDown={onSearchKeyDown}
+          isSearching={isSearching}
+          resultKeys={searchResultKeys}
+          highlight={searchHighlight}
+        />
+        {isSearching ? (
+          <Button
+            type="button"
+            size="icon-micro"
+            variant="ghost-muted"
+            className="shrink-0"
+            aria-label={gt`Clear thread search`}
+            onClick={() => {
+              onClearSearch();
+              searchInputRef.current?.focus();
+            }}
           >
-            {paletteShortcutLabel}
-          </TooltipTrigger>
-          <TooltipPopup side="top">{gt`Command palette, also searches chats`}</TooltipPopup>
-        </Tooltip>
-      ) : null}
+            <XIcon className="size-3" />
+          </Button>
+        ) : paletteShortcutLabel ? (
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  size="micro"
+                  variant="ghost-muted"
+                  className="shrink-0"
+                  aria-label={gt`Command palette (${{ shortcut: paletteShortcutLabel }})`}
+                  onClick={() => openCommandPalette()}
+                />
+              }
+            >
+              {paletteShortcutLabel}
+            </TooltipTrigger>
+            <TooltipPopup side="top">{gt`Command palette, also searches chats`}</TooltipPopup>
+          </Tooltip>
+        ) : null}
+      </div>
+      {actions}
     </div>
   );
 }

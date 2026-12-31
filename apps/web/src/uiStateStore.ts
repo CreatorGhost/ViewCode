@@ -25,6 +25,8 @@ const LEGACY_PERSISTED_STATE_KEYS = [
   "codething:renderer-state:v1",
 ] as const;
 
+export type SidebarView = "inbox" | "projects";
+
 export interface PersistedUiState {
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
@@ -37,6 +39,7 @@ export interface PersistedUiState {
   sidebarProjectScopeKeys?: string[];
   folderSortOrderById?: Record<string, string>;
   sidebarExcludedEnvironmentIds?: string[];
+  sidebarView?: string;
   pullRequestMergeMethod?: string;
 }
 
@@ -50,6 +53,8 @@ export interface UiProjectState {
   // key. Absent means the default, Status.
   folderSortOrderById: Record<string, FolderSortOrder>;
   sidebarExcludedEnvironmentIds: EnvironmentId[];
+  /** ViewCode: the sidebar lists chats by what they want, or in their project folders. */
+  sidebarView: SidebarView;
 }
 
 export interface UiThreadState {
@@ -74,6 +79,7 @@ const initialState: UiState = {
   sidebarProjectScopeKey: null,
   folderSortOrderById: {},
   sidebarExcludedEnvironmentIds: [],
+  sidebarView: "inbox",
   threadLastVisitedAtById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
@@ -174,6 +180,7 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     sidebarExcludedEnvironmentIds: sanitizeStringArray(parsed.sidebarExcludedEnvironmentIds).filter(
       isEnvironmentId,
     ),
+    sidebarView: parsed.sidebarView === "projects" ? "projects" : "inbox",
     ...scopeKeysState(
       sanitizeStringArray(parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey]),
     ),
@@ -248,6 +255,7 @@ export function persistState(state: UiState): boolean {
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         sidebarExcludedEnvironmentIds: state.sidebarExcludedEnvironmentIds,
+        sidebarView: state.sidebarView,
         // Older clients read only this field.
         sidebarProjectScopeKey:
           state.sidebarProjectScopeKeys.length === 1
@@ -521,6 +529,9 @@ useUiStateStore.subscribe((state, previous) => {
   }
   if (state.sidebarExcludedEnvironmentIds !== previous.sidebarExcludedEnvironmentIds) {
     pendingPreferences.sidebarExcludedEnvironmentIds = state.sidebarExcludedEnvironmentIds;
+  }
+  if (state.sidebarView !== previous.sidebarView) {
+    pendingPreferences.sidebarView = state.sidebarView;
   }
   if (state.sidebarProjectScopeKeys !== previous.sidebarProjectScopeKeys) {
     pendingPreferences.sidebarProjectScopeKeys = state.sidebarProjectScopeKeys;

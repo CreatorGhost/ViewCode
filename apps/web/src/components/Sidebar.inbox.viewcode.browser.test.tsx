@@ -1,0 +1,149 @@
+import { ProjectId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type * as Context from "effect/Context";
+import * as DateTime from "effect/DateTime";
+import { expect, it, vi } from "vite-plus/test";
+import { page, userEvent } from "vite-plus/test/browser";
+
+import "~/index.css";
+
+import * as primaryAuth from "~/environments/primary/auth";
+import { useUiStateStore } from "~/uiStateStore";
+import {
+  CLAUDE_PROVIDER,
+  CODEX_PROVIDER,
+  ENVIRONMENT_ID,
+  installFakeEnvironment,
+  threadWithHistory,
+  type FakeDriver,
+  type FakeThread,
+} from "../../test/fakeEnvironment";
+import { openApp } from "../../test/openApp";
+
+vi.mock("~/environments/primary/auth", { spy: true });
+vi.mock("~/components/ThreadRouteView", () => ({ ThreadRouteView: () => null }));
+vi.mock("../../../../packages/client-runtime/src/connection/driver.ts", async (importOriginal) => {
+  const [actual, { fakeDriver }, Layer] = await Promise.all([
+    importOriginal<{ readonly ConnectionDriver: Context.Key<unknown, FakeDriver> }>(),
+    import("../../test/fakeEnvironment"),
+    import("effect/Layer"),
+  ]);
+  return { ...actual, layer: Layer.succeed(actual.ConnectionDriver, fakeDriver) };
+});
+
+const HARBOR = ProjectId.make("project-harbor");
+const ATLAS = ProjectId.make("project-atlas");
+const at = (minute: number) =>
+  DateTime.makeUnsafe(`2026-03-17T19:${String(minute).padStart(2, "0")}:00.000Z`);
+const chat = (
+  title: string,
+  projectId: ProjectId,
+  shell: NonNullable<FakeThread["shell"]> = {},
+): FakeThread => ({
+  ...threadWithHistory(title.toLowerCase().replaceAll(" ", "-"), 1),
+  title,
+  shell: { projectId, latestRunCompletedAt: at(10), lastVisitedAt: at(20), ...shell },
+});
+const question = {
+  id: RuntimeRequestId.make("request-refund"),
+  kind: "user_input" as const,
+  createdAt: at(30),
+};
+
+const read = chat("Tag search", ATLAS, { latestUserMessageAt: at(9) });
+const older = chat("Import from CSV", HARBOR, { latestUserMessageAt: at(5) });
+const finished = chat("Offline map tiles", ATLAS, { latestRunCompletedAt: at(40) });
+const asks = chat("Refund flow", HARBOR, { pendingRuntimeRequest: question });
+const working = chat("Audit log export", ATLAS, {
+  status: "running",
+  latestRunCompletedAt: null,
+});
+const threads = [read, older, finished, asks, working];
+
+async function openSidebar(open: FakeThread) {
+  await using stack = new AsyncDisposableStack();
+  localStorage.clear();
+  useUiStateStore.setState({
+    sidebarView: "inbox",
+    projectExpandedById: {},
+    threadLastVisitedAtById: Object.fromEntries(
+      threads.map((thread) => [
+        scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, thread.id)),
+        DateTime.formatIso(at(20)),
+      ]),
+    ),
+  });
+  stack.use(
+    installFakeEnvironment(threads, {
+      providers: [CODEX_PROVIDER, CLAUDE_PROVIDER],
+      extraProjects: [
+        { id: HARBOR, title: "harbor" },
+        { id: ATLAS, title: "atlas" },
+      ],
+    }),
+  );
+  stack.use(
+    vi
+      .spyOn(primaryAuth, "resolveInitialServerAuthGateState")
+      .mockResolvedValue({ status: "authenticated" }),
+  );
+  await page.viewport(1400, 900);
+  const screen = stack.use(await openApp(`/${ENVIRONMENT_ID}/${open.id}`));
+  return { app: stack.move(), router: screen.router };
+}
+
+const titlesIn = (group: string) =>
+  [
+    ...page
+      .getByRole("group", { name: group, exact: true })
+      .element()
+      .querySelectorAll('[data-testid="sidebar-row"]'),
+  ].map((row) => row.querySelector(".sr-only")?.textContent);
+
+it("lists every chat once by what it wants, and files a finished one under Earlier once seen", async () => {
+  const { app } = await openSidebar(read);
+  await using _app = app;
+  await expect.element(page.getByRole("group", { name: "Needs you", exact: true })).toBeVisible();
+  expect(titlesIn("Needs you")).toEqual(["Refund flow"]);
+  expect(titlesIn("Done")).toEqual(["Offline map tiles"]);
+  expect(titlesIn("Working")).toEqual(["Audit log export"]);
+  expect(titlesIn("Earlier")).toEqual(["Tag search", "Import from CSV"]);
+  await expect
+    .element(page.getByRole("button", { name: /^Inbox/ }).getByLabelText("1 waiting on you"))
+    .toBeVisible();
+
+  // Opening the chat records the visit; the chat view that does so is not mounted here.
+  useUiStateStore
+    .getState()
+    .markThreadVisited(
+      scopedThreadKey(scopeThreadRef(ENVIRONMENT_ID, finished.id)),
+      DateTime.formatIso(at(50)),
+    );
+  await vi.waitFor(() => expect(titlesIn("Earlier")).toContain("Offline map tiles"));
+  await expect
+    .element(page.getByRole("group", { name: "Done", exact: true }))
+    .not.toBeInTheDocument();
+});
+
+it("keeps the open chat listed while its group is folded", async () => {
+  const { app } = await openSidebar(read);
+  await using _app = app;
+  await page.getByRole("button", { name: /^Earlier/ }).click();
+  await vi.waitFor(() => expect(titlesIn("Earlier")).toEqual(["Tag search"]));
+});
+
+it("steps through chats in the order of the view on screen, and remembers the view", async () => {
+  const { app, router } = await openSidebar(asks);
+  await using _app = app;
+  const path = (thread: FakeThread) => `/${ENVIRONMENT_ID}/${thread.id}`;
+  await expect.element(page.getByRole("group", { name: "Needs you", exact: true })).toBeVisible();
+  await userEvent.keyboard("{Control>}{Shift>}]{/Shift}{/Control}");
+  await vi.waitFor(() => expect(router.state.location.pathname).toBe(path(finished)));
+
+  await page.getByRole("button", { name: "Projects", exact: true }).click();
+  await expect.element(page.getByTestId("sidebar-project-row").first()).toBeVisible();
+  await expect
+    .element(page.getByRole("group", { name: "Needs you", exact: true }))
+    .not.toBeInTheDocument();
+  expect(useUiStateStore.getState().sidebarView).toBe("projects");
+});
