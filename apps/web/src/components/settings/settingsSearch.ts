@@ -2136,6 +2136,9 @@ const MOVED_SECTION_ANCHORS: ReadonlyMap<string, SettingsPath> = new Map([
   ["authorized-clients", "/settings/access"],
   ["text-generation", "/settings/threads"],
   ["about", "/settings/about"],
+  // ViewCode: Appearance's Read aloud and Dictation sections now live on Voice.
+  ["appearance-read-aloud", "/settings/voice"],
+  ["appearance-dictation", "/settings/voice"],
 ]);
 
 /** Where an old settings link now lives. Its anchor finds the page its row moved to. */

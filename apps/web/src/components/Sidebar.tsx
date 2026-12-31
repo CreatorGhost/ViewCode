@@ -4,7 +4,7 @@ import { readEnvironmentScope } from "../state/session";
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
 import {
   readViewCodeThreadShell as readThreadShell,
-  useViewCodeThreadShells as useThreadShells,
+  useSidebarViewCodeThreadShells,
 } from "../state/viewcodeThreadShells";
 import { useSupportsMultiplePullRequests } from "~/hooks/useSupportsMultiplePullRequests";
 import {
@@ -104,7 +104,7 @@ import {
   TerminalIcon,
   XIcon,
 } from "lucide-react";
-import { autoAnimate } from "@formkit/auto-animate";
+import { attachListFlip } from "../lib/listFlip";
 import { mSource, useGT } from "gt-react";
 import {
   lazy,
@@ -124,6 +124,10 @@ import {
 } from "react";
 
 const SIDEBAR_LIST_ANIMATION_OPTIONS = { duration: 180, easing: "ease-out" } as const;
+// Rows that move between a folder's groups, arrive or leave glide into place. Module scope
+// keeps the ref's identity, so React attaches once per list and detaches when it unmounts.
+const attachSidebarListAnimation = (node: HTMLElement | null) =>
+  node === null ? undefined : attachListFlip(node, SIDEBAR_LIST_ANIMATION_OPTIONS);
 import { useParams, useRouter } from "@tanstack/react-router";
 
 import { useRightPanelStore } from "../rightPanelStore";
@@ -2008,7 +2012,11 @@ type ProjectMenuAction =
 export default function Sidebar() {
   const gt = useGT();
   const projects = useProjects();
-  const threads = useThreadShells();
+  const [threadSearchQuery, setThreadSearchQuery] = useState("");
+  const isSearchingThreads = threadSearchQuery.trim().length > 0;
+  // As upstream's sidebar: held through a running thread's ticks, live while searching, which
+  // ranks by recorded opens. A whole-sidebar render per streamed item was the cost.
+  const threads = useSidebarViewCodeThreadShells(isSearchingThreads);
   // Agents their lead runs inside its own provider session read as working from the lead's shell.
   const agentRecordOf = childAgentRecordsFromShells(threads);
   const agentGroupOf = (thread: EnvironmentThreadShell) =>
@@ -2133,14 +2141,6 @@ export default function Sidebar() {
   const excludedEnvironmentIds = new Set(excludedEnvironmentIdList);
   const hasEnvironmentFilter = excludedEnvironmentIds.size > 0;
   const projectGroups = useSidebarProjectGroups(excludedEnvironmentIds);
-  // Rows that move between a folder's groups, arrive or leave glide into place (auto-animate
-  // FLIPs the list's children on DOM changes and respects reduced motion on its own).
-  const animatedListsRef = useRef(new WeakSet<HTMLElement>());
-  const attachListAnimation = (node: HTMLElement | null) => {
-    if (!node || animatedListsRef.current.has(node)) return;
-    autoAnimate(node, SIDEBAR_LIST_ANIMATION_OPTIONS);
-    animatedListsRef.current.add(node);
-  };
   const projectGroupsRef = useRef(projectGroups);
   useLayoutEffect(() => {
     projectGroupsRef.current = projectGroups;
@@ -2582,12 +2582,10 @@ export default function Sidebar() {
   ]);
 
   const threadSearchInputRef = useRef<HTMLInputElement>(null);
-  const [threadSearchQuery, setThreadSearchQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
   const clearSearchHistoryRef = useRef<HTMLButtonElement>(null);
   const recentSearches = useSearchQueryHistoryStore((state) => state.queries);
   const [searchHighlight] = useState(createSearchHighlight);
-  const isSearchingThreads = threadSearchQuery.trim().length > 0;
   const showRecentSearches = searchFocused && !isSearchingThreads && recentSearches.length > 0;
   const searchEnvironmentIds = (() =>
     environments
@@ -4335,7 +4333,11 @@ export default function Sidebar() {
                   presentational list also makes its implicit listitems
                   presentational while preserving every descendant control.
                   The sidebar's navigation landmark carries the "Threads" name. */}
-              <ul role="presentation" className="flex flex-col gap-px" ref={attachListAnimation}>
+              <ul
+                role="presentation"
+                className="flex flex-col gap-px"
+                ref={attachSidebarListAnimation}
+              >
                 <SidebarDraftBlock
                   key="draft-sessions"
                   projectDisplayNameByKey={projectDisplayNameByKey}
@@ -4396,7 +4398,7 @@ export default function Sidebar() {
                             role="group"
                             aria-label={inboxGroupLabel[group]}
                             className="flex flex-col gap-px"
-                            ref={attachListAnimation}
+                            ref={attachSidebarListAnimation}
                           >
                             {listedGroupNodes(id, nodes).map((node) =>
                               renderThreadNode(
@@ -4477,7 +4479,7 @@ export default function Sidebar() {
                             <ul
                               role="group"
                               className="flex flex-col gap-px"
-                              ref={attachListAnimation}
+                              ref={attachSidebarListAnimation}
                             >
                               {activeDraft ? (
                                 <ViewCodeActiveDraftRow

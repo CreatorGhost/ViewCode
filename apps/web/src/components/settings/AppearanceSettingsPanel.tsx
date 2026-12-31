@@ -40,9 +40,7 @@ import { TypographySection } from "./TypographySettings";
 import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 import { ChatAppearanceSettings } from "./ChatAppearanceSettings";
-import { DictationSettings } from "./DictationSettings";
 import { ProjectColorSettings } from "./ProjectColorSettings";
-import { ReadAloudSettings } from "./ReadAloudSettings";
 import { WindowTransparencySetting } from "./WindowTransparencySetting";
 
 const ENVIRONMENT_IDENTIFICATION_LABELS: Record<EnvironmentIdentificationMode, string> = {
@@ -567,8 +565,6 @@ export function AppearanceSettingsPanel() {
       {/* ViewCode's own appearance sections. Chat width already sits in Interface above. */}
       <ProjectColorSettings />
       <ChatAppearanceSettings showChatWidth={false} />
-      <ReadAloudSettings />
-      <DictationSettings />
 
       <TypographySection />
     </SettingsPageContainer>

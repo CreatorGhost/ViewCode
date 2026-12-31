@@ -933,7 +933,12 @@ export function ReadAloudSettingsSection() {
       ) : null}
       <AdvancedSettings
         key={hydrated ? "ready" : "loading"}
-        targetIds={[]}
+        targetIds={[
+          "read-aloud-engine",
+          "read-aloud-voice",
+          "read-aloud-speed",
+          "read-aloud-speak-mode",
+        ]}
         defaultOpen={moreOpen}
         label={{
           text: gt({ context: "more settings" })`More`,

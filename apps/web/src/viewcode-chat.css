@@ -493,8 +493,12 @@ html[data-theme-id^="viewcode"]:not([data-theme-id=""])
    theme accent (teal in ViewCode Teal), over a soft static glow. Maintainer-
    approved exception to "no continuous animations": the sweep is a square
    rotated with `transform` under a static cover that leaves a 2px band, so it
-   runs on the compositor with no repaint, only while a turn runs, and stops
-   under reduced motion. Animate nothing else here. */
+   runs on the compositor with no repaint, only while a turn runs. Like
+   upstream's shimmers it is stepped, 96 steps a turn (30 updates a second, not
+   one per vsync: each is a new frame over the composer's backdrop blur), and
+   paused off screen, in a hidden window and under reduced motion
+   (--visible-animation-state, lib/visibleAnimation.ts). Animate nothing else
+   here. */
 [data-composer-live-ring] {
   --vc-live-ring: var(--shell-glow-color);
   position: absolute;
@@ -504,6 +508,7 @@ html[data-theme-id^="viewcode"]:not([data-theme-id=""])
   overflow: hidden;
   border-radius: inherit;
   pointer-events: none;
+  contain: strict;
 }
 /* Covers the sweep inside a 2px band. A rounded cover rather than a mask: a
    content-box mask has square corners, which pinch the ring at the corners. */
@@ -533,8 +538,10 @@ html[data-theme-id^="viewcode"]:not([data-theme-id=""])
   );
   animation-name: viewcode-live-ring;
   animation-duration: 3.2s;
-  animation-timing-function: linear;
+  animation-timing-function: steps(96);
   animation-iteration-count: infinite;
+  animation-play-state: var(--visible-animation-state, paused);
+  will-change: var(--visible-animation-will-change, auto);
 }
 /* The neon glow sits on the composer, not the ring: the ring's mask clips
    anything drawn outside it. Static. Its colour is the shell's (the active

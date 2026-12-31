@@ -169,7 +169,7 @@ function ReadAloudFallbackNotice({ notice }: { notice: ReadAloudNotice }) {
     <span className="min-w-0 text-muted-foreground" role="status">
       {text}{" "}
       <Link
-        to="/settings/appearance"
+        to="/settings/voice"
         hash="appearance-read-aloud"
         className="underline underline-offset-2"
       >

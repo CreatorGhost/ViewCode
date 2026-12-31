@@ -3,6 +3,7 @@ import { userEvent } from "vite-plus/test/browser";
 
 import { render } from "../../../test/render";
 import { __setClientSettingsForTests, getClientSettings } from "../../hooks/useSettings";
+import { AppearanceSettingsPanel } from "./AppearanceSettingsPanel";
 import { SettingsScopeProvider } from "./SettingsScopeContext";
 import { VoiceSettingsPanel } from "./VoiceSettingsPanel";
 
@@ -34,7 +35,11 @@ it("opens on two cards of picture tiles and keeps every other setting under More
   await expect.element(screen.getByRole("combobox", { name: "Transcribe with" })).toBeVisible();
   await userEvent.click(screen.getByRole("button", { name: "More read aloud settings" }));
   await expect.element(screen.getByRole("combobox", { name: "Read-aloud provider" })).toBeVisible();
-  await expect.element(screen.getByRole("combobox", { name: "Speak replies" })).toBeVisible();
+  // Appearance no longer repeats these, so every one has to be here.
+  for (const name of ["Read aloud engine", "Read aloud voice", "Read aloud speed", "Speak replies"])
+    await expect.element(screen.getByRole("combobox", { name })).toBeVisible();
+  await expect.element(screen.getByRole("button", { name: "Preview", exact: true })).toBeVisible();
+  await expect.element(screen.getByText("Built-in speech model")).toBeVisible();
 
   // The card's switch turns voice input off, built-in dictation included.
   screen.getByRole("switch", { name: "Voice input" }).element().focus();
@@ -83,4 +88,22 @@ it("turns built-in dictation off when Transcribe with picks Off", async () => {
         .getByRole("button", { name: /On this computer/ }),
     )
     .toHaveAttribute("aria-pressed", "false");
+});
+
+it("leaves voice settings to the Voice page", async () => {
+  const previous = getClientSettings();
+  using cleanup = new DisposableStack();
+  cleanup.defer(() => __setClientSettingsForTests(previous));
+  __setClientSettingsForTests({ ...previous, dictationEnabled: true });
+  await using screen = await render(
+    <SettingsScopeProvider search={{}} onChange={() => {}}>
+      <AppearanceSettingsPanel />
+    </SettingsScopeProvider>,
+  );
+  await expect.element(screen.getByRole("heading", { name: "Typography" })).toBeVisible();
+  for (const name of ["Read aloud engine", "Read aloud voice", "Read aloud speed", "Speak replies"])
+    expect(screen.getByRole("combobox", { name }).query()).toBeNull();
+  expect(screen.getByRole("switch", { name: "Dictation" }).query()).toBeNull();
+  expect(screen.getByRole("heading", { name: /Read aloud|Dictation/ }).query()).toBeNull();
+  expect(screen.getByText(/speech model/i).query()).toBeNull();
 });

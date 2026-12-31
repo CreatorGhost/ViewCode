@@ -1013,6 +1013,13 @@ send as usual. There is no loop or queue behind it.
 - A thread never opened counts as seen (`hasUnseenCompletion`), so a fresh install does not
   light up its history. Rows get their agent counts as four numbers so memoised rows only
   re-render when their own counts move.
+- Web readers of the whole shell list take a narrow selection, not the list
+  (`state/viewcodeShellSelections.ts`): a streaming thread updates its shell several times a
+  second, and each update used to re-render the sidebar, tab strip, Active agents bar, Stop
+  button, side chat dock and review rows. The sidebar reads the quiet list as upstream's does
+  (live while searching); a selection that orders by `updatedAt` reads the live list and holds
+  its result. Sidebar rows glide with `lib/listFlip.ts`, not `@formkit/auto-animate`, which
+  kept a 2 s timer and an IntersectionObserver per row and never released removed lists.
 - Folder sort is per logical project key: web keeps it in `uiStateStore`
   (`folderSortOrderById`, the default stored as no entry), mobile for the session
   like its other folder state. Status lists chats that wait on the user first;
@@ -1047,7 +1054,11 @@ send as usual. There is no loop or queue behind it.
   design's 10 % the whole left side read as a grey-tinted plane (user decision).
   The project colour stays strong on the rail tile, the folder badge, the edge
   bar and the open row. The composer change is limited to the glow's colour and
-  alphas; the halo can be turned off, the running light cannot.
+  alphas; the halo can be turned off, the running light cannot. The running light
+  is stepped to 30 updates a second (`steps(96)` over 3.2 s) and paused while off
+  screen, in a hidden window or under reduced motion (`lib/visibleAnimation.ts`):
+  every update draws a new frame over the composer's backdrop blur, so do not return it to
+  `linear`.
 - Mobile's thread composer wears the same glow (`features/threads/composerChrome.ts`):
   the thread's project colour, else the theme accent (`--color-focus`), with the
   `shellTint.ts` alphas; mobile has neither setting. Android cannot draw a coloured
@@ -1280,7 +1291,7 @@ send as usual. There is no loop or queue behind it.
 - Upstream's Settings → Voice brings its own read aloud (the `readAloud`
   preference, with cloud speech providers) and dictation (`composer.dictation`).
   ViewCode's stay beside them, with separate settings and commands: read aloud in
-  Settings → Appearance (`readAloudVoice`, `readAloudRate`, the reply speaker
+  Settings → Voice (`readAloudVoice`, `readAloudRate`, the reply speaker
   button) and local dictation (`dictationEnabled`, `composer.dictate`). Neither
   replaces the other; check both when changing speech.
 - Settings → Voice opens on two cards of tiles, You talk and It talks (`settings/VoiceTiles.tsx`,

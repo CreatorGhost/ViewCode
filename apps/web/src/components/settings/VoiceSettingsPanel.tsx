@@ -1694,6 +1694,9 @@ export function VoiceSettingsPanel() {
     <SettingsPageContainer
       width="wide"
       searchTargetFallbacks={{
+        // Old links to the sections Appearance used to carry.
+        "appearance-read-aloud": "read-aloud-engine",
+        "appearance-dictation": "voice-transcription-destination",
         "speech-language":
           model || destination.cloudProvider || destination.device
             ? undefined

@@ -1,6 +1,7 @@
 import type { ComponentProps } from "react";
 
 import { cn } from "~/lib/utils";
+import { observeVisibleAnimation } from "~/lib/visibleAnimation";
 
 /** One glass backdrop until a top attachment needs the composer to cover its overlap. */
 function Shell({
@@ -92,11 +93,12 @@ function Main({ className, ...props }: ComponentProps<"div">) {
 /**
  * The light that circles the composer's edge while a turn runs. Render it inside
  * `Main` only while the agent works; viewcode-chat.css draws it as a rotating
- * sweep masked to the border, so it animates on the compositor without repaints.
+ * sweep masked to the border, so it animates on the compositor without repaints,
+ * and only while it can be seen.
  */
 function LiveRing() {
   return (
-    <span aria-hidden="true" data-composer-live-ring="">
+    <span aria-hidden="true" data-composer-live-ring="" ref={observeVisibleAnimation}>
       <span />
     </span>
   );

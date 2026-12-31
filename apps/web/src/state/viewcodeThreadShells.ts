@@ -70,6 +70,23 @@ export function useViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeS
 const quietAllThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
 const NO_THREAD_SHELLS_ATOM = Atom.make<ReadonlyArray<NativeThreadShell>>([]);
 
+/** The quiet list and the live one as ViewCode shells, for `useAtomValue(list, select)`. */
+export const quietViewCodeThreadShellsAtom = Atom.map(
+  quietAllThreadShellsAtom,
+  presentViewCodeThreadShells,
+);
+export const liveViewCodeThreadShellsAtom = Atom.map(
+  environmentThreadShells.threadShellsAtom,
+  presentViewCodeThreadShells,
+);
+
+/** The sidebar's list: quiet, or live while it searches (search ranks by recorded opens). */
+export function useSidebarViewCodeThreadShells(
+  live: boolean,
+): ReadonlyArray<ViewCodeSidebarThread> {
+  return useAtomValue(live ? liveViewCodeThreadShellsAtom : quietViewCodeThreadShellsAtom);
+}
+
 export function useQuietAllThreadShells(enabled = true): ReadonlyArray<NativeThreadShell> {
   return useAtomValue(enabled ? quietAllThreadShellsAtom : NO_THREAD_SHELLS_ATOM);
 }

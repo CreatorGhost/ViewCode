@@ -4,7 +4,7 @@ import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { useParams } from "@tanstack/react-router";
 import type { MouseEventHandler, ReactElement } from "react";
 
-import { useViewCodeThreadShells as useThreadShells } from "../../state/viewcodeThreadShells";
+import { useOtherRunningAgents } from "../../state/viewcodeShellSelections";
 import { composerFloatingLayerProps } from "../chat/composerEventScope";
 import {
   Menu,
@@ -16,7 +16,6 @@ import {
   MenuTrigger,
 } from "../ui/menu";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
-import { agentStopState } from "./agentStop.logic";
 import { useAgentControlActions } from "./useAgentControlActions";
 
 /**
@@ -34,12 +33,13 @@ export function AgentStopButton(props: {
 }) {
   const { onStopThis, render } = props;
   const params = useParams({ strict: false });
-  const threads = useThreadShells();
   const routeRef =
     params.environmentId && params.threadId
       ? scopeThreadRef(EnvironmentId.make(params.environmentId), ThreadId.make(params.threadId))
       : null;
-  const { ref, othersRunning } = agentStopState(threads, props.threadRef, routeRef);
+  // An explicit null is a draft pane, which must never inherit the focused route's tree.
+  const ref = props.threadRef === undefined ? routeRef : props.threadRef;
+  const othersRunning = useOtherRunningAgents(ref);
   const { stop } = useAgentControlActions();
   const withTooltip = (trigger: ReactElement) =>
     props.tooltip ? (
@@ -67,8 +67,8 @@ export function AgentStopButton(props: {
         <MenuGroup>
           <MenuGroupLabel>Also running</MenuGroupLabel>
           {othersRunning.map((entry) => (
-            <MenuItem key={entry.thread.id} disabled>
-              {entry.thread.title}
+            <MenuItem key={entry.id} disabled>
+              {entry.title}
             </MenuItem>
           ))}
         </MenuGroup>

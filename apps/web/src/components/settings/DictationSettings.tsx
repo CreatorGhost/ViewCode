@@ -1,5 +1,4 @@
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
 import { DICTATION_MODEL_KEY } from "@t3tools/contracts/voiceModels";
 import {
   type AtomCommandResult,
@@ -11,16 +10,8 @@ import { useState } from "react";
 import { isDictationSupported } from "~/lib/dictationCapture";
 import { closeDictationModel } from "~/lib/dictationModel";
 import { useAtomCommand } from "~/state/use-atom-command";
-import {
-  useReadAloudEnvironmentId,
-  useVoiceModels,
-  voiceModelEnvironment,
-} from "~/state/voiceModels";
+import { useVoiceModels, voiceModelEnvironment } from "~/state/voiceModels";
 import { Button } from "../ui/button";
-import { Switch } from "../ui/switch";
-import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { useSearchableSetting } from "./settingsSearch";
-import { useScopedSettings, useUpdateScopedSettings } from "./useScopedSettings";
 
 // The q8 encoder and decoder plus the tokenizer; the exact size shows once the manifest is read.
 const DICTATION_MODEL_BYTES = 65_000_000;
@@ -29,44 +20,7 @@ function megabytes(bytes: number): string {
   return `${Math.round(bytes / 1_000_000)} MB`;
 }
 
-/** Settings -> Appearance -> Dictation: the composer's microphone and its speech model. */
-export function DictationSettings() {
-  const searchableSetting = useSearchableSetting();
-  const settings = useScopedSettings();
-  const updateSettings = useUpdateScopedSettings();
-  const environmentId = useReadAloudEnvironmentId();
-
-  return (
-    <SettingsSection id="appearance-dictation" title="Dictation">
-      <SettingsRow
-        {...searchableSetting("dictation")}
-        description="A microphone in the composer turns speech into text where your cursor is. Speech is transcribed on your device by a model that downloads once and is kept on the computer running ViewCode; your audio is never sent anywhere."
-        resetAction={
-          settings.dictationEnabled !== DEFAULT_CLIENT_SETTINGS.dictationEnabled ? (
-            <SettingResetButton
-              ariaLabel="Reset dictation to default"
-              onClick={() =>
-                updateSettings({ dictationEnabled: DEFAULT_CLIENT_SETTINGS.dictationEnabled })
-              }
-            />
-          ) : null
-        }
-        status={
-          settings.dictationEnabled ? <DictationModelStatus environmentId={environmentId} /> : null
-        }
-        control={
-          <Switch
-            checked={settings.dictationEnabled}
-            onCheckedChange={(checked) => updateSettings({ dictationEnabled: Boolean(checked) })}
-            aria-label="Dictation"
-          />
-        }
-      />
-    </SettingsSection>
-  );
-}
-
-/** The speech model's download: progress, retry, cancel and removal. */
+/** Built-in dictation's speech model, under More in Settings -> Voice: progress, retry, cancel and removal. */
 export function DictationModelStatus({ environmentId }: { environmentId: EnvironmentId | null }) {
   const { state, unavailable } = useVoiceModels(environmentId);
   const download = useAtomCommand(voiceModelEnvironment.download, { reportFailure: false });
