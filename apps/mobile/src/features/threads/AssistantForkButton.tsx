@@ -63,7 +63,7 @@ function ForkControl(props: {
       accessibilityLabel={gt`Fork from this response`}
       disabled={busy}
       hitSlop={4}
-      onPress={() => fork({ sourceThreadId: row.sourceThreadId, runId })}
+      onPress={() => void fork({ sourceThreadId: row.sourceThreadId, runId })}
       className="size-7 items-center justify-center disabled:opacity-40"
     >
       {busy ? (

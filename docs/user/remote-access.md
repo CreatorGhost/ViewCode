@@ -346,7 +346,7 @@ Open a delegated task or thread link on a linked machine to follow it live (read
 
 ### Continue a thread on another machine
 
-Update both machines. Finish or stop subagents. On an idle thread choose **Move to another computer** from the menu (long-press on mobile), pick the computer's tile and confirm. **Add a computer** connects one that is not listed. Choose **Add project and move** to clone a missing project.
+Update both machines. Finish or stop subagents. On an idle thread choose **Move to another computer** from the menu, pick the computer's tile and confirm. The mobile app has no menu item for it: there a move starts from the card an agent shows when it asks to move, or from **Move** on Home's busy-computer notice. **Add a computer** connects one that is not listed. Choose **Add project and move** to clone a missing project.
 
 On web and desktop, a computer you are connected to but have not linked asks once: **Allow and move** links this machine to it at **Ask me first**, the lowest access a move works over, then moves the chat. For any other access level, link it under **Linked environments** first.
 

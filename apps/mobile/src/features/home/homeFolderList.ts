@@ -115,6 +115,7 @@ export function countHomeStatusFilters(
               scope.projectKeys.has(scopedProjectKey(thread.environmentId, thread.projectId))),
         );
   const counts = { all: 0, working: 0, "needs-you": 0 };
+  const parentKey = parentKeyLookup(threads);
   const recordOf = childAgentRecordsFromShells(threads);
   const rootOf = new Map<string, string>();
   const byKey = new Map(threads.map((thread) => [threadKey(thread), thread]));
@@ -328,6 +329,12 @@ export type HomeFolderListItem =
 
 export interface HomeFolderList {
   readonly items: HomeFolderListItem[];
+  /**
+   * The lead a Move up or down swaps with, by thread key: the next one the folder shows in the
+   * same group. The saved order spans every folder, so "one step" in it can land on a row
+   * somewhere else and look like nothing happened.
+   */
+  readonly moveNeighbors: ReadonlyMap<string, { readonly up?: string; readonly down?: string }>;
   readonly nextSnoozeWakeAt: string | null;
 }
 
@@ -337,8 +344,21 @@ function threadKey(thread: Pick<EnvironmentThreadShell, "environmentId" | "id">)
   return `${thread.environmentId}:${thread.id}`;
 }
 
-function parentKey(thread: EnvironmentThreadShell) {
-  return thread.parentThreadId ? `${thread.environmentId}:${thread.parentThreadId}` : null;
+/**
+ * A list's parent lookup: an agent's lead on its own computer, and for a task delegated from a
+ * chat on another computer, that chat while it is in the list (web's `delegatedUnderParent`).
+ * Such a task listed as a chat of its own, unrelated to the one that started it.
+ */
+function parentKeyLookup(threads: ReadonlyArray<EnvironmentThreadShell>) {
+  let listed: Set<string> | undefined;
+  return (thread: EnvironmentThreadShell): string | null => {
+    if (thread.parentThreadId) return `${thread.environmentId}:${thread.parentThreadId}`;
+    const from = thread.source?.delegatedFrom;
+    if (from == null) return null;
+    listed ??= new Set(threads.filter((row) => row.archivedAt === null).map(threadKey));
+    const key = `${from.environmentId}:${from.threadId}`;
+    return listed.has(key) ? key : null;
+  };
 }
 
 /** The same title / PR / message-match rule as the flat list. */
@@ -388,6 +408,8 @@ export function buildHomeFolderList(input: {
   readonly now: string;
   readonly collapsedFolderKeys: ReadonlySet<string>;
   readonly expandedLeadKeys: ReadonlySet<string>;
+  /** Leads the user closed: they stay closed even while an agent needs the user, as on web. */
+  readonly collapsedLeadKeys?: ReadonlySet<string>;
   /** Leads whose Done group is open, by thread key. */
   readonly expandedDoneLeadKeys?: ReadonlySet<string>;
   /** Folders off the default Status order, by folder key. */
@@ -426,6 +448,7 @@ export function buildHomeFolderList(input: {
       (input.environmentId === null || thread.environmentId === input.environmentId) &&
       (!input.projectScoped || hasFolder(thread)),
   );
+  const parentKey = parentKeyLookup(threads);
   const query = input.searchQuery.trim().toLocaleLowerCase();
   const searching = query.length > 0;
   let searchExpandKeys: ReadonlySet<string> = new Set();
@@ -630,6 +653,37 @@ export function buildHomeFolderList(input: {
     (left, right) =>
       parseTimestampMs(left.thread.snoozedUntil) - parseTimestampMs(right.thread.snoozedUntil),
   );
+  const moveNeighbors = new Map<string, { up?: string; down?: string }>();
+  const moveAvailability =
+    input.moveAvailability === undefined ? undefined : new Map(input.moveAvailability);
+  for (const { folder, active } of folders) {
+    // Only Status shows the saved arrangement, with what waits on the user as its own group.
+    const arranged =
+      (input.folderSortOrders?.get(folder.key) ?? DEFAULT_FOLDER_SORT_ORDER) === "status";
+    const movable = (node: SidebarThreadTreeNode<EnvironmentThreadShell> | undefined) =>
+      arranged && node !== undefined && bucketOf(node.thread) === "active";
+    active.forEach((node, index) => {
+      const neighbor = (other: SidebarThreadTreeNode<EnvironmentThreadShell> | undefined) =>
+        movable(node) &&
+        other !== undefined &&
+        movable(other) &&
+        subtreeHas(other, needsUser) === subtreeHas(node, needsUser)
+          ? other.key
+          : undefined;
+      const up = neighbor(active[index - 1]);
+      const down = neighbor(active[index + 1]);
+      moveNeighbors.set(node.key, {
+        ...(up === undefined ? {} : { up }),
+        ...(down === undefined ? {} : { down }),
+      });
+      const available = moveAvailability?.get(node.key);
+      if (available !== undefined)
+        moveAvailability?.set(node.key, {
+          canMoveUp: available.canMoveUp && up !== undefined,
+          canMoveDown: available.canMoveDown && down !== undefined,
+        });
+    });
+  }
   for (const node of topNodes) addLead(node, bucketOf(node.thread) ?? "active");
   for (const { active, settled } of folders) {
     for (const node of active) addLead(node, "active");
@@ -643,7 +697,7 @@ export function buildHomeFolderList(input: {
     ...(input.snoozeLabelNow !== undefined ? { snoozeLabelNow: input.snoozeLabelNow } : {}),
     ...(input.snoozeEnvironmentIds ? { snoozeEnvironmentIds: input.snoozeEnvironmentIds } : {}),
     ...(input.queuedThreadKeys ? { queuedThreadKeys: input.queuedThreadKeys } : {}),
-    ...(input.moveAvailability ? { moveAvailability: input.moveAvailability } : {}),
+    ...(moveAvailability ? { moveAvailability } : {}),
   })) {
     if (entry.type === "v2-thread") entryByKey.set(threadKey(entry.item.thread), entry);
   }
@@ -708,9 +762,12 @@ export function buildHomeFolderList(input: {
       foldedAgentCount: 0,
     });
     const needsYouCount = agents.filter((row) => needsUser(row.thread)).length;
-    // An agent waiting on the user opens its lead by itself, as on web.
+    // An agent waiting on the user opens its lead by itself, as on web; the user's own close
+    // wins over that, so a tap always does what the row shows.
     const expanded =
-      needsYouCount > 0 || input.expandedLeadKeys.has(node.key) || searchExpandKeys.has(node.key);
+      searchExpandKeys.has(node.key) ||
+      input.expandedLeadKeys.has(node.key) ||
+      (needsYouCount > 0 && input.collapsedLeadKeys?.has(node.key) !== true);
     items.push({
       type: "folder-agents",
       key: `folder-agents:${node.key}`,
@@ -886,6 +943,7 @@ export function buildHomeFolderList(input: {
         ? item
         : { ...item, entry: { ...item.entry, showTrailingDivider } };
     }),
+    moveNeighbors,
     nextSnoozeWakeAt,
   };
 }
@@ -991,4 +1049,25 @@ function agentTreesAreEqual(
     previous.paused === next.paused &&
     previous.queued === next.queued
   );
+}
+
+export interface LeadExpansion {
+  readonly expanded: ReadonlySet<string>;
+  readonly collapsed: ReadonlySet<string>;
+}
+
+/**
+ * A tap on a lead's agents row, given what the row shows. Web keeps the same override per lead
+ * (Sidebar's `threadExpansionOverrides`): the tap flips what is on screen, whatever opened it.
+ */
+export function toggleLeadExpansion(
+  state: LeadExpansion,
+  leadKey: string,
+  shownExpanded: boolean,
+): LeadExpansion {
+  const expanded = new Set(state.expanded);
+  const collapsed = new Set(state.collapsed);
+  (shownExpanded ? expanded : collapsed).delete(leadKey);
+  (shownExpanded ? collapsed : expanded).add(leadKey);
+  return { expanded, collapsed };
 }

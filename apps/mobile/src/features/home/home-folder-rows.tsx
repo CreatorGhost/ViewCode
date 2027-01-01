@@ -222,7 +222,7 @@ export const HomeFolderAgentsToggle = memo(function HomeFolderAgentsToggle(props
   readonly needsYouCount: number;
   readonly expanded: boolean;
   readonly muted: boolean;
-  readonly onToggle: (leadKey: string) => void;
+  readonly onToggle: (leadKey: string, shownExpanded: boolean) => void;
 }) {
   const { leadKey, onToggle } = props;
   const label = `${props.agentCount} ${props.agentCount === 1 ? "agent" : "agents"}`;
@@ -248,7 +248,7 @@ export const HomeFolderAgentsToggle = memo(function HomeFolderAgentsToggle(props
         "min-h-[44px] flex-row items-center gap-1.5 pl-6 pr-4",
         props.muted && "opacity-60",
       )}
-      onPress={() => onToggle(leadKey)}
+      onPress={() => onToggle(leadKey, props.expanded)}
       style={pressedOpacity}
     >
       <Chevron expanded={props.expanded} size={10} />

@@ -2,7 +2,12 @@ import type { ThreadStructureVisibleTurnItem } from "@t3tools/client-runtime/sta
 import { MessageId, RunId, ThreadId, TurnItemId } from "@t3tools/contracts/baseSchemas";
 import { expect, it } from "vite-plus/test";
 
-import { assistantReplyRow, draftRunsFork } from "./assistantFork";
+import {
+  assistantReplyRow,
+  createForkGate,
+  draftAfterFork,
+  draftForkAction,
+} from "./assistantFork";
 
 // ViewCode: the phone had no "Fork from this response". Its feed draws messages, so the button
 // finds the reply's timeline row for the run to fork and the chat that owns it.
@@ -26,12 +31,37 @@ it("finds the row a reply forks from, including one inherited from another chat"
   expect(assistantReplyRow(rows, MessageId.make("unknown"))).toBeNull();
 });
 
-// ViewCode: a typed `/fork` was sent to the agent as a prompt.
-it("runs a typed /fork itself, but sends it on with attachments or while a request waits", () => {
+// ViewCode: a typed `/fork` was sent to the agent as a prompt, also while a request waited.
+it("runs a typed /fork itself and never sends it, refusing while a request waits", () => {
   const draft = { text: " /Fork ", attachmentCount: 0, canOperate: true, awaitingUser: false };
-  expect(draftRunsFork(draft)).toBe(true);
-  expect(draftRunsFork({ ...draft, text: "/fork this idea" })).toBe(false);
-  expect(draftRunsFork({ ...draft, attachmentCount: 1 })).toBe(false);
-  expect(draftRunsFork({ ...draft, awaitingUser: true })).toBe(false);
-  expect(draftRunsFork({ ...draft, canOperate: false })).toBe(false);
+  expect(draftForkAction(draft)).toBe("run");
+  expect(draftForkAction({ ...draft, awaitingUser: true })).toBe("blocked");
+  expect(draftForkAction({ ...draft, text: "/fork this idea" })).toBeNull();
+  expect(draftForkAction({ ...draft, attachmentCount: 1 })).toBeNull();
+  expect(draftForkAction({ ...draft, canOperate: false })).toBeNull();
+});
+
+// ViewCode: a second Send while history paged in forked twice, and the finished fork emptied a
+// draft the user had typed over the command.
+it("forks once per send and keeps text typed while the fork loads", async () => {
+  const gate = createForkGate();
+  let release!: () => void;
+  const loading = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let forks = 0;
+  const run = async () => {
+    await loading;
+    forks += 1;
+  };
+  const first = gate(run);
+  await gate(run);
+  release();
+  await first;
+  expect(forks).toBe(1);
+  await gate(run);
+  expect(forks).toBe(2);
+
+  expect(draftAfterFork(" /fork ")).toBe("");
+  expect(draftAfterFork("a new thought")).toBe("a new thought");
 });

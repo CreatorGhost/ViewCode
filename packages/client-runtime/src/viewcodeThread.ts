@@ -16,6 +16,7 @@ import type {
   OrchestrationV2Run,
   OrchestrationV2RunStatus,
   OrchestrationV2ThreadProjection,
+  OrchestrationV2ThreadReference,
   OrchestrationV2ThreadShell,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
@@ -50,7 +51,8 @@ export interface OrchestrationMessage {
    */
   readonly agentReport?: {
     readonly summary: string;
-    readonly childThreadId: ThreadId | null;
+    /** The reporting agents' threads, when known; another environment's are named with it. */
+    readonly agents: ReadonlyArray<OrchestrationV2ThreadReference>;
   };
 }
 
@@ -389,30 +391,55 @@ function stableList<A extends object>(
 
 type NotificationTurnItem = Extract<OrchestrationV2TurnItem, { readonly type: "notification" }>;
 
-/** The task ids a server-written message reports on, or null for any other message. */
+/**
+ * The task ids a server-written message reports on, or null for any other message. A question
+ * wake shares the source kind but reports `updated` (the server's `isDelegatedResultItem`): its
+ * text is instructions for the model, so it stays a notice.
+ */
 function reportedTaskIds(
   message: OrchestrationV2ConversationMessage,
 ): ReadonlyArray<string> | null {
   if (message.delegatedCompletion !== undefined) return message.delegatedCompletion.taskIds;
-  const source = message.notification?.source;
-  return source?.kind === "delegated_task" ? source.taskIds : null;
+  const notification = message.notification;
+  return notification?.source.kind === "delegated_task" && notification.outcome !== "updated"
+    ? notification.source.taskIds
+    : null;
 }
 
 const REPORT_HEADER_END = /(?::|\. Use task_status with taskId \S+ to read the result\.)$/;
+// What the server puts before the results when a linked task left a question open
+// (`openQuestionsText`): instructions for the model, with ids.
+const OPEN_QUESTIONS_OPENING = /^(?:Delegated task \(….{4}\) left a question open\. .*\n\n)+/;
 
 /**
- * The report a delegated-completion wake carries, without the line the server writes above each
- * result for the model: that line holds task and thread ids. Covers the wording of older servers
- * too (`Delegated task <id> (<title>) in child thread <id> [<status>]:`).
+ * A delegated-completion wake's report without the id-bearing line the server writes above each
+ * result, older wording included (`Delegated task <id> (<title>) in child thread <id> [<status>]:`).
+ * Only each reported task's header counts, in order from the first line; a look-alike line of
+ * the child's own report stays as written.
  */
-function delegatedReportMarkdown(text: string): {
+function delegatedReportMarkdown(
+  text: string,
+  taskIds: ReadonlyArray<string>,
+): {
   readonly body: string;
   readonly title: string | null;
   readonly status: string | null;
 } {
-  const lines = text.split("\n");
-  const headers = lines.flatMap((line, index) => {
-    if (!line.startsWith("Delegated task ") || !REPORT_HEADER_END.test(line)) return [];
+  const lines = text.replace(OPEN_QUESTIONS_OPENING, "").split("\n");
+  const headers: Array<{ index: number; title: string | null; status: string | null }> = [];
+  let from = 0;
+  for (const taskId of taskIds) {
+    const index = lines.findIndex(
+      (line, at) =>
+        at >= from &&
+        // The first header opens the message; each later one follows a blank line.
+        (headers.length === 0 ? at === 0 : lines[at - 1] === "") &&
+        line.startsWith("Delegated task ") &&
+        REPORT_HEADER_END.test(line) &&
+        (line.includes(`(…${taskId.slice(-4)})`) || line.startsWith(`Delegated task ${taskId} `)),
+    );
+    if (index === -1) break;
+    const line = lines[index]!;
     const title =
       /^Delegated task "(.*)" \[[a-z_]+\]/.exec(line)?.[1] ??
       /^Delegated task \S+ \((.*)\)(?: in child thread \S+)? (?:\[[a-z_]+\]|reached a terminal state)/.exec(
@@ -420,9 +447,10 @@ function delegatedReportMarkdown(text: string): {
       )?.[1] ??
       null;
     const status = [...line.matchAll(/ \[([a-z_]+)\]/g)].at(-1)?.[1] ?? null;
-    return [{ index, title, status }];
-  });
-  const single = headers.length === 1;
+    headers.push({ index, title, status });
+    from = index + 1;
+  }
+  const single = taskIds.length === 1 && headers.length === 1;
   for (const { index, title, status } of headers) {
     lines[index] = single
       ? ""
@@ -443,7 +471,7 @@ const parsedReports = new WeakMap<
 function reportOf(message: OrchestrationV2ConversationMessage) {
   let report = parsedReports.get(message);
   if (report === undefined) {
-    report = delegatedReportMarkdown(message.text);
+    report = delegatedReportMarkdown(message.text, reportedTaskIds(message) ?? []);
     parsedReports.set(message, report);
   }
   return report;
@@ -462,7 +490,9 @@ function reportMessageFor(
   const cached = presentedReports.get(message);
   if (cached !== undefined && cached.notice === notice) return cached.message;
   const report = reportOf(message);
-  const source = notice?.source ?? message.notification?.source;
+  const notification = notice ?? message.notification;
+  const source = notification?.source;
+  const childThreadId = source?.kind === "delegated_task" ? source.childThreadId : undefined;
   const presented: OrchestrationMessage = {
     id: message.id,
     role: "system",
@@ -476,7 +506,9 @@ function reportMessageFor(
         notice?.summary ??
         message.notification?.summary ??
         `Delegated task${report.title ? ` "${report.title}"` : ""} ${report.status?.replaceAll("_", " ") ?? "finished"}`,
-      childThreadId: (source?.kind === "delegated_task" ? source.childThreadId : undefined) ?? null,
+      // A grouped wake, or an agent on a linked machine, is named in `threads` instead.
+      agents:
+        childThreadId === undefined ? (notification?.threads ?? []) : [{ threadId: childThreadId }],
     },
   };
   presentedReports.set(message, { notice, message: presented });
@@ -870,7 +902,9 @@ export function viewCodeThread(projection: OrchestrationV2ThreadProjection): Vie
   // which replaces that notice, and every other wake is left to its notice.
   const reportNotices = items.filter(
     (item): item is NotificationTurnItem =>
-      item.type === "notification" && item.source.kind === "delegated_task",
+      item.type === "notification" &&
+      item.source.kind === "delegated_task" &&
+      item.outcome !== "updated",
   );
   const reportedNotices = new Set<OrchestrationV2TurnItem>();
   const conversation = projection.messages.flatMap((message): OrchestrationMessage[] => {

@@ -7,6 +7,8 @@ import {
 import { environmentTurnedOff } from "@t3tools/client-runtime/state/connections";
 import { threadAwaitsAdoption } from "@t3tools/client-runtime/state/peerLinks";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useGT } from "gt-react-native";
 import { useEffect, useEffectEvent, useState } from "react";
 import { View } from "react-native";
@@ -19,6 +21,7 @@ import { cn } from "../../lib/cn";
 import { useEnvironments } from "../../state/environments";
 import { useConnectLinkedEnvironment } from "../../state/linkedThread";
 import { threadHandoffEnvironment, useCanMoveThreads } from "../../state/threadHandoff";
+import { environmentThreadShells } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOpenLinkedThread, useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
@@ -239,4 +242,17 @@ export function ThreadHandoffCard({ thread }: { readonly thread: EnvironmentThre
       ) : null}
     </View>
   );
+}
+
+/** The open thread's move notice, from the shell that carries its handoff. */
+export function ThreadHandoffNotice(props: {
+  readonly environmentId: EnvironmentId;
+  readonly threadId: ThreadId;
+}) {
+  const thread = useAtomValue(
+    environmentThreadShells.nativeThreadShellAtom(
+      scopeThreadRef(props.environmentId, props.threadId),
+    ),
+  );
+  return thread === null ? null : <ThreadHandoffCard thread={thread} />;
 }

@@ -68,11 +68,13 @@ import {
 import {
   type HomeFolderListItem,
   type HomeStatusFilter,
+  type LeadExpansion,
   buildHomeFolderList,
   countHomeStatusFilters,
   homeFolderListItemsAreEqual,
   isHomeListedThread,
   resolveHomeAgentModelLabel,
+  toggleLeadExpansion,
 } from "./homeFolderList";
 import { buildLeadAgentMenuActions, isAgentMenuEvent } from "../agents/agentMenus";
 import { useAgentControlActions } from "../agents/useAgentControlActions";
@@ -447,12 +449,6 @@ export function HomeScreen(props: HomeScreenProps) {
     },
     [props.onPinThread],
   );
-  const handleMoveThread = useCallback(
-    (thread: EnvironmentThreadShell, direction: ThreadMoveDestination) => {
-      void props.onMoveThread(thread, direction);
-    },
-    [props.onMoveThread],
-  );
   const handleUnpinThread = useCallback(
     (thread: EnvironmentThreadShell) => {
       void props.onUnpinThread(thread);
@@ -482,7 +478,10 @@ export function HomeScreen(props: HomeScreenProps) {
   const [collapsedFolderKeys, setCollapsedFolderKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
-  const [expandedLeadKeys, setExpandedLeadKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [leadExpansion, setLeadExpansion] = useState<LeadExpansion>(() => ({
+    expanded: new Set(),
+    collapsed: new Set(),
+  }));
   const [expandedDoneLeadKeys, setExpandedDoneLeadKeys] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
@@ -498,7 +497,8 @@ export function HomeScreen(props: HomeScreenProps) {
     [],
   );
   const toggleLeadAgents = useCallback(
-    (key: string) => setExpandedLeadKeys((keys) => toggleSetKey(keys, key)),
+    (key: string, shownExpanded: boolean) =>
+      setLeadExpansion((state) => toggleLeadExpansion(state, key, shownExpanded)),
     [],
   );
   const toggleLeadDone = useCallback(
@@ -718,7 +718,8 @@ export function HomeScreen(props: HomeScreenProps) {
         pendingOrder,
         now: new Date().toISOString(),
         collapsedFolderKeys,
-        expandedLeadKeys,
+        expandedLeadKeys: leadExpansion.expanded,
+        collapsedLeadKeys: leadExpansion.collapsed,
         expandedDoneLeadKeys,
         folderSortOrders,
         expandedSettledFolderKeys,
@@ -732,7 +733,7 @@ export function HomeScreen(props: HomeScreenProps) {
       agentControl,
       collapsedFolderKeys,
       expandedDoneLeadKeys,
-      expandedLeadKeys,
+      leadExpansion,
       expandedSettledFolderKeys,
       folderScopes,
       folderSortOrders,
@@ -755,6 +756,28 @@ export function HomeScreen(props: HomeScreenProps) {
     ],
   );
   const folderItems = folderList.items;
+  // Read through a ref: the list rebuilds every minute and the rows' handler must stay stable.
+  const moveNeighborsRef = useRef(folderList.moveNeighbors);
+  useEffect(() => {
+    moveNeighborsRef.current = folderList.moveNeighbors;
+  }, [folderList]);
+  const handleMoveThread = useCallback(
+    (thread: EnvironmentThreadShell, direction: ThreadMoveDestination) => {
+      // One step in a folder is past the lead shown next to it, not the next row of the saved
+      // order, which can sit in another folder or on the other side of Needs you.
+      const targetId =
+        typeof direction === "string"
+          ? moveNeighborsRef.current.get(`${thread.environmentId}:${thread.id}`)?.[direction]
+          : undefined;
+      void props.onMoveThread(
+        thread,
+        targetId === undefined || typeof direction !== "string"
+          ? direction
+          : { targetId, section: "active", placement: direction === "up" ? "before" : "after" },
+      );
+    },
+    [props.onMoveThread],
+  );
   const leadEntries = useMemo(
     () => folderItems.flatMap((item) => (item.type === "folder-lead" ? [item.entry] : [])),
     [folderItems],

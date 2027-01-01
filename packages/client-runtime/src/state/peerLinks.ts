@@ -251,6 +251,14 @@ export const threadAwaitsAdoption = (thread: {
   isMovedThreadId(thread.id) && thread.linkOrigin != null && linkOriginIsFenced(thread.linkOrigin);
 
 /**
+ * ViewCode: whether a thread's copy here no longer takes messages because it is moving, or has
+ * moved, to another machine. The server refuses a send to it (`refuseMovedThread`).
+ */
+export const threadHandoffBlocksSend = (
+  thread: { readonly handoff?: { readonly state: string } | null } | null,
+): boolean => thread?.handoff?.state === "departing" || thread?.handoff?.state === "departed";
+
+/**
  * Takes unsent drafts along when their thread moves to another machine. The thread continues
  * under a new key there and the copy left behind redirects to it, so a draft that stayed could
  * not be reached. A machine the user switched off is not followed, so its draft stays too.
