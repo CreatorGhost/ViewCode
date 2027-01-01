@@ -1,5 +1,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { EnvironmentMachineKind } from "@t3tools/contracts/environment";
+import { resolveEnvironmentMachineKind } from "@t3tools/contracts/server";
 import { Link, useLocation, useNavigate, useParams, useRouter } from "@tanstack/react-router";
 import { useGT } from "gt-react";
 import { BotIcon, FolderIcon, MonitorSmartphoneIcon, SettingsIcon } from "lucide-react";
@@ -23,7 +25,10 @@ import { resolveProjectGroupColor } from "../../projectColor.logic";
 import { projectAccentClassName } from "../../projectIconColors";
 import { isHomeDraftOpen } from "../../homeDraft";
 import { useClientSettings, useEnvironmentSettings } from "../../hooks/useSettings";
-import type { SidebarProjectSnapshot } from "../../sidebarProjectGrouping";
+import {
+  projectGroupsSpanEnvironments,
+  type SidebarProjectSnapshot,
+} from "../../sidebarProjectGrouping";
 import { useEnvironments, usePrimaryEnvironmentId } from "../../state/environments";
 import {
   useQuietAllThreadShells,
@@ -32,6 +37,7 @@ import {
 import { EMPTY_SERVER_PROVIDERS, serverEnvironment } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
 import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
+import { EnvironmentMachineIcon } from "../EnvironmentMachineIcon";
 import { openProjectColorDialog } from "../ProjectColorPicker";
 import { ProjectFavicon } from "../ProjectFavicon";
 import { PullRequestGlyph } from "../pullRequest/pullRequestIcons";
@@ -46,6 +52,7 @@ import {
   buildRailProjectActivity,
   buildRailUsageRings,
   railProjectLabel,
+  railProjectMachine,
   resolveRailEnvironmentId,
 } from "./appRail.logic";
 import { RailUsageRingButton } from "./RailUsageRing";
@@ -94,9 +101,15 @@ const RailProjectButton = memo(function RailProjectButton(props: {
   selected: boolean;
   needsYou: number;
   working: number;
+  /** Set when the folder is on another machine: that machine's kind, and "On <name>". */
+  machineKind: EnvironmentMachineKind | null;
+  machineDescription: string | null;
   onSelect: (project: SidebarProjectSnapshot) => void;
 }) {
   const { project, needsYou, working } = props;
+  const name = props.machineDescription
+    ? `${project.displayName}, ${props.machineDescription}`
+    : project.displayName;
   const navigate = useNavigate();
   const projectColor = resolveProjectGroupColor(project);
   // `contents` keeps the tile a direct rail item while handing it --project-accent for its fill.
@@ -106,8 +119,8 @@ const RailProjectButton = memo(function RailProjectButton(props: {
       className={cn("contents", projectColor && projectAccentClassName(projectColor))}
     >
       <RailButton
-        label={railProjectLabel(project.displayName, { needsYou, working })}
-        tooltip={project.displayName}
+        label={railProjectLabel(name, { needsYou, working })}
+        tooltip={name}
         pressed={props.selected}
         project
         onClick={() => props.onSelect(project)}
@@ -142,6 +155,15 @@ const RailProjectButton = memo(function RailProjectButton(props: {
         }}
       >
         <ProjectFavicon project={project} className="size-5" bareMonogram />
+        {props.machineKind ? (
+          <span
+            aria-hidden
+            data-rail-machine=""
+            className="absolute -bottom-1 -left-1 flex size-3.5 items-center justify-center rounded-full bg-sidebar text-muted-foreground"
+          >
+            <EnvironmentMachineIcon kind={props.machineKind} className="size-2.5" />
+          </span>
+        ) : null}
         {needsYou > 0 ? (
           <span
             aria-hidden
@@ -166,7 +188,12 @@ const RailProjectButton = memo(function RailProjectButton(props: {
  * counts for threads waiting on the user and a static dot for working ones.
  */
 const RailProjectSwitcher = memo(function RailProjectSwitcher() {
-  const projectGroups = useSidebarProjectGroups();
+  // The sidebar's environment filter hides a machine's folders here too.
+  const excludedEnvironmentIds = useUiStateStore((store) => store.sidebarExcludedEnvironmentIds);
+  const projectGroups = useSidebarProjectGroups(new Set(excludedEnvironmentIds));
+  const { environments } = useEnvironments();
+  const primaryEnvironmentId = usePrimaryEnvironmentId();
+  const showMachines = projectGroupsSpanEnvironments(projectGroups);
   // The listed threads: a moved-away copy or a hidden tag's thread is not counted.
   const threads = useQuietListedThreadShells();
   const scopeKey = useUiStateStore((store) => store.sidebarProjectScopeKey);
@@ -192,6 +219,7 @@ const RailProjectSwitcher = memo(function RailProjectSwitcher() {
       </RailButton>
       {projectGroups.map((project) => {
         const activity = activityByProject.get(project.projectKey);
+        const machine = showMachines ? railProjectMachine(project, primaryEnvironmentId) : null;
         return (
           <RailProjectButton
             key={project.projectKey}
@@ -199,6 +227,14 @@ const RailProjectSwitcher = memo(function RailProjectSwitcher() {
             selected={selectedKey === project.projectKey}
             needsYou={activity?.needsYou ?? 0}
             working={activity?.working ?? 0}
+            machineKind={
+              machine &&
+              resolveEnvironmentMachineKind(
+                environments.find((item) => item.environmentId === machine.environmentId)
+                  ?.serverConfig ?? null,
+              )
+            }
+            machineDescription={machine?.description ?? null}
             onSelect={switchProject}
           />
         );

@@ -172,3 +172,23 @@ export function railProjectLabel(name: string, activity: RailProjectActivity | u
   if (activity && activity.working > 0) return `${name}, working`;
   return name;
 }
+
+/** The other machine a rail tile's folder lives on; null for a folder only on this one. */
+export function railProjectMachine(
+  project: Pick<SidebarProjectSnapshot, "memberProjects">,
+  primaryEnvironmentId: EnvironmentId | null,
+): { readonly environmentId: EnvironmentId; readonly description: string } | null {
+  const remote = project.memberProjects.filter(
+    (member) => member.environmentId !== primaryEnvironmentId,
+  );
+  const first = remote[0];
+  if (!first) return null;
+  const labels = [
+    ...new Set(remote.map((member) => member.environmentLabel ?? "another computer")),
+  ];
+  const alsoHere = remote.length < project.memberProjects.length;
+  return {
+    environmentId: first.environmentId,
+    description: `${alsoHere ? "Also on" : "On"} ${labels.join(", ")}`,
+  };
+}
