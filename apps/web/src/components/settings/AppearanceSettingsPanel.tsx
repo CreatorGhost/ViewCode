@@ -37,7 +37,7 @@ import { useSearchableSetting, useSettingsSubsection } from "./settingsSearch";
 import { AdvancedSettings } from "./AdvancedSettings";
 import { PanelAnimationsPreview } from "./PanelAnimationsPreview";
 import { TypographySection } from "./TypographySettings";
-import { ThreadDetailsItemsRow } from "./ThreadDetailsItemsRow";
+import { ThreadDetailsItemsRow, ThreadDetailsPresentationRow } from "./ThreadDetailsItemsRow";
 import { SidebarRowLayoutRow } from "./SidebarRowLayoutRow";
 import { ChatAppearanceSettings } from "./ChatAppearanceSettings";
 import { ProjectColorSettings } from "./ProjectColorSettings";
@@ -374,6 +374,7 @@ export function AppearanceSettingsPanel() {
           }
         />
         <ThreadDetailsItemsRow />
+        <ThreadDetailsPresentationRow />
         <SidebarRowLayoutRow />
         <SettingsRow
           {...searchableSetting("effort-display")}

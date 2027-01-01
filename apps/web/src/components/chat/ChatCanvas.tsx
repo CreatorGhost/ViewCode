@@ -9,8 +9,7 @@ import {
   type ChatCanvasMeasurements,
   type ChatCanvasStore,
 } from "./canvasStore";
-import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
-import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
+import { useClientSettings } from "../../hooks/useSettings";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
@@ -61,6 +60,7 @@ export function ChatCanvas({
   preview,
   composerOverlayElement,
   detailsCardTopInset = 0,
+  detailsCardDocks,
   rightPanelOpen,
   children,
   ...props
@@ -74,6 +74,8 @@ export function ChatCanvas({
   preview: ChatCanvasPreview | null;
   composerOverlayElement: HTMLElement | null;
   detailsCardTopInset?: number;
+  /** ViewCode: false keeps the details card a popover at every width, and no lane for it. */
+  detailsCardDocks: boolean;
 }) {
   const elementRef = useRef<HTMLDivElement | null>(null);
   const [element, setElement] = useState<HTMLDivElement | null>(null);
@@ -187,12 +189,12 @@ export function ChatCanvas({
       stopObservingComposer?.();
     };
   }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
-  // ViewCode: with the inline card off by product policy, no lane is kept for it.
-  const detailsCardInlineOpen = useRightPanelStore((state) =>
-    threadRef === null || !viewcodeProductPolicy.inlineThreadDetails
-      ? false
-      : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
+  // ViewCode: a card that stays a popover keeps no lane, and the docked one is shown or hidden
+  // app-wide rather than per thread.
+  const detailsCardShown = useClientSettings(
+    (settings) => settings.threadDetailsDockHidden !== true,
   );
+  const detailsCardInlineOpen = threadRef !== null && detailsCardDocks && detailsCardShown;
   const model = resolveChatCanvasModel({
     measurements,
     detailsCardMeasurement,
@@ -208,8 +210,8 @@ export function ChatCanvas({
     previewKey: preview?.key ?? null,
     measureDetailsCard: store.getState().measureDetailsCard,
     detailsCardTopInset: model.detailsCardTopInset,
-    preferredDetailsCard: model.preferredDetailsCard,
-    detailsCardPlacement: model.detailsCardPlacement,
+    preferredDetailsCard: detailsCardDocks ? model.preferredDetailsCard : null,
+    detailsCardPlacement: detailsCardDocks ? model.detailsCardPlacement : null,
   };
   const { layout } = context;
   const frame = layout.overlapsChat ? layout.frame : null;

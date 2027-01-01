@@ -314,7 +314,6 @@ import { isEditableFocused } from "../lib/editableFocus";
 import { backgroundVoiceInput, hasPresentedActiveVoiceInput } from "../speech/voiceInputSession";
 import { DEFAULT_RESOLVED_KEYBINDINGS, isMacPlatform } from "@t3tools/shared/keybindings";
 import { effectiveShortcutsForCommand, shortcutLabelForCommand } from "../keybindings";
-import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
 import { cn } from "~/lib/utils";
 import { stackedThreadToast, toastManager } from "./ui/toast";
 import { projectScriptIdFromCommand } from "~/projectScripts";
@@ -2479,15 +2478,21 @@ export default function ChatView(props: ChatViewProps) {
       : null;
   const canvasPreview = useThreadPreviewCanvasSource(activeThreadRef, shownPreviewMiniPlayer);
   const detailsCardThread = embedded ? null : activeThreadRef;
-  const threadPanelInlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, detailsCardThread, "inline"),
+  // ViewCode: the card docks beside the chat unless Settings keeps it a popup. The draft hero
+  // and a chat embedded in another panel have no card beside them.
+  const detailsCardDocks =
+    useClientSettings((settings) => settings.threadDetailsPresentation !== "popover") &&
+    !isDraftHeroState &&
+    !embedded;
+  // ViewCode: the docked card is shown or hidden for the whole app, not per thread as upstream's
+  // `inlineOpen` is, so hiding it in one chat hides it in all of them.
+  const threadPanelInlineOpen = useClientSettings(
+    (settings) => settings.threadDetailsDockHidden !== true,
   );
   // Selects only the mode, so canvas resizes rerender the chat view only when the
   // card switches presentation.
   const threadPanelPresentation = useStore(chatCanvasStore, (state) =>
-    // ViewCode: a canvas wide enough for the inline card still opens the popover, the only
-    // card ViewCode renders unless its product policy allows the inline one.
-    viewcodeProductPolicy.inlineThreadDetails
+    detailsCardDocks
       ? resolveChatCanvasModel({
           measurements: selectCanvasMeasurements(state, rightPanelOpen),
           detailsCardMeasurement: state.detailsCardMeasurement,
@@ -2497,13 +2502,11 @@ export default function ChatView(props: ChatViewProps) {
         }).detailsCardMode
       : "popover",
   );
-  const threadPanelOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(
-      state.threadPanelVisibilityByThreadKey,
-      activeThreadRef,
-      threadPanelPresentation,
-    ),
+  const threadPanelPopoverOpen = useRightPanelStore((state) =>
+    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, activeThreadRef, "popover"),
   );
+  const threadPanelOpen =
+    threadPanelPresentation === "inline" ? threadPanelInlineOpen : threadPanelPopoverOpen;
   const supportsThreadPullRequests = serverConfig !== null;
   const visiblePullRequests = visibleThreadPullRequests(
     (activeThreadShell ?? activeThread)?.pullRequests ?? [],
@@ -4654,6 +4657,7 @@ export default function ChatView(props: ChatViewProps) {
             threadRef={detailsCardThread}
             preview={canvasPreview}
             detailsCardTopInset={isThreadFindActive ? THREAD_FIND_BAR_RESERVED_HEIGHT : 0}
+            detailsCardDocks={detailsCardDocks}
             composerOverlayElement={isDraftHeroState ? null : composerOverlayElement}
             data-chat-workspace-drop-target="true"
             onDragEnter={workspaceFileDropHandlers.onDragEnter}

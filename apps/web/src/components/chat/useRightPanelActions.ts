@@ -24,7 +24,6 @@ import { useDiffPanelStore } from "../../diffPanelStore";
 import { type ThreadPanelPresentation } from "../../rightPanelLayout";
 import {
   selectSelectedRightPanelSurface,
-  selectThreadPanelOpen,
   selectThreadRightPanelState,
   type FileTabMode,
   type RightPanelSurface,
@@ -38,6 +37,8 @@ import { isBrowserSettingsReadError } from "../../browser/openFileInPreview";
 import { addBrowserSurface } from "../preview/addBrowserSurface";
 import { focusActivePanelTerminal, focusTerminal } from "../../lib/terminalFocus";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+import { getClientSettings, updateClientSettings } from "../../hooks/useSettings";
+import { subscribeToggleThreadDetails } from "./threadDetailsToggleBus";
 import { subscribePreviewAction } from "../preview/previewActionBus";
 import { dockFloatingPreviewInPanel, panelBrowserTabId } from "../preview/agentOpenedPreviews";
 import type { threadPullRequestPanelTarget } from "../pullRequest/pullRequestDetail.logic";
@@ -291,18 +292,17 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   const toggleRightPanelStable = useStableCallback(toggleRightPanel);
   const toggleThreadPanel = () => {
     if (!activeThreadRef) return;
-    const store = useRightPanelStore.getState();
     if (threadPanelPresentation === "inline") {
-      const open = selectThreadPanelOpen(
-        store.threadPanelVisibilityByThreadKey,
-        activeThreadRef,
-        "inline",
-      );
+      // ViewCode: the docked card is one app-wide choice, not upstream's per-thread `inlineOpen`.
+      const open = getClientSettings().threadDetailsDockHidden !== true;
       if (!open) requestWorkspaceFocus({ area: "details" }, view.document);
       else if (view.document.activeElement?.closest('[data-workspace-area="details"]'))
         requestWorkspaceContentFocus(view.document);
+      void updateClientSettings({ threadDetailsDockHidden: open });
+      return;
     }
-    store.toggleThreadPanel(activeThreadRef, threadPanelPresentation);
+    // A popover opens and closes per use and leaves the docked choice alone.
+    useRightPanelStore.getState().toggleThreadPanel(activeThreadRef, "popover");
   };
   const toggleThreadPanelStable = useStableCallback(toggleThreadPanel);
   const toggleRightPanelMaximized = () => {
@@ -363,6 +363,12 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
             if (action === "toggle-panel") togglePreviewPanelStable();
           }, view),
     [embedded, togglePreviewPanelStable, view],
+  );
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the command palette's request to toggle thread details
+  useEffect(
+    () => (embedded ? undefined : subscribeToggleThreadDetails(toggleThreadPanelStable, view)),
+    [embedded, toggleThreadPanelStable, view],
   );
 
   const shortcuts = {

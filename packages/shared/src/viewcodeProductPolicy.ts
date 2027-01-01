@@ -4,7 +4,6 @@ export const viewcodeProductPolicy = {
   // ViewCode only ever reads from it.
   upstreamHomeDirectoryName: ".t3",
   nativeProviderGoalUi: false,
-  inlineThreadDetails: false,
   nativeCliManagedRuntime: false,
   nativeUsageRecoveryUi: false,
   doctor: false,

@@ -94,6 +94,23 @@ export const NEW_INSTALL_THREAD_DETAILS_ITEMS: ClientSettings["threadDetailsItem
   machineLoad: true,
 };
 
+/**
+ * The first time the card docks beside the chat. An install that had context, usage limits and
+ * machine load all off gets them then, once; turning one off afterwards stays off.
+ */
+export function seedDockedThreadDetails(
+  settings: ThreadDetailsItemSettings & Pick<ClientSettings, "threadDetailsDockSeeded">,
+): Partial<ClientSettings> | null {
+  if (settings.threadDetailsDockSeeded) return null;
+  const visibility = resolveThreadDetailsVisibility(settings);
+  return visibility.usage || visibility.context || visibility.machineLoad
+    ? { threadDetailsDockSeeded: true }
+    : {
+        threadDetailsDockSeeded: true,
+        threadDetailsItems: { ...settings.threadDetailsItems, ...NEW_INSTALL_THREAD_DETAILS_ITEMS },
+      };
+}
+
 export function isDefaultThreadDetailsVisibility(visibility: ThreadDetailsVisibility) {
   return THREAD_DETAILS_ITEMS.every(
     (item) =>

@@ -1,7 +1,7 @@
-import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
 import { useGT } from "gt-react";
 import { workspaceAreaProps } from "../../lib/workspaceFocus";
 import {
+  useEffect,
   useLayoutEffect,
   useState,
   type MouseEventHandler,
@@ -19,8 +19,20 @@ import {
   resolveThreadDetailsCardDensity,
 } from "./threadDetailsCardLayout";
 import { observeResize } from "../../lib/observeResize";
-import { requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import { requestWorkspaceContentFocus, requestWorkspaceFocus } from "../../lib/workspaceFocus";
+import {
+  getClientSettings,
+  updateClientSettings,
+  useClientSettings,
+  useClientSettingsHydrated,
+} from "../../hooks/useSettings";
+import { seedDockedThreadDetails } from "./threadDetailsItems";
+import { ThreadDetailsControl } from "./ThreadDetailsControl";
+import { XIcon } from "lucide-react";
 import { useOwnerWindow } from "../../lib/ownerWindow";
+
+/** `h-9` */
+const DOCKED_HEADER_HEIGHT = 36;
 
 // Environment and workspace stay visible at compact density so they remain reachable by scrolling
 // without pushing previously compact cards into essential density.
@@ -70,18 +82,13 @@ export function ThreadDetailsCard({
   const ownerDocument = useOwnerWindow().document;
   const detailsArea = workspaceAreaProps("details", 3, gt`Thread details`);
   const canvas = useChatCanvas();
-  // ViewCode keeps the details card a popover unless its product policy allows the inline card.
-  const preferredPlacement = viewcodeProductPolicy.inlineThreadDetails
-    ? (canvas?.preferredDetailsCard ?? null)
-    : null;
-  const placement = viewcodeProductPolicy.inlineThreadDetails
-    ? (canvas?.detailsCardPlacement ?? null)
-    : null;
+  // The canvas reports no placement while ViewCode keeps the card a popover.
+  const preferredPlacement = canvas?.preferredDetailsCard ?? null;
+  const placement = canvas?.detailsCardPlacement ?? null;
   const mode = placement ? "inline" : "popover";
   const topInset = canvas?.detailsCardTopInset ?? 0;
-  const inlineOpen = useRightPanelStore((state) =>
-    selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
-  );
+  // ViewCode: one app-wide choice, not upstream's per-thread `inlineOpen`.
+  const inlineOpen = useClientSettings((settings) => settings.threadDetailsDockHidden !== true);
   const popoverOpen = useRightPanelStore((state) =>
     selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "popover"),
   );
@@ -93,20 +100,23 @@ export function ThreadDetailsCard({
   const contentHeights =
     measurements.key === measurementKey ? measurements.heights : { full: 0, compact: 0 };
   const height = placement?.height ?? Math.max(0, (canvas?.container.height ?? 0) - 52);
-  const density = resolveThreadDetailsCardDensity(height, contentHeights);
+  // Docked, the card's title row takes room from the content.
+  const density = resolveThreadDetailsCardDensity(
+    placement ? height - DOCKED_HEADER_HEIGHT : height,
+    contentHeights,
+  );
   const measureDetailsCard = canvas?.measureDetailsCard;
   const cardWidth = preferredPlacement?.width;
   // The mode derives from canvas measurements, the preview frame and the
   // inline flag, which live in three stores, so no single write site sees the
   // card leave popover mode. A flag left set would reopen the popover unasked
-  // when the card returns to popover mode, so an open popover moves to inline; a card
-  // opened as a popover before it measured can turn out to fit beside a preview.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- moves the open flag in the right panel store from popover to inline when the derived mode turns inline
+  // when the card returns to popover mode, so it is cleared.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- clears the popover's open flag in the right panel store when the derived mode turns inline
   useLayoutEffect(() => {
     if (mode !== "inline" || !popoverOpen) return;
-    const panels = useRightPanelStore.getState();
-    panels.setThreadPanelOpen(threadRef, "popover", false);
-    panels.setThreadPanelOpen(threadRef, "inline", true);
+    // ViewCode: the popover's flag is cleared; whether the docked card shows stays the user's
+    // app-wide choice.
+    useRightPanelStore.getState().setThreadPanelOpen(threadRef, "popover", false);
   }, [mode, popoverOpen, threadRef]);
   const [contentElement, setContentElement] = useState<HTMLDivElement | null>(null);
   const { environmentId, threadId } = threadRef;
@@ -157,17 +167,53 @@ export function ThreadDetailsCard({
     environmentId,
     threadId,
   ]);
+  const shownDocked = placement !== null && inlineOpen;
+  const settingsHydrated = useClientSettingsHydrated();
+  // The card docks by default, also on installs that predate docking, so no click handler sees
+  // the first time it shows.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records in client settings that the docked card has been shown, turning its optional rows on that once
+  useEffect(() => {
+    if (!shownDocked || !settingsHydrated) return;
+    const patch = seedDockedThreadDetails(getClientSettings());
+    if (patch) void updateClientSettings(patch);
+  }, [shownDocked, settingsHydrated]);
+  const hideDocked = (event: { currentTarget: Element }) => {
+    if (
+      event.currentTarget
+        .closest('[data-workspace-area="details"]')
+        ?.contains(ownerDocument.activeElement)
+    )
+      requestWorkspaceContentFocus(ownerDocument);
+    void updateClientSettings({ threadDetailsDockHidden: true });
+  };
   const card = (
     <div
+      // Adapted from J3 Code (MIT): docked, the card is a full-height column with one edge line.
       className={cn(
-        "dropdown-glass isolate contain-paint grid max-h-full grid-rows-[minmax(0,1fr)] overflow-hidden rounded-2xl",
-        mode === "popover" &&
-          "max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))]",
+        "isolate contain-paint grid max-h-full overflow-hidden",
+        mode === "inline"
+          ? "h-full grid-rows-[auto_minmax(0,1fr)] border-s border-border/70"
+          : "dropdown-glass max-h-[min(calc(100dvh-6.5rem),calc(var(--available-height,100dvh)-1rem))] grid-rows-[minmax(0,1fr)] rounded-2xl",
       )}
       style={placement ? { maxHeight: height } : undefined}
       onContextMenu={onContextMenu}
       data-thread-details-card
     >
+      {mode === "inline" ? (
+        <div className="flex h-9 items-center justify-between gap-2 ps-3.5 pe-1.5">
+          <h2 className="min-w-0 truncate text-xs font-medium text-muted-foreground select-none">
+            {gt`Thread details`}
+          </h2>
+          <ThreadDetailsControl
+            part="icon"
+            tone="muted"
+            aria-label={gt`Hide thread details`}
+            onClick={hideDocked}
+          >
+            <XIcon aria-hidden className="size-3.5" />
+          </ThreadDetailsControl>
+        </div>
+      ) : null}
       <ScrollArea scrollFade className="min-h-0">
         <div ref={setContentElement}>{children(density)}</div>
       </ScrollArea>
@@ -215,7 +261,7 @@ export function ThreadDetailsCard({
             right: placement.right,
             top: placement.y,
             width: placement.width,
-            maxHeight: height,
+            height,
           }}
           data-density={density}
           data-thread-details-panel="inline"
