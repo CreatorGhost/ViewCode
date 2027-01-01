@@ -201,10 +201,20 @@ export function createRelayForwarder(options: {
 }): RelayForwarder {
   const { target, send } = options;
   const streams = new Map<number, HttpStream | WsStream>();
-  const socketAgent =
-    target.kind === "socket"
-      ? new Undici.Agent({ connect: { socketPath: target.path } })
-      : undefined;
+  // A desktop client signs its upgrade (DPoP) for the relay's public address, and undici takes
+  // `Host` only from the URL. So the URL names the public host and this dials the local server.
+  const connectLocal = Undici.buildConnector(
+    target.kind === "socket" ? { socketPath: target.path } : {},
+  );
+  const localAgent = new Undici.Agent({
+    connect: (connectOptions, callback) =>
+      connectLocal(
+        target.kind === "socket"
+          ? connectOptions
+          : { ...connectOptions, hostname: target.host, port: String(target.port) },
+        callback,
+      ),
+  });
 
   const abort = (streamId: number, reason: string) => {
     send(makeJsonFrame(FrameType.Abort, streamId, { reason }));
@@ -290,16 +300,12 @@ export function createRelayForwarder(options: {
   const startWebSocket = (streamId: number, payload: Uint8Array) => {
     const open = parseWsOpen(payload);
     if (!open) return abort(streamId, "Malformed WebSocket open.");
-    const url =
-      target.kind === "socket"
-        ? `ws://localhost${open.path}`
-        : `ws://${target.host.includes(":") ? `[${target.host}]` : target.host}:${target.port}${open.path}`;
     let socket: InstanceType<typeof Undici.WebSocket>;
     try {
-      socket = new Undici.WebSocket(url, {
+      socket = new Undici.WebSocket(`ws://${hostHeaderFor(open.headers)}${open.path}`, {
         protocols: [...open.protocols],
         headers: Object.fromEntries(open.headers),
-        ...(socketAgent ? { dispatcher: socketAgent } : {}),
+        dispatcher: localAgent,
       });
     } catch {
       return abort(streamId, "Invalid WebSocket request.");
@@ -456,7 +462,7 @@ export function createRelayForwarder(options: {
     closeAll: () => {
       // Ending a stream removes it from the map; deleting during iteration is safe.
       for (const streamId of streams.keys()) endStream(streamId);
-      void socketAgent?.close().catch(() => undefined);
+      void localAgent.close().catch(() => undefined);
     },
   };
 }
