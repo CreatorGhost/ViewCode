@@ -377,7 +377,7 @@ describe("UsageResume", () => {
     ),
   );
 
-  it.effect("says nothing about a move the orchestrator refused for running background work", () =>
+  it.effect("says once that a move refused for running background work is waiting", () =>
     scoped((stateDir) =>
       withResume(stateDir, { switchAccountAtUsagePercent: 90 }, (harness, _resume, settle) =>
         Effect.gen(function* () {
@@ -387,7 +387,12 @@ describe("UsageResume", () => {
           yield* harness.idle(null);
           yield* settle;
           assert.deepEqual(yield* Ref.get(harness.switched), ["claudeSpare"]);
-          assert.deepEqual(yield* Ref.get(harness.summaries), []);
+          // Said once, however many turns are refused.
+          yield* harness.idle(null);
+          yield* settle;
+          const waiting = yield* Ref.get(harness.summaries);
+          assert.lengthOf(waiting, 1);
+          assert.include(waiting[0], "moves to claudeSpare once its background work stops");
           // The next finished turn tries again.
           yield* Ref.set(harness.switchRefused, false);
           yield* harness.idle(null);
@@ -549,6 +554,41 @@ describe("UsageResume", () => {
           yield* settle;
           assert.deepEqual(yield* harness.states, ["scheduled"]);
           assert.isTrue(yield* exists(file!));
+        }),
+      ),
+    ),
+  );
+
+  it.effect("drops the schedule once an automatic turn after the limit finishes", () =>
+    scoped((stateDir, [file]) =>
+      withResume(stateDir, {}, (harness, _resume, settle) =>
+        Effect.gen(function* () {
+          yield* Ref.set(harness.windows, [fiveHourWindow(HOUR)]);
+          yield* harness.fail();
+          yield* settle;
+          const wake = (runId: string) =>
+            harness.publish({
+              type: "turn-start",
+              threadId: THREAD,
+              messageId: `message:${runId}`,
+              runId,
+              automatic: true,
+            });
+
+          // An automatic turn that hits the limit again keeps the resume.
+          yield* wake("run:still-limited");
+          yield* harness.fail();
+          yield* settle;
+          assert.isTrue(yield* exists(file!));
+
+          // One that finishes means the thread is running again: no second "continue" later.
+          yield* wake("run:child-result");
+          yield* harness.publish({ type: "ready", threadId: THREAD, runId: "run:child-result" });
+          yield* settle;
+          assert.isFalse(yield* exists(file!));
+          yield* TestClock.adjust(Duration.millis(2 * HOUR));
+          yield* settle;
+          assert.equal(yield* Queue.size(harness.continues), 0);
         }),
       ),
     ),

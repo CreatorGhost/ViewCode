@@ -7071,7 +7071,9 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
           });
         }
       }
-      let armedShell = (yield* orchestrator.getShellSnapshot()).threads.find(
+      // ViewCode: archiving the parent takes this idle agent with it, so it reads as archived.
+      const armedSnapshot = yield* orchestrator.getShellSnapshot();
+      let armedShell = [...armedSnapshot.threads, ...(armedSnapshot.archivedThreads ?? [])].find(
         (thread) => thread.id === threadId,
       )!;
       if (checkAutoSettle) {
@@ -7134,6 +7136,12 @@ it.layer(layerTest)("usage-limit recovery", (it) => {
         true,
         DateTime.toEpochMillis(yield* DateTime.now),
       );
+      if (scenario === "parent-archived") {
+        // Archived with its parent, the agent is offered no continuation at all.
+        assert.isNotNull(armedShell.archivedAt);
+        assert.isNull(resume);
+        return;
+      }
       assert.isNotNull(resume);
       if (scenario === "archive") {
         yield* orchestrator.dispatch({

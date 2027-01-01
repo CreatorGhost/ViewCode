@@ -250,11 +250,15 @@ turn (the web client holds it until the turn ends), and a fresh conversation rep
   turn records "resumed". Native `UsageLimitRecoveryWorker` defers message
   dispatch while the ViewCode resume policy owns it, preventing duplicate work.
   Only the user's own message cancels a scheduled resume; an automatic one (a
-  child's result, a merge wake) on a limited thread leaves it in place.
+  child's result, a merge wake) on a limited thread leaves it in place, unless
+  that automatic run then completes: the thread is running again, so the
+  schedule is dropped rather than spend a second "continue" turn (matched by
+  run id, `automaticRuns`). An automatic run that fails on the limit keeps it.
 - A model-selection change no user asked for (the account switch at the usage
   threshold, an agent's configure) carries `keepBackgroundWork`: it is refused
   while the session runs background agents or commands, not applied by
-  restarting the session, and the caller tries again after the next turn.
+  restarting the session, and the caller tries again after the next turn. The
+  refused account switch says so once per wait (`switchWaiting`), never per turn.
 - The state clients show is a `viewcode.usage-resume` activity (latest wins),
   carried as an optional payload on a native system notice. Desktop notification
   decisions use `AgentControlState.usageResume`, not an early generic failure
@@ -315,6 +319,14 @@ fork of a side chat is an ordinary chat: `forkInheritedThread` drops
 Archiving, unarchiving and deleting a parent take its side chats along
 (`liveSideChatIds`): those named by a fork transfer, and by lineage the ones
 bootstrapped during the parent's first turn, which have no transfer.
+
+Archive and unarchive also take a lead's agents (`liveDeletionCascadeIds`, as
+delete does). An agent with a queued or active run is never hidden: it and the
+agents under it stay. Restoring a lead brings back the agents archived with it
+or within `AGENT_ARCHIVE_BATCH_WINDOW_MS` before it (older clients archive a
+tree agents first), not ones the user archived on their own earlier. Servers
+that do this send the `threadArchiveCascadesAgents` capability; a client
+archives agents first only where it is absent.
 
 ## RockBot
 
@@ -978,7 +990,8 @@ send as usual. There is no loop or queue behind it.
   settles once a run has ended after the merge. Merges older than six hours settle as before, so
   an update never wakes every old thread at once. The wake speaks for nobody, so `mergeWakeAllowed`
   skips a thread the user stopped or snoozed and one that is out of usage; it settles once the
-  wake window has passed. A thread paused with the agent Stop control is skipped too: the paused
+  wake window has passed. Nothing clears `limitRecovery` after a thread runs again, so it counts
+  as out of usage only while it names the latest run. A thread paused with the agent Stop control is skipped too: the paused
   set is its own service (`agents/AgentPause.ts`) so the sweep reads the set `AgentMessaging`
   writes. `server.ts` must give both the same `AgentPause.layer`.
 - Two views (user decision), switched above the list and remembered. Projects is the fixed
@@ -1474,6 +1487,23 @@ The mobile React Compiler remains off through `upstreamMobileCompiler`; the
 upstream coverage/lint ratchet is retained behind that policy until the existing
 ViewCode screens are validated for compiler adoption. Android foldable/rail and
 layout changes stay excluded with the navigation redesign.
+
+Mobile Home draws a lead with its agents, so it cannot read upstream's
+`navigationThreadShellsAtom`, which leaves agents out. It reads
+`listedThreadShellsAtom` (`viewcodeThreadAtoms.ts`): the same hidden-tag and
+moved-copy rules with agents kept. A task delegated from a chat on another
+computer nests under that chat while it is listed (`parentKeyLookup` in
+`homeFolderList.ts`, web's `delegatedUnderParent`). Move up and down step past
+the lead the folder shows next in the same group (`moveNeighbors`): the saved
+order spans every folder and Needs you is not part of it. A moved thread's
+notice is upstream's `ThreadHandoffCard`, mounted above the composer; mobile has
+no menu item that starts a move.
+
+A delegated agent's wake is a report row on mobile only when it is a result: a
+question wake shares the source kind with outcome `updated` and stays a notice
+(`reportedTaskIds`, as the server's `isDelegatedResultItem`). Report headers are
+matched to the wake's task ids, so a line of the child's own text is never
+rewritten.
 
 "Needs you" has one definition, `packages/shared/src/threadNeedsYou.ts`: a pending
 approval or question, never a failure or a ready plan. Thread shells, sidebar and

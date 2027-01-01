@@ -98,7 +98,7 @@ type Job =
       readonly request: string;
       readonly usageLimit?: boolean;
     }
-  | { readonly kind: "ready"; readonly threadId: ThreadId }
+  | { readonly kind: "ready"; readonly threadId: ThreadId; readonly runId: string | undefined }
   | { readonly kind: "user-turn"; readonly threadId: ThreadId }
   | { readonly kind: "model"; readonly threadId: ThreadId; readonly modelKey: string }
   | { readonly kind: "removed"; readonly threadId: ThreadId };
@@ -242,6 +242,10 @@ const make = Effect.gen(function* () {
   const accountName = (provider: ServerProvider) => provider.displayName ?? provider.instanceId;
   // Limit stops answered by moving account since the thread last worked; a stale reading cannot bounce it forever.
   const accountMoves = new Map<string, number>();
+  /** Threads told once that their account switch waits for background work. */
+  const switchWaiting = new Set<string>();
+  /** The run an automatic turn started, by thread, until it ends or another turn starts. */
+  const automaticRuns = new Map<string, string>();
 
   /**
    * The account the thread should move to when switching accounts is on, after
@@ -278,14 +282,31 @@ const make = Effect.gen(function* () {
     const thread = yield* findThread(threadId);
     if (!thread || thread.archived) return;
     const picked = yield* findAccountSwitch(thread, false);
-    if (picked === null) return;
+    if (picked === null) {
+      switchWaiting.delete(threadId);
+      return;
+    }
     // Refused while the session runs background work; the next finished turn tries again.
     const moved = yield* runtime.setModelSelection({
       threadId,
       modelSelection: picked.selection,
       commandId: CommandId.make(`server:account-switch:${yield* uuid}`),
     });
-    if (!moved) return;
+    if (!moved) {
+      // Said once: a thread that always has background work is refused after every turn.
+      if (switchWaiting.has(threadId)) return;
+      switchWaiting.add(threadId);
+      lastNote.delete(threadId);
+      yield* note(
+        threadId,
+        { state: "resumed" },
+        `${accountName(picked.from)} has used ${Math.round(picked.fromUsedPercent ?? 0)}% of its usage; this thread moves to ${accountName(picked.to)} once its background work stops.`,
+      );
+      // The move itself is still announced, though it records the same state.
+      lastNote.delete(threadId);
+      return;
+    }
+    switchWaiting.delete(threadId);
     yield* note(
       threadId,
       { state: "resumed" },
@@ -532,8 +553,19 @@ const make = Effect.gen(function* () {
       case "failed":
         return yield* handleFailure(job);
       case "ready":
-        // A pending resume is not undone by an idle report; only a user action drops it.
-        if (schedules.has(job.threadId)) return;
+        if (schedules.has(job.threadId)) {
+          // A pending resume is not undone by an idle report; only a user action drops it, or
+          // an automatic turn (a child's result, a merge wake) that started after the limit and
+          // finished: the thread is running again, and the resume would only spend a second turn.
+          if (job.runId === undefined || automaticRuns.get(job.threadId) !== job.runId) return;
+          yield* drop(job.threadId, true);
+          yield* note(
+            job.threadId,
+            { state: "resumed" },
+            "Running again after the limit; the scheduled resume is no longer needed.",
+          );
+        }
+        automaticRuns.delete(job.threadId);
         attempts.delete(job.threadId);
         retries.delete(job.threadId);
         yield* publishState(job.threadId, null);
@@ -553,6 +585,8 @@ const make = Effect.gen(function* () {
         // Archived or deleted: nothing runs in it, and keep-awake is released.
         yield* drop(job.threadId, true);
         decided.delete(job.threadId);
+        switchWaiting.delete(job.threadId);
+        automaticRuns.delete(job.threadId);
         requests.delete(job.threadId);
         signals.delete(job.threadId);
         return;
@@ -575,6 +609,7 @@ const make = Effect.gen(function* () {
     Effect.suspend(() => {
       switch (event.type) {
         case "failed":
+          automaticRuns.delete(event.threadId);
           return worker.enqueue({
             kind: "failed",
             threadId: event.threadId,
@@ -589,14 +624,18 @@ const make = Effect.gen(function* () {
           return Effect.void;
         }
         case "ready":
-          return worker.enqueue({ kind: "ready", threadId: event.threadId });
+          return worker.enqueue({ kind: "ready", threadId: event.threadId, runId: event.runId });
         case "turn-start": {
           signals.delete(event.threadId);
           requests.set(event.threadId, event.messageId);
+          automaticRuns.delete(event.threadId);
           if (ours.delete(event.messageId)) return Effect.void;
           // Only the user's own message takes the thread back; a child's result or a merge wake
-          // on a limited thread must not cancel its resume.
-          if (event.automatic) return Effect.void;
+          // on a limited thread must not cancel its resume unless that turn then finishes.
+          if (event.automatic) {
+            if (event.runId !== undefined) automaticRuns.set(event.threadId, event.runId);
+            return Effect.void;
+          }
           return worker.enqueue({ kind: "user-turn", threadId: event.threadId });
         }
         case "model":

@@ -39,6 +39,7 @@ import {
 import { secretRequestPageUrl } from "./secretRequest.ts";
 import { hasOnlyPairedSurrogates } from "./threadMetadataMcp.ts";
 import { LastThreadTitleRegeneration, ThreadTitleRegeneration } from "./threadTitle.ts";
+import { ThreadGoal } from "./viewcodeThreadMetadata.ts";
 import {
   ThreadGroup,
   OrchestrationV2Actor,
@@ -1041,6 +1042,9 @@ export const OrchestratorMcpThreadImportInput = Schema.Struct({
   messages: Schema.Array(OrchestratorMcpImportedMessage).check(Schema.isMaxLength(2_000)),
   /** Set when a message has `context`, so an older receiver refuses instead of dropping it. */
   messageContext: Schema.optional(Schema.Boolean),
+  /** ViewCode: the thread's goal and debug mode move with it. An older receiver refuses them. */
+  viewcodeGoal: Schema.optional(ThreadGoal),
+  debugMode: Schema.optional(Schema.Boolean),
   /** Sent as the thread's first message here, so its agent picks up where it left off. */
   continuationPrompt: Schema.optional(OrchestratorMcpPrompt),
 });

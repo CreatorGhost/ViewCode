@@ -186,6 +186,9 @@ const make = Effect.gen(function* () {
         projectId: input.projectId,
         title: input.title,
         ...(input.group ? { group: input.group } : {}),
+        // ViewCode: a moved thread keeps its goal and debug mode.
+        ...(input.viewcodeGoal ? { viewcodeGoal: input.viewcodeGoal } : {}),
+        ...(input.debugMode ? { debugMode: true } : {}),
         providerInstanceId: input.modelSelection.instanceId,
         modelSelection: input.modelSelection,
         runtimeMode: input.runtimeMode,
