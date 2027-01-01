@@ -17,7 +17,7 @@ import {
   type SidechatPreference,
 } from "@t3tools/client-runtime/state/sidechat";
 
-import { EnvironmentId, type MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as Option from "effect/Option";
 import { useMemo, useRef, useState } from "react";
@@ -129,7 +129,6 @@ function SideChatContent({ route }: SideChatSheetProps) {
   const displayedError =
     error ?? (!pending && !working ? (active?.session?.lastError ?? null) : null);
   const [question, setQuestion] = useState("");
-  const [submittedMessageId, setSubmittedMessageId] = useState<MessageId | null>(null);
   const listRef = useRef<LegendListRef | null>(null);
   const freeze = useSharedValue(false);
   const contentInsetEndAdjustment = useSharedValue(0);
@@ -169,7 +168,6 @@ function SideChatContent({ route }: SideChatSheetProps) {
     setShowList(false);
     setPicked(null);
     setQuestion("");
-    setSubmittedMessageId(null);
     clearError();
   };
   const openAsThread = () => {
@@ -190,7 +188,8 @@ function SideChatContent({ route }: SideChatSheetProps) {
     });
     if (messageId !== null) {
       setQuestion("");
-      setSubmittedMessageId(messageId);
+      // Follow the new question and its answer even after the reader scrolled up.
+      void listRef.current?.scrollToEnd({ animated: false });
     }
   };
 
@@ -304,7 +303,6 @@ function SideChatContent({ route }: SideChatSheetProps) {
             listRef={listRef}
             freeze={freeze}
             anchorMessageId={null}
-            submittedMessageId={submittedMessageId}
             contentInsetEndAdjustment={contentInsetEndAdjustment}
             contentTopInset={0}
             contentBottomInset={12}

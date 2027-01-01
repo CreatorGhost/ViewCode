@@ -129,7 +129,7 @@ import { threadVisitTracker } from "../../state/thread-visits";
 import { environmentThreadShells } from "../../state/threads";
 import { ThreadHandoffNotice } from "./ThreadHandoffCard";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-live-follow";
+import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-scroll-position";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
 import { IOS_NAV_BAR_HEIGHT } from "../../lib/layoutMetrics";
 import { deviceEnvironment } from "../../state/device";
@@ -865,7 +865,6 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
   useEffect(() => {
     if (
       submittedMessageId === null ||
-      anchorMessageId !== submittedMessageId ||
       lastScrolledSubmittedMessageIdRef.current === submittedMessageId ||
       contentPresentationKind !== "ready" ||
       (!selectedThreadFeed.some(
@@ -895,7 +894,12 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
           ) {
             return;
           }
-          return scrollMessageToEnd({ animated: true, closeKeyboard: false });
+          // Every send returns to the end. Only the first message of a chat glides there: a later
+          // one can arrive while replies stream, and an animation would chase a moving end.
+          return scrollMessageToEnd({
+            animated: anchorMessageId === submittedMessageId,
+            closeKeyboard: false,
+          });
         })
         .catch(() => {
           if (
@@ -941,6 +945,7 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
         hasStartedTurn: props.selectedThread.latestTurn !== null,
         hasUserMessage,
         queuedMessageCount: props.selectedThreadQueueCount,
+        deliveryDeferred: props.connectionStateLabel !== "connected",
       }),
     );
     composerEditorRef.current?.blur();
@@ -948,6 +953,7 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
   }, [
     anchorMessageId,
     clearUsageLimitsFor,
+    props.connectionStateLabel,
     props.onSendMessage,
     props.selectedThread.latestTurn,
     props.selectedThreadQueueCount,
@@ -1079,7 +1085,6 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
               listRef={listRef}
               freeze={freeze}
               anchorMessageId={anchorMessageId}
-              submittedMessageId={submittedMessageId}
               contentInsetEndAdjustment={combinedContentInsetEndAdjustment}
               contentTopInset={0}
               contentBottomInset={
@@ -1092,11 +1097,12 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
               onHeaderMaterialVisibilityChange={props.onHeaderMaterialVisibilityChange}
               onEndFollowEnabledChange={setEndFollowEnabled}
               lastMessageChipFollowsKeyboard={composerFollowsKeyboard}
-              lastMessageChipBottomInset={
-                estimatedOverlayHeight +
-                (showFloatingStatus || showScrollToEndButton
-                  ? FLOATING_WORKING_CONTROL_COVERAGE
-                  : LAST_MESSAGE_CHIP_REST_GAP)
+              lastMessageChipGap={
+                showFloatingStatus
+                  ? 0
+                  : showScrollToEndButton
+                    ? FLOATING_WORKING_CONTROL_COVERAGE
+                    : LAST_MESSAGE_CHIP_REST_GAP
               }
               skills={selectedProviderSkills}
               onUseArtifactTemplate={handleUseArtifactTemplate}

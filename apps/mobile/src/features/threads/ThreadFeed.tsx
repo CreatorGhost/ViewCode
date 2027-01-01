@@ -71,7 +71,13 @@ import {
   useWindowDimensions,
 } from "react-native";
 import Animated from "react-native-reanimated";
-import { FadeIn, FadeOut, ReduceMotion, type SharedValue } from "react-native-reanimated";
+import {
+  FadeIn,
+  FadeOut,
+  ReduceMotion,
+  type SharedValue,
+  useAnimatedStyle,
+} from "react-native-reanimated";
 import {
   normalizeNativeMarkdownUrl,
   resolveMarkdownInlineCodePresentation,
@@ -147,7 +153,6 @@ import { cn } from "../../lib/cn";
 import {
   type LayoutVariant,
   deriveCenteredContentHorizontalPadding,
-  deriveThreadFeedInitialContentInset,
   deriveThreadWorkLogSizing,
 } from "../../lib/viewcodeLayout";
 import {
@@ -169,11 +174,8 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { useThreadShell } from "../../state/entities";
 import { AssistantForkButton } from "./AssistantForkButton";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
-import {
-  type ThreadFeedLiveFollowEvent,
-  type ThreadWorkGroupScrollPosition,
-  resolveThreadFeedLiveFollow,
-} from "./thread-feed-live-follow";
+import { type ThreadWorkGroupScrollPosition } from "./thread-feed-live-follow";
+import { THREAD_FEED_END_FOLLOW_PROPS } from "./threadFeedEndFollow";
 import {
   THREAD_DISCLOSURE_TRANSITION_MS,
   ThreadAgentSpawnCard,
@@ -317,7 +319,6 @@ export interface ThreadFeedProps {
   readonly listRef: RefObject<LegendListRef | null>;
   readonly freeze: SharedValue<boolean>;
   readonly anchorMessageId: MessageId | null;
-  readonly submittedMessageId: MessageId | null;
   readonly contentInsetEndAdjustment: SharedValue<number>;
   readonly contentTopInset?: number;
   readonly contentBottomInset?: number;
@@ -326,11 +327,8 @@ export interface ThreadFeedProps {
   readonly usesAutomaticContentInsets?: boolean;
   readonly onHeaderMaterialVisibilityChange?: (visible: boolean) => void;
   readonly onEndFollowEnabledChange?: (enabled: boolean) => void;
-  /**
-   * Distance from the feed's bottom edge to the "Your last message" chip. The
-   * screen supplies it so the chip clears the floating scroll/status controls.
-   */
-  readonly lastMessageChipBottomInset?: number;
+  /** Room between the feed's end inset and the "Your last message" chip, for the controls there. */
+  readonly lastMessageChipGap?: number;
   /** Whether the chip rides the keyboard; the screen passes the composer's own flag. */
   readonly lastMessageChipFollowsKeyboard?: boolean;
   readonly skills?: ReadonlyArray<SelectableMarkdownSkill>;
@@ -2376,7 +2374,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const disclosureAnchorKeyRef = useRef<string | null>(null);
   const headerMaterialVisibleRef = useRef(false);
   const previousLatestTurnRef = useRef(props.latestTurn);
-  const userScrollSettleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const { width: windowWidth, fontScale } = useWindowDimensions();
   const { appearance } = useAppearancePreferences();
   const workRowSizing = useMemo(
@@ -2398,34 +2395,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   const [viewportHeight, setViewportHeight] = useState(0);
   const [disclosureToggleSettling, setDisclosureToggleSettling] = useState(false);
-  // Live-follow latch. LegendList's maintainScrollAtEnd alone re-pins the feed
-  // whenever the viewport drifts back inside its geometric threshold, which
-  // yanked users off history they were reading every time a stream chunk grew
-  // a row. Scrolling away or expanding a disclosure above the end breaks
-  // follow; reaching the end (or sending / switching threads) re-arms it.
-  const [endFollowEnabled, setEndFollowEnabled] = useState(true);
-  const endFollowEnabledRef = useRef(true);
-  // A "user scroll session" spans from drag start through the end of its
-  // momentum; scroll events only break follow inside that session, so MVCP
-  // compensations and programmatic scrolls never strand a follower.
-  const userScrollSessionRef = useRef(false);
-  const setEndFollow = useCallback(
-    (enabled: boolean) => {
-      if (endFollowEnabledRef.current === enabled) {
-        return;
-      }
-      endFollowEnabledRef.current = enabled;
-      setEndFollowEnabled(enabled);
-      props.onEndFollowEnabledChange?.(enabled);
-    },
-    [props.onEndFollowEnabledChange],
-  );
-  const transitionEndFollow = useCallback(
-    (event: ThreadFeedLiveFollowEvent) => {
-      setEndFollow(resolveThreadFeedLiveFollow(endFollowEnabledRef.current, event));
-    },
-    [setEndFollow],
-  );
   const [interactionState, setInteractionState] = useState<{
     readonly copiedRowId: string | null;
     readonly expandedWorkGroups: Record<string, boolean>;
@@ -2481,11 +2450,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   const bottomContentInset = props.contentBottomInset ?? 18;
   const usesNativeAutomaticInsets =
     props.usesAutomaticContentInsets === true && Platform.OS === "ios";
-  const initialContentInset = deriveThreadFeedInitialContentInset({
-    platform: Platform.OS,
-    usesNativeAutomaticInsets,
-    bottomContentInset,
-  });
   // With automatic insets the header inset lives in UIKit's adjustedContentInset,
   // which LegendList's JS anchoring math cannot see — it measures the anchored
   // end space from the scroll view's frame top. Fold the header height back into
@@ -2814,73 +2778,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       // UIKit's adjustedContentInset, so topContentInset is 0 here). Add the
       // header height back or the material toggles a full header too late.
       reportHeaderMaterialVisibility(event.nativeEvent.contentOffset.y + anchorTopInset > 6);
-      // LegendList recomputes its inset-aware end distance before invoking
-      // this handler, so getState() is current. Only the actual end re-arms
-      // follow: its broader maintain-scroll threshold is large enough for a
-      // streaming chunk to pull a user back before their upward drag escapes.
-      // A live user-scroll session still wins even if the first scroll event
-      // remains inside LegendList's at-end tolerance.
-      const listState = props.listRef.current?.getState();
-      if (listState) {
-        transitionEndFollow({
-          type: "scroll",
-          isAtEnd: listState.isAtEnd,
-          userScrollSessionActive: userScrollSessionRef.current,
-        });
-      }
     },
-    [reportHeaderMaterialVisibility, anchorTopInset, props.listRef, transitionEndFollow],
+    [reportHeaderMaterialVisibility, anchorTopInset],
   );
-  const clearUserScrollSettle = useCallback(() => {
-    if (userScrollSettleTimerRef.current !== null) {
-      clearTimeout(userScrollSettleTimerRef.current);
-      userScrollSettleTimerRef.current = null;
-    }
-  }, []);
-  const handleScrollBeginDrag = useCallback(() => {
-    clearUserScrollSettle();
-    userScrollSessionRef.current = true;
-    // Pause before the first scroll event. Otherwise a stream update can run
-    // maintainScrollAtEnd between touch-down and the drag leaving its threshold.
-    transitionEndFollow({ type: "user-scroll-begin" });
-  }, [clearUserScrollSettle, transitionEndFollow]);
-  const finishUserScroll = useCallback(
-    (releaseIsAtEnd?: boolean) => {
-      clearUserScrollSettle();
-      const userScrollSessionActive = userScrollSessionRef.current;
-      userScrollSessionRef.current = false;
-      transitionEndFollow({
-        type: "user-scroll-end",
-        // With no momentum, preserve the finger-release position. Streaming
-        // growth during the native momentum-detection window must not turn a
-        // release at the live edge into an opt-out from follow.
-        isAtEnd: releaseIsAtEnd ?? props.listRef.current?.getState().isAtEnd ?? false,
-        userScrollSessionActive,
-      });
-    },
-    [clearUserScrollSettle, props.listRef, transitionEndFollow],
-  );
-  // Finger-lift velocity is not a reliable momentum signal: a gentle fling
-  // can report zero and still decelerate. Give native momentum a short window
-  // to announce itself; if it does, onMomentumScrollBegin cancels this fallback
-  // and the session survives until the settled momentum-end position. This
-  // mirrors the native-event handoff used by the home thread list's scroll gate.
-  const handleScrollEndDrag = useCallback(() => {
-    clearUserScrollSettle();
-    const releaseIsAtEnd = props.listRef.current?.getState().isAtEnd ?? false;
-    userScrollSettleTimerRef.current = setTimeout(() => finishUserScroll(releaseIsAtEnd), 160);
-  }, [clearUserScrollSettle, finishUserScroll, props.listRef]);
-  const handleMomentumScrollBegin = useCallback(() => {
-    if (userScrollSessionRef.current) {
-      clearUserScrollSettle();
-    }
-  }, [clearUserScrollSettle]);
-  const handleMomentumScrollEnd = useCallback(() => {
-    finishUserScroll();
-  }, [finishUserScroll]);
-
-  useEffect(() => clearUserScrollSettle, [clearUserScrollSettle]);
-
   const handleViewportLayout = useCallback((event: LayoutChangeEvent) => {
     const nextWidth = Math.round(event.nativeEvent.layout.width);
     const nextHeight = Math.round(event.nativeEvent.layout.height);
@@ -2902,22 +2802,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   useEffect(() => {
     reportHeaderMaterialVisibility(false);
   }, [feedThreadKey, reportHeaderMaterialVisibility]);
-
-  // A thread switch opens pinned to the end; a send explicitly returns to the
-  // live edge (ThreadDetailScreen scrolls the new message into place). Both
-  // re-arm follow regardless of where the user had scrolled before.
-  useEffect(() => {
-    clearUserScrollSettle();
-    userScrollSessionRef.current = false;
-    transitionEndFollow({ type: "reset" });
-  }, [clearUserScrollSettle, feedThreadKey, transitionEndFollow]);
-  useEffect(() => {
-    if (props.submittedMessageId !== null) {
-      clearUserScrollSettle();
-      userScrollSessionRef.current = false;
-      transitionEndFollow({ type: "reset" });
-    }
-  }, [clearUserScrollSettle, props.submittedMessageId, transitionEndFollow]);
 
   const expandedWorkGroupIds = useMemo(() => {
     const ids = new Set<string>();
@@ -2994,8 +2878,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
   );
   // The empty↔filled key below remounts the list and resets its imperative
   // content-inset override. Seed the fresh instance synchronously with the
-  // current overlay height before the scroll integration's next reaction;
-  // on Android the declarative contentInset floor covers this same window.
+  // current overlay height before the scroll integration's next reaction.
+  // Never pass a contentInset prop for it on Android: the list subtracts that
+  // from every later report, so its end lands a composer height too high.
   // The thinking row a running thread shows while its messages load is not
   // content: the list must still remount, and so open at the end, when they
   // arrive.
@@ -3006,6 +2891,37 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       props.listRef.current?.reportContentInset({ bottom });
     }
   }, [listMountKey, props.contentInsetEndAdjustment, props.listRef]);
+  // The measured inset, not an estimate: the composer grows with its text and its checkout strip.
+  const { contentInsetEndAdjustment, lastMessageChipGap = 0 } = props;
+  const lastMessageChipStyle = useAnimatedStyle(
+    () => ({ bottom: contentInsetEndAdjustment.value + lastMessageChipGap }),
+    [contentInsetEndAdjustment, lastMessageChipGap],
+  );
+  // The list owns end following; the screen only mirrors it. Before the first landing the list
+  // reports a position above the end, which would flash the scroll-to-end button.
+  const readyListKeyRef = useRef<string | null>(null);
+  const { listRef, onEndFollowEnabledChange } = props;
+  const reportEndFollow = useCallback(() => {
+    const state = listRef.current?.getState();
+    if (state && readyListKeyRef.current === listMountKey) {
+      onEndFollowEnabledChange?.(state.isFollowingEnd || state.isAtEnd);
+    }
+  }, [listMountKey, listRef, onEndFollowEnabledChange]);
+  const handleListReady = useCallback(() => {
+    readyListKeyRef.current = listMountKey;
+    reportEndFollow();
+  }, [listMountKey, reportEndFollow]);
+  useLayoutEffect(() => {
+    const state = listRef.current?.getState();
+    if (!state) return;
+    const stops = [
+      state.listen("isAtEnd", reportEndFollow),
+      state.listen("isFollowingEnd", reportEndFollow),
+    ];
+    return () => {
+      for (const stop of stops) stop();
+    };
+  }, [listRef, reportEndFollow]);
 
   const anchoredEndSpace = useMemo(
     () =>
@@ -3075,32 +2991,31 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     disclosureSettleFrameRef.current = requestAnimationFrame(() => {
       disclosureSettleSecondFrameRef.current = requestAnimationFrame(() => {
-        // A disclosure can leave the reader above the end without a drag.
-        // Reconcile follow before a later layout or resume can re-pin it.
-        const listState = props.listRef.current?.getState();
-        if (listState) {
-          transitionEndFollow({
-            type: "disclosure-settled",
-            isAtEnd: listState.isAtEnd,
-            userScrollSessionActive: userScrollSessionRef.current,
-          });
-        }
+        // Opening a row stopped following. Resume it only for a reader the row left at the end.
+        const list = props.listRef.current;
+        if (list?.getState().isAtEnd) void list.scrollToEnd({ animated: false });
         disclosureAnchorKeyRef.current = null;
         setDisclosureToggleSettling(false);
         disclosureSettleFrameRef.current = null;
         disclosureSettleSecondFrameRef.current = null;
       });
     });
-  }, [props.listRef, transitionEndFollow]);
+  }, [props.listRef]);
 
-  const suspendEndScrollMaintenanceForDisclosure = useCallback((anchorKey: string | null) => {
-    disclosureAnchorKeyRef.current = anchorKey;
-    setDisclosureToggleSettling(true);
-  }, []);
+  const suspendEndScrollMaintenanceForDisclosure = useCallback(
+    (anchorKey: string) => {
+      // cancelScroll leaves end following; the anchor then keeps the tapped row still.
+      props.listRef.current?.cancelScroll();
+      props.listRef.current?.anchorVisibleContent({ key: anchorKey });
+      disclosureAnchorKeyRef.current = anchorKey;
+      setDisclosureToggleSettling(true);
+    },
+    [props.listRef],
+  );
 
   // Start the quiet-frame countdown after React has committed the disclosure.
-  // Every measured item-size change restarts it, so end maintenance cannot
-  // wake between the data mutation and LegendList's final layout correction.
+  // Every measured item-size change restarts it, so following cannot resume
+  // between the data mutation and LegendList's final layout correction.
   useLayoutEffect(() => {
     if (disclosureAnchorKeyRef.current !== null) {
       settleDisclosureAfterLayout();
@@ -3119,20 +3034,6 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
       settleDisclosureAfterLayout();
     }
   }, [settleDisclosureAfterLayout]);
-
-  const shouldRestoreVisibleContentPosition = useCallback((entry: RenderedFeedEntry) => {
-    const disclosureAnchorKey = disclosureAnchorKeyRef.current;
-    return disclosureAnchorKey === null || entry.id === disclosureAnchorKey;
-  }, []);
-
-  const maintainVisibleContentPosition = useMemo(
-    () => ({
-      data: true,
-      size: true,
-      shouldRestorePosition: shouldRestoreVisibleContentPosition,
-    }),
-    [shouldRestoreVisibleContentPosition],
-  );
 
   const onCopyWorkRow = useCallback((rowId: string, value: string) => {
     copyTextWithHaptic(value, {
@@ -3215,7 +3116,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
     }
     void Haptics.selectionAsync();
     // Leave follow first or maintainScrollAtEnd pulls the list straight back down.
-    setEndFollow(false);
+    props.listRef.current?.cancelScroll();
     void props.listRef.current
       ?.scrollToIndex({
         index: lastUserMessageIndex,
@@ -3224,7 +3125,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
         animated: true,
       })
       .catch(() => undefined);
-  }, [anchorTopInset, lastUserMessageIndex, props.listRef, setEndFollow]);
+  }, [anchorTopInset, lastUserMessageIndex, props.listRef]);
 
   const onToggleReasoning = useCallback(
     (messageId: string) => {
@@ -3452,41 +3353,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
               : { scrollIndicatorInsets: { top: topContentInset, bottom: 0 } })}
             {...(anchoredEndSpace ? { anchoredEndSpace } : {})}
             contentInsetEndAdjustment={props.contentInsetEndAdjustment}
-            // ViewCode patched @legendapp/list 3.3.5 with start/static inset adjustments; the
-            // upstream 3.9.0 the merge brought has no such props until that patch is ported.
-            // Android: the composer overlay only exists as the keyboard
-            // integration's animated bottom padding, which the list's scroll
-            // math cannot see until the inset reports above land — and those
-            // arrive via runOnJS, racing the remounted list's one-shot initial
-            // scroll-at-end. Seed the estimated overlay height as a declarative
-            // contentInset floor: LegendList consumes it in JS math only
-            // (Android's ScrollView has no native contentInset prop) and the
-            // first reported override REPLACES it instead of adding to it.
-            // Not on iOS: there the prop would reach UIKit and inset natively
-            // on top of the animated padding.
-            {...(initialContentInset ? { contentInset: initialContentInset } : {})}
             // The keyboard integration's offset math (end pinning, max scroll)
             // must add the same UIKit-added extra, or its keyboard-open end
             // targets land one safe-area short of the true resting offset.
             adjustedInsetCompensation={usesNativeAutomaticInsets ? insets.bottom : 0}
             freeze={props.freeze}
-            // Follow the measured end immediately. Animating toward an estimated
-            // end races row measurement when a pending message is acknowledged.
-            maintainScrollAtEnd={
-              disclosureToggleSettling || !endFollowEnabled
-                ? false
-                : {
-                    animated: false,
-                    on: {
-                      dataChange: true,
-                      itemLayout: true,
-                      layout: true,
-                    },
-                  }
-            }
-            maintainVisibleContentPosition={
-              endFollowEnabled && !disclosureToggleSettling ? false : maintainVisibleContentPosition
-            }
+            // The list tracks drags, momentum and end following itself. Switching these props from
+            // scroll events fights it: rows above the reader move them, and a send is not followed.
+            {...THREAD_FEED_END_FOLLOW_PROPS}
             data={renderedFeed}
             extraData={listAppearanceData}
             renderItem={renderItem}
@@ -3503,6 +3377,9 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             drawDistance={500}
             keyboardShouldPersistTaps="always"
             keyboardDismissMode="none"
+            // Android scrolls a tapped selectable message into view when it takes focus, which moves
+            // the reader and reads as a scroll away from the end.
+            scrollsChildToFocus={false}
             keyboardLiftBehavior="whenAtEnd"
             // Seed the list's scroll math with the real viewport before its own
             // onLayout: the empty→filled remount can then tell at mount that
@@ -3527,10 +3404,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             alignItemsAtEnd
             initialScrollAtEnd
             onScroll={handleScroll}
-            onScrollBeginDrag={handleScrollBeginDrag}
-            onScrollEndDrag={handleScrollEndDrag}
-            onMomentumScrollBegin={handleMomentumScrollBegin}
-            onMomentumScrollEnd={handleMomentumScrollEnd}
+            onReady={handleListReady}
             scrollEventThrottle={16}
             ListHeaderComponent={
               <>
@@ -3565,7 +3439,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
             <Animated.View
               pointerEvents="box-none"
               className="absolute inset-x-0 z-10 items-center"
-              style={{ bottom: props.lastMessageChipBottomInset ?? bottomContentInset }}
+              style={lastMessageChipStyle}
               entering={LAST_MESSAGE_CHIP_ENTERING}
               exiting={LAST_MESSAGE_CHIP_EXITING}
             >

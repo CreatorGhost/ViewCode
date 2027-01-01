@@ -1437,6 +1437,14 @@ end of `ChatView.browser.test.tsx`, which load the app's styles because that fil
   changing draft or unmounting cancels it. Levels reach the waveform through
   `subscribeDictationLevels`, never React state.
 
+## Mobile chat scrolling
+
+LegendList owns drags, momentum and following the end. The screen mirrors its state and never
+switches `maintainScrollAtEnd` or `maintainVisibleContentPosition` from scroll events; the
+library uses one pass for both, so turning place holding off strands a following reader when a
+row above folds. On Android the feed must not pass `contentInset`: the keyboard wrapper
+subtracts it from every reported inset, which puts the list's end behind the composer.
+
 ## Thinking log
 
 The web work log draws its steps on one rail with markers and file chips
