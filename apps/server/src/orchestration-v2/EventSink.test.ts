@@ -2244,6 +2244,8 @@ const observeWorkerRequests = (
         .mockImplementation(function (this: NodeWorkerThreads.Worker, ...args) {
           post.apply(this, args);
           const request = args[0] as Parameters<typeof onRequest>[0] & { readonly type?: string };
+          // The client posts a bare `0` on a timer after writes to prompt a checkpoint; not a request.
+          if (typeof request !== "object" || request === null) return;
           if (request.type !== "close" && request.type !== "check") onRequest(request);
         });
     }),
