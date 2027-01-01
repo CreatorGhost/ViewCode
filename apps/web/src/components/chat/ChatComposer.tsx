@@ -364,6 +364,7 @@ import { closeOpenPopups } from "../ui/open-popups";
 import { Spinner } from "../ui/spinner";
 import { useManagedPolicy } from "../../state/managedPolicy";
 import { ComposerScheduleButton } from "./ComposerScheduleButton";
+import { composerScheduleAttachmentCount } from "./composerSchedule.logic";
 import { hasProviderSetup } from "./ProviderStatusBanner";
 import { type AppModelOption, getAppModelOptionsForInstance } from "../../modelSelection";
 import type { UnifiedSettings } from "@t3tools/contracts/settings";
@@ -5887,7 +5888,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       worktreePath={
                         activeThread?.worktreePath ?? viewcodeDraftThread?.worktreePath ?? null
                       }
-                      attachmentCount={composerImages.length + composerFiles.length}
+                      attachmentCount={composerScheduleAttachmentCount({
+                        images: composerImages,
+                        files: composerFiles,
+                        terminalContexts: composerTerminalContexts,
+                        previewAnnotations: composerPreviewAnnotations,
+                        reviewComments: composerReviewComments,
+                        threadContexts: composerThreadContexts,
+                        environmentContexts: composerEnvironmentContexts,
+                      })}
                     />
                   )}
                   <ComposerFooterPrimaryActions
@@ -5928,6 +5937,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     {viewcodeDictation.available ? (
                       <ComposerDictationButton
                         disabled={phase === "connecting"}
+                        busyElsewhere={viewcodeDictation.busyElsewhere}
                         shortcutLabel={shortcutLabelForCommand(keybindings, "composer.dictate")}
                         onToggle={viewcodeDictation.toggle}
                       />

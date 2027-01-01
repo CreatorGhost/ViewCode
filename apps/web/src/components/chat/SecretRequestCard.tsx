@@ -19,7 +19,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { AuthProvidersManageScope } from "@t3tools/contracts/auth";
+import { AuthOrchestrationOperateScope, AuthProvidersManageScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { OrchestrationV2ProjectedTurnItem } from "@t3tools/contracts/orchestrationV2";
 import type { SecretProviderId } from "@t3tools/contracts/secretReference";
@@ -42,7 +42,7 @@ import { flushSync } from "react-dom";
 import { textDirection } from "~/textDirection";
 
 import { serverEnvironment } from "../../state/server";
-import { useEnvironmentScope } from "../../state/session";
+import { useEnvironmentScope, useEnvironmentScopeDenied } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Button } from "../ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
@@ -168,6 +168,9 @@ function PendingSecretRequestForm(props: {
   const [reference, setReference] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // ViewCode: a read-only connection's answer is refused, after the secret has been sent.
+  const readOnly = useEnvironmentScopeDenied(props.environmentId, AuthOrchestrationOperateScope);
+  const locked = submitting || readOnly;
   // Enter and click can both submit before a render.
   const inFlight = useRef(false);
   const inputs = secretRequestInputs(item, messages);
@@ -180,7 +183,7 @@ function PendingSecretRequestForm(props: {
 
   const formRef = useRef<HTMLFormElement>(null);
   const fill = useEffectEvent((value: string) => {
-    if (inFlight.current || source !== null) return false;
+    if (inFlight.current || source !== null || readOnly) return false;
     const index = inputs.findIndex(
       (input) => input.secret && !secretRequestValue(values, input.key).trim(),
     );
@@ -207,7 +210,7 @@ function PendingSecretRequestForm(props: {
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
-    if (input === null || inFlight.current) return;
+    if (input === null || inFlight.current || readOnly) return;
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
@@ -257,7 +260,7 @@ function PendingSecretRequestForm(props: {
       label={multiple ? input.label : undefined}
       prefix={prefix}
       value={secretRequestValue(values, input.key)}
-      disabled={submitting}
+      disabled={locked}
       invalid={error !== null}
       describedBy={describedBy}
       onChange={(value) => setValues((current) => ({ ...current, [input.key]: value }))}
@@ -349,7 +352,7 @@ function PendingSecretRequestForm(props: {
               value={source?.id ?? null}
               sources={sources}
               label={item.label}
-              disabled={submitting}
+              disabled={locked}
               onValueChange={(next) => {
                 setSourceId(next);
                 setError(null);
@@ -372,7 +375,7 @@ function PendingSecretRequestForm(props: {
                     spellCheck={false}
                     placeholder={source.referencePlaceholder}
                     value={reference}
-                    disabled={submitting}
+                    disabled={locked}
                     aria-invalid={error !== null || undefined}
                     aria-describedby={describedBy}
                     onChange={(event) => {
@@ -386,13 +389,13 @@ function PendingSecretRequestForm(props: {
           )}
           {/* One group, so a narrow pane wraps both buttons together. */}
           <div className="ms-auto flex max-w-full flex-wrap items-center justify-end gap-1">
-            <Button type="submit" disabled={submitting || !canSave}>
+            <Button type="submit" disabled={locked || !canSave}>
               <T>Save securely</T>
             </Button>
             <Button
               type="button"
               variant="ghost-muted"
-              disabled={submitting}
+              disabled={locked}
               onClick={() => void send({ type: "decline" })}
             >
               <T>Decline</T>

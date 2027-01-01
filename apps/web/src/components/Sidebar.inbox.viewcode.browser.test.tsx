@@ -274,42 +274,57 @@ it("says how many folded helpers need the user, and marks a chat on another comp
 
 // "Archive all" is a bulk action on a folder's Settled group. It must ask first, take each
 // settled chat with its agents, and leave every other chat alone.
-it("archives a folder's settled chats with their agents, after asking", async () => {
-  const settled = (minute: number) => ({
-    settledOverride: "settled" as const,
-    settledAt: at(minute),
-  });
-  const lead = chat("Seed data", HARBOR, settled(12));
-  const helper: FakeThread = { ...chat("Parse header row", HARBOR), providerSubagentOf: lead.id };
-  const solo = chat("Import from CSV", HARBOR, settled(11));
-  // Settled, but one of its agents still works: the tree stays active.
-  const busyLead = chat("Offline map tiles", HARBOR, settled(13));
-  const busyHelper: FakeThread = {
-    ...chat("Fetch tiles", HARBOR, { status: "running", latestRunCompletedAt: null }),
-    providerSubagentOf: busyLead.id,
-  };
-  const { app } = await openSidebar(
-    asks,
-    [asks, lead, helper, solo, busyLead, busyHelper],
-    { acceptCommands: true, capabilities: { threadSettlement: true } },
-    "projects",
-  );
-  await using _app = app;
-  await expect.element(page.getByTestId("sidebar-settled-group")).toHaveTextContent("Settled · 2");
-  const archived = () =>
-    dispatchedCommands().flatMap((command) =>
-      command.type === "thread.archive" ? [command.threadId] : [],
+// A server that archives a lead's agents with it (`threadArchiveCascadesAgents`) is sent the
+// leads alone, so restoring a lead brings its agents back; an older one gets agents first.
+it.each([
+  { server: "older", cascades: false },
+  { server: "cascading", cascades: true },
+])(
+  "archives a folder's settled chats with their agents, after asking ($server server)",
+  async ({ cascades }) => {
+    const settled = (minute: number) => ({
+      settledOverride: "settled" as const,
+      settledAt: at(minute),
+    });
+    const lead = chat("Seed data", HARBOR, settled(12));
+    const helper: FakeThread = { ...chat("Parse header row", HARBOR), providerSubagentOf: lead.id };
+    const solo = chat("Import from CSV", HARBOR, settled(11));
+    // Settled, but one of its agents still works: the tree stays active.
+    const busyLead = chat("Offline map tiles", HARBOR, settled(13));
+    const busyHelper: FakeThread = {
+      ...chat("Fetch tiles", HARBOR, { status: "running", latestRunCompletedAt: null }),
+      providerSubagentOf: busyLead.id,
+    };
+    const { app } = await openSidebar(
+      asks,
+      [asks, lead, helper, solo, busyLead, busyHelper],
+      {
+        acceptCommands: true,
+        capabilities: { threadSettlement: true, threadArchiveCascadesAgents: cascades },
+      },
+      "projects",
     );
+    await using _app = app;
+    await expect
+      .element(page.getByTestId("sidebar-settled-group"))
+      .toHaveTextContent("Settled · 2");
+    const archived = () =>
+      dispatchedCommands().flatMap((command) =>
+        command.type === "thread.archive" ? [command.threadId] : [],
+      );
 
-  await page.getByRole("button", { name: "Archive all settled threads" }).click();
-  const dialog = page.getByRole("alertdialog");
-  await expect.element(dialog.getByText("Archive all 2 settled threads?")).toBeVisible();
-  await expect.element(dialog.getByText(/^Their agents are archived with them/)).toBeVisible();
-  await dialog.getByRole("button", { name: "Cancel" }).click();
-  await expect.element(dialog).not.toBeInTheDocument();
-  expect(archived()).toEqual([]);
+    await page.getByRole("button", { name: "Archive all settled threads" }).click();
+    const dialog = page.getByRole("alertdialog");
+    await expect.element(dialog.getByText("Archive all 2 settled threads?")).toBeVisible();
+    await expect.element(dialog.getByText(/^Their agents are archived with them/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(archived()).toEqual([]);
 
-  await page.getByRole("button", { name: "Archive all settled threads" }).click();
-  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
-  await vi.waitFor(() => expect(archived()).toEqual([helper.id, lead.id, solo.id]));
-});
+    await page.getByRole("button", { name: "Archive all settled threads" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+    await vi.waitFor(() =>
+      expect(archived()).toEqual(cascades ? [lead.id, solo.id] : [helper.id, lead.id, solo.id]),
+    );
+  },
+);

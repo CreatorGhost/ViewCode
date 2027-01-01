@@ -109,6 +109,7 @@ vi.mock(import("../threadNotifications"), async (original) => ({
 }));
 
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
+import { selectSidechatDock, useSidechatDockStore } from "../sidechatDockStore";
 import { useUiStateStore } from "../uiStateStore";
 import { startThreadNotifications } from "./ThreadNotificationCoordinator";
 
@@ -752,6 +753,63 @@ const sideChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals
       },
     ],
   }),
+});
+
+// A side chat asked from the dock is marked by `kind` alone, with no `lineage.sideChat`.
+const dockChat = (latestTurn: (typeof thread)["latestTurn"], hasPendingApprovals = false) => {
+  const base = sideChat(latestTurn, hasPendingApprovals);
+  const [parent, chat] = Option.getOrThrow(base.snapshot).threads;
+  const { sideChat: _mark, ...lineage } = (chat as { lineage: Record<string, unknown> }).lineage;
+  return {
+    ...base,
+    snapshot: Option.some({ threads: [parent, { ...chat, kind: "sidechat", lineage }] }),
+  };
+};
+
+it("treats a dock side chat as a side chat: its request is the parent's to announce", async () => {
+  await using app = setup();
+  state.shells.set("one", dockChat(thread.latestTurn));
+  app.start();
+  state.shells.set("one", dockChat(thread.latestTurn, true));
+  state.shells.set(
+    "one",
+    dockChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
+  );
+  await vi.waitFor(() => expect(TestNotification.sent).toHaveLength(1));
+  expect(TestNotification.sent.map((sent) => sent.title)).toEqual(["Thread completed"]);
+  // The notification opens the parent with the dock on that chat.
+  TestNotification.sent[0]!.dispatchEvent(new Event("click"));
+  expect(state.navigate).toHaveBeenCalledWith({
+    to: "/$environmentId/$threadId",
+    params: { environmentId: EnvironmentId.make("one"), threadId: "parent" },
+  });
+  const parentRef = { environmentId: EnvironmentId.make("one"), threadId: ThreadId.make("parent") };
+  expect(selectSidechatDock(useSidechatDockStore.getState().byParentKey, parentRef)).toMatchObject({
+    open: true,
+    activeThreadId: "side-chat",
+  });
+  useSidechatDockStore.getState().close(parentRef);
+});
+
+it("shows no finished toast for a side chat being read in the dock", async () => {
+  await using app = setup();
+  const parentRef = { environmentId: EnvironmentId.make("one"), threadId: ThreadId.make("parent") };
+  useSidechatDockStore.getState().setActive(parentRef, ThreadId.make("side-chat"));
+  useSidechatDockStore.getState().open(parentRef);
+  await using cleanup = new AsyncDisposableStack();
+  cleanup.defer(() => useSidechatDockStore.getState().close(parentRef));
+  state.inApp = true;
+  state.mode = "sound";
+  focused = true;
+  state.shells.set("one", dockChat(thread.latestTurn));
+  app.start();
+  app.openThread("one", "parent");
+  state.shells.set(
+    "one",
+    dockChat({ turnId: "turn", state: "completed", completedAt: "2026-09-13T07:00:01.000Z" }),
+  );
+  await vi.waitFor(() => expect(state.sound).toHaveBeenCalled());
+  expect(state.toast).not.toHaveBeenCalled();
 });
 
 it("notifies when a side chat finishes", async () => {

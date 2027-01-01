@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import {
   filterSidebarProjectScopeItems,
   isSidebarListedThread,
   isSidebarTopLevelFork,
+  sidebarParentThreadKey,
   sortLogicalProjectsForSidebar,
 } from "./Sidebar.logic";
 
@@ -68,5 +70,39 @@ describe("project folders (ViewCode)", () => {
       "updated_at",
     );
     expect(ordered.map((project) => project.projectKey)).toEqual(["new", "old"]);
+  });
+});
+
+// ViewCode guard: with two computers connected, a task delegated to the other one belongs
+// under its lead, not among the top-level chats.
+describe("sidebarParentThreadKey (ViewCode)", () => {
+  const lineage = { relationshipToParent: null };
+  const here = "env-here" as never;
+  const there = "env-there" as never;
+
+  it("nests a delegated task under its lead on the other computer", () => {
+    const child = {
+      environmentId: there,
+      delegatedFrom: { environmentId: here, threadId: "lead" as never },
+      lineage,
+    };
+    const lead = { environmentId: here, parentThreadId: null, lineage };
+    expect(sidebarParentThreadKey(child)).toBe(
+      scopedThreadKey(scopeThreadRef(here, "lead" as never)),
+    );
+    expect(sidebarParentThreadKey(lead)).toBeNull();
+  });
+
+  it("still nests a child agent and lists a fork beside its source", () => {
+    expect(
+      sidebarParentThreadKey({ environmentId: here, parentThreadId: "lead" as never, lineage }),
+    ).toBe(scopedThreadKey(scopeThreadRef(here, "lead" as never)));
+    expect(
+      sidebarParentThreadKey({
+        environmentId: here,
+        parentThreadId: "source" as never,
+        lineage: { relationshipToParent: "fork" },
+      }),
+    ).toBeNull();
   });
 });

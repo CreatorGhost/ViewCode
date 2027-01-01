@@ -52,6 +52,11 @@ export const useDictationStore = create<DictationStore>(() => ({
   transcript: "",
 }));
 
+/** Whether another owner holds the one app-wide dictation, so `ownerKey` cannot start its own. */
+export function dictationHeldByAnother(store: DictationStore, ownerKey: string): boolean {
+  return store.ownerKey !== null && store.ownerKey !== ownerKey && store.state.phase !== "error";
+}
+
 const levelListeners = new Set<(level: number) => void>();
 
 /** Hears the microphone level of every 50 ms frame while dictation listens. */

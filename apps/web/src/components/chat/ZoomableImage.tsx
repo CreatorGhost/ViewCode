@@ -80,6 +80,8 @@ export function ZoomableImage({
   const viewportRef = useRef<HTMLDivElement>(null);
   const [mounted, setMounted] = useState(false);
   const [naturalSize, setNaturalSize] = useState({ width: 0, height: 0 });
+  // Some browsers report no natural size for an SVG without one, even once it has loaded.
+  const [loaded, setLoaded] = useState(false);
   const view = useOwnerWindow();
   const viewerSize = useSyncExternalStore(
     (onChange) => subscribeViewerSize(view, onChange),
@@ -207,7 +209,7 @@ export function ZoomableImage({
           height: height || undefined,
           maxHeight,
           cursor: zoom > 1 ? (dragging ? "grabbing" : "grab") : "zoom-in",
-          visibility: onFitted && !naturalSize.width ? "hidden" : undefined,
+          visibility: onFitted && !loaded ? "hidden" : undefined,
         }}
         onClick={(event) => {
           // Pointer capture emits a click after dragging; preserve zoom.
@@ -297,7 +299,10 @@ export function ZoomableImage({
               return;
             }
             // The caller measures the viewport, so its fitted size must be in the DOM first.
-            flushSync(() => setNaturalSize(size));
+            flushSync(() => {
+              setNaturalSize(size);
+              setLoaded(true);
+            });
             if (viewportRef.current) onFitted(viewportRef.current);
           }}
           onError={onError}

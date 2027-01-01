@@ -116,3 +116,13 @@ export const handoffLinkBlockLabel = (
   block === "source_no_access"
     ? resolve(msg("Your session here cannot create links"))
     : linkBatchBlockLabel(block, resolve);
+
+/**
+ * Whether the chat holds images or files. A move carries text only, so the dialog says they
+ * stay behind; only the loaded messages are looked at.
+ */
+export function chatHasAttachments(
+  messages: ReadonlyArray<{ readonly attachments?: ReadonlyArray<unknown> | undefined }>,
+): boolean {
+  return messages.some((message) => (message.attachments?.length ?? 0) > 0);
+}

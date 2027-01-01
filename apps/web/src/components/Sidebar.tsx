@@ -105,7 +105,7 @@ import {
   TerminalIcon,
   XIcon,
 } from "lucide-react";
-import { attachListFlip } from "../lib/listFlip";
+import { attachListFlip, skipNextListFlip } from "../lib/listFlip";
 import { useDictationStore } from "../lib/dictationSession";
 import { useVoiceOwnerDictating } from "../speech/voiceInputSession";
 import { mSource, part, plural, useGT } from "gt-react";
@@ -232,7 +232,7 @@ import {
   useSidebarRowSubscriptionLease,
   useThreadJumpHintsVisible,
   isSidebarListedThread,
-  isSidebarTopLevelFork,
+  sidebarParentThreadKey,
 } from "./Sidebar.logic";
 import { resolveLocalCheckoutBranchMismatch } from "./BranchToolbar.logic";
 import { SidebarPointerSensor } from "./Sidebar.pointer";
@@ -383,14 +383,6 @@ function threadKeyOf(thread: Pick<EnvironmentThreadShell, "environmentId" | "id"
 
 function physicalProjectKeyOf(thread: Pick<EnvironmentThreadShell, "environmentId" | "projectId">) {
   return `${thread.environmentId}:${thread.projectId}` as const;
-}
-
-function parentThreadKeyOf(
-  thread: Pick<EnvironmentThreadShell, "environmentId" | "parentThreadId" | "lineage" | "kind">,
-): string | null {
-  return thread.parentThreadId && !isSidebarTopLevelFork(thread)
-    ? scopedThreadKey(scopeThreadRef(thread.environmentId, thread.parentThreadId))
-    : null;
 }
 
 const AGENT_STATUS_MARK: Record<AgentStatusGroup, SidebarStatusMarkKind> = {
@@ -665,6 +657,16 @@ const draftPenClassName = "size-3 shrink-0 text-warning-foreground";
 const rowSurfaceBaseClassName =
   "group/sidebar-row relative flex w-full cursor-pointer items-center gap-1.5 rounded-md pr-2 text-left text-row outline-none select-none focus-visible:bg-sidebar-foreground/6 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
+/** Whether either dictation is recording into this row's draft (a thread key or a draft id). */
+function useRowDictating(ownerKey: string): boolean {
+  const voiceDictating = useVoiceOwnerDictating(ownerKey);
+  const localDictating = useDictationStore(
+    (store) =>
+      store.ownerKey === ownerKey && store.state.phase !== "idle" && store.state.phase !== "error",
+  );
+  return voiceDictating || localDictating;
+}
+
 // One unsent draft session the user has invested content in: the typed
 // prompt and its project. Clicking is a plain navigation to /draft/$draftId.
 // The active draft lives inside its project folder; this list keeps
@@ -679,6 +681,8 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   onDiscard: (draftId: DraftId) => void;
 }) {
   const { composer, draftId, onDiscard, onNavigate } = props;
+  const gt = useGT();
+  const isDictating = useRowDictating(draftId);
   const promptPreview =
     replaceComposerContextReferences(composer.prompt, (occurrence) => occurrence.label)
       .trim()
@@ -735,6 +739,14 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
           <SquarePenIcon aria-hidden className={draftPenClassName} />
         </span>
         <span className="min-w-0 flex-1 truncate">{preview}</span>
+        {isDictating ? (
+          <MicIcon
+            role="img"
+            aria-label={gt`Recording`}
+            data-testid="sidebar-draft-dictation-indicator"
+            className="size-3 shrink-0 text-destructive"
+          />
+        ) : null}
         {props.projectDisplayName ? (
           <span className="max-w-[40%] shrink-0 truncate text-xs text-sidebar-muted-foreground group-hover/sidebar-row:hidden">
             {props.projectDisplayName}
@@ -1018,12 +1030,7 @@ const SidebarThreadRow = memo(function SidebarThreadRow(props: {
   const hasUnsentDraft = useThreadHasUnsentDraft(threadRef) && !props.isActive;
   // Adapted from J3 Code (MIT): the chat a dictation is recording into wears a mic, so a
   // recording left behind on another chat can be found. Either dictation counts.
-  const voiceDictating = useVoiceOwnerDictating(threadKey);
-  const localDictating = useDictationStore(
-    (store) =>
-      store.ownerKey === threadKey && store.state.phase !== "idle" && store.state.phase !== "error",
-  );
-  const isDictating = voiceDictating || localDictating;
+  const isDictating = useRowDictating(threadKey);
   const clearComposerContent = useComposerDraftStore((store) => store.clearComposerContent);
   const handleDiscardDraftClick = (event: ReactMouseEvent) => {
     event.preventDefault();
@@ -2456,7 +2463,7 @@ export default function Sidebar() {
       threads: visibleThreads,
       projectKeyOf: (group) => group.projectKey,
       threadKeyOf,
-      parentKeyOf: parentThreadKeyOf,
+      parentKeyOf: sidebarParentThreadKey,
       folderKeyOf: (thread) =>
         folderKeyByPhysicalProjectKey.get(physicalProjectKeyOf(thread)) ?? "",
       isPinned: (thread) =>
@@ -3181,8 +3188,18 @@ export default function Sidebar() {
       if (confirmThreadArchive) {
         const api = readLocalApi();
         if (!api) return;
+        // One archive, and one undo, takes the lead's agents where the server cascades.
+        const takesAgents =
+          serverConfigs.get(threadRef.environmentId)?.environment.capabilities
+            .threadArchiveCascadesAgents === true &&
+          [...tree.parentKeyByKey.values()].includes(scopedThreadKey(threadRef));
         const confirmed = await settlePromise(() =>
-          api.dialogs.confirm(`Archive thread "${thread?.title ?? "this thread"}"?`),
+          api.dialogs.confirm(
+            [
+              `Archive thread "${thread?.title ?? "this thread"}"?`,
+              ...(takesAgents ? [gt`Its agents are archived with it.`] : []),
+            ].join("\n"),
+          ),
         );
         if (confirmed._tag === "Failure" || !confirmed.value) return;
       }
@@ -3214,9 +3231,16 @@ export default function Sidebar() {
     AuthOrchestrationOperateScope,
   );
   const [archivingSettledFolderKey, setArchivingSettledFolderKey] = useState<string | null>(null);
-  const settledArchiveTreesOf = (folderKey: string) =>
-    settledArchiveTrees(folderSectionsByKey.get(folderKey)?.settled ?? [], (thread) =>
-      operableEnvironmentIds.has(thread.environmentId),
+  // A server that archives a lead's agents with it gets the lead alone, so one restore
+  // brings the tree back; an older one still gets each agent, then the lead.
+  const archiveCascadesAgents = (thread: SidebarThreadSummary) =>
+    serverConfigs.get(thread.environmentId)?.environment.capabilities
+      .threadArchiveCascadesAgents === true;
+  const settledArchiveTreesOf = (folderKey: string, cascades = archiveCascadesAgents) =>
+    settledArchiveTrees(
+      folderSectionsByKey.get(folderKey)?.settled ?? [],
+      (thread) => operableEnvironmentIds.has(thread.environmentId),
+      cascades,
     );
   const hasArchivableSettledTrees = (folderKey: string) =>
     settledArchiveTreesOf(folderKey).length > 0;
@@ -3237,7 +3261,8 @@ export default function Sidebar() {
         api.dialogs.confirm(
           [
             question,
-            trees.some((tree) => tree.length > 1)
+            // Whole trees, whichever way they are sent.
+            settledArchiveTreesOf(folderKey, () => false).some((tree) => tree.length > 1)
               ? gt`Their agents are archived with them. You can restore archived threads in Settings.`
               : gt`You can restore archived threads in Settings.`,
           ].join("\n"),
@@ -3314,6 +3339,8 @@ export default function Sidebar() {
       order: nextOrder,
       assignedKeys: new Map(assignments.map(({ id, orderKey }) => [id, orderKey])),
     };
+    // dnd-kit already shifted the rows on screen; a glide would replay the move.
+    skipNextListFlip();
     setOptimisticPinnedOrder(hold);
     void (async () => {
       // Stop on failure; each successful key write remains a valid placement.

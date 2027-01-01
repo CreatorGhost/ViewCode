@@ -912,6 +912,35 @@ export function isSidebarTopLevelFork(thread: {
   return thread.lineage.relationshipToParent === "fork" && !isSideChatThread(thread);
 }
 
+/**
+ * ViewCode: the row a thread nests under. A child agent names its lead in the same environment;
+ * a task another computer delegated here names its lead there (`delegatedFrom`), so with both
+ * computers connected it sits under that lead and not as an unrelated top-level chat. The tree
+ * lists it top-level when the lead is not in the list.
+ */
+export function sidebarParentThreadKey(thread: {
+  readonly environmentId: SidebarThreadSummary["environmentId"];
+  readonly parentThreadId?: SidebarThreadSummary["id"] | null | undefined;
+  readonly delegatedFrom?:
+    | {
+        readonly environmentId: SidebarThreadSummary["environmentId"];
+        readonly threadId: SidebarThreadSummary["id"];
+      }
+    | null
+    | undefined;
+  readonly lineage: Pick<SidebarThreadSummary["lineage"], "relationshipToParent" | "sideChat">;
+  readonly kind?: string | null;
+}): string | null {
+  if (thread.delegatedFrom != null) {
+    return scopedThreadKey(
+      scopeThreadRef(thread.delegatedFrom.environmentId, thread.delegatedFrom.threadId),
+    );
+  }
+  return thread.parentThreadId && !isSidebarTopLevelFork(thread)
+    ? scopedThreadKey(scopeThreadRef(thread.environmentId, thread.parentThreadId))
+    : null;
+}
+
 // ViewCode: side chats live with their parent (its dock, or the parent's side chat list) and
 // RockBot behind its rail button, so neither is a sidebar row.
 export function isSidebarListedThread(thread: {

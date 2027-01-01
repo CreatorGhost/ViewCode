@@ -5,6 +5,8 @@ import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { createModelSelection } from "@t3tools/shared/model";
 import { ExternalLinkIcon, MessageSquarePlusIcon, SquareIcon, XIcon } from "lucide-react";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { useGT } from "gt-react";
 import { memo, useEffect, useRef, useState } from "react";
 
 import { useEnvironmentSettings } from "../../hooks/useSettings";
@@ -22,6 +24,7 @@ import {
   useSidechatDockStore,
 } from "../../sidechatDockStore";
 import { useEnvironmentProviders } from "../../state/environments";
+import { useEnvironmentScope } from "../../state/session";
 import { useActiveSidechat } from "../../state/viewcodeShellSelections";
 import { useEnvironmentThread } from "../../state/threads";
 import { viewCodeThreadState } from "@t3tools/client-runtime/viewcodeThreadAtoms";
@@ -34,7 +37,7 @@ import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ModelFastModeToggle } from "./ModelFastModeToggle";
 import { ProviderModelPicker } from "./ProviderModelPicker";
 import { FRESH_SIDECHAT, sidechatMessages } from "@t3tools/client-runtime/state/sidechat";
-import { isPinnedToBottom } from "./sidechat.logic";
+import { followsAfterScroll, sidechatCanSubmit, sidechatDraftAfterSend } from "./sidechat.logic";
 import { useSidechatActions } from "./useSidechatActions";
 
 const EMPTY_PROMPT_HINT = "Ask a quick question about this thread";
@@ -63,6 +66,9 @@ export const SidechatDock = memo(function SidechatDock(props: {
     ).data,
   );
   const { ask, reply, stop, promote } = useSidechatActions();
+  // A read-only connection can read its side chats; asking would only fail.
+  const canOperate = useEnvironmentScope(parent.environmentId, AuthOrchestrationOperateScope);
+  const gt = useGT();
 
   // Providers and model choices for the dock's own picker.
   const settings = useEnvironmentSettings(parent.environmentId);
@@ -114,6 +120,7 @@ export const SidechatDock = memo(function SidechatDock(props: {
   // reread is never yanked back by the next streamed token.
   const stickToBottomRef = useRef(true);
   const followFrameRef = useRef<number | null>(null);
+  const lastScrollTopRef = useRef(0);
   useEffect(() => {
     if (lastMessage?.text.length === 0 || lastMessage === undefined) return;
     if (!stickToBottomRef.current || followFrameRef.current !== null) return;
@@ -122,30 +129,33 @@ export const SidechatDock = memo(function SidechatDock(props: {
     followFrameRef.current = requestAnimationFrame(() => {
       followFrameRef.current = null;
       const transcript = transcriptRef.current;
-      if (transcript) transcript.scrollTop = transcript.scrollHeight;
+      // The reader may have scrolled up since the frame was asked for.
+      if (!transcript || !stickToBottomRef.current) return;
+      transcript.scrollTop = transcript.scrollHeight;
+      lastScrollTopRef.current = transcript.scrollTop;
     });
   }, [lastMessage]);
 
   const submit = async () => {
     const text = draft.trim();
-    if (text.length === 0 || sending || running) return;
+    if (!sidechatCanSubmit({ text, sending, running, canOperate })) return;
     setSending(true);
     setDraft("");
     stickToBottomRef.current = true;
-    const operation = await settlePromise(async () => {
-      if (activeRef === null) {
-        await ask({ parent, question: text, modelSelection: selection });
-      } else {
-        await reply({
-          threadRef: activeRef,
-          text,
-          modelSelection: selection,
-          runtimeMode: parent.runtimeMode,
-        });
-      }
-    });
+    const operation = await settlePromise(() =>
+      activeRef === null
+        ? ask({ parent, question: text, modelSelection: selection })
+        : reply({
+            threadRef: activeRef,
+            text,
+            modelSelection: selection,
+            runtimeMode: parent.runtimeMode,
+          }),
+    );
 
     setSending(false);
+    const sent = operation._tag !== "Failure" && operation.value;
+    setDraft((current) => sidechatDraftAfterSend({ sent, text, current }));
 
     if (operation._tag === "Failure") throw squashAtomCommandFailure(operation);
   };
@@ -242,8 +252,13 @@ export const SidechatDock = memo(function SidechatDock(props: {
         ref={transcriptRef}
         className="min-h-0 flex-1 overflow-y-auto px-3 py-3"
         onScroll={(event) => {
-          if (followFrameRef.current !== null) return;
-          stickToBottomRef.current = isPinnedToBottom(event.currentTarget);
+          stickToBottomRef.current = followsAfterScroll({
+            following: stickToBottomRef.current,
+            framePending: followFrameRef.current !== null,
+            previousTop: lastScrollTopRef.current,
+            scroller: event.currentTarget,
+          });
+          lastScrollTopRef.current = event.currentTarget.scrollTop;
         }}
       >
         {messages.length === 0 ? (
@@ -290,7 +305,10 @@ export const SidechatDock = memo(function SidechatDock(props: {
           size="sm"
           unstyled
           value={draft}
-          placeholder={EMPTY_PROMPT_HINT}
+          disabled={!canOperate}
+          placeholder={
+            canOperate ? EMPTY_PROMPT_HINT : gt`You do not have permission to operate this thread`
+          }
           aria-label="Side chat message"
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={(event) => {
@@ -334,7 +352,11 @@ export const SidechatDock = memo(function SidechatDock(props: {
               <SquareIcon /> Stop
             </Button>
           ) : (
-            <Button size="xs" disabled={draft.trim().length === 0 || sending} onClick={submit}>
+            <Button
+              size="xs"
+              disabled={!sidechatCanSubmit({ text: draft, sending, running: false, canOperate })}
+              onClick={submit}
+            >
               Ask
             </Button>
           )}

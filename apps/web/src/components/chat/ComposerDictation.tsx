@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { CheckIcon, MicIcon, XIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -29,28 +30,37 @@ const keepEditorFocus = (event: React.PointerEvent) => event.preventDefault();
 /** The microphone in the composer's actions; while dictating, the dictation row covers it. */
 export function ComposerDictationButton(props: {
   readonly disabled: boolean;
+  /** Show and tell or another composer is dictating; only one can. */
+  readonly busyElsewhere?: boolean;
   readonly shortcutLabel: string | null;
   readonly onToggle: () => void;
 }) {
+  const gt = useGT();
+  const button = (
+    <Button
+      type="button"
+      variant="ghost-muted"
+      size="icon-sm"
+      aria-label="Dictate"
+      disabled={props.disabled || props.busyElsewhere === true}
+      onPointerDown={keepEditorFocus}
+      onClick={props.onToggle}
+    >
+      <MicIcon aria-hidden="true" />
+    </Button>
+  );
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            variant="ghost-muted"
-            size="icon-sm"
-            aria-label="Dictate"
-            disabled={props.disabled}
-            onPointerDown={keepEditorFocus}
-            onClick={props.onToggle}
-          />
-        }
-      >
-        <MicIcon aria-hidden="true" />
+      {/* A disabled button shows no tooltip of its own. */}
+      <TooltipTrigger render={props.busyElsewhere ? <span className="inline-flex" /> : button}>
+        {props.busyElsewhere ? button : <MicIcon aria-hidden="true" />}
       </TooltipTrigger>
       <TooltipPopup side="top">
-        {props.shortcutLabel ? `Dictate (${props.shortcutLabel})` : "Dictate"}
+        {props.busyElsewhere
+          ? gt`Microphone in use`
+          : props.shortcutLabel
+            ? `Dictate (${props.shortcutLabel})`
+            : "Dictate"}
       </TooltipPopup>
     </Tooltip>
   );

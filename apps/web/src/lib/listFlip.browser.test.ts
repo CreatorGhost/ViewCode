@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 
-import { attachListFlip } from "./listFlip";
+import { attachListFlip, skipNextListFlip } from "./listFlip";
 
 const OPTIONS = { duration: 180, easing: "ease-out" } as const;
 
@@ -69,6 +69,41 @@ describe("attachListFlip", () => {
     expect(second!.getAnimations()).toHaveLength(1);
     for (const animation of first!.getAnimations()) animation.finish();
     await vi.waitFor(() => expect(first!.isConnected).toBe(false));
+    detach();
+  });
+
+  it("starts a second glide from where the row is drawn, with one animation", async () => {
+    using made = makeList(3);
+    const { list } = made;
+    const detach = attachListFlip(list, { duration: 10_000, easing: "linear" });
+    const [first, second, third] = rows(list);
+    // First moves down one row (20px), then, half way there, down another.
+    list.insertBefore(second!, first!);
+    await settled();
+    first!.getAnimations()[0]!.currentTime = 5_000;
+    const drawnTop = first!.getBoundingClientRect().top;
+    list.append(first!);
+    await settled();
+    expect(first!.getAnimations()).toHaveLength(1);
+    expect(first!.getBoundingClientRect().top).toBeCloseTo(drawnTop, 0);
+    expect(third!.getAnimations()).toHaveLength(1);
+    detach();
+  });
+
+  it("does not glide the change that follows a drag drop", async () => {
+    using made = makeList(3);
+    const { list } = made;
+    const detach = attachListFlip(list, OPTIONS);
+    skipNextListFlip();
+    list.insertBefore(list.lastElementChild!, list.firstElementChild);
+    await settled();
+    expect(rows(list).every((row) => row.getAnimations().length === 0)).toBe(true);
+    // The skipped change is still the new baseline.
+    vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1_000);
+    list.insertBefore(list.lastElementChild!, list.firstElementChild);
+    await settled();
+    expect(rows(list).some((row) => row.getAnimations().length > 0)).toBe(true);
+    vi.restoreAllMocks();
     detach();
   });
 

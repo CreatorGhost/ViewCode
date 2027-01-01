@@ -9,6 +9,8 @@ import {
 import { AuthAccessWriteScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import { viewCodeThreadState } from "@t3tools/client-runtime/viewcodeThreadAtoms";
+import * as Option from "effect/Option";
 import * as Result from "effect/Result";
 import { Link } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
@@ -26,11 +28,13 @@ import {
   threadHandoffDialog,
   threadHandoffEnvironment,
 } from "~/state/threadHandoff";
+import { useEnvironmentThread } from "~/state/threads";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { openConnectDeviceDialog } from "../connectPhone/ConnectPhoneDialog";
 import { DialogWindow } from "../DialogWindow";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import {
+  chatHasAttachments,
   HANDOFF_LINK_ACCESS,
   handoffLinkBlock,
   handoffLinkBlockLabel,
@@ -75,6 +79,11 @@ function ThreadHandoffDialog({
     }),
   );
   const machines = useLinkableMachines(threadRef.environmentId, true);
+  const leavesAttachments = chatHasAttachments(
+    Option.getOrNull(
+      viewCodeThreadState(useEnvironmentThread(threadRef.environmentId, threadRef.threadId)).data,
+    )?.messages ?? [],
+  );
   const start = useAtomCommand(threadHandoffEnvironment.start, { reportFailure: false });
   const link = useAtomCommand(peerLinkEnvironment.link, { reportFailure: false });
   const canLink = useAtomValue(peerLinkEnvironment.link.permissionAtom(threadRef.environmentId));
@@ -235,6 +244,11 @@ function ThreadHandoffDialog({
                     This copy becomes read-only.
                   </T>
                 </p>
+                {leavesAttachments ? (
+                  <p className="text-muted-foreground text-xs">
+                    <T>Images and files stay on this computer.</T>
+                  </p>
+                ) : null}
               </>
             ) : null}
           </>

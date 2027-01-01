@@ -9,6 +9,7 @@ import { threadHandoffDialog } from "../../state/threadHandoff";
 
 import { buildThreadActionMenuItems, type ThreadActionMenuState } from "../threadActionMenu.logic";
 import {
+  chatHasAttachments,
   HANDOFF_LINK_ACCESS,
   handoffLinkBlock,
   handoffTiles,
@@ -117,4 +118,13 @@ it("raises the main window when a popped-out chat opens Add a computer or Settin
   expect(revealWindow).not.toHaveBeenCalled();
   revealMainWindowFrom({}, main);
   expect(revealWindow).toHaveBeenCalledOnce();
+});
+
+// A move carries text only; the dialog warns about what stays only when there is something.
+it("knows a chat with images or files from one without", () => {
+  expect(chatHasAttachments([])).toBe(false);
+  expect(chatHasAttachments([{}, { attachments: [] }])).toBe(false);
+  expect(chatHasAttachments([{ attachments: [] }, { attachments: [{ type: "image" }] }])).toBe(
+    true,
+  );
 });

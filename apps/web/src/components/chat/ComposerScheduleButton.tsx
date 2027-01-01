@@ -43,7 +43,7 @@ import { stackedThreadToast, toastManager } from "../ui/toast";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import {
-  composerScheduleAvailable,
+  composerScheduleState,
   composerScheduleInput,
   composerScheduleTemplate,
   type ComposerScheduleChoice,
@@ -66,7 +66,8 @@ interface ComposerScheduleButtonProps {
 
 /**
  * The clock beside Send: runs what is typed later or on a repeat, as a scheduled task. Shown
- * only with text and no files to schedule, in a project, where this user may save scheduled tasks.
+ * only with text to schedule, in a project, where this user may save scheduled tasks; disabled
+ * while anything is attached.
  */
 export const ComposerScheduleButton = memo(function ComposerScheduleButton(
   props: ComposerScheduleButtonProps,
@@ -77,7 +78,29 @@ export const ComposerScheduleButton = memo(function ComposerScheduleButton(
     serverEnvironment.upsertScheduledTask.permissionAtom(props.environmentId),
   );
   const { projectId } = props;
-  if (!permitted || projectId === null || !composerScheduleAvailable(props)) return null;
+  const state = composerScheduleState(props);
+  if (!permitted || projectId === null || state === "hidden") return null;
+  if (state === "blocked") {
+    return (
+      <Tooltip>
+        <TooltipTrigger render={<span className="inline-flex" />}>
+          <Button
+            type="button"
+            variant="ghost-muted"
+            size="icon-sm"
+            disabled
+            aria-label={gt`Run this later`}
+            data-composer-schedule-button
+          >
+            <Clock3Icon aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipPopup side="top">
+          <T>Scheduled tasks cannot carry attachments</T>
+        </TooltipPopup>
+      </Tooltip>
+    );
+  }
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>

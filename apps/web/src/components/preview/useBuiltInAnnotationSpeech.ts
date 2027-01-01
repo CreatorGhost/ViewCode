@@ -7,6 +7,7 @@ import { isDictationSupported } from "~/lib/dictationCapture";
 import {
   cancelDictation,
   confirmDictation,
+  dictationHeldByAnother,
   startDictation,
   subscribeDictationLevels,
   useDictationStore,
@@ -68,10 +69,7 @@ export function useBuiltInAnnotationSpeech(input: {
     store.ownerKey === ownerKey ? store.transcript : "",
   );
   // One dictation runs app-wide; a composer that is dictating keeps the microphone.
-  const busyElsewhere = useDictationStore(
-    (store) =>
-      store.ownerKey !== null && store.ownerKey !== ownerKey && store.state.phase !== "error",
-  );
+  const busyElsewhere = useDictationStore((store) => dictationHeldByAnother(store, ownerKey));
   const { state, progress } = builtInVoiceInput(dictation);
   const recording = state.phase === "recording";
   const [level, setLevel] = useState(0);
@@ -98,6 +96,8 @@ export function useBuiltInAnnotationSpeech(input: {
 
   return {
     available: input.enabled && !busyElsewhere,
+    /** Another composer is dictating, which is why this one is not available. */
+    busyElsewhere: input.enabled && busyElsewhere,
     state,
     progress,
     preview: recording ? { committed: transcript, tentative: "" } : null,

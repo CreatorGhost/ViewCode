@@ -3,7 +3,8 @@ import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
-  composerScheduleAvailable,
+  composerScheduleAttachmentCount,
+  composerScheduleState,
   composerScheduleInput,
   composerScheduleTemplate,
   type ComposerScheduleChoice,
@@ -85,11 +86,28 @@ describe("composer schedule", () => {
   });
 
   it("leaves the clock out while files are attached, since a task carries only text", () => {
-    expect(composerScheduleAvailable({ prompt: "Check the build", attachmentCount: 0 })).toBe(true);
-    expect(composerScheduleAvailable({ prompt: "Check the build", attachmentCount: 1 })).toBe(
-      false,
+    expect(composerScheduleState({ prompt: "Check the build", attachmentCount: 0 })).toBe("ready");
+    expect(composerScheduleState({ prompt: "Check the build", attachmentCount: 1 })).toBe(
+      "blocked",
     );
-    expect(composerScheduleAvailable({ prompt: "  ", attachmentCount: 0 })).toBe(false);
+    expect(composerScheduleState({ prompt: "  ", attachmentCount: 0 })).toBe("hidden");
+    expect(composerScheduleState({ prompt: "  ", attachmentCount: 1 })).toBe("hidden");
+  });
+
+  it("counts attached context, not only files, as something a task cannot carry", () => {
+    const none = {
+      images: [],
+      files: [],
+      terminalContexts: [],
+      previewAnnotations: [],
+      reviewComments: [],
+      threadContexts: [],
+      environmentContexts: [],
+    };
+    expect(composerScheduleAttachmentCount(none)).toBe(0);
+    for (const key of Object.keys(none)) {
+      expect(composerScheduleAttachmentCount({ ...none, [key]: [{}] })).toBe(1);
+    }
   });
 
   it("saves nothing for a cleared time or an empty prompt", () => {

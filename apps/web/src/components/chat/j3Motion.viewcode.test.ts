@@ -24,7 +24,9 @@ describe("motion ported from J3 Code", () => {
     expect(read("ZoomableImage.tsx")).toContain("onFitted(viewportRef.current)");
     const styles = read("../ui/dialog-styles.ts");
     expect(styles).toContain("data-image-flight:data-starting-style:opacity-100");
-    expect(styles).toContain("[&[data-image-flight=waiting]_[data-media-chrome]]:opacity-0");
+    expect(styles).toContain(
+      "[&[data-image-flight=waiting]_[data-media-chrome]]:starting:opacity-0",
+    );
   });
 
   it("fades Send, Stop and each new glyph in from slightly smaller", () => {
@@ -38,5 +40,9 @@ describe("motion ported from J3 Code", () => {
     const voice = read("../../speech/voiceInputSession.ts");
     expect(voice).toContain("export function useVoiceOwnerDictating(ownerKey: string): boolean");
     expect(voice).toContain("for (const listener of dictationListeners) listener();");
+    // Unsent draft rows are keyed by draft id, the owner key their composer dictates under.
+    const sidebar = read("../Sidebar.tsx");
+    expect(sidebar).toContain("const isDictating = useRowDictating(draftId);");
+    expect(sidebar).toContain('data-testid="sidebar-draft-dictation-indicator"');
   });
 });

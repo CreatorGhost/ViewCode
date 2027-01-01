@@ -558,8 +558,8 @@ export function AddProviderInstanceDialog({
         if (saved._tag === "Failure") {
           toastManager.add({
             type: "error",
-            title: gt`The settings update failed.`,
-            description: failureMessage(saved),
+            title: gt`${{ provider: name }} was added, but its extra settings were not saved`,
+            description: gt`Edit the account in Settings to set them. ${{ reason: failureMessage(saved) }}`,
           });
         }
       }

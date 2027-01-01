@@ -65,6 +65,51 @@ describe("ExpandedImageDialog", () => {
     }
   });
 
+  it("shows the name and Close while a slow image is still loading", async () => {
+    const thumbnail = document.createElement("img");
+    document.body.append(thumbnail);
+    try {
+      await using _screen = await render(
+        <ExpandedImageDialog
+          preview={{ images: [{ src: "/__test-pending/slow.png", name: "slow.png" }], index: 0 }}
+          thumbnail={thumbnail}
+          onClose={vi.fn()}
+        />,
+        { router: false },
+      );
+      await expect.element(page.getByText("slow.png")).toBeInTheDocument();
+      const chrome = page.getByText("slow.png").element().closest("[data-media-chrome]")!;
+      expect(chrome.querySelector("button")).not.toBeNull();
+      expect(chrome.textContent).toContain("slow.png");
+      await vi.waitFor(() => expect(getComputedStyle(chrome).opacity).toBe("1"), {
+        timeout: 2_000,
+      });
+    } finally {
+      thumbnail.remove();
+    }
+  });
+
+  it("shows an image that loaded without a natural size", async () => {
+    const onFitted = vi.fn();
+    await using _screen = await render(
+      <ZoomableImage
+        src="/__test-pending/sizeless.svg"
+        name="sizeless.svg"
+        mimeType="image/svg+xml"
+        onFitted={onFitted}
+        onError={vi.fn()}
+      />,
+      { router: false },
+    );
+    const viewport = document.querySelector<HTMLElement>('[role="region"]')!;
+    expect(viewport.style.visibility).toBe("hidden");
+    await act(async () => {
+      viewport.querySelector("img")!.dispatchEvent(new Event("load"));
+    });
+    expect(onFitted).toHaveBeenCalledOnce();
+    expect(viewport.style.visibility).toBe("");
+  });
+
   it("disables Draw on image when the image fails to load", async () => {
     const file = new File(["not an image"], "shot.png", { type: "image/png" });
     const edit = { file, name: "shot.png", mimeType: "image/png", save: vi.fn() };
