@@ -3582,6 +3582,15 @@ function windowsServerStartupGroups(context: Rolldown.PluginContext, path: Path.
   return groups;
 }
 
+// ViewCode: the server starts these as their own scripts (apps/server/vite.config.ts), so
+// nothing imports them and the Windows bundle must name them as entries.
+const VIEWCODE_SERVER_HELPER_ENTRIES = [
+  "mcp-stdio-bridge.mjs",
+  "viewcode-browser.mjs",
+  "viewcode-review.mjs",
+  "viewcode-computer.mjs",
+];
+
 export const stageWindowsServerDist = Effect.fn("stageWindowsServerDist")(function* (
   source: string,
   destination: string,
@@ -3609,7 +3618,14 @@ export const stageWindowsServerDist = Effect.fn("stageWindowsServerDist")(functi
         cwd: source,
         tsconfig: false,
         platform: "node",
-        input: ["./bin.mjs", "./server.mjs", "./claude-history-worker.mjs"],
+        input: [
+          "./bin.mjs",
+          "./server.mjs",
+          "./claude-history-worker.mjs",
+          ...VIEWCODE_SERVER_HELPER_ENTRIES.filter((name) => names.includes(name)).map(
+            (name) => `./${name}`,
+          ),
+        ],
         external: (id) => !id.startsWith(".") && !path.isAbsolute(id),
         preserveEntrySignatures: "allow-extension",
         treeshake: false,
