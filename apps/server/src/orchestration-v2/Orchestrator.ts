@@ -20877,6 +20877,15 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
             "side-chat",
           );
           if (sideChat !== undefined) abandoned.set(threadId, sideChat.effectTypes);
+          // Skipped for its own running delegated task: it stays, and so does all under it.
+          if (
+            command.type === "thread.archive" &&
+            !(yield* Ref.get(events)).some(
+              (event) => event.type === "thread.archived" && event.threadId === threadId,
+            )
+          ) {
+            keptAgentIds.add(threadId);
+          }
         }
         if (abandoned.size > 0) {
           cancelUnsettledEffects = {

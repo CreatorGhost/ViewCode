@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  archiveTakesAgents,
   archiveSettledTrees,
   collectSidebarTreeThreads,
   filterSidebarFolderSections,
@@ -313,12 +314,71 @@ describe("settledArchiveTrees", () => {
     ).toEqual([["solo"]]);
   });
 
+  // A lead's server cannot archive a task it delegated to another computer: sent the lead
+  // alone, the task came back as a top-level chat.
+  it("sends threads on another computer than their parent, whatever the lead's server takes", () => {
+    const { settled } = sections([
+      { id: "lead", settled: true, order: 0 },
+      { id: "agent", parent: "lead", order: 1 },
+      { id: "remote-task", parent: "lead", order: 2 },
+      { id: "remote-agent", parent: "remote-task", order: 3 },
+      { id: "old-remote-task", parent: "lead", order: 4 },
+      { id: "old-remote-agent", parent: "old-remote-task", order: 5 },
+    ]);
+    const environmentOf = (thread: TestThread) =>
+      thread.id.startsWith("old-remote") ? "old" : thread.id.startsWith("remote") ? "new" : "here";
+    expect(
+      ids(
+        settledArchiveTrees(
+          settled,
+          () => true,
+          (thread) => environmentOf(thread) !== "old",
+          environmentOf,
+        ),
+      ),
+    ).toEqual([["remote-task", "old-remote-agent", "old-remote-task", "lead"]]);
+    // A read-only thread on the other computer still keeps the tree out.
+    expect(
+      settledArchiveTrees(
+        settled,
+        (thread) => thread.id !== "remote-agent",
+        () => true,
+        environmentOf,
+      ),
+    ).toEqual([]);
+  });
+
   it("leaves out a whole tree when one of its threads is read-only", () => {
     const { settled } = sections(threads);
     expect(ids(settledArchiveTrees(settled, (thread) => thread.id !== "agent"))).toEqual([
       ["solo"],
     ]);
     expect(settledArchiveTrees(settled, () => false)).toEqual([]);
+  });
+});
+
+describe("archiveTakesAgents", () => {
+  const threads = new Map<string, { readonly here: boolean; readonly live: boolean }>([
+    ["idle", { here: true, live: false }],
+    ["working", { here: true, live: true }],
+    ["remote", { here: false, live: false }],
+  ]);
+  const takes = (children: readonly string[], cascades = true) =>
+    archiveTakesAgents({
+      key: "lead",
+      cascades,
+      parentKeyByKey: new Map(children.map((child) => [child, "lead"] as const)),
+      threadOf: (key) => threads.get(key),
+      isTaken: (agent) => agent.here && !agent.live,
+    });
+
+  it("is claimed only for an agent the lead's server will archive", () => {
+    expect(takes(["idle", "working"])).toBe(true);
+    // The server keeps a working agent, and cannot reach one on another computer.
+    expect(takes(["working"])).toBe(false);
+    expect(takes(["remote"])).toBe(false);
+    expect(takes([])).toBe(false);
+    expect(takes(["idle"], false)).toBe(false);
   });
 });
 

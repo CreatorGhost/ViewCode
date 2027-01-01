@@ -242,6 +242,7 @@ import {
   filterSidebarFolderSections,
   isSidebarThreadPinnedOnTop,
   isSidebarThreadSettled,
+  archiveTakesAgents,
   partitionSidebarFolderNodes,
   settledArchiveTrees,
   settledGroupPreferenceKey,
@@ -3189,10 +3190,16 @@ export default function Sidebar() {
         const api = readLocalApi();
         if (!api) return;
         // One archive, and one undo, takes the lead's agents where the server cascades.
-        const takesAgents =
-          serverConfigs.get(threadRef.environmentId)?.environment.capabilities
-            .threadArchiveCascadesAgents === true &&
-          [...tree.parentKeyByKey.values()].includes(scopedThreadKey(threadRef));
+        const takesAgents = archiveTakesAgents({
+          key: scopedThreadKey(threadRef),
+          cascades:
+            serverConfigs.get(threadRef.environmentId)?.environment.capabilities
+              .threadArchiveCascadesAgents === true,
+          parentKeyByKey: tree.parentKeyByKey,
+          threadOf: (key) => threadByKey.get(key),
+          isTaken: (agent) =>
+            agent.environmentId === threadRef.environmentId && !isSidebarThreadLive(agent),
+        });
         const confirmed = await settlePromise(() =>
           api.dialogs.confirm(
             [
@@ -3241,6 +3248,7 @@ export default function Sidebar() {
       folderSectionsByKey.get(folderKey)?.settled ?? [],
       (thread) => operableEnvironmentIds.has(thread.environmentId),
       cascades,
+      (thread) => thread.environmentId,
     );
   const hasArchivableSettledTrees = (folderKey: string) =>
     settledArchiveTreesOf(folderKey).length > 0;

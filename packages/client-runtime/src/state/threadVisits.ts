@@ -363,13 +363,38 @@ export function createThreadVisitTracker(options: ThreadVisitTrackerOptions) {
   const attempts = new Map<string, number>();
   const mounted = new Set<string>();
   const watched = new Map<EnvironmentId, () => void>();
+  // Another device may read the chat, or mark it unread, before a retained visit is sent. The
+  // server takes any later watermark, so sending it then would undo that mark.
+  const supersededElsewhere = (
+    shell: VisitedShell | null,
+    visitedAt: string,
+    watermarkBefore: string | null,
+  ) => {
+    const current = shell?.lastVisitedAt ?? null;
+    if (shell === null || current === null || current === watermarkBefore) return false;
+    const currentMs = Date.parse(current);
+    if (currentMs >= Date.parse(visitedAt)) return true;
+    const resultAt = shell.source ? latestResultCompletedAt(shell.source) : null;
+    return (
+      (watermarkBefore !== null && currentMs < Date.parse(watermarkBefore)) ||
+      (resultAt !== null && currentMs === resultAt.epochMilliseconds - 1)
+    );
+  };
   const sendVisit = (
     registry: AtomRegistry.AtomRegistry,
     key: string,
-    ...[target, done]: Parameters<ThreadVisitTrackerHooks["send"]>
+    target: Parameters<ThreadVisitTrackerHooks["send"]>[0],
+    done: Parameters<ThreadVisitTrackerHooks["send"]>[1],
+    /** The shell's watermark when the visit was first sent; a retained visit carries it. */
+    watermarkBefore?: string | null,
   ) => {
     const { environmentId } = target;
     const generationAtom = options.sessionGenerationAtom(environmentId);
+    const shellAtom = options.threadShellAtom(parseThreadKey(key));
+    const sentFrom =
+      watermarkBefore === undefined
+        ? (registry.get(shellAtom)?.lastVisitedAt ?? null)
+        : watermarkBefore;
     const attempt = (attempts.get(key) ?? 0) + 1;
     attempts.set(key, attempt);
     unsent.delete(key);
@@ -394,7 +419,11 @@ export function createThreadVisitTracker(options: ThreadVisitTrackerOptions) {
           unsent.set(key, {
             environmentId,
             generation,
-            send: () => sendVisit(registry, key, target, done),
+            send: () => {
+              if (supersededElsewhere(registry.get(shellAtom), target.input.visitedAt, sentFrom))
+                unsent.delete(key);
+              else sendVisit(registry, key, target, done, sentFrom);
+            },
           });
           if (!watched.has(environmentId))
             watched.set(environmentId, registry.subscribe(generationAtom, sendLeft));

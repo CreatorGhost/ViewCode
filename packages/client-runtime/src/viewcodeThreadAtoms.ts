@@ -3,7 +3,14 @@ import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchest
 import * as Option from "effect/Option";
 import * as Atom from "effect/reactivity/Atom";
 
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { isListedThreadLineage } from "@t3tools/contracts/orchestrationV2";
+import { threadOwnNeed } from "@t3tools/shared/threadNeedsYou";
+
 import { parseThreadKey, threadKey } from "./state/entities.ts";
+import type { EnvironmentThreadShell as NativeThreadShell } from "./state/models.ts";
+import { isThreadWorking } from "./state/threadInbox.ts";
+import { hiddenThreadKeys, visibilityParentKey } from "./state/threadTagFilter.ts";
 import { createEnvironmentThreadDetailAtoms } from "./state/threadDetail.ts";
 import { createEnvironmentThreadShellAtoms, movedThreadCopyKeys } from "./state/threadShell.ts";
 import { type EnvironmentThreadState as NativeThreadState } from "./state/threadState.ts";
@@ -109,6 +116,110 @@ export function createViewCodeThreadDetailAtoms<E>(
   };
 }
 
+const shellKey = (thread: Pick<NativeThreadShell, "environmentId" | "id">) =>
+  threadKey({ environmentId: thread.environmentId, threadId: thread.id });
+
+/**
+ * Drops the copy a moved chat left behind where this client also lists the chat it continues
+ * as: they are one conversation. The copy's agents and side chats stayed on its computer and go
+ * with it, or each would list as a chat of its own; one still working or waiting on the user
+ * stays until it is done. Archived threads pass through for lists that show them.
+ */
+function dropMovedThreadCopies<T extends NativeThreadShell>(
+  threads: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  const copies = movedThreadCopyKeys(threads.filter((thread) => thread.archivedAt === null));
+  if (copies.size === 0) return threads;
+  const dropped = new Set(copies);
+  const childrenOf = new Map<string, T[]>();
+  for (const thread of threads) {
+    const parentId = thread.lineage.parentThreadId;
+    if (parentId === null || isListedThreadLineage(thread.lineage)) continue;
+    const parentKey = threadKey({ environmentId: thread.environmentId, threadId: parentId });
+    const siblings = childrenOf.get(parentKey);
+    if (siblings === undefined) childrenOf.set(parentKey, [thread]);
+    else siblings.push(thread);
+  }
+  // A Set's iteration also visits keys added during it, so this walks the whole subtree.
+  for (const key of dropped) {
+    for (const child of childrenOf.get(key) ?? []) {
+      if (!isThreadWorking(child) && threadOwnNeed(child) === null) dropped.add(shellKey(child));
+    }
+  }
+  return threads.filter((thread) => thread.archivedAt !== null || !dropped.has(shellKey(thread)));
+}
+
+/**
+ * The tag filter's hidden threads as ViewCode's lists apply it. Upstream also hides every child
+ * whose parent is not loaded while any environment hides tags; its rows never show children.
+ * ViewCode's do, and a task delegated from a computer that is not connected, or an agent still
+ * working under an archived lead, must stay listed. Such a child follows its own tags.
+ */
+function listHiddenThreadKeys(
+  environments: Parameters<typeof hiddenThreadKeys>[0],
+): ReadonlySet<string> {
+  const loaded = new Set<string>();
+  for (const { environmentId, threads } of environments) {
+    for (const thread of threads) loaded.add(threadKey({ environmentId, threadId: thread.id }));
+  }
+  const missingParents = new Set<string>();
+  const taggedOrphans = new Set<string>();
+  for (const { environmentId, threads, hiddenTags } of environments) {
+    for (const thread of threads) {
+      const parentKey = visibilityParentKey(environmentId, thread);
+      if (parentKey === null || loaded.has(parentKey)) continue;
+      missingParents.add(parentKey);
+      if (hiddenTags?.some((tag) => thread.tags?.includes(tag) === true) === true) {
+        taggedOrphans.add(threadKey({ environmentId, threadId: thread.id }));
+      }
+    }
+  }
+  return hiddenThreadKeys(environments, taggedOrphans, missingParents);
+}
+
+/**
+ * What ViewCode's lists show, on web and mobile. They draw a lead with its agents, so they
+ * cannot read navigation's rows, which leave agents out. They hide what navigation hides, by
+ * `listHiddenThreadKeys` and `dropMovedThreadCopies`. Point reads still find every thread.
+ */
+export function createListedThreadShellsAtom(
+  native: Pick<
+    ReturnType<typeof createEnvironmentThreadShellAtoms>,
+    "threadShellsAtom" | "visibleThreadShellsAtom" | "hiddenThreadKeysAtom"
+  >,
+  hiddenThreadTagsAtom: Parameters<
+    typeof createEnvironmentThreadShellAtoms
+  >[0]["hiddenThreadTagsAtom"],
+): Atom.Atom<ReadonlyArray<NativeThreadShell>> {
+  return Atom.make((get) => {
+    const visible = get(native.visibleThreadShellsAtom);
+    const hidden = get(native.hiddenThreadKeysAtom);
+    if (hidden.size === 0) return dropMovedThreadCopies(visible);
+    const all = get(native.threadShellsAtom);
+    const byEnvironment = new Map<EnvironmentId, NativeThreadShell["source"][]>();
+    for (const thread of all) {
+      const threads = byEnvironment.get(thread.environmentId);
+      if (threads === undefined) byEnvironment.set(thread.environmentId, [thread.source]);
+      else threads.push(thread.source);
+    }
+    const stillHidden = listHiddenThreadKeys(
+      Array.from(byEnvironment, ([environmentId, threads]) => ({
+        environmentId,
+        threads,
+        hiddenTags: get(hiddenThreadTagsAtom(environmentId)),
+      })),
+    );
+    const shown = new Set(visible);
+    return dropMovedThreadCopies(
+      all.filter((thread) => {
+        if (shown.has(thread)) return true;
+        const key = shellKey(thread);
+        return hidden.has(key) && !stillHidden.has(key);
+      }),
+    );
+  }).pipe(Atom.withLabel("viewcode-listed-thread-shells"));
+}
+
 export function createViewCodeThreadShellAtoms(
   input: Parameters<typeof createEnvironmentThreadShellAtoms>[0],
 ) {
@@ -142,19 +253,7 @@ export function createViewCodeThreadShellAtoms(
       return shell === null ? null : present(shell);
     }),
   );
-  // ViewCode's lists draw a lead with its agents, so they cannot read navigation's rows, which
-  // leave agents out. They hide what navigation hides: threads under a hidden tag, and the copy a
-  // moved thread left behind where the thread it continues as is listed too.
-  const listedNative = Atom.make((get) => {
-    const visible = get(native.visibleThreadShellsAtom);
-    const copies = movedThreadCopyKeys(visible.filter((thread) => thread.archivedAt === null));
-    return copies.size === 0
-      ? visible
-      : visible.filter(
-          (thread) =>
-            !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
-        );
-  }).pipe(Atom.withLabel("viewcode-listed-thread-shells"));
+  const listedNative = createListedThreadShellsAtom(native, input.hiddenThreadTagsAtom);
   return {
     ...native,
     listedThreadShellsAtom: presentList(listedNative),

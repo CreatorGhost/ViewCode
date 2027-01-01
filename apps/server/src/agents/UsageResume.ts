@@ -554,16 +554,14 @@ const make = Effect.gen(function* () {
         return yield* handleFailure(job);
       case "ready":
         if (schedules.has(job.threadId)) {
-          // A pending resume is not undone by an idle report; only a user action drops it, or
-          // an automatic turn (a child's result, a merge wake) that started after the limit and
-          // finished: the thread is running again, and the resume would only spend a second turn.
+          // A pending resume is not undone by an idle report; only a user action drops it. An
+          // automatic turn (a child's result, a merge wake) that started after the limit and
+          // finished proves the limit lifted, but may have handled only its own wake: resume
+          // now instead of at the scheduled time, so the user's turn is neither lost nor late.
           if (job.runId === undefined || automaticRuns.get(job.threadId) !== job.runId) return;
-          yield* drop(job.threadId, true);
-          yield* note(
-            job.threadId,
-            { state: "resumed" },
-            "Running again after the limit; the scheduled resume is no longer needed.",
-          );
+          automaticRuns.delete(job.threadId);
+          yield* fire(job.threadId, false);
+          return;
         }
         automaticRuns.delete(job.threadId);
         attempts.delete(job.threadId);

@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   OrchestrationV2ShellSnapshot,
   OrchestrationV2ThreadFamily,
@@ -16,56 +16,51 @@ import { v2ShellSnapshot, v2ThreadShell } from "./state/orchestrationV2TestFixtu
 import type { EnvironmentShellState } from "./state/shell.ts";
 import { createViewCodeThreadShellAtoms } from "./viewcodeThreadAtoms.ts";
 
-// ViewCode's Home read every shell, so a moved chat was listed on both computers and a hidden
-// tag hid nothing there. Its list keeps agents, which navigation's rows leave out.
-it("lists what navigation lists, with agents kept for the lead's tree", () => {
-  const here = EnvironmentId.make("environment-here");
-  const there = EnvironmentId.make("environment-there");
-  const shell = (id: string, fields: Partial<OrchestrationV2ThreadShell> = {}) => ({
-    ...v2ThreadShell,
-    id: ThreadId.make(id),
-    ...fields,
-  });
-  const snapshots: Record<string, ReadonlyArray<OrchestrationV2ThreadShell>> = {
-    [here]: [
-      shell("lead"),
-      shell("agent", {
-        lineage: {
-          ...v2ThreadShell.lineage,
-          parentThreadId: ThreadId.make("lead"),
-          relationshipToParent: "subagent",
-        },
-      }),
-      shell("left-behind", {
-        handoff: {
-          state: "departed",
-          handoffId: "handoff-1",
-          environmentId: there,
-          label: "There",
-          threadId: ThreadId.make("continues"),
-        },
-      }),
-      shell("secret", { tags: ["private"] }),
-    ],
-    [there]: [shell("continues")],
-  };
+const here = EnvironmentId.make("environment-here");
+const there = EnvironmentId.make("environment-there");
+const shell = (id: string, fields: Partial<OrchestrationV2ThreadShell> = {}) => ({
+  ...v2ThreadShell,
+  id: ThreadId.make(id),
+  ...fields,
+});
+const agentOf = (parent: string) => ({
+  lineage: {
+    ...v2ThreadShell.lineage,
+    parentThreadId: ThreadId.make(parent),
+    relationshipToParent: "subagent" as const,
+  },
+});
+const movedTo = (threadId: string) => ({
+  handoff: {
+    state: "departed" as const,
+    handoffId: "handoff-1",
+    environmentId: there,
+    label: "There",
+    threadId: ThreadId.make(threadId),
+  },
+});
+
+/** Ids of every shell and of the listed ones; `here` hides the tag "private". */
+function listThreads(snapshots: Record<string, ReadonlyArray<OrchestrationV2ThreadShell>>) {
   const threads = createViewCodeThreadShellAtoms({
     catalogValueAtom: Atom.make({
       isReady: true,
       entries: new Map(
-        [here, there].map((environmentId) => [
-          environmentId,
-          {
-            target: new PrimaryConnectionTarget({
-              environmentId,
-              label: "Environment",
-              httpBaseUrl: "https://example.test",
-              wsBaseUrl: "wss://example.test",
-            }),
-            profile: Option.none(),
-            enabled: true,
-          },
-        ]),
+        Object.keys(snapshots)
+          .map((id) => EnvironmentId.make(id))
+          .map((environmentId) => [
+            environmentId,
+            {
+              target: new PrimaryConnectionTarget({
+                environmentId,
+                label: "Environment",
+                httpBaseUrl: "https://example.test",
+                wsBaseUrl: "wss://example.test",
+              }),
+              profile: Option.none(),
+              enabled: true,
+            },
+          ]),
       ),
     }),
     snapshotAtom: Atom.family((environmentId: EnvironmentId) =>
@@ -95,12 +90,77 @@ it("lists what navigation lists, with agents kept for the lead's tree", () => {
   const registry = AtomRegistry.make();
   const ids = (atom: Atom.Atom<ReadonlyArray<{ readonly id: string }>>) =>
     registry.get(atom).map((thread) => thread.id);
-  expect(ids(threads.threadShellsAtom)).toEqual([
-    "lead",
-    "agent",
-    "left-behind",
-    "secret",
-    "continues",
-  ]);
-  expect(ids(threads.listedThreadShellsAtom)).toEqual(["lead", "agent", "continues"]);
+  return {
+    all: ids(threads.threadShellsAtom),
+    listed: ids(threads.listedThreadShellsAtom),
+    upstreamVisible: ids(threads.visibleThreadShellsAtom),
+  };
+}
+
+// ViewCode's Home read every shell, so a moved chat was listed on both computers and a hidden
+// tag hid nothing there. Its list keeps agents, which navigation's rows leave out.
+it("lists what navigation lists, with agents kept for the lead's tree", () => {
+  const { all, listed } = listThreads({
+    [here]: [
+      shell("lead"),
+      shell("agent", agentOf("lead")),
+      shell("left-behind", movedTo("continues")),
+      shell("secret", { tags: ["private"] }),
+      shell("secret-agent", agentOf("secret")),
+    ],
+    [there]: [shell("continues")],
+  });
+  expect(all).toEqual(["lead", "agent", "left-behind", "secret", "secret-agent", "continues"]);
+  expect(listed).toEqual(["lead", "agent", "continues"]);
+});
+
+// A moved chat's agents stay on the computer it left. With the copy dropped each of them listed
+// as a chat of its own, on web and on the phone.
+it("drops a moved chat's finished agents with the copy it left behind", () => {
+  const { listed } = listThreads({
+    [here]: [
+      shell("left-behind", movedTo("continues")),
+      shell("done", agentOf("left-behind")),
+      shell("done-sub", agentOf("done")),
+      shell("asking", {
+        ...agentOf("left-behind"),
+        pendingRuntimeRequest: {
+          id: RuntimeRequestId.make("request-asking"),
+          kind: "permission",
+          createdAt: v2ThreadShell.updatedAt,
+        },
+      }),
+      shell("other"),
+    ],
+    [there]: [shell("continues")],
+  });
+  expect(listed).toEqual(["asking", "other", "continues"]);
+});
+
+it("keeps the copy and its agents while the computer it moved to is not listed", () => {
+  const { listed } = listThreads({
+    [here]: [shell("left-behind", movedTo("continues")), shell("done", agentOf("left-behind"))],
+  });
+  expect(listed).toEqual(["left-behind", "done"]);
+});
+
+// Upstream hides every child whose parent is not loaded while a tag is hidden: its rows never
+// show children. ViewCode's lists do, so an untagged task delegated from a computer that is not
+// connected, and an agent still at work under an archived lead, vanished.
+it("lists an untagged child whose lead is not loaded while a tag is hidden", () => {
+  const away = EnvironmentId.make("environment-away");
+  const { listed, upstreamVisible } = listThreads({
+    [here]: [
+      shell("secret", { tags: ["private"] }),
+      shell("delegated", {
+        delegatedFrom: { environmentId: away, threadId: ThreadId.make("x"), title: "Lead" },
+      }),
+      shell("orphan-agent", agentOf("archived-lead")),
+      shell("orphan-sub", agentOf("orphan-agent")),
+      shell("tagged-orphan", { ...agentOf("archived-lead"), tags: ["private"] }),
+      shell("tagged-orphan-sub", agentOf("tagged-orphan")),
+    ],
+  });
+  expect(upstreamVisible).toEqual([]);
+  expect(listed).toEqual(["delegated", "orphan-agent", "orphan-sub"]);
 });

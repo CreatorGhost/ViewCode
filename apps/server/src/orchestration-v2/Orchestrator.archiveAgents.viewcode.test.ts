@@ -1,5 +1,12 @@
 import { assert, it } from "@effect/vitest";
-import { CommandId, EventId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
+  CommandId,
+  EventId,
+  MessageId,
+  NodeId,
+  ProjectId,
+  ThreadId,
+} from "@t3tools/contracts/baseSchemas";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import * as DateTime from "effect/DateTime";
@@ -35,57 +42,62 @@ const layer = ProviderReplayHarness.layerWithRegistry(
 
 const lead = ThreadId.make("archive-lead");
 
-it.effect("archives a lead with its idle agents and restores the ones archived with it", () =>
-  Effect.gen(function* () {
-    const orchestrator = yield* Orchestrator.OrchestratorV2;
-    const eventSink = yield* EventSink.EventSinkV2;
-    const create = Effect.fnUntraced(function* (threadId: ThreadId, parent: ThreadId | null) {
-      yield* orchestrator.dispatch({
-        type: "thread.create",
-        commandId: CommandId.make(`${threadId}:create`),
-        threadId,
-        projectId: ProjectId.make("archive-project"),
-        title: threadId,
-        modelSelection,
-        runtimeMode: "full-access",
-        interactionMode: "default",
-        branch: null,
-        worktreePath: null,
-        createdBy: "user",
-        creationSource: "web",
-      });
-      if (parent === null) return;
-      const { thread } = yield* orchestrator.getThreadProjection(threadId);
-      yield* eventSink.write({
-        events: [
-          {
-            type: "thread.created",
-            id: EventId.make(`${threadId}:as-agent`),
-            threadId,
-            occurredAt: yield* DateTime.now,
-            payload: {
-              ...thread,
-              lineage: {
-                ...thread.lineage,
-                parentThreadId: parent,
-                relationshipToParent: "subagent",
-                rootThreadId: lead,
-              },
+const setup = Effect.gen(function* () {
+  const orchestrator = yield* Orchestrator.OrchestratorV2;
+  const eventSink = yield* EventSink.EventSinkV2;
+  const create = Effect.fnUntraced(function* (threadId: ThreadId, parent: ThreadId | null) {
+    yield* orchestrator.dispatch({
+      type: "thread.create",
+      commandId: CommandId.make(`${threadId}:create`),
+      threadId,
+      projectId: ProjectId.make("archive-project"),
+      title: threadId,
+      modelSelection,
+      runtimeMode: "full-access",
+      interactionMode: "default",
+      branch: null,
+      worktreePath: null,
+      createdBy: "user",
+      creationSource: "web",
+    });
+    if (parent === null) return;
+    const { thread } = yield* orchestrator.getThreadProjection(threadId);
+    yield* eventSink.write({
+      events: [
+        {
+          type: "thread.created",
+          id: EventId.make(`${threadId}:as-agent`),
+          threadId,
+          occurredAt: yield* DateTime.now,
+          payload: {
+            ...thread,
+            lineage: {
+              ...thread.lineage,
+              parentThreadId: parent,
+              relationshipToParent: "subagent",
+              rootThreadId: lead,
             },
           },
-        ],
-      });
+        },
+      ],
     });
-    const change = (type: "thread.archive" | "thread.unarchive", threadId: ThreadId, n = 0) =>
-      orchestrator.dispatch({
-        type,
-        commandId: CommandId.make(`${threadId}:${type}:${n}`),
-        threadId,
-      });
-    const archived = (threadId: ThreadId) =>
-      orchestrator
-        .getThreadProjection(threadId)
-        .pipe(Effect.map(({ thread }) => thread.archivedAt !== null));
+  });
+  const change = (type: "thread.archive" | "thread.unarchive", threadId: ThreadId, n = 0) =>
+    orchestrator.dispatch({
+      type,
+      commandId: CommandId.make(`${threadId}:${type}:${n}`),
+      threadId,
+    });
+  const archived = (threadId: ThreadId) =>
+    orchestrator
+      .getThreadProjection(threadId)
+      .pipe(Effect.map(({ thread }) => thread.archivedAt !== null));
+  return { orchestrator, eventSink, create, change, archived };
+});
+
+it.effect("archives a lead with its idle agents and restores the ones archived with it", () =>
+  Effect.gen(function* () {
+    const { orchestrator, create, change, archived } = yield* setup;
 
     const idle = ThreadId.make("archive-agent-idle");
     const nested = ThreadId.make("archive-agent-nested");
@@ -130,5 +142,58 @@ it.effect("archives a lead with its idle agents and restores the ones archived w
     yield* change("thread.unarchive", lead, 1);
     assert.isFalse(yield* archived(idle));
     assert.isTrue(yield* archived(earlier));
+  }).pipe(Effect.provide(layer)),
+);
+
+// An agent skipped for its own running delegated task was not counted as kept, so the idle
+// agents under it were archived and hidden while it stayed listed.
+it.effect("keeps the agents under an agent that stays for its running delegated task", () =>
+  Effect.gen(function* () {
+    const { eventSink, create, change, archived } = yield* setup;
+    const delegating = ThreadId.make("archive-agent-delegating");
+    const under = ThreadId.make("archive-agent-under-delegating");
+    const idle = ThreadId.make("archive-agent-idle");
+    yield* create(lead, null);
+    yield* create(delegating, lead);
+    yield* create(under, delegating);
+    yield* create(idle, lead);
+    const now = yield* DateTime.now;
+    yield* eventSink.write({
+      events: [
+        {
+          type: "subagent.updated",
+          id: EventId.make("archive-agent-delegating:task"),
+          threadId: delegating,
+          occurredAt: now,
+          payload: {
+            id: NodeId.make("archive-agent-delegating:task"),
+            threadId: delegating,
+            runId: null,
+            parentNodeId: NodeId.make("archive-agent-delegating:node"),
+            origin: "app_owned",
+            createdBy: "agent",
+            driver,
+            providerInstanceId: instanceId,
+            providerThreadId: null,
+            childThreadId: ThreadId.make("archive-remote-task"),
+            nativeTaskRef: null,
+            prompt: "",
+            title: null,
+            model: null,
+            status: "running",
+            result: null,
+            startedAt: now,
+            completedAt: null,
+            updatedAt: now,
+          },
+        },
+      ],
+    });
+
+    yield* change("thread.archive", lead);
+    assert.isTrue(yield* archived(lead));
+    assert.isTrue(yield* archived(idle));
+    assert.isFalse(yield* archived(delegating));
+    assert.isFalse(yield* archived(under));
   }).pipe(Effect.provide(layer)),
 );

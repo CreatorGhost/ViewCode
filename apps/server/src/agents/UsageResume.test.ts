@@ -559,7 +559,7 @@ describe("UsageResume", () => {
     ),
   );
 
-  it.effect("drops the schedule once an automatic turn after the limit finishes", () =>
+  it.effect("resumes at once when an automatic turn after the limit finishes", () =>
     scoped((stateDir, [file]) =>
       withResume(stateDir, {}, (harness, _resume, settle) =>
         Effect.gen(function* () {
@@ -581,14 +581,16 @@ describe("UsageResume", () => {
           yield* settle;
           assert.isTrue(yield* exists(file!));
 
-          // One that finishes means the thread is running again: no second "continue" later.
+          // One that finishes proves the limit lifted, but may have handled only its wake: the
+          // user's turn is continued now, once, and not again at the scheduled time.
           yield* wake("run:child-result");
           yield* harness.publish({ type: "ready", threadId: THREAD, runId: "run:child-result" });
           yield* settle;
           assert.isFalse(yield* exists(file!));
+          assert.equal(yield* Queue.size(harness.continues), 1);
           yield* TestClock.adjust(Duration.millis(2 * HOUR));
           yield* settle;
-          assert.equal(yield* Queue.size(harness.continues), 0);
+          assert.equal(yield* Queue.size(harness.continues), 1);
         }),
       ),
     ),

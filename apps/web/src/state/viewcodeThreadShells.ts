@@ -1,6 +1,6 @@
 import type { EnvironmentThreadShell as NativeThreadShell } from "@t3tools/client-runtime/state/models";
-import { movedThreadCopyKeys, quietThreadShellList } from "@t3tools/client-runtime/state/threads";
-import { threadKey } from "@t3tools/client-runtime/state/entities";
+import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+import { createListedThreadShellsAtom } from "@t3tools/client-runtime/viewcodeThreadAtoms";
 import { scopeThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
@@ -9,6 +9,7 @@ import {
   useThreadShell as useNativeThreadShell,
   useThreadShells as useNativeThreadShells,
 } from "./entities";
+import { serverEnvironment } from "./server";
 import { environmentThreadShells } from "./threads";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 
@@ -71,28 +72,11 @@ export function useViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeS
 const quietAllThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
 const NO_THREAD_SHELLS_ATOM = Atom.make<ReadonlyArray<NativeThreadShell>>([]);
 
-/**
- * Drops the copy a moved chat left behind where this client also lists the chat it continues
- * as: they are one conversation. Upstream's navigation list does the same over unarchived
- * threads; ViewCode's lists keep archived ones and child agents, so they filter here.
- */
-export function dropMovedThreadCopies<T extends NativeThreadShell>(
-  threads: ReadonlyArray<T>,
-): ReadonlyArray<T> {
-  const copies = movedThreadCopyKeys(threads.filter((thread) => thread.archivedAt === null));
-  if (copies.size === 0) return threads;
-  return threads.filter(
-    (thread) =>
-      thread.archivedAt !== null ||
-      !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
-  );
-}
-
-// What lists show: without threads a hidden tag hides (`visibleThreadShellsAtom`) and without
-// moved-away copies. Point reads and the complete atoms above still find every thread.
-const listedThreadShellsAtom = Atom.map(
-  environmentThreadShells.visibleThreadShellsAtom,
-  dropMovedThreadCopies,
+// What lists show: without threads a hidden tag hides and without moved-away copies, by the
+// rule mobile shares. Point reads and the complete atoms above still find every thread.
+const listedThreadShellsAtom = createListedThreadShellsAtom(
+  environmentThreadShells,
+  serverEnvironment.hiddenThreadTagsAtom,
 );
 const quietListedThreadShellsAtom = quietThreadShellList(listedThreadShellsAtom);
 const quietListedViewCodeThreadShellsAtom = Atom.map(
