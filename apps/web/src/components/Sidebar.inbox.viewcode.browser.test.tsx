@@ -22,6 +22,7 @@ import { useUiStateStore } from "~/uiStateStore";
 import {
   CLAUDE_PROVIDER,
   CODEX_PROVIDER,
+  dispatchedCommands,
   ENVIRONMENT_ID,
   installFakeEnvironment,
   threadWithHistory,
@@ -70,11 +71,19 @@ const working = chat("Audit log export", ATLAS, {
 });
 const inboxThreads = [read, older, finished, asks, working];
 
-async function openSidebar(open: FakeThread, threads: ReadonlyArray<FakeThread> = inboxThreads) {
+async function openSidebar(
+  open: FakeThread,
+  threads: ReadonlyArray<FakeThread> = inboxThreads,
+  environment: Pick<
+    NonNullable<Parameters<typeof installFakeEnvironment>[1]>,
+    "acceptCommands" | "capabilities"
+  > = {},
+  sidebarView: "inbox" | "projects" = "inbox",
+) {
   await using stack = new AsyncDisposableStack();
   localStorage.clear();
   useUiStateStore.setState({
-    sidebarView: "inbox",
+    sidebarView,
     projectExpandedById: {},
     threadLastVisitedAtById: Object.fromEntries(
       threads.map((thread) => [
@@ -85,6 +94,7 @@ async function openSidebar(open: FakeThread, threads: ReadonlyArray<FakeThread> 
   });
   stack.use(
     installFakeEnvironment(threads, {
+      ...environment,
       providers: [
         {
           ...CODEX_PROVIDER,
@@ -260,4 +270,46 @@ it("says how many folded helpers need the user, and marks a chat on another comp
   await page.getByRole("button", { name: /^Inbox/ }).click();
   await expect.element(page.getByRole("group", { name: "Needs you", exact: true })).toBeVisible();
   await vi.waitFor(() => expect(marks()).toBe(rows() / 2));
+});
+
+// "Archive all" is a bulk action on a folder's Settled group. It must ask first, take each
+// settled chat with its agents, and leave every other chat alone.
+it("archives a folder's settled chats with their agents, after asking", async () => {
+  const settled = (minute: number) => ({
+    settledOverride: "settled" as const,
+    settledAt: at(minute),
+  });
+  const lead = chat("Seed data", HARBOR, settled(12));
+  const helper: FakeThread = { ...chat("Parse header row", HARBOR), providerSubagentOf: lead.id };
+  const solo = chat("Import from CSV", HARBOR, settled(11));
+  // Settled, but one of its agents still works: the tree stays active.
+  const busyLead = chat("Offline map tiles", HARBOR, settled(13));
+  const busyHelper: FakeThread = {
+    ...chat("Fetch tiles", HARBOR, { status: "running", latestRunCompletedAt: null }),
+    providerSubagentOf: busyLead.id,
+  };
+  const { app } = await openSidebar(
+    asks,
+    [asks, lead, helper, solo, busyLead, busyHelper],
+    { acceptCommands: true, capabilities: { threadSettlement: true } },
+    "projects",
+  );
+  await using _app = app;
+  await expect.element(page.getByTestId("sidebar-settled-group")).toHaveTextContent("Settled · 2");
+  const archived = () =>
+    dispatchedCommands().flatMap((command) =>
+      command.type === "thread.archive" ? [command.threadId] : [],
+    );
+
+  await page.getByRole("button", { name: "Archive all settled threads" }).click();
+  const dialog = page.getByRole("alertdialog");
+  await expect.element(dialog.getByText("Archive all 2 settled threads?")).toBeVisible();
+  await expect.element(dialog.getByText(/^Their agents are archived with them/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect.element(dialog).not.toBeInTheDocument();
+  expect(archived()).toEqual([]);
+
+  await page.getByRole("button", { name: "Archive all settled threads" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Confirm" }).click();
+  await vi.waitFor(() => expect(archived()).toEqual([helper.id, lead.id, solo.id]));
 });

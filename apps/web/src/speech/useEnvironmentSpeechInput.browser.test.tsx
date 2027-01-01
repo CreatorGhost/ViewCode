@@ -33,6 +33,7 @@ import {
   pendingCloudAudioChoice,
 } from "./voiceConsent";
 import { writeBrowserClientSettings } from "../clientPersistenceStorage";
+import { useVoiceOwnerDictating } from "./voiceInputSession";
 
 const mocks = vi.hoisted(() => ({
   voice: undefined as unknown as ReturnType<typeof useEnvironmentSpeechInput>,
@@ -814,6 +815,33 @@ it("delivers a queued submission for a persistent draft after switching owners",
   await vi.waitFor(() => expect(submit).toHaveBeenCalledExactlyOnceWith("dictated"));
   expect(staleSubmit).not.toHaveBeenCalled();
   expect(mocks.storedDraft).toBe("dictated");
+});
+
+function DictatingOwners() {
+  const a = useVoiceOwnerDictating("thread-a");
+  const b = useVoiceOwnerDictating("thread-b");
+  return <output data-testid="dictating">{`a:${a} b:${b}`}</output>;
+}
+
+it("names the owner being dictated into, also after its editor left the screen", async () => {
+  setup({ destination: "env-a" });
+  const view = (ownerKey: string) => (
+    <>
+      <Probe ownerKey={ownerKey} persistent />
+      <DictatingOwners />
+    </>
+  );
+  await using screen = await render(view("thread-a"));
+  const dictating = page.getByTestId("dictating");
+  await expect.element(dictating).toHaveTextContent("a:false b:false");
+  await act(() => mocks.voice.start());
+  await expect.element(dictating).toHaveTextContent("a:true b:false");
+  await screen.rerender(view("thread-b"));
+  await expect.element(dictating).toHaveTextContent("a:true b:false");
+  mocks.storedDraft = null;
+  await screen.rerender(view("thread-a"));
+  await act(() => mocks.voice.cancel());
+  await expect.element(dictating).toHaveTextContent("a:false b:false");
 });
 
 it("cancels a persistent recording immediately on owner switch when the stored draft is gone", async () => {

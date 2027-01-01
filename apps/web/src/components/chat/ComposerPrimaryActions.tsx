@@ -233,8 +233,9 @@ function StopGenerationButton({
       render={(stopProps) => (
         <button
           type="button"
+          // Adapted from J3 Code (MIT): Stop fades in from slightly smaller, once, when it mounts.
           className={cn(
-            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-[scale,background-color,box-shadow] duration-130 ease-out-soft hover:bg-destructive active:scale-93 active:inset-shadow-control-pressed active:shadow-none motion-reduce:transition-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none",
+            "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-[scale,background-color,box-shadow,opacity] duration-130 ease-out-soft starting:scale-85 starting:opacity-0 hover:bg-destructive active:scale-93 active:inset-shadow-control-pressed active:shadow-none motion-reduce:transition-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none",
             insidePendingAction ? "size-8 sm:size-7" : "size-8 sm:h-8 sm:w-8",
           )}
           onPointerDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
@@ -554,11 +555,22 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         : submitLabel);
 
   const isBusyOrHeld = isSendBusy || isSendHeld;
+  // Adapted from J3 Code (MIT): the button and each new glyph fade in from slightly smaller,
+  // once, when they mount. ViewCode's own transition carries it, so hover and press are unchanged.
+  const glyphKey = isBusyOrHeld
+    ? "busy"
+    : showResume
+      ? "resume"
+      : isEditingQueuedMessage
+        ? "update"
+        : isRunning
+          ? "follow-up"
+          : "send";
   const sendButton = (
     <button
       type={showResume ? "button" : "submit"}
       className={cn(
-        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-[scale,background-color,box-shadow,opacity,filter] duration-130 ease-out-soft enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:scale-93 active:inset-shadow-control-pressed active:shadow-none motion-reduce:transition-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+        "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-[scale,background-color,box-shadow,opacity,filter] duration-130 ease-out-soft starting:scale-85 starting:opacity-0 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:scale-93 active:inset-shadow-control-pressed active:shadow-none motion-reduce:transition-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
         stageBackdropVariant
           ? "bg-transparent text-white enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
           : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",
@@ -589,27 +601,32 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
           <StageBackdropButtonArt variant={stageBackdropVariant} />
         </span>
       ) : null}
-      {isBusyOrHeld ? (
-        <Spinner size="sm" aria-hidden="true" />
-      ) : showResume ? (
-        <PlayIcon className="size-4 fill-current" aria-hidden="true" />
-      ) : isEditingQueuedMessage ? (
-        <CheckIcon className="size-4" aria-hidden="true" />
-      ) : isRunning && isQueuing ? (
-        <ListPlusIcon className="size-4" aria-hidden="true" />
-      ) : isRunning ? (
-        <CornerUpRightIcon className="size-4" aria-hidden="true" />
-      ) : (
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-          <path
-            d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
-            stroke="currentColor"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      )}
+      <span
+        key={glyphKey}
+        className="pointer-events-none flex items-center justify-center transition-[opacity,scale] duration-140 ease-out-soft starting:scale-60 starting:opacity-0 motion-reduce:transition-none"
+      >
+        {isBusyOrHeld ? (
+          <Spinner size="sm" aria-hidden="true" />
+        ) : showResume ? (
+          <PlayIcon className="size-4 fill-current" aria-hidden="true" />
+        ) : isEditingQueuedMessage ? (
+          <CheckIcon className="size-4" aria-hidden="true" />
+        ) : isRunning && isQueuing ? (
+          <ListPlusIcon className="size-4" aria-hidden="true" />
+        ) : isRunning ? (
+          <CornerUpRightIcon className="size-4" aria-hidden="true" />
+        ) : (
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+            <path
+              d="M7 11.5V2.5M7 2.5L3 6.5M7 2.5L11 6.5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        )}
+      </span>
     </button>
   );
 

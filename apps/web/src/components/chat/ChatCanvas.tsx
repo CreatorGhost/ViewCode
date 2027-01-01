@@ -9,6 +9,7 @@ import {
   type ChatCanvasMeasurements,
   type ChatCanvasStore,
 } from "./canvasStore";
+import { viewcodeProductPolicy } from "@t3tools/shared/viewcodeProductPolicy";
 import { selectThreadPanelOpen, useRightPanelStore } from "../../rightPanelStore";
 import { observeResize } from "../../lib/observeResize";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
@@ -186,8 +187,9 @@ export function ChatCanvas({
       stopObservingComposer?.();
     };
   }, [store, composerOverlayElement, timelineElement, detailsCardTopInset, rightPanelOpen]);
+  // ViewCode: with the inline card off by product policy, no lane is kept for it.
   const detailsCardInlineOpen = useRightPanelStore((state) =>
-    threadRef === null
+    threadRef === null || !viewcodeProductPolicy.inlineThreadDetails
       ? false
       : selectThreadPanelOpen(state.threadPanelVisibilityByThreadKey, threadRef, "inline"),
   );

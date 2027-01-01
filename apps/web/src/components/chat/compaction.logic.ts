@@ -37,6 +37,21 @@ export function hasAvailableCompactionProvider(input: {
   );
 }
 
+// Adapted from J3 Code (MIT). Claude compacts 33,000 tokens before its window ends: a 400,000
+// window gives a threshold of 367,000.
+const COMPACTION_RESERVE_TOKENS = 33_000;
+
+/** The size the conversation can really reach: the compaction window when it is below the model's. */
+export function effectiveContextWindow(
+  maxTokens: number | null,
+  autoCompactThreshold: number | null,
+): number | null {
+  if (maxTokens === null || autoCompactThreshold === null || autoCompactThreshold <= 0) {
+    return maxTokens;
+  }
+  return Math.min(maxTokens, autoCompactThreshold + COMPACTION_RESERVE_TOKENS);
+}
+
 export function formatContextWindowCompactionMessage(
   autoCompactThreshold?: number | null,
   resolve: MessageResolver = mSource,

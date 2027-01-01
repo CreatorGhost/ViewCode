@@ -95,6 +95,49 @@ export function collectSidebarTreeThreads<T>(nodes: readonly SidebarThreadTreeNo
   return threads;
 }
 
+// Adapted from J3 Code (MIT): "Archive all" on a folder's Settled group.
+/**
+ * What "Archive all" archives: each settled tree as one unit, agents before their
+ * lead, so a lead never leaves its agents behind as top-level chats. A tree with a
+ * thread this client may not change (a read-only connection) is left out whole.
+ */
+export function settledArchiveTrees<T>(
+  settled: readonly SidebarThreadTreeNode<T>[],
+  canArchive: (thread: T) => boolean,
+): T[][] {
+  const trees: T[][] = [];
+  for (const node of settled) {
+    const threads: T[] = [];
+    const visit = (current: SidebarThreadTreeNode<T>) => {
+      current.children.forEach(visit);
+      threads.push(current.thread);
+    };
+    visit(node);
+    if (threads.every(canArchive)) trees.push(threads);
+  }
+  return trees;
+}
+
+/**
+ * Archives the trees one thread at a time and returns how many trees failed. A
+ * failure stops that tree only, which keeps its lead with the agents still listed.
+ */
+export async function archiveSettledTrees<T>(
+  trees: readonly (readonly T[])[],
+  archive: (thread: T) => Promise<boolean>,
+): Promise<number> {
+  let failures = 0;
+  for (const tree of trees) {
+    for (const thread of tree) {
+      const archived = await archive(thread).catch(() => false);
+      if (archived) continue;
+      failures += 1;
+      break;
+    }
+  }
+  return failures;
+}
+
 /**
  * A matching thread keeps its whole subtree; a non-matching one stays only as
  * the path to matching child agents, so a hit is never shown without its lead.

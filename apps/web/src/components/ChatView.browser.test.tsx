@@ -52,6 +52,7 @@ import { cdp, page, userEvent } from "vite-plus/test/browser";
 import "~/components/ChatView";
 import { deriveTimelineWorking } from "~/components/ChatView.logic";
 import { environmentCatalog } from "~/connection/catalog";
+import { NEW_INSTALL_THREAD_DETAILS_ITEMS } from "~/components/chat/threadDetailsItems";
 import { __setClientSettingsForTests } from "~/hooks/useSettings";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { environmentThreadDetails } from "~/state/threads";
@@ -1801,6 +1802,37 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await toggleDetails.click();
   await expect.element(page.getByText("In my folder", { exact: true })).toBeVisible();
   await expect.element(claudeContext).not.toBeInTheDocument();
+});
+
+// ViewCode guard: the canvas calls a wide window "inline", but ViewCode renders only the popover.
+it("opens thread details in a wide window, and reads machine load only while they are open", async () => {
+  const thread = coldClaudeThread("thread-wide-details");
+  using _environment = installFakeEnvironment([thread], { providers: [CLAUDE_PROVIDER] });
+  let hostReads = 0;
+  using _host = answerRpc(WS_METHODS.serverGetHostResources, () => {
+    hostReads += 1;
+    return Effect.succeed({
+      sampledAt: 1,
+      cpuUtilization: 0.12,
+      cpuCount: 8,
+      availableMemoryBytes: 8 * 1024 ** 3,
+      totalMemoryBytes: 16 * 1024 ** 3,
+    });
+  });
+  await page.viewport(1700, 900);
+  await using _app = await openApp(`/${ENVIRONMENT_ID}/${thread.id}`, () =>
+    __setClientSettingsForTests({
+      ...DEFAULT_CLIENT_SETTINGS,
+      onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+      threadDetailsItems: NEW_INSTALL_THREAD_DETAILS_ITEMS,
+    }),
+  );
+  await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
+  expect(hostReads).toBe(0);
+
+  await page.getByRole("button", { name: "Toggle thread details panel" }).click();
+  await expect.element(page.getByText("Machine", { exact: true })).toBeVisible();
+  expect(hostReads).toBe(1);
 });
 
 async function openBootstrapThread(codex: Record<string, unknown>) {

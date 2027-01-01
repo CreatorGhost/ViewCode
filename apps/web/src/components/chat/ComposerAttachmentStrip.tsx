@@ -192,6 +192,13 @@ function SnapShotAttachmentFrame({
   );
 }
 
+// Adapted from J3 Code (MIT): a new attachment fades and grows in once.
+const ATTACHMENT_ARRIVAL_CLASS =
+  "transition-[opacity,scale] duration-150 ease-out motion-reduce:transition-none";
+// Adapted from J3 Code (MIT): shown after 500 ms, so a fast upload never flashes a label.
+const ATTACHMENT_STATUS_CLASS =
+  "pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground transition-opacity delay-500 duration-150 starting:opacity-0 motion-reduce:transition-none";
+
 /** Image, SnapShot and video tiles above the composer editor. */
 export function ComposerAttachmentMediaRow({
   images,
@@ -285,7 +292,13 @@ export function ComposerAttachmentMediaRow({
                 "group/attachment shrink-0 snap-start bg-background",
                 source?.kind === "snap-shot"
                   ? SNAP_SHOT_ATTACHMENT_FRAME_CLASS
-                  : "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80",
+                  : cn(
+                      "relative h-16 w-16 overflow-hidden rounded-lg border border-border/80",
+                      ATTACHMENT_ARRIVAL_CLASS,
+                      // Only a tile that mounts while still processing is new; a restored
+                      // draft mounts ready and must not replay the arrival.
+                      !ready && "starting:scale-95 starting:opacity-0",
+                    ),
                 snapShotAnimationPending && "invisible",
               )}
             >
@@ -359,7 +372,7 @@ export function ComposerAttachmentMediaRow({
                 />
               )}
               {(!ready || upload?.status === "uploading") && (
-                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+                <span className={ATTACHMENT_STATUS_CLASS}>
                   {upload?.status === "uploading" ? (
                     <ComposerAttachmentUploadProgress id={image.id} upload={upload} />
                   ) : (
@@ -471,7 +484,7 @@ export function ComposerAttachmentMediaRow({
               <PlayIcon className="relative z-10 size-4 fill-current drop-shadow-md" />
             </button>
             {upload?.status === "uploading" && (
-              <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/85 px-1 text-center text-3xs text-foreground">
+              <span className={ATTACHMENT_STATUS_CLASS}>
                 <ComposerAttachmentUploadProgress id={file.id} upload={upload} />
               </span>
             )}

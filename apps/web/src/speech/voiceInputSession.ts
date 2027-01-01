@@ -457,6 +457,7 @@ export class VoiceInputSession {
   private publish(snapshot: VoiceInputSessionSnapshot): void {
     this.snapshot = snapshot;
     for (const listener of this.listeners) listener();
+    for (const listener of dictationListeners) listener();
   }
 
   private publishActivity(activity: VoiceInputSessionActivity): void {
@@ -531,6 +532,24 @@ function retainVoiceInputSession(key: SessionKey): () => void {
 function subscribeRegistry(listener: () => void): () => void {
   registryListeners.add(listener);
   return () => registryListeners.delete(listener);
+}
+
+// Adapted from J3 Code (MIT): told of every session state change, for readers that follow
+// an owner rather than one session.
+const dictationListeners = new Set<() => void>();
+
+function subscribeDictation(listener: () => void): () => void {
+  dictationListeners.add(listener);
+  const unsubscribeRegistry = subscribeRegistry(listener);
+  return () => {
+    dictationListeners.delete(listener);
+    unsubscribeRegistry();
+  };
+}
+
+/** Whether the microphone is writing into this draft, on screen or not. */
+export function useVoiceOwnerDictating(ownerKey: string): boolean {
+  return useSyncExternalStore(subscribeDictation, () => hasActiveVoiceInput(ownerKey));
 }
 
 // A raw recording and its error belong to the draft until it finishes or is dismissed.

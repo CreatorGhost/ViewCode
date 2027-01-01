@@ -20,11 +20,8 @@ import { updateClientSettings } from "../../hooks/useSettings";
 import { cn } from "../../lib/utils";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import { THREAD_DETAILS_PANEL_LOCKED_ROW_CLASS } from "./threadDetailsPanelStyles";
-import {
-  moveThreadDetailsBlock,
-  THREAD_DETAILS_BLOCKS,
-  type ThreadDetailsBlockId,
-} from "./threadDetailsItems";
+import { THREAD_DETAILS_BLOCKS, type ThreadDetailsBlockId } from "./threadDetailsItems";
+import { moveThreadDetailsSectionBlock, threadDetailsSections } from "./threadDetailsSections";
 
 type Block = (typeof THREAD_DETAILS_BLOCKS)[number];
 
@@ -55,16 +52,14 @@ export function ThreadDetailsBlocks(props: {
   const listRef = useRef<HTMLDivElement>(null);
   const [hiddenWhileDragging, setHiddenWhileDragging] = useState<ReadonlySet<string>>(new Set());
   const [dragged, setDragged] = useState<Block | null>(null);
-  const shown = props.order
-    .filter((id) => props.blocks[id] !== null)
-    .map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!);
-  // Neighbors of one group share a section, as the card laid them out before blocks could move.
-  const runs: Block[][] = [];
-  for (const block of shown) {
-    const last = runs.at(-1);
-    if (last && block.group !== null && last[0]!.group === block.group) last.push(block);
-    else runs.push([block]);
-  }
+  // Adapted from J3 Code (MIT): two titled sections, Environment and Usage, then the blocks
+  // that carry their own title.
+  const sections = threadDetailsSections(props.order.filter((id) => props.blocks[id] !== null)).map(
+    (section) => ({
+      ...section,
+      blocks: section.blocks.map((id) => THREAD_DETAILS_BLOCKS.find((block) => block.id === id)!),
+    }),
+  );
   // A block that renders nothing is hidden by CSS. Left in the list, its zero-size box throws
   // its neighbors' drag offsets off the card, so a drag skips it. Content can come and go mid-drag.
   const syncHiddenBlocks = () => {
@@ -83,16 +78,17 @@ export function ThreadDetailsBlocks(props: {
     setDragged(null);
     if (event.over === null || event.active.id === event.over.id) return;
     updateClientSettings({
-      threadDetailsOrder: moveThreadDetailsBlock(
+      threadDetailsOrder: moveThreadDetailsSectionBlock(
         props.order,
         event.active.id as ThreadDetailsBlockId,
         event.over.id as ThreadDetailsBlockId,
       ),
     });
   };
-  const groupTitles = { workspace: gt`Workspace`, versionControl: gt`Version Control` };
   const sortableIds = sameIdsAsBefore(
-    shown.map((block) => block.id).filter((id) => !hiddenWhileDragging.has(id)),
+    sections
+      .flatMap((section) => section.blocks.map((block) => block.id))
+      .filter((id) => !hiddenWhileDragging.has(id)),
   );
   const blockName = (id: string | number) => {
     const block = THREAD_DETAILS_BLOCKS.find((candidate) => candidate.id === id);
@@ -143,9 +139,8 @@ export function ThreadDetailsBlocks(props: {
         strategy={() => null}
       >
         <div ref={listRef} className="contents">
-          {runs.map((run, index) => {
-            const group = run[0]!.group;
-            const rows = run.map((block) => (
+          {sections.map(({ id, title, blocks }) => {
+            const rows = blocks.map((block) => (
               // Plain DOM around the block: a wrapper component would re-render with every card render,
               // since the block's content is a new element each time. Only the grip uses the drag state.
               <div
@@ -155,7 +150,7 @@ export function ThreadDetailsBlocks(props: {
               >
                 <BlockGrip
                   block={block}
-                  inset={group === null ? "section" : "row"}
+                  inset={title === null ? "section" : "row"}
                   disabled={hiddenWhileDragging.has(block.id)}
                 />
                 <div data-thread-details-block>{props.blocks[block.id]}</div>
@@ -163,29 +158,16 @@ export function ThreadDetailsBlocks(props: {
             ));
             return (
               <div
-                // Stable while blocks move within a run, so the section keeps its children's state.
-                key={
-                  group === null
-                    ? run[0]!.id
-                    : `${group}-${runs.slice(0, index).filter((other) => other[0]!.group === group).length}`
-                }
+                key={id}
                 data-thread-details-unit
-                // A unit hides when its blocks render nothing; a divider follows only a unit that shows.
+                // A unit hides when its blocks render nothing.
                 // `:not(:empty)` instead of `>*` makes WebKit restyle the page for each added icon.
-                className={cn(
-                  "not-has-[[data-thread-details-block]>*]:hidden",
-                  "border-border/65 [[data-thread-details-unit]:has([data-thread-details-block]>*)~&]:border-t",
-                )}
+                className="not-has-[[data-thread-details-block]>*]:hidden"
               >
-                {group === null ? (
+                {title === null ? (
                   rows
                 ) : (
-                  <ThreadDetailsSection
-                    headingId={`thread-details-${run[0]!.id}-group-heading`}
-                    title={groupTitles[group]}
-                    showHeading={false}
-                    separated={false}
-                  >
+                  <ThreadDetailsSection headingId={`thread-details-${id}-heading`} title={m(title)}>
                     <div className="flex flex-col">{rows}</div>
                   </ThreadDetailsSection>
                 )}
@@ -264,10 +246,8 @@ const BlockGrip = memo(function BlockGrip(props: {
         aria-label={gt`Move ${{ name: m(props.block.label) }}`}
         className={cn(
           "z-10 flex h-8 w-2.5 cursor-grab touch-none items-center justify-center rounded-sm text-muted-foreground/70 opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring group-hover/block:opacity-100 active:cursor-grabbing pointer-coarse:hidden",
-          // A section's grip centers on its first row, which is 24px tall in compact sections.
-          props.inset === "section"
-            ? "start-0 top-2 group-has-[[data-thread-details-compact-rows]]/block:h-6"
-            : "-start-2 top-0",
+          // In the row's margin, just before its icon.
+          props.inset === "section" ? "start-1 top-0.5" : "start-0 top-0",
           isDragging && "opacity-100",
         )}
       >
