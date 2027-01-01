@@ -171,6 +171,14 @@ const movedBranch = (handoffId: string, index: number, from: string | null) => {
 };
 
 // An older peer can omit the group, pin or message context, but must not silently lose the branches.
+/** ViewCode: the goal and debug mode a move carries; nothing for a thread that has neither. */
+export const viewCodeSettingsToMove = (
+  thread: Pick<OrchestrationV2AppThread, "viewcodeGoal" | "debugMode">,
+): Pick<OrchestratorMcpThreadImportInput, "viewcodeGoal" | "debugMode"> => ({
+  ...(thread.viewcodeGoal ? { viewcodeGoal: thread.viewcodeGoal } : {}),
+  ...(thread.debugMode === true ? { debugMode: true } : {}),
+});
+
 const refusesArgument = (failure: OrchestratorMcpFailure, name: string) =>
   failure.code === "invalid_request" &&
   /^Invalid parameters for tool 't3_thread_import': Unknown arguments? (.+?)\. Accepted arguments: /
@@ -983,7 +991,11 @@ const make = Effect.gen(function* () {
         ...(subagentBranches.length === 0 ? {} : { subagentBranches }),
         ...(bundle === undefined ? {} : { bundle }),
       };
-      const optional: Pick<OrchestratorMcpThreadImportInput, "group" | "pin" | "messageContext"> = {
+      const optional: Pick<
+        OrchestratorMcpThreadImportInput,
+        "group" | "pin" | "messageContext" | "viewcodeGoal" | "debugMode"
+      > = {
+        ...viewCodeSettingsToMove(thread),
         ...(thread.group ? { group: thread.group } : {}),
         ...(thread.pinnedAt
           ? { pin: { pinnedAt: thread.pinnedAt, orderKey: thread.pinOrderKey ?? null } }
@@ -1004,12 +1016,16 @@ const make = Effect.gen(function* () {
           (error) =>
             (refusesArgument(error, "group") ||
               refusesArgument(error, "pin") ||
-              refusesArgument(error, "messageContext")) &&
+              refusesArgument(error, "messageContext") ||
+              refusesArgument(error, "viewcodeGoal") ||
+              refusesArgument(error, "debugMode")) &&
             !refusesArgument(error, "subagentBranches"),
           (error) => {
-            const { group, pin, messageContext } = optional;
+            const { group, pin, messageContext, viewcodeGoal, debugMode } = optional;
             return importWith({
               ...importArgs,
+              ...(viewcodeGoal && !refusesArgument(error, "viewcodeGoal") ? { viewcodeGoal } : {}),
+              ...(debugMode && !refusesArgument(error, "debugMode") ? { debugMode } : {}),
               ...(group && !refusesArgument(error, "group") ? { group } : {}),
               ...(pin && !refusesArgument(error, "pin") ? { pin } : {}),
               ...(refusesArgument(error, "messageContext")

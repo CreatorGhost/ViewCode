@@ -35,14 +35,44 @@ export interface ComposerScheduleSource {
 }
 
 /**
- * Whether the clock can schedule what the composer holds. A task carries text only, so with
- * files attached the clock is left out instead of saving the text without them.
+ * What the clock does with what the composer holds. A task carries text only, so with anything
+ * attached the clock is shown disabled instead of saving the text without it.
  */
-export function composerScheduleAvailable(input: {
+export function composerScheduleState(input: {
   readonly prompt: string;
   readonly attachmentCount: number;
-}): boolean {
-  return input.prompt.trim() !== "" && input.attachmentCount === 0;
+}): "hidden" | "blocked" | "ready" {
+  if (input.prompt.trim() === "") return "hidden";
+  return input.attachmentCount === 0 ? "ready" : "blocked";
+}
+
+/**
+ * Everything attached to the draft that a scheduled task would lose: files, and context whose
+ * text is only a link in the prompt (terminal selections, review comments, page annotations).
+ */
+export function composerScheduleAttachmentCount(
+  held: Readonly<
+    Record<
+      | "images"
+      | "files"
+      | "terminalContexts"
+      | "previewAnnotations"
+      | "reviewComments"
+      | "threadContexts"
+      | "environmentContexts",
+      { readonly length: number }
+    >
+  >,
+): number {
+  return (
+    held.images.length +
+    held.files.length +
+    held.terminalContexts.length +
+    held.previewAnnotations.length +
+    held.reviewComments.length +
+    held.threadContexts.length +
+    held.environmentContexts.length
+  );
 }
 
 /** The choice as the task form's draft fields, so both save through the same conversion. */

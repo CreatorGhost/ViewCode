@@ -32,12 +32,13 @@ export type UsageResumeEvent =
       readonly recorded?: RateLimitSignal;
       readonly usageLimit?: boolean;
     }
-  | { readonly type: "ready"; readonly threadId: ThreadId }
+  | { readonly type: "ready"; readonly threadId: ThreadId; readonly runId?: string }
   | { readonly type: "signal"; readonly threadId: ThreadId; readonly detail: unknown }
   | {
       readonly type: "turn-start";
       readonly threadId: ThreadId;
       readonly messageId: string;
+      readonly runId?: string;
       /** Started by something other than the user's own message: a child's result, a merge wake, a scheduled task. */
       readonly automatic?: boolean;
     }
@@ -74,7 +75,7 @@ function usageResumeEvents(
   switch (event.type) {
     case "run.updated": {
       if (event.payload.status === "completed")
-        return [{ type: "ready", threadId: event.threadId }];
+        return [{ type: "ready", threadId: event.threadId, runId: event.payload.id }];
       if (event.payload.status !== "failed" || !shell?.lastError) return [];
       const reset = shell.usageLimitResetAt ? Date.parse(shell.usageLimitResetAt) : NaN;
       return [
@@ -113,6 +114,7 @@ function turnStartReader() {
     type: "turn-start",
     threadId: run.threadId,
     messageId: run.payload.userMessageId,
+    runId: run.payload.id,
     ...(automatic ? { automatic } : {}),
   });
   return (event: OrchestrationV2DomainEvent): ReadonlyArray<UsageResumeEvent> | null => {

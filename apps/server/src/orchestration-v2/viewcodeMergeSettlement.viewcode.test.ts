@@ -111,7 +111,14 @@ describe("a merged pull request hands the thread back to its agent (ViewCode)", 
     expect(
       mergeWakeAllowed({ status: "failed", usageLimitResetAt: "2026-11-04T13:00:00.000Z" }, false),
     ).toBe(false);
-    expect(mergeWakeAllowed({ ...idle, limitRecovery: {} }, false)).toBe(false);
+    const limited = {
+      ...idle,
+      latestRunId: "run-limited",
+      limitRecovery: { runId: "run-limited" },
+    };
+    expect(mergeWakeAllowed(limited, false)).toBe(false);
+    // The recovery stays on the thread after it has run again; that thread is not out of usage.
+    expect(mergeWakeAllowed({ ...limited, latestRunId: "run-after" }, false)).toBe(true);
   });
 });
 

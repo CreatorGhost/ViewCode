@@ -433,14 +433,17 @@ describe("ViewCode v2 presentation adapter", () => {
     const table = "| Word | Meaning |\n| --- | --- |\n| a | b |";
     const current = viewCodeThread(
       withWake(
-        `Delegated task "Verify words" [completed] in child thread ${child} (…3A1):\n${table}`,
+        `Delegated task "Verify words" [completed] in child thread ${child} (…%3A1):\n${table}`,
       ),
     );
     const report = current.messages.find((message) => message.id === wake.id);
     expect(report).toMatchObject({
       role: "system",
       text: table,
-      agentReport: { summary: 'Delegated task "Verify words" completed', childThreadId: child },
+      agentReport: {
+        summary: 'Delegated task "Verify words" completed',
+        agents: [{ threadId: child }],
+      },
     });
     expect(current.latestUserMessageAt).toBe(current.messages[0]!.createdAt);
     // The report row replaces the notice, so the result is not announced twice.
@@ -474,6 +477,102 @@ describe("ViewCode v2 presentation adapter", () => {
       ],
     });
     expect(other.messages.map((message) => message.id)).toEqual([projection.messages[0]!.id]);
+  });
+
+  // ViewCode: a child's question wakes the lead with the same source kind as a finished report.
+  // Its text is instructions for the model; drawn as a report it also hid the clean notice.
+  it("leaves a delegated agent's question as its notice and keeps a report to the child's words", () => {
+    const taskId = NodeId.make("node:delegated-task:command%3Amcp%3A1");
+    const otherTaskId = NodeId.make("node:delegated-task:command%3Amcp%3A2");
+    const child = ThreadId.make("thread:delegated-task:command%3A1");
+    const remote = { environmentId: EnvironmentId.make("env-remote"), threadId: child, title: "B" };
+    const wake = {
+      ...projection.messages[0]!,
+      createdBy: "agent" as const,
+      creationSource: "server" as const,
+    };
+    const notification = (
+      id: string,
+      fields: Pick<
+        Extract<OrchestrationV2TurnItem, { type: "notification" }>,
+        "source" | "outcome" | "summary" | "threads"
+      >,
+    ) => {
+      const item: OrchestrationV2TurnItem = {
+        ...base,
+        id: TurnItemId.make(id),
+        type: "notification",
+        ...fields,
+      };
+      return { ...projection.visibleTurnItems[0]!, item, position: 9, sourceItemId: item.id };
+    };
+    const question = notification("item:question-wake", {
+      source: { kind: "delegated_task", taskIds: [taskId], childThreadId: child },
+      outcome: "updated",
+      summary: 'Delegated task "Verify words" has a question',
+    });
+    const asked = viewCodeThread({
+      ...projection,
+      messages: [
+        ...projection.messages,
+        {
+          ...wake,
+          id: MessageId.make("message:question-wake"),
+          text: `Delegated task ${taskId} asked a question and is still working. Read it with t3_pending_request action read.`,
+          notification: {
+            source:
+              question.item.type === "notification" ? question.item.source : { kind: "system" },
+            outcome: "updated",
+            summary: 'Delegated task "Verify words" has a question',
+          },
+        },
+      ],
+      visibleTurnItems: [...projection.visibleTurnItems, question],
+    });
+    expect(asked.messages.map((message) => message.id)).toEqual([projection.messages[0]!.id]);
+    expect(
+      asked.activities
+        .filter((activity) => activity.kind === "runtime.notice")
+        .map((a) => a.summary),
+    ).toEqual(['Delegated task "Verify words" has a question']);
+
+    // A grouped report from a linked machine: the question preface is dropped, only the two
+    // server headers are rewritten, and a look-alike line of the child's own stays as written.
+    const own = "Delegated task notes for the reader:";
+    const grouped = notification("item:grouped", {
+      source: { kind: "delegated_task", taskIds: [taskId, otherTaskId] },
+      outcome: "completed",
+      summary: "2 delegated tasks finished",
+      threads: [remote, { threadId: ThreadId.make("thread:other") }],
+    });
+    const report = viewCodeThread({
+      ...projection,
+      messages: [
+        ...projection.messages,
+        {
+          ...wake,
+          id: MessageId.make("message:grouped"),
+          delegatedCompletion: {
+            parentRunId: runId,
+            generation: 1,
+            taskIds: [taskId, otherTaskId],
+          },
+          text:
+            `Delegated task (…%3A1) left a question open. Use t3_pending_request with {"requestId":"r"} for both actions.\n\n` +
+            `Delegated task "A" [completed] (…%3A1):\nfirst\n${own}\n\n${own}\n\n` +
+            `Delegated task "B" [failed] (…%3A2):\nsecond`,
+        },
+      ],
+      // The question notice of the same task must not be taken for the report's notice.
+      visibleTurnItems: [...projection.visibleTurnItems, question, grouped],
+    }).messages.find((message) => message.id === "message:grouped");
+    expect(report?.text).toBe(
+      `**A** (completed)\nfirst\n${own}\n\n${own}\n\n**B** (failed)\nsecond`,
+    );
+    expect(report?.agentReport).toEqual({
+      summary: "2 delegated tasks finished",
+      agents: [remote, { threadId: ThreadId.make("thread:other") }],
+    });
   });
 
   it("names a finished compaction and a handoff's models instead of bare tool rows", () => {

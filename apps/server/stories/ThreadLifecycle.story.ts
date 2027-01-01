@@ -386,6 +386,9 @@ describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
       Story.when(Thread.archive(parent)),
       Story.call(Provider.unloadThread, { threadId: parent }),
       Story.succeed(Provider.unloadThread),
+      // ViewCode: a lead's idle agents are archived with it.
+      Story.call(Provider.unloadThread, { threadId: child }),
+      Story.succeed(Provider.unloadThread),
       Story.projection(parent, (p) => {
         assert.isNotNull(p.thread.archivedAt);
       }),
@@ -620,9 +623,15 @@ describe("Spec: Thread Lifecycle (Settle and Archive)", () => {
         Story.call(Provider.interruptTurn, { threadId: parent }),
         Story.succeed(Provider.interruptTurn),
         Story.emit(Provider.turnInterrupted(parent)),
+        // ViewCode: a lead's idle agents are archived with it, so both are unloaded.
         Story.call(Provider.unloadThread, { threadId: parent }),
+        Story.call(Provider.unloadThread, { threadId: child }),
+        Story.succeed(Provider.unloadThread),
         Story.succeed(Provider.unloadThread),
         Story.runs(parent, ["interrupted", "cancelled"]),
+        // The agent's own archive unloads it too; the parent's session release got there first.
+        Story.call(Provider.unloadThread, { threadId: child }),
+        Story.succeed(Provider.unloadThread),
         Story.when(Thread.unarchive(parent)),
         Story.shell(parent, (shell) => assert.isNull(shell.activeRunId)),
       );

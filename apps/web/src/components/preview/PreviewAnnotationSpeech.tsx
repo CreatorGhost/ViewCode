@@ -122,6 +122,8 @@ export function PreviewAnnotationSpeech({
     return () => window.clearTimeout(timer);
   }, []);
   const noVoice = config.showAndTell === true && !available && state.phase === "idle" && settled;
+  // The composer is dictating: say so at once, not "not available" after the wait.
+  const micInUse = usesBuiltIn && builtIn.busyElsewhere && state.phase === "idle";
   const voiceState = {
     tabId,
     sessionId: config.sessionId,
@@ -129,9 +131,11 @@ export function PreviewAnnotationSpeech({
     phase: state.phase,
     errorAction: state.errorAction,
     // Show and tell says so rather than opening silent when nothing can hear.
-    status: noVoice
-      ? messages(msg("Voice input is not available"))
-      : resolveSpeechPresentation(state, usesBuiltIn ? builtIn.progress : null, messages).status,
+    status: micInUse
+      ? messages(msg("Microphone in use"))
+      : noVoice
+        ? messages(msg("Voice input is not available"))
+        : resolveSpeechPresentation(state, usesBuiltIn ? builtIn.progress : null, messages).status,
     preview: preview ? preview.committed + preview.tentative : null,
     level,
     shortcutLabel,

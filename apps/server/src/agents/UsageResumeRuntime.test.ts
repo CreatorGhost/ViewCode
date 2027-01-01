@@ -128,7 +128,13 @@ it.effect("a turn is the user's only when their own message started it", () =>
   Effect.gen(function* () {
     const runtime = yield* Runtime.UsageResumeRuntime;
     const starts = Array.from(yield* Stream.runCollect(yield* runtime.events));
-    expect(starts).toEqual([
+    // Each start also names its run, which a later "ready" is matched against.
+    const withoutRun = starts.map((start) => {
+      const { runId, ...rest } = start as typeof start & { readonly runId?: string };
+      expect(runId).toBeTypeOf("string");
+      return rest;
+    });
+    expect(withoutRun).toEqual([
       { type: "turn-start", threadId, messageId: "prompt" },
       { type: "turn-start", threadId, messageId: "child-result", automatic: true },
       { type: "turn-start", threadId, messageId: "scheduled", automatic: true },

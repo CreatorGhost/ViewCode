@@ -30,7 +30,7 @@ import {
   withTextDirectionMark,
 } from "@t3tools/shared/textDirection";
 import { useAtomValue } from "@effect/atom-react";
-import { useGT, useMessages } from "gt-react-native";
+import { T, useGT, useMessages } from "gt-react-native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 
@@ -112,6 +112,10 @@ function PendingSecretRequestForm(props: {
     reportFailure: false,
     reportDefect: false,
   });
+  // The server refuses an answer without this scope; the card then shows what is asked only.
+  const canAnswer = useAtomValue(
+    serverEnvironment.answerSecretRequest.permissionAtom(props.environmentId),
+  );
   const inputs = secretRequestInputs(item, m);
   const multiple = item.fields !== undefined;
   const configAtom = serverEnvironment.configValueAtom(props.environmentId);
@@ -141,7 +145,7 @@ function PendingSecretRequestForm(props: {
   const inFlight = useRef(false);
   const inputRefs = useRef<Array<SecretTextInputHandle | null>>([]);
   const fill = useEffectEvent((value: string) => {
-    if (inFlight.current || source !== null) return false;
+    if (inFlight.current || source !== null || !canAnswer) return false;
     const input = inputs.find(
       (candidate) => candidate.secret && !secretRequestValue(values, candidate.key).trim(),
     );
@@ -164,7 +168,7 @@ function PendingSecretRequestForm(props: {
 
   const send = async (reply: SecretRequestReply) => {
     const input = secretRequestAnswerInput(item, reply);
-    if (input === null || inFlight.current) return;
+    if (input === null || inFlight.current || !canAnswer) return;
     inFlight.current = true;
     setSubmitting(true);
     setError(null);
@@ -242,7 +246,7 @@ function PendingSecretRequestForm(props: {
             label={gt({ context: "noun, enter the secret value directly" })`Value`}
             size="small"
             selected={source === null}
-            disabled={submitting}
+            disabled={submitting || !canAnswer}
             onPress={() => {
               setSourceId(null);
               setError(null);
@@ -254,7 +258,7 @@ function PendingSecretRequestForm(props: {
               label={candidate.label}
               size="small"
               selected={candidate.id === source?.id}
-              disabled={submitting}
+              disabled={submitting || !canAnswer}
               onPress={() => {
                 setSourceId(candidate.id);
                 setError(null);
@@ -278,7 +282,7 @@ function PendingSecretRequestForm(props: {
               placeholder={input.placeholder}
               value={secretRequestValue(values, input.key)}
               onChangeText={(value) => setValues((current) => ({ ...current, [input.key]: value }))}
-              editable={!submitting}
+              editable={!submitting && canAnswer}
               returnKeyType={last ? "done" : "next"}
               onSubmitEditing={(value) =>
                 last
@@ -311,7 +315,7 @@ function PendingSecretRequestForm(props: {
             setReference(next);
             setError(null);
           }}
-          editable={!submitting}
+          editable={!submitting && canAnswer}
           autoCorrect={false}
           autoCapitalize="none"
           autoComplete="off"
@@ -330,12 +334,16 @@ function PendingSecretRequestForm(props: {
         >
           {error}
         </Text>
+      ) : !canAnswer ? (
+        <Text className="font-sans text-xs text-foreground-muted">
+          <T>Only someone who can run agents on this machine can send or decline it.</T>
+        </Text>
       ) : null}
       <Button
         label={gt`Save securely`}
         tone="primary"
         fullWidth
-        disabled={submitting || !canSave}
+        disabled={submitting || !canSave || !canAnswer}
         onPress={() => save(values)}
       />
       <View className="flex-row items-center justify-between gap-2">
@@ -359,7 +367,7 @@ function PendingSecretRequestForm(props: {
         <Button
           label={gt({ context: "verb, refuses the secret request" })`Decline`}
           tone="text"
-          disabled={submitting}
+          disabled={submitting || !canAnswer}
           onPress={() => void send({ type: "decline" })}
         />
       </View>

@@ -296,7 +296,7 @@ describe("ViewCode mobile feed over kept rows", () => {
             runId: base.runId,
             nodeId: null,
             role: "user",
-            text: `Delegated task "Verify words" [completed] (…ed-1):\nAll **12** words check out.`,
+            text: `Delegated task "Verify words" [completed] (…sk:1):\nAll **12** words check out.`,
             attachments: [],
             streaming: false,
             createdAt: v2Now,

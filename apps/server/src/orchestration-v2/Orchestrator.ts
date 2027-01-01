@@ -1371,6 +1371,8 @@ function legacyPullRequestLink(
 
 const DELEGATED_RESULT_INLINE_BYTES = 16_000;
 const QUEUED_TURN_STEER_WINDOW_MS = 5 * 60_000;
+/** ViewCode: an agent archived this shortly before its lead went with it, as one batch. */
+const AGENT_ARCHIVE_BATCH_WINDOW_MS = 60_000;
 
 function delegatedCompletionWakeDetail(
   taskIds: ReadonlyArray<string>,
@@ -20830,15 +20832,38 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         const own = yield* dispatchThreadMutation(command, events, effects);
         if (own !== undefined) abandoned.set(command.threadId, own.effectTypes);
         // Unarchive restores the side chats this parent's archive took, not ones archived before it.
+        // ViewCode: agents cascade too. A working agent and the agents under it stay visible.
+        // Restoring brings back agents archived with the lead or just before it (older clients
+        // archive agents first), not ones the user archived on their own earlier.
+        const keptAgentIds = new Set<ThreadId>();
         for (const threadId of cascadeIds) {
-          const sideChatArchivedAt = (yield* findThread(threadId))?.archivedAt ?? null;
+          const cascaded = yield* findThread(threadId);
+          const sideChatArchivedAt = cascaded?.archivedAt ?? null;
+          const agent = cascaded !== null && !isSideChatThread(cascaded);
+          const parentId = cascaded?.lineage.parentThreadId ?? null;
+          if (command.type === "thread.archive" && sideChatArchivedAt === null) {
+            const underKeptAgent = parentId !== null && keptAgentIds.has(parentId);
+            const working =
+              agent &&
+              !underKeptAgent &&
+              (yield* projectionStore
+                .getThreadRecords(threadId, ["runs"], {
+                  runStatuses: ["queued", "preparing", "starting", "running", "waiting"],
+                })
+                .pipe(mapDispatchError(command))).runs.length > 0;
+            if (underKeptAgent || working) {
+              keptAgentIds.add(threadId);
+              continue;
+            }
+          }
           const follows =
             command.type === "thread.archive"
               ? sideChatArchivedAt === null
               : sideChatArchivedAt !== null &&
                 parentArchivedAt !== null &&
                 DateTime.toEpochMillis(sideChatArchivedAt) >=
-                  DateTime.toEpochMillis(parentArchivedAt);
+                  DateTime.toEpochMillis(parentArchivedAt) -
+                    (agent ? AGENT_ARCHIVE_BATCH_WINDOW_MS : 0);
           if (!follows) continue;
           const sideChat = yield* dispatchThreadMutation(
             {
@@ -21814,10 +21839,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
       { readonly type: "thread.delete" | "thread.archive" | "thread.unarchive" }
     >,
   ) =>
-    (command.type === "thread.delete"
-      ? liveDeletionCascadeIds(command.threadId)
-      : liveSideChatIds(command.threadId)
-    ).pipe(
+    // ViewCode: archive and unarchive take a lead's agents too, as delete does. A lead archived
+    // alone left its agents behind as top-level chats.
+    liveDeletionCascadeIds(command.threadId).pipe(
       Effect.flatMap((cascadeIds) =>
         // reduceRight takes the first id's lock first, so ancestors lock before descendants.
         cascadeIds.reduceRight(

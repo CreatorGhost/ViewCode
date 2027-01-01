@@ -1769,7 +1769,7 @@ function renderFeedEntry(
     const agentReport = message.agentReport;
     if (agentReport) {
       // What a delegated agent reported back: a row in the agent's work, never a user bubble.
-      const childThreadId = agentReport.childThreadId;
+      const agents = agentReport.agents;
       return (
         <ThreadReasoningRow
           rowSizing={props.workRowSizing}
@@ -1792,8 +1792,18 @@ function renderFeedEntry(
                 renderImage={props.renderMarkdownImage}
                 skills={props.skills}
               />
-              {childThreadId === null ? null : (
-                <OpenAgentThreadLink environmentId={props.environmentId} threadId={childThreadId} />
+              {agents.length === 0 ? null : (
+                <View className="flex-row flex-wrap gap-x-4 gap-y-1">
+                  {agents.map((agent) => (
+                    <OpenAgentThreadLink
+                      key={`${agent.environmentId ?? ""}:${agent.threadId}`}
+                      environmentId={agent.environmentId ?? props.environmentId}
+                      threadId={agent.threadId}
+                      // One link needs no name; several are told apart by their task.
+                      label={agents.length === 1 ? undefined : agent.title}
+                    />
+                  ))}
+                </View>
               )}
             </View>
           </MarkdownImageAvailableWidthContext>
@@ -2144,8 +2154,13 @@ function ForkDivider(props: {
 function OpenAgentThreadLink(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
+  readonly label?: string | undefined;
 }) {
   const navigation = useNavigation();
+  const agent = useThreadShell(scopeThreadRef(props.environmentId, props.threadId));
+  // An archived or deleted agent, or one on a computer this phone is not connected to, has
+  // nothing to open.
+  if (agent === null) return null;
   return (
     <Pressable
       accessibilityRole="link"
@@ -2157,9 +2172,11 @@ function OpenAgentThreadLink(props: {
           threadId: String(props.threadId),
         })
       }
-      className="self-start active:opacity-70"
+      className="max-w-full shrink self-start active:opacity-70"
     >
-      <Text className="text-xs text-foreground underline">View agent</Text>
+      <Text numberOfLines={1} className="text-xs text-foreground underline">
+        {props.label ? `View agent: ${props.label}` : "View agent"}
+      </Text>
     </Pressable>
   );
 }

@@ -280,6 +280,39 @@ describe("settledArchiveTrees", () => {
     ]);
   });
 
+  it("takes the lead alone where its server archives its agents with it", () => {
+    const { settled } = sections(threads);
+    expect(
+      ids(
+        settledArchiveTrees(
+          settled,
+          () => true,
+          () => true,
+        ),
+      ),
+    ).toEqual([["lead"], ["solo"]]);
+    // Per lead: an older server beside a newer one keeps agents first.
+    expect(
+      ids(
+        settledArchiveTrees(
+          settled,
+          () => true,
+          (lead) => lead.id === "solo",
+        ),
+      ),
+    ).toEqual([["sub-agent", "agent", "lead"], ["solo"]]);
+    // A read-only agent still keeps its tree out.
+    expect(
+      ids(
+        settledArchiveTrees(
+          settled,
+          (thread) => thread.id !== "agent",
+          () => true,
+        ),
+      ),
+    ).toEqual([["solo"]]);
+  });
+
   it("leaves out a whole tree when one of its threads is read-only", () => {
     const { settled } = sections(threads);
     expect(ids(settledArchiveTrees(settled, (thread) => thread.id !== "agent"))).toEqual([

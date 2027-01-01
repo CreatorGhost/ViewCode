@@ -11,7 +11,9 @@ import {
   isHomeListedThread,
   resolveHomeAgentModelLabel,
   resolveHomeAgentStatus,
+  toggleLeadExpansion,
   type HomeFolderListItem,
+  type LeadExpansion,
 } from "./homeFolderList";
 import { buildHomeProjectScopes } from "./homeThreadList";
 import type { PendingDraftTask, PendingNewTask } from "../../state/pending-new-tasks-model";
@@ -207,6 +209,108 @@ describe("buildHomeFolderList", () => {
       "  child agent needs-you",
       "lead open",
     ]);
+  });
+
+  // ViewCode: the agents row opened itself for a waiting agent and a tap only flipped a stored
+  // flag, so the row could not be closed and came out the wrong way once the need cleared.
+  it("lets the user close a lead an agent's need opened, as web's override does", () => {
+    const threads = [thread("lead", "app"), child("agent", "lead", { hasPendingApprovals: true })];
+    const rows = (expansion: LeadExpansion) =>
+      describeRows(
+        buildHomeFolderList({
+          threads,
+          scopes,
+          projectScoped: false,
+          pendingTasks: [],
+          environmentId: null,
+          searchQuery: "",
+          now: NOW,
+          collapsedFolderKeys: new Set(),
+          expandedLeadKeys: expansion.expanded,
+          collapsedLeadKeys: expansion.collapsed,
+          expandedSettledFolderKeys: new Set(),
+          snoozedShelfExpanded: false,
+        }).items,
+      );
+    const untouched: LeadExpansion = { expanded: new Set(), collapsed: new Set() };
+    expect(rows(untouched)).toContain("agents 1 open needs-you 1");
+    const closed = toggleLeadExpansion(untouched, `${ENV}:lead`, true);
+    expect(rows(closed)).toContain("agents 1 needs-you 1");
+    expect(rows(toggleLeadExpansion(closed, `${ENV}:lead`, false))).toContain(
+      "agents 1 open needs-you 1",
+    );
+  });
+
+  // ViewCode: a task one chat delegated to another computer listed there as an unrelated chat.
+  it("lists a task delegated to another computer under the chat that started it", () => {
+    const remote = EnvironmentId.make("env-remote");
+    const delegated = (leadId: string) => ({
+      ...thread("task", "app", { environmentId: remote }),
+      source: {
+        delegatedFrom: { environmentId: ENV, threadId: ThreadId.make(leadId), title: leadId },
+      } as EnvironmentThreadShell["source"],
+    });
+    const threads = [thread("lead", "app"), delegated("lead")];
+    expect(describeRows(build(threads, { expandedLeadKeys: ["lead"] }).items)).toEqual([
+      "folder App (1)",
+      "lead lead",
+      "agents 1 open",
+      expect.stringContaining("child task"),
+    ]);
+    expect(countHomeStatusFilters(threads).all).toBe(1);
+    // Its own row while the chat that started it is not listed here.
+    expect(countHomeStatusFilters([thread("other", "app"), delegated("gone")]).all).toBe(2);
+  });
+
+  // ViewCode: Move up/down stepped through the saved order of every folder, so across the
+  // Needs you group, or past a chat of another folder, the row did not move.
+  it("moves a lead past the lead shown next to it, and not across Needs you", () => {
+    const order = (id: string, key: string, overrides: Partial<EnvironmentThreadShell> = {}) =>
+      thread(id, "app", { activeOrderKey: key, ...overrides });
+    const threads = [
+      order("first", "a0"),
+      thread("elsewhere", "docs", { activeOrderKey: "a1" }),
+      order("blocked", "a2", { hasPendingUserInput: true }),
+      order("last", "a3"),
+    ];
+    const everyMove = new Map(
+      threads.map((row) => [`${ENV}:${row.id}`, { canMoveUp: true, canMoveDown: true }]),
+    );
+    const list = buildHomeFolderList({
+      threads,
+      scopes,
+      projectScoped: false,
+      pendingTasks: [],
+      environmentId: null,
+      searchQuery: "",
+      now: NOW,
+      collapsedFolderKeys: new Set(),
+      expandedLeadKeys: new Set(),
+      expandedSettledFolderKeys: new Set(),
+      snoozedShelfExpanded: false,
+      moveAvailability: everyMove,
+    });
+    const moves = Object.fromEntries(
+      list.items.flatMap((item) =>
+        item.type === "folder-lead"
+          ? [
+              [
+                item.entry.item.thread.id,
+                [
+                  item.entry.canMoveUp,
+                  item.entry.canMoveDown,
+                  list.moveNeighbors.get(`${ENV}:${item.entry.item.thread.id}`),
+                ],
+              ],
+            ]
+          : [],
+      ),
+    );
+    expect(moves).toMatchObject({
+      blocked: [false, false, {}],
+      first: [false, true, { down: `${ENV}:last` }],
+      last: [true, false, { up: `${ENV}:first` }],
+    });
   });
 
   it("puts chats that need the user first under Status, and nowhere else", () => {

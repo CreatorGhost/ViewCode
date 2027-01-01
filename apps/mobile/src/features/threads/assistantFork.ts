@@ -28,19 +28,39 @@ export function assistantReplyRow(
 }
 
 /**
- * Whether a send is the `/fork` command, which the composer runs itself. With attachments the
- * user is sending a prompt, and a pending approval or question owns the composer.
+ * What a send of the `/fork` command does: the composer runs it itself, and while a pending
+ * approval or question owns the composer it is refused. The command is never sent to the agent
+ * as a prompt. Null for any other send; with attachments the user is sending a prompt.
  */
-export function draftRunsFork(input: {
+export function draftForkAction(input: {
   readonly text: string;
   readonly attachmentCount: number;
   readonly canOperate: boolean;
   readonly awaitingUser: boolean;
-}): boolean {
-  return (
-    input.canOperate &&
-    !input.awaitingUser &&
-    input.attachmentCount === 0 &&
-    isForkComposerCommand(input.text)
-  );
+}): "run" | "blocked" | null {
+  if (!input.canOperate || input.attachmentCount !== 0 || !isForkComposerCommand(input.text))
+    return null;
+  return input.awaitingUser ? "blocked" : "run";
+}
+
+/** The draft once `/fork` has run: text typed while the fork was loading is kept. */
+export function draftAfterFork(draft: string): string {
+  return isForkComposerCommand(draft) ? "" : draft;
+}
+
+/**
+ * Runs one fork at a time. The guard is set before `run` awaits anything, so a second Send while
+ * history is still paging in cannot start a second fork.
+ */
+export function createForkGate() {
+  let running = false;
+  return async (run: () => Promise<void>): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      await run();
+    } finally {
+      running = false;
+    }
+  };
 }

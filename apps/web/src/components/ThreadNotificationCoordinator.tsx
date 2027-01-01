@@ -32,7 +32,9 @@ import {
   subscribeClientSettings,
   subscribeClientSettingsHydration,
 } from "../hooks/useSettings";
+import { isSideChatThread } from "@t3tools/client-runtime/state/sidechat";
 import { resolveThreadOpenRoute } from "../lib/sideChatPane";
+import { selectSidechatDock, useSidechatDockStore } from "../sidechatDockStore";
 import { isWindowsPlatform, randomUUID } from "../lib/utils";
 import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
 import { environmentSummaries, environmentUnreachableAtom } from "../state/presentation";
@@ -118,6 +120,11 @@ interface WatchedEnvironment {
   readonly gate: ReturnType<typeof createThreadNotificationGate<ThreadId>>;
 }
 
+const sideChatParentId = (thread: {
+  readonly parentThreadId?: ThreadId | null | undefined;
+  readonly lineage: { readonly parentThreadId: ThreadId | null };
+}) => thread.parentThreadId ?? thread.lineage.parentThreadId;
+
 /**
  * Turns thread status transitions in every connected environment into sounds, in-app toasts,
  * and desktop notifications, and keeps the dock badge in step with the unread ones.
@@ -166,12 +173,47 @@ export function startThreadNotifications(
     const surface = selectActiveRightPanelSurface(byThreadKey, activeRef);
     return surface?.kind === "thread" ? surface.threadId : null;
   };
+  // The presented shell drops `kind`, the only mark a dock side chat carries.
+  const rawThread = (environmentId: EnvironmentId, threadId: ThreadId) => {
+    const entry = watched.get(environmentId);
+    return entry?.previous.get(threadId)?.raw ?? entry?.restingSideChats.get(threadId);
+  };
+  const isSideChat = (
+    environmentId: EnvironmentId,
+    thread: Pick<EnvironmentThreadShell, "id" | "lineage">,
+  ) =>
+    thread.lineage.sideChat === true || isSideChatThread(rawThread(environmentId, thread.id) ?? {});
   /** Whether the main window shows the thread: on its own route, or a side chat as the open panel tab. */
   const isOnScreen = (environmentId: EnvironmentId, thread: EnvironmentThreadShell) => {
     const active = activeThread();
     if (active.environmentId !== environmentId || active.threadId === undefined) return false;
     if (active.threadId === thread.id) return true;
-    return thread.lineage.sideChat === true && activePanelThreadId() === thread.id;
+    if (!isSideChat(environmentId, thread)) return false;
+    if (activePanelThreadId() === thread.id) return true;
+    // The dock beside the open thread shows the chat picked in it, else that thread's newest.
+    const dock = selectSidechatDock(useSidechatDockStore.getState().byParentKey, {
+      environmentId,
+      threadId: active.threadId,
+    });
+    return (
+      dock.open &&
+      !isThreadPoppedOut({ environmentId, threadId: active.threadId }) &&
+      (dock.activeThreadId === thread.id ||
+        (dock.activeThreadId === null && sideChatParentId(thread) === active.threadId))
+    );
+  };
+  /** Opens the dock on a dock side chat and returns its parent, which the caller goes to. */
+  const openRoute = (
+    threadRef: { environmentId: EnvironmentId; threadId: ThreadId },
+    thread: Parameters<typeof resolveThreadOpenRoute>[1],
+  ) => {
+    const raw = rawThread(threadRef.environmentId, threadRef.threadId);
+    const parentThreadId = raw?.kind === "sidechat" ? sideChatParentId(raw) : null;
+    if (parentThreadId === null) return resolveThreadOpenRoute(threadRef, thread, false);
+    const parentRef = { environmentId: threadRef.environmentId, threadId: parentThreadId };
+    useSidechatDockStore.getState().setActive(parentRef, threadRef.threadId);
+    useSidechatDockStore.getState().open(parentRef);
+    return parentRef;
   };
   const visitedAtMs = (thread: EnvironmentThreadShell) =>
     thread.lastVisitedAt ? Date.parse(thread.lastVisitedAt) : Number.NEGATIVE_INFINITY;
@@ -318,7 +360,7 @@ export function startThreadNotifications(
       (sideChatParentId ? { lineage: { sideChat: true, parentThreadId: sideChatParentId } } : null);
     void router.navigate({
       to: "/$environmentId/$threadId",
-      params: resolveThreadOpenRoute(threadRef, thread, false),
+      params: openRoute(threadRef, thread),
     });
   };
   const presentBrowserNotification = (input: Omit<DesktopThreadNotification, "id">) => {
@@ -433,7 +475,7 @@ export function startThreadNotifications(
     const openThread = () =>
       void router.navigate({
         to: "/$environmentId/$threadId",
-        params: resolveThreadOpenRoute(threadRef, thread, false),
+        params: openRoute(threadRef, thread),
       });
     if (
       inAppNotificationsEnabled &&
@@ -484,7 +526,7 @@ export function startThreadNotifications(
       tag: threadNotificationTag(environmentId, thread.id),
       environmentId,
       threadId: thread.id,
-      sideChatParentId: thread.lineage.sideChat ? thread.lineage.parentThreadId : null,
+      sideChatParentId: isSideChat(environmentId, thread) ? sideChatParentId(thread) : null,
       title,
       body: thread.title,
       visitedAtMs: thread.lastVisitedAt ? visitedAtMs(thread) : null,
@@ -533,7 +575,8 @@ export function startThreadNotifications(
     const changed: Array<[ThreadNotificationObservation | undefined, NotificationState]> = [];
     let restingCount = 0;
     for (const rawThread of threads) {
-      const sideChat = rawThread.lineage.sideChat === true;
+      // A dock side chat carries only `kind`; it is a side chat here all the same.
+      const sideChat = isSideChatThread(rawThread);
       if (
         !sideChat &&
         isShownUnderParent(

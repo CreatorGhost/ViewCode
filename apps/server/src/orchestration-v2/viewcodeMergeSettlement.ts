@@ -39,7 +39,8 @@ export function mergeWakeAllowed(
     readonly latestRunStopRequested?: boolean | undefined;
     readonly lastErrorClass?: string | null | undefined;
     readonly usageLimitResetAt?: string | null | undefined;
-    readonly limitRecovery?: object | null | undefined;
+    readonly latestRunId?: string | null | undefined;
+    readonly limitRecovery?: { readonly runId: string } | null | undefined;
   },
   heldByUser: boolean,
 ): boolean {
@@ -48,7 +49,8 @@ export function mergeWakeAllowed(
   return (
     thread.lastErrorClass !== "usage_limit" &&
     thread.usageLimitResetAt == null &&
-    thread.limitRecovery == null
+    // Nothing clears a recovery once its thread runs again, so only the latest run's counts.
+    (thread.limitRecovery == null || thread.limitRecovery.runId !== thread.latestRunId)
   );
 }
 

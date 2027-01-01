@@ -19,6 +19,16 @@ export interface ListFlipOptions {
 }
 
 const DEFAULT_MAX_ROWS = 80;
+const SKIP_WINDOW_MS = 250;
+let skipUntil = 0;
+
+/**
+ * Call when a drag drop is about to reorder rows: the drag library has already moved them
+ * on screen, so gliding them from their old places would replay the move.
+ */
+export function skipNextListFlip(): void {
+  skipUntil = performance.now() + SKIP_WINDOW_MS;
+}
 
 // Offsets are relative to the list and ignore transforms, so they stay true while the page
 // scrolls and while a row is mid-glide.
@@ -40,6 +50,7 @@ export function attachListFlip(list: HTMLElement, options: ListFlipOptions): () 
   const timing = { duration: options.duration, easing: options.easing };
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
   const leaving = new Set<Element>();
+  const glides = new Map<HTMLElement, Animation>();
   let boxes = new Map<HTMLElement, Box>();
 
   const remeasure = () => {
@@ -81,19 +92,34 @@ export function attachListFlip(list: HTMLElement, options: ListFlipOptions): () 
     remeasure();
     // Nothing held (first rows, or a list past the cap on either side): no glide to draw.
     if (reducedMotion.matches || previous.size === 0 || boxes.size === 0) return;
+    if (performance.now() < skipUntil) return;
     for (const [row, box] of boxes) {
       const before = previous.get(row);
       if (before === undefined) {
         row.animate([{ opacity: 0 }, { opacity: 1 }], timing);
         continue;
       }
-      const dx = before.left - box.left;
-      const dy = before.top - box.top;
+      let dx = before.left - box.left;
+      let dy = before.top - box.top;
       if (dx === 0 && dy === 0) continue;
-      row.animate(
+      // A row still gliding starts from where it is drawn now, not from where it was heading.
+      const running = glides.get(row);
+      if (running !== undefined && running.playState === "running") {
+        const drawn = row.getBoundingClientRect();
+        running.cancel();
+        const resting = row.getBoundingClientRect();
+        dx += drawn.left - resting.left;
+        dy += drawn.top - resting.top;
+      }
+      const glide = row.animate(
         [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0, 0)" }],
         timing,
       );
+      glides.set(row, glide);
+      const forget = () => {
+        if (glides.get(row) === glide) glides.delete(row);
+      };
+      glide.finished.then(forget, forget);
     }
     for (const record of records) {
       for (const node of record.removedNodes) {
@@ -112,5 +138,6 @@ export function attachListFlip(list: HTMLElement, options: ListFlipOptions): () 
     stopResize();
     for (const row of leaving) row.remove();
     leaving.clear();
+    glides.clear();
   };
 }

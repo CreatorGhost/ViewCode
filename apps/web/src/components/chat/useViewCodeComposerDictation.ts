@@ -6,7 +6,13 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { resolveShortcutCommand, type ShortcutMatchContext } from "../../keybindings";
 import { dictationInsertion, dictationIsActive } from "../../lib/dictation.logic";
 import { isDictationSupported } from "../../lib/dictationCapture";
-import { cancelDictation, confirmDictation, toggleDictation } from "../../lib/dictationSession";
+import {
+  cancelDictation,
+  confirmDictation,
+  dictationHeldByAnother,
+  toggleDictation,
+  useDictationStore,
+} from "../../lib/dictationSession";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import { toastManager } from "../ui/toast";
@@ -34,6 +40,8 @@ export function useViewCodeComposerDictation(input: {
   const { state, transcript } = useComposerDictation(ownerKey);
   const active = dictationIsActive(state);
   const available = input.enabled && isDictationSupported();
+  // One dictation runs app-wide: Show and tell or another composer may hold the microphone.
+  const busyElsewhere = useDictationStore((store) => dictationHeldByAnother(store, ownerKey));
 
   const commit = useStableCallback((text: string) => {
     const insertion = dictationInsertion(input.readPrompt(), input.readCursor(), text);
@@ -78,5 +86,5 @@ export function useViewCodeComposerDictation(input: {
     return () => target.removeEventListener("keydown", handler, true);
   }, [getShortcutContext, keybindings, shortcutTargetRef, toggle]);
 
-  return { state, transcript, active, available, toggle, confirm, cancel };
+  return { state, transcript, active, available, busyElsewhere, toggle, confirm, cancel };
 }

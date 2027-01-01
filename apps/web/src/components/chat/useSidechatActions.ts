@@ -4,7 +4,7 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import { CommandId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
 import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { useNavigate } from "@tanstack/react-router";
@@ -43,12 +43,15 @@ export function useSidechatActions() {
   });
   const interruptTurn = useAtomCommand(threadEnvironment.interruptTurn, { reportFailure: false });
 
-  /** Creates a side chat under `parent` and sends its first question. Resolves to its id. */
+  /**
+   * Creates a side chat under `parent` and sends its first question. Resolves to whether the
+   * question was sent, so the caller can hand the text back when it was not.
+   */
   const ask = async (input: {
     readonly parent: EnvironmentThreadShell;
     readonly question: string;
     readonly modelSelection: ModelSelection;
-  }): Promise<ThreadId | null> => {
+  }): Promise<boolean> => {
     const { parent, question, modelSelection } = input;
     const parentRef = scopeThreadRef(parent.environmentId, parent.id);
     const threadId = newThreadId();
@@ -70,7 +73,7 @@ export function useSidechatActions() {
       if (!isAtomCommandInterrupted(created)) {
         reportFailure("Could not start side chat", squashAtomCommandFailure(created));
       }
-      return null;
+      return false;
     }
     useSidechatDockStore.getState().setActive(parentRef, threadId);
     const sent = await startTurn({
@@ -86,7 +89,7 @@ export function useSidechatActions() {
     if (sent._tag === "Failure" && !isAtomCommandInterrupted(sent)) {
       reportFailure("Could not send question", squashAtomCommandFailure(sent));
     }
-    return threadId;
+    return sent._tag !== "Failure";
   };
 
   /** Follow-up in an existing side chat. The model picker's choice rides along. */
@@ -95,7 +98,7 @@ export function useSidechatActions() {
     readonly text: string;
     readonly modelSelection: ModelSelection;
     readonly runtimeMode: EnvironmentThreadShell["runtimeMode"];
-  }) => {
+  }): Promise<boolean> => {
     const result = await startTurn({
       environmentId: input.threadRef.environmentId,
       input: {
@@ -109,6 +112,7 @@ export function useSidechatActions() {
     if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
       reportFailure("Could not send question", squashAtomCommandFailure(result));
     }
+    return result._tag !== "Failure";
   };
 
   const stop = async (threadRef: ScopedThreadRef) => {

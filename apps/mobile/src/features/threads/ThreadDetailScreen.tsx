@@ -1,6 +1,9 @@
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { threadHandoffBlocksSend } from "@t3tools/client-runtime/state/peerLinks";
+import { useGT } from "gt-react-native";
 import type { ThreadSyncError } from "@t3tools/client-runtime/state/threads";
 import { useAtomMount, useAtomValue } from "@effect/atom-react";
-import { useNavigation } from "@react-navigation/native";
+import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import type {
   EnvironmentThreadShell,
@@ -123,6 +126,8 @@ import {
 import { ComposerPopoverHost } from "./ComposerPopoverHost";
 import { ThreadFeed } from "./ThreadFeed";
 import { threadVisitTracker } from "../../state/thread-visits";
+import { environmentThreadShells } from "../../state/threads";
+import { ThreadHandoffNotice } from "./ThreadHandoffCard";
 import type { ThreadContentPresentation } from "./threadContentPresentation";
 import { resolveThreadFeedSubmissionAnchor } from "./thread-feed-live-follow";
 import type { DraftComposerAttachment } from "../../lib/composerImages";
@@ -784,10 +789,20 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
     userInputInsetProgress.value = 1;
   }, [activeUserInputRequestId, userInputCardProgress, userInputInsetProgress]);
   const showContent = props.showContent ?? true;
-  // Showing the chat counts as reading it: this is what clears its Done mark on Home.
+  // Showing the chat counts as reading it: this is what clears its Done mark on Home. A chat
+  // left mounted under another screen (View agent pushes over its lead) is not being read.
+  const screenFocused = useIsFocused();
+  const gt = useGT();
+  // The server refuses a message to a copy that is moving or has moved to another computer.
+  const movedElsewhere = useAtomValue(
+    environmentThreadShells.nativeThreadShellAtom(
+      scopeThreadRef(props.environmentId, props.selectedThread.id),
+    ),
+    threadHandoffBlocksSend,
+  );
   useAtomMount(
     threadVisitTracker(
-      showContent
+      showContent && screenFocused
         ? { environmentId: props.environmentId, threadId: props.selectedThread.id }
         : null,
     ),
@@ -1232,6 +1247,12 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
                 composer slot, so composer drafts and editor state survive.
                 A rejected creation has no thread to send to; the failure card
                 owns the slot instead. */}
+                {/* ViewCode: a thread that is moving, moved or failed to move says so here,
+                with the way to the computer it continues on. */}
+                <ThreadHandoffNotice
+                  environmentId={props.environmentId}
+                  threadId={props.selectedThread.id}
+                />
                 <View style={composerSlotHidden ? { display: "none" } : undefined}>
                   <ThreadComposer
                     editorRef={composerEditorRef}
@@ -1254,7 +1275,11 @@ export const ThreadDetailScreen = memo(function ThreadDetailScreen(props: Thread
                     // them against a thread id the server may still reject
                     // would strand them in the outbox.
                     sendBlockedReason={
-                      props.creationState?.kind === "preparing" ? "Starting the task…" : null
+                      props.creationState?.kind === "preparing"
+                        ? "Starting the task…"
+                        : movedElsewhere
+                          ? gt`This copy is read-only.`
+                          : null
                     }
                     bottomInset={composerBottomInset}
                     onChangeDraftMessage={props.onChangeDraftMessage}

@@ -17,13 +17,13 @@ export function useForkFromRun(environmentId: EnvironmentId, sourceTitle: string
   const forkFromRun = useAtomCommand(threadEnvironment.forkFromRun, "fork from response");
   const selectDetail = useSelectWorkspaceDetail();
   const [busy, setBusy] = useState(false);
-  const fork = ({ sourceThreadId, runId }: { sourceThreadId: ThreadId; runId: RunId }) => {
+  const fork = async ({ sourceThreadId, runId }: { sourceThreadId: ThreadId; runId: RunId }) => {
     if (busy) return;
     const targetThreadId = ThreadId.make(uuidv4());
     const stillOnSourcePage = watchShownPage();
     setBusy(true);
     void Haptics.selectionAsync();
-    void forkFromRun({
+    await forkFromRun({
       environmentId,
       input: {
         sourceThreadId,

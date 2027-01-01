@@ -268,6 +268,22 @@ describe("AddProviderInstanceDialog environment routing", () => {
     );
   });
 
+  it("says the account exists when only what was typed under More failed to save", async () => {
+    setup();
+    settingsHooks.mutate.mockResolvedValue({ _tag: "Failure" });
+    await using _screen = await render(dialog());
+    await choose("Claude");
+    await click("More");
+    await userEvent.fill(input("#add-provider-claudeAgent-binaryPath"), "/opt/claude");
+    await userEvent.keyboard("{Enter}");
+    await vi.waitFor(() => expect(signInStep()).not.toBeNull());
+    expect(actions.toast).toHaveBeenCalledWith({
+      type: "error",
+      title: "Claude 2 was added, but its extra settings were not saved",
+      description: "Edit the account in Settings to set them. The settings update failed.",
+    });
+  });
+
   it("awaits an atomic create before closing and retains prepared ACP metadata", async () => {
     setup();
     const mutation = deferred<{ readonly _tag: "Success"; readonly value: unknown }>();

@@ -5,7 +5,7 @@ import * as Atom from "effect/reactivity/Atom";
 
 import { parseThreadKey, threadKey } from "./state/entities.ts";
 import { createEnvironmentThreadDetailAtoms } from "./state/threadDetail.ts";
-import { createEnvironmentThreadShellAtoms } from "./state/threadShell.ts";
+import { createEnvironmentThreadShellAtoms, movedThreadCopyKeys } from "./state/threadShell.ts";
 import { type EnvironmentThreadState as NativeThreadState } from "./state/threadState.ts";
 import {
   scopeThreadShell,
@@ -142,8 +142,22 @@ export function createViewCodeThreadShellAtoms(
       return shell === null ? null : present(shell);
     }),
   );
+  // ViewCode's lists draw a lead with its agents, so they cannot read navigation's rows, which
+  // leave agents out. They hide what navigation hides: threads under a hidden tag, and the copy a
+  // moved thread left behind where the thread it continues as is listed too.
+  const listedNative = Atom.make((get) => {
+    const visible = get(native.visibleThreadShellsAtom);
+    const copies = movedThreadCopyKeys(visible.filter((thread) => thread.archivedAt === null));
+    return copies.size === 0
+      ? visible
+      : visible.filter(
+          (thread) =>
+            !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
+        );
+  }).pipe(Atom.withLabel("viewcode-listed-thread-shells"));
   return {
     ...native,
+    listedThreadShellsAtom: presentList(listedNative),
     nativeThreadShellsAtom: native.threadShellsAtom,
     /** The shell as the server sent it: the visit tracker reads its watermark and opens. */
     nativeThreadShellAtom: native.threadShellAtom,

@@ -44,6 +44,8 @@ const VIEWCODE_MUTATIONS = [
   [WS_METHODS.voiceModelsRemove, AuthOrchestrationOperateScope],
   [WS_METHODS.pushRegister, AuthOrchestrationReadScope],
   [WS_METHODS.pushUnregister, AuthOrchestrationReadScope],
+  // Answering a secret request acts in the thread, as answering its other requests does.
+  [WS_METHODS.secretsAnswerRequest, AuthOrchestrationOperateScope],
 ] as const;
 
 describe("ViewCode command permissions", () => {

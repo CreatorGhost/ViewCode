@@ -100,10 +100,15 @@ export function collectSidebarTreeThreads<T>(nodes: readonly SidebarThreadTreeNo
  * What "Archive all" archives: each settled tree as one unit, agents before their
  * lead, so a lead never leaves its agents behind as top-level chats. A tree with a
  * thread this client may not change (a read-only connection) is left out whole.
+ *
+ * `cascades` says whether the lead's server archives its agents with it (the
+ * `threadArchiveCascadesAgents` capability). Such a tree is its lead alone, so restoring
+ * the lead brings its agents back; an older server still gets agents first, then the lead.
  */
 export function settledArchiveTrees<T>(
   settled: readonly SidebarThreadTreeNode<T>[],
   canArchive: (thread: T) => boolean,
+  cascades: (lead: T) => boolean = () => false,
 ): T[][] {
   const trees: T[][] = [];
   for (const node of settled) {
@@ -113,7 +118,8 @@ export function settledArchiveTrees<T>(
       threads.push(current.thread);
     };
     visit(node);
-    if (threads.every(canArchive)) trees.push(threads);
+    if (!threads.every(canArchive)) continue;
+    trees.push(cascades(node.thread) ? [node.thread] : threads);
   }
   return trees;
 }

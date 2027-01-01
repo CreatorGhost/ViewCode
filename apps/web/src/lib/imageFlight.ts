@@ -98,6 +98,8 @@ function flyImageIn(image: HTMLElement, thumbnail: HTMLElement): void {
   if (!start) return;
   image.animate([start, SETTLED], { duration: OPEN_MS, easing: EASE });
   for (const element of surroundings(image).chrome) {
+    // A slow image's controls are already showing; fading them again would blink them.
+    if (getComputedStyle(element).opacity === "1") continue;
     element.animate([{ opacity: 0 }, { opacity: 1 }], {
       duration: 200,
       delay: 120,

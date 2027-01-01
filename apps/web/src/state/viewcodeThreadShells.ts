@@ -1,5 +1,6 @@
 import type { EnvironmentThreadShell as NativeThreadShell } from "@t3tools/client-runtime/state/models";
-import { quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+import { movedThreadCopyKeys, quietThreadShellList } from "@t3tools/client-runtime/state/threads";
+import { threadKey } from "@t3tools/client-runtime/state/entities";
 import { scopeThreadShell } from "@t3tools/client-runtime/viewcodeThread";
 import { useAtomValue } from "@effect/atom-react";
 import * as Atom from "effect/reactivity/Atom";
@@ -70,6 +71,39 @@ export function useViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeS
 const quietAllThreadShellsAtom = quietThreadShellList(environmentThreadShells.threadShellsAtom);
 const NO_THREAD_SHELLS_ATOM = Atom.make<ReadonlyArray<NativeThreadShell>>([]);
 
+/**
+ * Drops the copy a moved chat left behind where this client also lists the chat it continues
+ * as: they are one conversation. Upstream's navigation list does the same over unarchived
+ * threads; ViewCode's lists keep archived ones and child agents, so they filter here.
+ */
+export function dropMovedThreadCopies<T extends NativeThreadShell>(
+  threads: ReadonlyArray<T>,
+): ReadonlyArray<T> {
+  const copies = movedThreadCopyKeys(threads.filter((thread) => thread.archivedAt === null));
+  if (copies.size === 0) return threads;
+  return threads.filter(
+    (thread) =>
+      thread.archivedAt !== null ||
+      !copies.has(threadKey({ environmentId: thread.environmentId, threadId: thread.id })),
+  );
+}
+
+// What lists show: without threads a hidden tag hides (`visibleThreadShellsAtom`) and without
+// moved-away copies. Point reads and the complete atoms above still find every thread.
+const listedThreadShellsAtom = Atom.map(
+  environmentThreadShells.visibleThreadShellsAtom,
+  dropMovedThreadCopies,
+);
+const quietListedThreadShellsAtom = quietThreadShellList(listedThreadShellsAtom);
+const quietListedViewCodeThreadShellsAtom = Atom.map(
+  quietListedThreadShellsAtom,
+  presentViewCodeThreadShells,
+);
+const liveListedViewCodeThreadShellsAtom = Atom.map(
+  listedThreadShellsAtom,
+  presentViewCodeThreadShells,
+);
+
 /** The quiet list and the live one as ViewCode shells, for `useAtomValue(list, select)`. */
 export const quietViewCodeThreadShellsAtom = Atom.map(
   quietAllThreadShellsAtom,
@@ -84,16 +118,23 @@ export const liveViewCodeThreadShellsAtom = Atom.map(
 export function useSidebarViewCodeThreadShells(
   live: boolean,
 ): ReadonlyArray<ViewCodeSidebarThread> {
-  return useAtomValue(live ? liveViewCodeThreadShellsAtom : quietViewCodeThreadShellsAtom);
+  return useAtomValue(
+    live ? liveListedViewCodeThreadShellsAtom : quietListedViewCodeThreadShellsAtom,
+  );
+}
+
+/** The listed threads, quiet, for counts: the rail must not count a chat the sidebar hides. */
+export function useQuietListedThreadShells(): ReadonlyArray<NativeThreadShell> {
+  return useAtomValue(quietListedThreadShellsAtom);
+}
+
+/** The listed threads as ViewCode shells, quiet: what may keep a tab in the tab strip. */
+export function useQuietListedViewCodeThreadShells(): ReadonlyArray<ViewCodeSidebarThread> {
+  return useAtomValue(quietListedViewCodeThreadShellsAtom);
 }
 
 export function useQuietAllThreadShells(enabled = true): ReadonlyArray<NativeThreadShell> {
   return useAtomValue(enabled ? quietAllThreadShellsAtom : NO_THREAD_SHELLS_ATOM);
-}
-
-/** `useViewCodeThreadShells` over `useQuietAllThreadShells`; the same limits apply. */
-export function useQuietViewCodeThreadShells(enabled = true): ReadonlyArray<ViewCodeSidebarThread> {
-  return presentViewCodeThreadShells(useQuietAllThreadShells(enabled));
 }
 
 export function readViewCodeThreadShell(ref: ScopedThreadRef): ViewCodeSidebarThread | null {

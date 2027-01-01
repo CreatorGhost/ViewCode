@@ -7,6 +7,7 @@ import {
   cancelDictation,
   confirmDictation,
   startDictation,
+  dictationHeldByAnother,
   useDictationStore,
 } from "./dictationSession";
 
@@ -222,5 +223,10 @@ describe("dictation session", () => {
     confirmDictation("thread-2");
     expect(useDictationStore.getState().state.phase).toBe("listening");
     expect(commit).not.toHaveBeenCalled();
+    // ...so it is told the microphone is taken rather than left with a dead button.
+    expect(dictationHeldByAnother(useDictationStore.getState(), "thread-2")).toBe(true);
+    expect(dictationHeldByAnother(useDictationStore.getState(), OWNER)).toBe(false);
+    cancelDictation(OWNER);
+    expect(dictationHeldByAnother(useDictationStore.getState(), "thread-2")).toBe(false);
   });
 });

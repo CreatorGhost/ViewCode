@@ -13,6 +13,7 @@ import * as Option from "effect/Option";
 import * as Stream from "effect/Stream";
 import * as AsyncResult from "effect/reactivity/AsyncResult";
 import * as Atom from "effect/reactivity/Atom";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import * as EnvironmentRegistry from "../connection/registry.ts";
 import { visitThread, type VisitThreadInput } from "../operations/commands.ts";
@@ -348,6 +349,70 @@ function startThreadVisitTracker(hooks: ThreadVisitTrackerHooks) {
  * after that advances the visit watermark, throttled while a run streams.
  */
 export function createThreadVisitTracker(options: ThreadVisitTrackerOptions) {
+  // ViewCode: a visit that failed, kept per thread. While its tracker is mounted the tracker
+  // retries it. Once the user has left, it is sent on the environment's next session instead of
+  // being dropped, so a chat read while the phone's socket was still waking is not left Done.
+  const unsent = new Map<
+    string,
+    {
+      readonly environmentId: EnvironmentId;
+      readonly generation: number;
+      readonly send: () => void;
+    }
+  >();
+  const attempts = new Map<string, number>();
+  const mounted = new Set<string>();
+  const watched = new Map<EnvironmentId, () => void>();
+  const sendVisit = (
+    registry: AtomRegistry.AtomRegistry,
+    key: string,
+    ...[target, done]: Parameters<ThreadVisitTrackerHooks["send"]>
+  ) => {
+    const { environmentId } = target;
+    const generationAtom = options.sessionGenerationAtom(environmentId);
+    const attempt = (attempts.get(key) ?? 0) + 1;
+    attempts.set(key, attempt);
+    unsent.delete(key);
+    const generation = registry.get(generationAtom);
+    const sendLeft = (current: number) => {
+      for (const [unsentKey, visit] of unsent)
+        if (
+          visit.environmentId === environmentId &&
+          visit.generation !== current &&
+          !mounted.has(unsentKey)
+        )
+          visit.send();
+      if ([...unsent.values()].some((visit) => visit.environmentId === environmentId)) return;
+      watched.get(environmentId)?.();
+      watched.delete(environmentId);
+    };
+    void runAtomCommand(registry, options.visit, target, { reportFailure: false }).then(
+      (result) => {
+        const accepted = !AsyncResult.isFailure(result);
+        // A later visit of the same thread replaces this one.
+        if (!accepted && attempts.get(key) === attempt) {
+          unsent.set(key, {
+            environmentId,
+            generation,
+            send: () => sendVisit(registry, key, target, done),
+          });
+          if (!watched.has(environmentId))
+            watched.set(environmentId, registry.subscribe(generationAtom, sendLeft));
+        }
+        done(accepted);
+      },
+    );
+  };
+  const leave = (registry: AtomRegistry.AtomRegistry, key: string) => {
+    mounted.delete(key);
+    const visit = unsent.get(key);
+    // The session may have come back while the tracker was still holding its retry.
+    if (
+      visit !== undefined &&
+      visit.generation !== registry.get(options.sessionGenerationAtom(visit.environmentId))
+    )
+      visit.send();
+  };
   const family = Atom.family((key: string) => {
     const ref = parseThreadKey(key);
     return Atom.make((get) => {
@@ -369,14 +434,14 @@ export function createThreadVisitTracker(options: ThreadVisitTrackerOptions) {
         shell: () => registry.get(shellAtom),
         sessionGeneration: () => registry.get(sessionGenerationAtom),
         viewing: () => viewingAtom === undefined || registry.get(viewingAtom),
-        send: (target, done) => {
-          void runAtomCommand(registry, options.visit, target, { reportFailure: false }).then(
-            (result) => done(!AsyncResult.isFailure(result)),
-          );
-        },
+        send: (target, done) => sendVisit(registry, key, target, done),
         markLocalVisit: options.markLocalVisit,
       });
-      get.addFinalizer(tracker.stop);
+      mounted.add(key);
+      get.addFinalizer(() => {
+        tracker.stop();
+        leave(registry, key);
+      });
       // `subscribe`, not `get`: a rebuild would reset the open and throttle
       // state on every streaming tick.
       get.subscribe(shellAtom, tracker.update, { immediate: true });

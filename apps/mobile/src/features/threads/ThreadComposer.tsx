@@ -119,7 +119,11 @@ import type { RemoteClientConnectionState } from "../../lib/connection";
 import { ComposerCommandPopover } from "./ComposerCommandPopover";
 import { ComposerPopoverAnchor } from "./ComposerPopoverAnchor";
 import { useComposerCommandMenu } from "./use-composer-command-menu";
-import { draftRunsFork } from "./assistantFork";
+import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
+import { useMessages } from "gt-react-native";
+
+import * as Dialog from "../../components/ui/Dialog";
+import { draftAfterFork, draftForkAction } from "./assistantFork";
 import { useForkLatest } from "./useForkLatest";
 import {
   ComposerDictationCancelAction,
@@ -663,6 +667,11 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
   // A pending approval or question owns the composer, so `/fork` is not run for it.
   const awaitingUserRequest =
     props.selectedThread.hasPendingApprovals || props.selectedThread.hasPendingUserInput;
+  const messages = useMessages();
+  const latestDraftMessageRef = useRef(props.draftMessage);
+  useEffect(() => {
+    latestDraftMessageRef.current = props.draftMessage;
+  }, [props.draftMessage]);
   const forkLatest = useForkLatest(
     props.environmentId,
     props.selectedThread.id,
@@ -818,15 +827,20 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
       onChangeDraftMessage("");
       return;
     }
-    if (
-      draftRunsFork({
-        text: props.draftMessage,
-        attachmentCount: props.draftAttachments.length,
-        canOperate: canOperateThread,
-        awaitingUser: awaitingUserRequest,
-      })
-    ) {
-      await forkLatest(() => onChangeDraftMessage(""));
+    const forkAction = draftForkAction({
+      text: props.draftMessage,
+      attachmentCount: props.draftAttachments.length,
+      canOperate: canOperateThread,
+      awaitingUser: awaitingUserRequest,
+    });
+    if (forkAction === "blocked") {
+      // The pending request owns the composer; the command is still not a prompt to send.
+      Dialog.alert(messages(FORK_UNAVAILABLE));
+      return;
+    }
+    if (forkAction === "run") {
+      // Text typed while the fork loaded is not the command: it stays.
+      await forkLatest(() => onChangeDraftMessage(draftAfterFork(latestDraftMessageRef.current)));
       return;
     }
     // Typed out in full rather than picked from the menu. Attachments mean the
@@ -867,6 +881,7 @@ export const ThreadComposer = memo(function ThreadComposer(props: ThreadComposer
     canOperateThread,
     awaitingUserRequest,
     forkLatest,
+    messages,
   ]);
 
   // ── Model menu ───────────────────────────────────────────
