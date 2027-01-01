@@ -599,7 +599,8 @@ export function useSettingsRestore(onRestored?: () => void) {
       ? [gt`Sidebar thread rows`]
       : []),
     ...(!isDefaultThreadDetailsVisibility(resolveThreadDetailsVisibility(settings)) ||
-    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings))
+    !isDefaultThreadDetailsOrder(resolveThreadDetailsOrder(settings)) ||
+    settings.threadDetailsPresentation === "popover"
       ? [gt`Thread details`]
       : []),
     ...(settings.diffFilesCollapsed !== DEFAULT_UNIFIED_SETTINGS.diffFilesCollapsed
@@ -816,6 +817,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarRowLayout: DEFAULT_UNIFIED_SETTINGS.sidebarRowLayout,
       sidebarRowLayoutSetAt: localSidebarRowLayoutSetAt(),
       ...RESET_THREAD_DETAILS_ITEMS,
+      threadDetailsPresentation: "panel",
       fontFamilySans: DEFAULT_UNIFIED_SETTINGS.fontFamilySans,
       fontFamilyComposer: DEFAULT_UNIFIED_SETTINGS.fontFamilyComposer,
       fontFamilyCode: DEFAULT_UNIFIED_SETTINGS.fontFamilyCode,

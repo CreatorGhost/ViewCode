@@ -1130,6 +1130,36 @@ send as usual. There is no loop or queue behind it.
   glass the rail has no fill, so the part under it is clipped from the same
   transitioned length instead.
 
+## Thread details
+
+The thread details card docks at the right edge of the chat, full height, when the canvas
+leaves the chat at least `DOCKED_MIN_CHAT_WIDTH` beside it
+([threadDetailsCardLayout.ts](../../apps/web/src/components/chat/threadDetailsCardLayout.ts));
+otherwise it is the popover. The header's thread details button is the one toggle. The docked
+look and the narrower chat minimum are adapted from J3 Code (MIT).
+
+- Docked visibility is one app-wide client setting, `threadDetailsDockHidden` (missing means
+  shown), so hiding the panel in one chat hides it in all and survives a restart. Upstream's
+  per-thread `inlineOpen` in `rightPanelStore` is kept but not read for this. The popover
+  still uses the per-thread `popoverOpen`, opens and closes per use, and never changes the
+  app-wide choice, also when a narrow window forces it.
+- This replaced the `inlineThreadDetails: false` product policy. Under that policy a wide
+  window still resolved the presentation to "inline", so the button toggled a flag for a card
+  that was never rendered: pressed, and nothing to see. Never gate only the rendering; the
+  canvas, `ChatView` and the card all follow `detailsCardDocks`.
+- `threadDetailsPresentation: "popover"` (Settings → Appearance → Open thread details as)
+  keeps the popover at every width. The draft hero never docks.
+- The canvas is what is left beside the sidebar and an open right panel, so the one width
+  rule also decides whether the card fits left of that panel.
+- The first docking turns on context, usage limits and machine load for an install that had
+  all three off (`seedDockedThreadDetails`, recorded in `threadDetailsDockSeeded`). It runs
+  from an effect because the card docks by default without a click.
+- Machine load polls only while its row is mounted and the page is in view; a hidden or
+  popover-closed card renders no rows.
+
+Guards: `threadDetailsCardLayout.viewcode.test.ts` and the "thread details dock" tests at the
+end of `ChatView.browser.test.tsx`, which load the app's styles because that file runs unstyled.
+
 ## Account usage
 
 - Account limits live in the app rail's usage rings; the composer ring stays scoped to the

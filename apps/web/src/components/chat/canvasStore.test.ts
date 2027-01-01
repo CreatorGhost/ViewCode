@@ -35,8 +35,9 @@ describe("chat canvas model", () => {
         detailsCardInlineOpen: true,
       }).detailsCardMode;
     expect(resolve(1400)).toBe("inline");
-    expect(resolve(900)).toBe("popover");
-    expect(resolve(1400, 900)).toBe("popover");
+    // ViewCode: the docked card accepts a 480px chat, so the canvas must be under 840px.
+    expect(resolve(800)).toBe("popover");
+    expect(resolve(1400, 800)).toBe("popover");
   });
 
   it("gives a closed card the presentation it opens in beside a dragged preview", () => {
@@ -144,7 +145,8 @@ describe("chat canvas model", () => {
 
     it("keeps the chat still while the panel slides past it", () => {
       const opening = transitioning(settled(1116), 576, 936);
-      expect(resolve(opening).chat).toEqual({ left: 56, width: 736, insetStart: 0, insetEnd: 88 });
+      // ViewCode: the card docks flush with the edge, so the settled chat starts 12px further in.
+      expect(resolve(opening).chat).toEqual({ left: 68, width: 736, insetStart: 0, insetEnd: 64 });
     });
 
     it("carries on from the interrupted frame when a transition is replaced", () => {

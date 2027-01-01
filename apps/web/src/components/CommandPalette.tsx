@@ -118,6 +118,7 @@ import {
   PlugIcon,
   SquarePenIcon,
   TextSearchIcon,
+  SquareMenuIcon,
   Undo2Icon,
   UserPlusIcon,
   WorkflowIcon,
@@ -131,6 +132,7 @@ import { useSplitActions } from "../splitView/useSplitView";
 import { openThreadFind } from "./chat/threadFindStore";
 import { preloadThreadPullRequestsPanel } from "./chat/rightPanelSurfacePreload";
 import { dispatchPreviewAction } from "./preview/previewActionBus";
+import { dispatchToggleThreadDetails } from "./chat/threadDetailsToggleBus";
 import { previewBridge } from "./preview/previewBridge";
 import {
   useDeferredValue,
@@ -1933,6 +1935,21 @@ function OpenCommandPaletteDialog(props: {
       shortcutCommand: "chat.find",
       run: async () => {
         openThreadFind(activeThreadKey);
+      },
+    });
+  }
+
+  // ViewCode: the same toggle as the chat header's thread details button.
+  if (activeThreadKey !== null) {
+    actionItems.push({
+      kind: "action",
+      value: "action:toggle-thread-details",
+      title: gt`Toggle thread details`,
+      searchTerms: ["details", "panel", "dock", "side", "usage", "context", "cpu", "machine"],
+      icon: <SquareMenuIcon className={ITEM_ICON_CLASS} />,
+      shortcutCommand: "threadPanel.toggle",
+      run: async () => {
+        dispatchToggleThreadDetails();
       },
     });
   }

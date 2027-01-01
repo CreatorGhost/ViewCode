@@ -13,6 +13,7 @@ import {
 } from "../chat/threadDetailsItems";
 import { Button } from "../ui/button";
 import { Menu, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingResetButton, SettingsRow } from "./settingsLayout";
 import { useSearchableSetting } from "./settingsSearch";
 
@@ -54,6 +55,53 @@ export function ThreadDetailsItemsRow() {
             <ThreadDetailsItemsMenuItems />
           </MenuPopup>
         </Menu>
+      }
+    />
+  );
+}
+
+/** ViewCode: whether thread details dock beside the chat or always open as a popup. */
+export function ThreadDetailsPresentationRow() {
+  const gt = useGT();
+  const searchableSetting = useSearchableSetting();
+  const presentation = useClientSettings(
+    (settings) => settings.threadDetailsPresentation ?? "panel",
+  );
+  const labels = { panel: gt`Side panel (default)`, popover: gt`Popup` };
+  return (
+    <SettingsRow
+      {...searchableSetting("thread-details-presentation")}
+      description={gt`Side panel docks thread details beside the chat when the window has room, and opens a popup when it does not. Popup never docks.`}
+      resetAction={
+        presentation === "panel" ? null : (
+          <SettingResetButton
+            ariaLabel={gt`Reset open thread details as to default`}
+            onClick={() => updateClientSettings({ threadDetailsPresentation: "panel" })}
+          />
+        )
+      }
+      control={
+        <div className="w-full sm:w-40">
+          <Select
+            value={presentation}
+            onValueChange={(value) => {
+              if (value === "panel" || value === "popover")
+                void updateClientSettings({ threadDetailsPresentation: value });
+            }}
+          >
+            <SelectTrigger
+              size="sm"
+              className="w-full min-w-0"
+              aria-label={gt`Open thread details as`}
+            >
+              <SelectValue>{labels[presentation]}</SelectValue>
+            </SelectTrigger>
+            <SelectPopup align="end" alignItemWithTrigger={false}>
+              <SelectItem value="panel">{labels.panel}</SelectItem>
+              <SelectItem value="popover">{labels.popover}</SelectItem>
+            </SelectPopup>
+          </Select>
+        </div>
       }
     />
   );

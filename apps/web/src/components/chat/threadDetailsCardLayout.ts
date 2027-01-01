@@ -2,6 +2,9 @@ import type { PreviewMiniPlayerFrame } from "../preview/previewMiniPlayerLayout"
 import { DETAILS_CARD_CLEARANCE } from "./chatCanvasLayout";
 
 export const THREAD_DETAILS_CARD_GAP = 12;
+// Adapted from J3 Code (MIT): docked at the edge, the card accepts a narrower chat than a
+// floating one would. Three quarters of the chat's usual 40rem minimum.
+export const DOCKED_MIN_CHAT_WIDTH = 480;
 
 export function resolveThreadDetailsCardDensity(
   height: number,
@@ -32,21 +35,22 @@ export function resolveThreadDetailsCardLayout({
   topInset?: number;
 }) {
   const gap = THREAD_DETAILS_CARD_GAP;
-  const x = container.width - width - gap;
+  // Adapted from J3 Code (MIT): the card is docked flush with the canvas's end edge, full height.
+  const x = container.width - width;
   // The transition ends are sampled once, so a resize mid-animation can leave them
   // wider than the container is now.
   const fitWidth = Math.min(narrowestWidth, container.width);
-  if (fitWidth - width - gap - DETAILS_CARD_CLEARANCE - lane.padding < lane.minChatWidth)
-    return null;
-  const y = gap + topInset;
+  const minChatWidth = Math.min(lane.minChatWidth, DOCKED_MIN_CHAT_WIDTH);
+  if (fitWidth - width - DETAILS_CARD_CLEARANCE - lane.padding < minChatWidth) return null;
+  const y = topInset > 0 ? topInset + gap : 0;
   const height =
     overlapsDetailsCard && frame && frame.x + frame.width > x - gap && frame.x < x + width + gap
-      ? Math.min(container.height - y - gap, frame.y - y - gap)
-      : container.height - y - gap;
+      ? Math.min(container.height - y, frame.y - y - gap)
+      : container.height - y;
   if (height < 160) return null;
   return {
     x,
-    right: gap,
+    right: 0 as number,
     width,
     y,
     height,

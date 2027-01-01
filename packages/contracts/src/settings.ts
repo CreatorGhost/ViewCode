@@ -418,6 +418,10 @@ export type SpeakMode = typeof SpeakMode.Type;
 export const HtmlPreviewWidth = Schema.Literals(["chat", "wide", "full"]);
 export type HtmlPreviewWidth = typeof HtmlPreviewWidth.Type;
 
+/** Where thread details open: docked beside the chat when there is room, or always as a popup. */
+export const ThreadDetailsPresentation = Schema.Literals(["panel", "popover"]);
+export type ThreadDetailsPresentation = typeof ThreadDetailsPresentation.Type;
+
 /** How the composer shows reasoning effort: the level's name, or rising bars. */
 export const EffortDisplay = Schema.Literals(["label", "bars"]);
 export type EffortDisplay = typeof EffortDisplay.Type;
@@ -680,6 +684,13 @@ export const ClientSettingsSchema = Schema.Struct({
   threadDetailsItems: Schema.Record(Schema.String, Schema.Boolean).pipe(
     Schema.withDecodingDefault(Effect.succeed({})),
   ),
+  // ViewCode. Missing means "panel".
+  threadDetailsPresentation: Schema.optionalKey(ThreadDetailsPresentation),
+  // ViewCode. One app-wide choice to hide the docked card; missing means shown.
+  threadDetailsDockHidden: Schema.optionalKey(Schema.Boolean),
+  // ViewCode. Set once the docked card has been shown: that first time turns on context, usage
+  // limits and machine load for an install that had all three off, and never again.
+  threadDetailsDockSeeded: Schema.optionalKey(Schema.Boolean),
   // Thread details card section ids, top first. Sections missing here take their default place,
   // so new sections appear and unknown ids survive a downgrade. Empty means the default order.
   threadDetailsOrder: Schema.Array(Schema.String).pipe(

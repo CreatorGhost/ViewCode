@@ -28,7 +28,7 @@ import {
 } from "@t3tools/contracts/orchestrationV2";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { WS_METHODS } from "@t3tools/contracts/rpc";
-import { DEFAULT_CLIENT_SETTINGS } from "@t3tools/contracts/settings";
+import { DEFAULT_CLIENT_SETTINGS, type ClientSettings } from "@t3tools/contracts/settings";
 import {
   COMPOSER_CONTEXT_CLIPBOARD_MIME,
   decodeComposerContextFragment,
@@ -69,6 +69,8 @@ import {
   saveVoiceRecording,
 } from "~/lib/voiceRecordingStore";
 import { useRightPanelStore } from "~/rightPanelStore";
+import { dispatchToggleThreadDetails } from "~/components/chat/threadDetailsToggleBus";
+import { getClientSettings } from "~/hooks/useSettings";
 import {
   addPreparingComposerImages,
   removePreparingComposerImages,
@@ -1804,7 +1806,7 @@ it("the context meter drops Claude's limit when Codex is picked, before any mess
   await expect.element(claudeContext).not.toBeInTheDocument();
 });
 
-// ViewCode guard: the canvas calls a wide window "inline", but ViewCode renders only the popover.
+// ViewCode guard: with thread details set to open as a popup, a wide window still opens the popover.
 it("opens thread details in a wide window, and reads machine load only while they are open", async () => {
   const thread = coldClaudeThread("thread-wide-details");
   using _environment = installFakeEnvironment([thread], { providers: [CLAUDE_PROVIDER] });
@@ -1825,6 +1827,7 @@ it("opens thread details in a wide window, and reads machine load only while the
       ...DEFAULT_CLIENT_SETTINGS,
       onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
       threadDetailsItems: NEW_INSTALL_THREAD_DETAILS_ITEMS,
+      threadDetailsPresentation: "popover",
     }),
   );
   await expect.element(page.getByText(`Answer 2 for ${thread.id}.`)).toBeVisible();
@@ -2210,4 +2213,258 @@ it("shows what a handoff sent and what a compaction kept when their rows are ope
   // An open dialog would keep the page inert for the next test.
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+});
+
+// ViewCode: thread details dock beside the chat.
+const toggle = () => page.getByRole("button", { name: "Toggle thread details panel" });
+const docked = () => document.querySelector<HTMLElement>('[data-thread-details-panel="inline"]');
+const popup = () => document.querySelector<HTMLElement>('[data-thread-details-panel="popover"]');
+
+/** This file runs unstyled. Docking depends on the real layout, so these tests bring the styles. */
+async function appStyles(): Promise<Disposable> {
+  const styles = document.createElement("style");
+  styles.textContent = (await import("~/index.css?inline")).default;
+  document.head.append(styles);
+  return { [Symbol.dispose]: () => styles.remove() };
+}
+
+/** Opens a thread on an install that predates docking: none of the optional rows chosen. */
+async function openStyledThread(
+  name: string,
+  width: number,
+  settings: Partial<ClientSettings> = {},
+  otherThreads: ReadonlyArray<ReturnType<typeof threadWithHistory>> = [],
+) {
+  const thread = threadWithHistory(name, 2);
+  const stack = new AsyncDisposableStack();
+  stack.use(await appStyles());
+  stack.use(installFakeEnvironment([thread, ...otherThreads]));
+  const host = { reads: 0 };
+  stack.use(
+    answerRpc(WS_METHODS.serverGetHostResources, () => {
+      host.reads += 1;
+      return Effect.succeed({
+        sampledAt: host.reads,
+        cpuUtilization: 0.12,
+        cpuCount: 8,
+        availableMemoryBytes: 8 * 1024 ** 3,
+        totalMemoryBytes: 16 * 1024 ** 3,
+      });
+    }),
+  );
+  await page.viewport(width, 900);
+  const app = stack.use(
+    await openApp(`/${ENVIRONMENT_ID}/${thread.id}`, () =>
+      __setClientSettingsForTests({
+        ...DEFAULT_CLIENT_SETTINGS,
+        onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+        ...settings,
+      }),
+    ),
+  );
+  await expect.element(page.getByText(`Answer 1 for ${thread.id}.`)).toBeVisible();
+  return {
+    host,
+    router: app.router,
+    ref: scopeThreadRef(ENVIRONMENT_ID, thread.id),
+    [Symbol.asyncDispose]: () => stack.disposeAsync(),
+  };
+}
+
+function setPageVisible(visible: boolean) {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => (visible ? "visible" : "hidden"),
+  });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+}
+
+it("docks thread details in a wide window, and reads machine load only while they show", async () => {
+  using _timers = fakeTimers({ shouldAdvanceTime: true });
+  await using app = await openStyledThread("dock-wide", 1440);
+  using _visibility = {
+    [Symbol.dispose]: () => void Reflect.deleteProperty(document, "visibilityState"),
+  };
+  // Shown without a click: this install's remembered state is "open", upstream's default.
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+  await vi.waitFor(() => expect(docked()).not.toBeNull());
+  expect(popup()).toBeNull();
+  // Flush with the window's edge, below the header, down to the bottom, clear of the chat.
+  const card = docked()!.getBoundingClientRect();
+  const header = document.querySelector("[data-panel-layout-controls]")!.getBoundingClientRect();
+  const composer = page.getByTestId("composer-editor").element().getBoundingClientRect();
+  expect(Math.round(card.right)).toBe(1440);
+  expect(card.top).toBeGreaterThanOrEqual(header.bottom);
+  expect(Math.round(card.bottom)).toBe(900);
+  expect(composer.right).toBeLessThan(card.left);
+
+  // The first docking turned the three optional rows on for an install that had none of them.
+  await expect.element(page.getByText("Machine", { exact: true })).toBeVisible();
+  expect(getClientSettings()).toMatchObject({
+    threadDetailsDockSeeded: true,
+    threadDetailsItems: { usage: true, context: true, machineLoad: true },
+  });
+  await vi.waitFor(() => expect(app.host.reads).toBe(1));
+
+  // Shown, the 15 second refresh runs; in a hidden tab it does not.
+  await act(() => vi.advanceTimersByTimeAsync(16_000));
+  await vi.waitFor(() => expect(app.host.reads).toBe(2));
+  setPageVisible(false);
+  await expect.element(page.getByText("Machine", { exact: true })).not.toBeInTheDocument();
+  await act(() => vi.advanceTimersByTimeAsync(46_000));
+  expect(app.host.reads).toBe(2);
+  setPageVisible(true);
+  await expect.element(page.getByText("Machine", { exact: true })).toBeVisible();
+  const readsWhenShown = app.host.reads;
+
+  // The header button hides the panel, and a hidden panel reads nothing.
+  await toggle().click();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  expect(docked()).toBeNull();
+  expect(popup()).toBeNull();
+  await act(() => vi.advanceTimersByTimeAsync(46_000));
+  expect(app.host.reads).toBe(readsWhenShown);
+  await toggle().click();
+  await vi.waitFor(() => expect(docked()).not.toBeNull());
+
+  // The panel's own close button and the command palette's action move the same state.
+  await page.getByRole("button", { name: "Hide thread details" }).click();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  expect(docked()).toBeNull();
+  act(() => dispatchToggleThreadDetails());
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+  expect(docked()).not.toBeNull();
+  // Turned off after the first docking, a row stays off.
+  expect(getClientSettings().threadDetailsDockSeeded).toBe(true);
+});
+
+it("opens a popup in a narrow window and docks again once the window is wide", async () => {
+  await using _app = await openStyledThread("dock-narrow", 1000);
+  // Nothing fits beside the chat, so nothing shows and the button does not read as pressed.
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  expect(docked()).toBeNull();
+  expect(popup()).toBeNull();
+
+  await toggle().click();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+  await vi.waitFor(() => expect(popup()).not.toBeNull());
+  expect(docked()).toBeNull();
+  // A popup opens and closes per use; the app-wide choice for the docked panel is not touched.
+  await toggle().click();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  await toggle().click();
+  await vi.waitFor(() => expect(popup()).not.toBeNull());
+  expect(getClientSettings().threadDetailsDockHidden).toBeUndefined();
+
+  await page.viewport(1440, 900);
+  await vi.waitFor(() => expect(docked()).not.toBeNull());
+  expect(popup()).toBeNull();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+
+  await page.viewport(1000, 900);
+  await vi.waitFor(() => expect(docked()).toBeNull());
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  expect(popup()).toBeNull();
+});
+
+it("gives way to another right panel unless the chat keeps its width beside both", async () => {
+  await using app = await openStyledThread("dock-right-panel", 1440);
+  await vi.waitFor(() => expect(docked()).not.toBeNull());
+  act(() => useRightPanelStore.getState().open(app.ref, "diff"));
+  const rightPanel = () => document.querySelector("[data-preview-panel-mode='inline']");
+  await vi.waitFor(() => expect(rightPanel()).not.toBeNull());
+  // 1440 wide has no room for chat, details and the panel: the button is unpressed, not stuck.
+  await vi.waitFor(() => expect(docked()).toBeNull());
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  await toggle().click();
+  await vi.waitFor(() => expect(popup()).not.toBeNull());
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+
+  // A wider window docks the details between the chat and the panel.
+  await page.viewport(2300, 900);
+  await vi.waitFor(() => expect(docked()).not.toBeNull());
+  expect(popup()).toBeNull();
+  expect(Math.round(docked()!.getBoundingClientRect().right)).toBeLessThanOrEqual(
+    Math.round(rightPanel()!.getBoundingClientRect().left),
+  );
+});
+
+it("keeps thread details a popup at every width when Settings says so", async () => {
+  await using app = await openStyledThread("dock-popup", 1440, {
+    threadDetailsPresentation: "popover",
+  });
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+  expect(docked()).toBeNull();
+  expect(app.host.reads).toBe(0);
+  expect(getClientSettings().threadDetailsDockSeeded).toBeUndefined();
+  await toggle().click();
+  await vi.waitFor(() => expect(popup()).not.toBeNull());
+  expect(docked()).toBeNull();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+});
+
+it("changes how thread details open from Settings", async () => {
+  using _styles = await appStyles();
+  using _environment = installFakeEnvironment([]);
+  await page.viewport(1440, 900);
+  await using _app = await openApp("/settings/appearance");
+  await page.getByRole("combobox", { name: "Open thread details as" }).click();
+  await page.getByRole("option", { name: "Popup" }).click();
+  await vi.waitFor(() => expect(getClientSettings().threadDetailsPresentation).toBe("popover"));
+  await page.getByRole("button", { name: "Reset open thread details as to default" }).click();
+  await vi.waitFor(() => expect(getClientSettings().threadDetailsPresentation).toBe("panel"));
+});
+
+it("keeps the new-chat screen free of the panel", async () => {
+  using _environment = installFakeEnvironment([]);
+  using _styles = await appStyles();
+  const draftId = DraftId.make("draft-dock-hero");
+  useComposerDraftStore
+    .getState()
+    .setProjectDraftThreadId(scopeProjectRef(ENVIRONMENT_ID, PROJECT_ID), draftId, {
+      threadId: ThreadId.make("thread-dock-hero"),
+    });
+  await page.viewport(1440, 900);
+  await using _app = await openApp(`/draft/${draftId}`);
+  await expect.element(page.getByTestId("composer-editor")).toBeVisible();
+  // The project arrives with the shell snapshot; the hero is laid out once it has.
+  await expect.element(page.getByText("render", { exact: true }).first()).toBeInTheDocument();
+  expect(docked()).toBeNull();
+  await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+});
+
+it("hides and shows the docked thread details in every chat at once, and remembers it", async () => {
+  const other = threadWithHistory("dock-global-b", 2);
+  const first = `/${ENVIRONMENT_ID}/dock-global-a`;
+  {
+    await using app = await openStyledThread("dock-global-a", 1440, {}, [other]);
+    await vi.waitFor(() => expect(docked()).not.toBeNull());
+    await toggle().click();
+    await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+    expect(docked()).toBeNull();
+
+    await app.router.navigate({ to: `/${ENVIRONMENT_ID}/${other.id}` });
+    await expect.element(page.getByText(`Answer 1 for ${other.id}.`)).toBeVisible();
+    await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+    expect(docked()).toBeNull();
+    expect(popup()).toBeNull();
+    expect(getClientSettings().threadDetailsDockHidden).toBe(true);
+  }
+  // A restart reads the saved settings: still hidden, in the first chat too.
+  {
+    await using app = await openStyledThread("dock-global-a", 1440, getClientSettings(), [other]);
+    await expect.element(toggle()).toHaveAttribute("aria-pressed", "false");
+    expect(docked()).toBeNull();
+
+    await toggle().click();
+    await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+    await vi.waitFor(() => expect(docked()).not.toBeNull());
+    await app.router.navigate({ to: `/${ENVIRONMENT_ID}/${other.id}` });
+    await expect.element(page.getByText(`Answer 1 for ${other.id}.`)).toBeVisible();
+    await expect.element(toggle()).toHaveAttribute("aria-pressed", "true");
+    await vi.waitFor(() => expect(docked()).not.toBeNull());
+    await app.router.navigate({ to: first });
+    await expect.element(page.getByText("Answer 1 for dock-global-a.")).toBeVisible();
+    await vi.waitFor(() => expect(docked()).not.toBeNull());
+  }
 });

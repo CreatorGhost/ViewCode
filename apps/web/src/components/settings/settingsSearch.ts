@@ -441,6 +441,12 @@ const SETTINGS_ROWS = [
     ],
   },
   {
+    id: "thread-details-presentation",
+    title: msg("Open thread details as"),
+    to: "/settings/appearance",
+    searchTerms: [msg("dock docked side panel popup popover right edge machine load cpu")],
+  },
+  {
     id: "sidebar-row-layout",
     title: msg("Sidebar thread rows"),
     to: "/settings/appearance",
@@ -2005,6 +2011,7 @@ const SETTINGS_SUBSECTIONS = {
       "chat-width",
       "html-preview-width",
       "thread-details-items",
+      "thread-details-presentation",
       "sidebar-row-layout",
       "effort-display",
       "math-rendering",
