@@ -5,13 +5,16 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it as effectIt } from "@effect/vitest";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
+import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
+import * as Path from "effect/Path";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
   createBuildConfig,
   MAC_SERVER_RUNTIME_EXTRA_RESOURCE,
   MAC_SERVER_RUNTIME_NODE_MODULES_EXTRA_RESOURCE,
+  stageWindowsServerDist,
 } from "./build-desktop-artifact.ts";
 
 const root = NodePath.join(import.meta.dirname, "..");
@@ -160,4 +163,34 @@ describe("desktop build (ViewCode)", () => {
     expect(workflow).toContain("release-assets/ViewCode-*%s");
     expect(workflow).not.toContain("release-assets/T3-Code-*");
   });
+  // Nothing imports these: the server starts them as scripts. Left out of the Windows
+  // bundle's entries, the build fails or the Windows app ships without them.
+  effectIt.effect("keeps ViewCode's helper scripts in the Windows server bundle", () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const dir = yield* fs.makeTempDirectoryScoped();
+        const source = path.join(dir, "dist");
+        const stage = path.join(dir, "stage");
+        const helpers = [
+          "mcp-stdio-bridge.mjs",
+          "viewcode-browser.mjs",
+          "viewcode-review.mjs",
+          "viewcode-computer.mjs",
+        ];
+        yield* fs.makeDirectory(source);
+        for (const name of ["bin.mjs", "server.mjs", "claude-history-worker.mjs", ...helpers]) {
+          yield* fs.writeFileString(
+            path.join(source, name),
+            `console.log(${JSON.stringify(name)});`,
+          );
+        }
+        yield* stageWindowsServerDist(source, stage, path.join(dir, "server.asar"));
+        for (const name of helpers) {
+          expect(yield* fs.readFileString(path.join(stage, name))).toContain(name);
+        }
+      }),
+    ).pipe(Effect.provide(NodeServices.layer)),
+  );
 });
