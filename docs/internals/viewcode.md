@@ -321,8 +321,8 @@ Archiving, unarchiving and deleting a parent take its side chats along
 bootstrapped during the parent's first turn, which have no transfer.
 
 Archive and unarchive also take a lead's agents (`liveDeletionCascadeIds`, as
-delete does). An agent with a queued or active run is never hidden: it and the
-agents under it stay. Restoring a lead brings back the agents archived with it
+delete does). An agent with a queued or active run, or one skipped for its own
+running delegated task, is never hidden: it and the agents under it stay. Restoring a lead brings back the agents archived with it
 or within `AGENT_ARCHIVE_BATCH_WINDOW_MS` before it (older clients archive a
 tree agents first), not ones the user archived on their own earlier. Servers
 that do this send the `threadArchiveCascadesAgents` capability; a client
@@ -1021,9 +1021,11 @@ send as usual. There is no loop or queue behind it.
   marks say the same; finished agents still fold behind "N done" beside unfinished ones.
 - A folder's Settled group has one "Archive all" (`settledArchiveTrees` in
   `sidebar/sidebarFolderSections.logic.ts`, adapted from J3 Code). It always asks first, whatever
-  `confirmThreadArchive` says, and archives each settled tree agents first, then the lead: a
-  single archive takes one thread, and a lead archived alone leaves its agents as top-level
-  chats. A tree with a thread on a connection that cannot operate threads is left out, and the
+  `confirmThreadArchive` says, and archives each settled tree agents first, then the lead. Where
+  a thread's server cascades (`threadArchiveCascadesAgents`) its agents on that computer are left
+  to it; a thread on another computer than its parent (a delegated task) is always sent, since
+  no server archives another's threads. The "agents are archived with it" line is shown only
+  for agents that will be (`archiveTakesAgents`): same computer, not at work. A tree with a thread on a connection that cannot operate threads is left out, and the
   control hides when none is left. Only Projects has the group.
 - Ctrl+Tab is the recent-chat switcher only (`thread.recent.*`, upstream's
   `recentThreads/RecentThreadSwitcher`). Upstream gave the key to `thread.next` and migrated
@@ -1488,10 +1490,16 @@ upstream coverage/lint ratchet is retained behind that policy until the existing
 ViewCode screens are validated for compiler adoption. Android foldable/rail and
 layout changes stay excluded with the navigation redesign.
 
-Mobile Home draws a lead with its agents, so it cannot read upstream's
-`navigationThreadShellsAtom`, which leaves agents out. It reads
-`listedThreadShellsAtom` (`viewcodeThreadAtoms.ts`): the same hidden-tag and
-moved-copy rules with agents kept. A task delegated from a chat on another
+Mobile Home and the web sidebar draw a lead with its agents, so they cannot read
+upstream's `navigationThreadShellsAtom`, which leaves agents out. Both read one
+list, `createListedThreadShellsAtom` (`viewcodeThreadAtoms.ts`): the hidden-tag
+and moved-copy rules with agents kept. Two rules differ from upstream there. A
+child whose parent is not loaded (a task from a computer that is not connected,
+an agent still working under an archived lead) is listed unless its own tags
+hide it; upstream hides every such child while any tag is hidden. A moved chat's
+copy takes its finished agents and side chats out of the list with it, since
+they stayed on the source computer and would each list as a chat; one still
+working or waiting on the user stays. A task delegated from a chat on another
 computer nests under that chat while it is listed (`parentKeyLookup` in
 `homeFolderList.ts`, web's `delegatedUnderParent`). Move up and down step past
 the lead the folder shows next in the same group (`moveNeighbors`): the saved

@@ -97,31 +97,55 @@ export function collectSidebarTreeThreads<T>(nodes: readonly SidebarThreadTreeNo
 
 // Adapted from J3 Code (MIT): "Archive all" on a folder's Settled group.
 /**
- * What "Archive all" archives: each settled tree as one unit, agents before their
- * lead, so a lead never leaves its agents behind as top-level chats. A tree with a
- * thread this client may not change (a read-only connection) is left out whole.
- *
- * `cascades` says whether the lead's server archives its agents with it (the
- * `threadArchiveCascadesAgents` capability). Such a tree is its lead alone, so restoring
- * the lead brings its agents back; an older server still gets agents first, then the lead.
+ * What "Archive all" archives: each settled tree as one unit, agents before their lead. A
+ * tree with a thread this client may not change is left out whole. Where a thread's server
+ * cascades (`threadArchiveCascadesAgents`), its agents on that computer are left to it, so one
+ * restore brings them back; a thread on another computer than its parent is always sent.
  */
 export function settledArchiveTrees<T>(
   settled: readonly SidebarThreadTreeNode<T>[],
   canArchive: (thread: T) => boolean,
-  cascades: (lead: T) => boolean = () => false,
+  cascades: (thread: T) => boolean = () => false,
+  environmentOf: (thread: T) => unknown = () => undefined,
 ): T[][] {
   const trees: T[][] = [];
   for (const node of settled) {
+    let archivable = true;
     const threads: T[] = [];
-    const visit = (current: SidebarThreadTreeNode<T>) => {
-      current.children.forEach(visit);
-      threads.push(current.thread);
+    // `covered`: an ancestor on the same computer takes this thread with it.
+    const visit = (current: SidebarThreadTreeNode<T>, covered: boolean) => {
+      archivable &&= canArchive(current.thread);
+      const takesOwn = covered || cascades(current.thread);
+      for (const child of current.children) {
+        visit(child, takesOwn && environmentOf(child.thread) === environmentOf(current.thread));
+      }
+      if (!covered) threads.push(current.thread);
     };
-    visit(node);
-    if (!threads.every(canArchive)) continue;
-    trees.push(cascades(node.thread) ? [node.thread] : threads);
+    visit(node, false);
+    if (archivable) trees.push(threads);
   }
   return trees;
+}
+
+/**
+ * Whether archiving a thread alone takes agents with it, for the question asked first. Its
+ * server must cascade, and it takes only agents on its own computer that are not at work: a
+ * working agent stays listed, and one on another computer is not the server's to archive.
+ */
+export function archiveTakesAgents<T>(input: {
+  readonly key: string;
+  readonly cascades: boolean;
+  readonly parentKeyByKey: ReadonlyMap<string, string>;
+  readonly threadOf: (key: string) => T | undefined;
+  readonly isTaken: (agent: T) => boolean;
+}): boolean {
+  if (!input.cascades) return false;
+  for (const [childKey, parentKey] of input.parentKeyByKey) {
+    if (parentKey !== input.key) continue;
+    const child = input.threadOf(childKey);
+    if (child !== undefined && input.isTaken(child)) return true;
+  }
+  return false;
 }
 
 /**
