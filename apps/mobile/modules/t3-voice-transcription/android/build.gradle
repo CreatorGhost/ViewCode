@@ -31,3 +31,8 @@ tasks.withType(Test).configureEach {
     languageVersion = JavaLanguageVersion.of(21)
   }
 }
+
+// Google's speech library ships Kotlin 2.4 metadata, one version past what Expo's Kotlin 2.2 compiler accepts.
+tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+  compilerOptions.freeCompilerArgs.add('-Xskip-metadata-version-check')
+}
