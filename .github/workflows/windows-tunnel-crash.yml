@@ -1,0 +1,31 @@
+# Temporary: finds why the Windows app closes when it opens a chat on another computer.
+name: Windows tunnel crash test
+on:
+  push:
+    branches: [viewcode/windows-tunnel-crash-test]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: windows-2025
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            .github
+            apps/desktop/scripts
+      - name: Run every refusal
+        shell: bash
+        run: |
+          set -u
+          mkdir -p "$RUNNER_TEMP/probe/certs" && cp apps/desktop/scripts/windows-tunnel-crash.mjs "$RUNNER_TEMP/probe/run.mjs" && gunzip -c .github/windows-tunnel-crash/bundle.cjs.gz > "$RUNNER_TEMP/probe/bundle.cjs" && cd "$RUNNER_TEMP/probe"
+          npm init -y >/dev/null && npm i electron@44.13.3 ws@8.22.0 ffi-rs@1.3.7 koffi@3.3.6 --silent
+          node node_modules/electron/install.js
+          MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:2048 -nodes -keyout certs/key.pem -out certs/cert.pem -days 2 -subj /CN=localhost 2>/dev/null
+          CERT_DIR="$(cygpath -w "$PWD/certs")" ROUNDS=15 node run.mjs
+      - name: Windows crash log
+        if: always()
+        shell: pwsh
+        run: Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error','Windows Error Reporting'} -MaxEvents 6 -ErrorAction SilentlyContinue | Format-List TimeCreated, Message
