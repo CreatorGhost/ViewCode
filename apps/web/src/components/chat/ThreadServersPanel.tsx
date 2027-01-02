@@ -28,7 +28,7 @@ import {
   forwardedUrl,
   forwardPort,
   stopPortForward,
-  useForwardLocality,
+  isSameMachineForward,
   usePortForwards,
 } from "../../state/portForwards";
 import { environmentPresentations } from "../../state/presentation";
@@ -87,8 +87,8 @@ function ThreadServersList(props: ThreadServersPanelProps) {
   const forwards = usePortForwards();
   const forwardable =
     useEnvironmentScope(props.environmentId, AuthTerminalOperateScope) && canForwardEnv;
-  const locality = useForwardLocality(forwardable ? props.environmentId : null);
-  const canForward = locality === "remote";
+  // ViewCode: shown without asking whether the environment is this computer; a forward says so.
+  const canForward = forwardable;
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const stopServer = useAtomCommand(previewEnvironment.stopLocalServer, {
     label: "thread server stop",
@@ -119,21 +119,27 @@ function ThreadServersList(props: ThreadServersPanelProps) {
       event.preventDefault();
       // This machine's browser reaches another environment's loopback only through a forward.
       // Starting a forward runs the probe; only a confirmed local environment opens directly.
-      const forwarding = forwardable && locality !== "local";
+      let forwarding = forwardable;
+      const direct = () => resolveExternalServerUrl(props.environmentId, server.url);
       const url = forwarding
         ? await forwardPort(props.environmentId, server.port, m).then(
             (forward) => forwardedUrl(forward, server.url),
             (error: unknown) => {
+              if (isSameMachineForward(error)) {
+                forwarding = false;
+                return direct();
+              }
               reportFailure(gt`Could not forward port ${{ port: server.port }}`, error);
               return null;
             },
           )
-        : resolveExternalServerUrl(props.environmentId, server.url);
+        : direct();
       if (url === null) return;
+      const sameMachine = forwardable && !forwarding;
       // Without a forward, a remote environment's localhost would open this machine's instead.
       if (
         !forwarding &&
-        locality !== "local" &&
+        !sameMachine &&
         tunnelsEnvironmentLoopback(readEnvironment(props.environmentId)?.entry.target) &&
         isLoopbackHost(new URL(url).hostname)
       ) {

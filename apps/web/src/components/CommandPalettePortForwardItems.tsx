@@ -1,7 +1,6 @@
 import { AuthTerminalOperateScope } from "@t3tools/contracts/auth";
 import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { DesktopPortForward } from "@t3tools/contracts/ipc";
-import { useAtomValue } from "@effect/atom-react";
 import { useMessages, useGT } from "gt-react";
 import { CableIcon, ClipboardCopyIcon, ExternalLinkIcon, SquareIcon } from "lucide-react";
 
@@ -14,11 +13,9 @@ import {
   findPortForward,
   forwardedUrl,
   forwardPort,
-  forwardLocalitiesAtom,
   stopPortForward,
   usePortForwards,
 } from "../state/portForwards";
-import { environmentIdsKey } from "../state/environmentAtomList";
 import { useEnvironmentsWithScope } from "../state/session";
 import {
   ADDON_ICON_CLASS,
@@ -56,10 +53,8 @@ export function useCommandPalettePortForwardItem(input: {
   );
   const tunnelling = useEnvironmentsWithScope(reachable, AuthTerminalOperateScope);
   const tunnelled = reachable.filter((environment) => tunnelling.has(environment.environmentId));
-  const localities = useAtomValue(
-    forwardLocalitiesAtom(environmentIdsKey(tunnelled.map(({ environmentId }) => environmentId))),
-  );
-  const sources = tunnelled.filter((_, index) => localities[index] === "remote");
+  // ViewCode: every tunnelled environment is offered; forwarding from this computer says so.
+  const sources = tunnelled;
   // Only a forwardable thread's servers are listed, so other clients never subscribe to them.
   const threadEnvironmentId = sources.some(
     (environment) => environment.environmentId === input.activeThread?.environmentId,
