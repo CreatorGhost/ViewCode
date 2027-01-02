@@ -1644,3 +1644,14 @@ Use `vp i`, focused `vp test run <files>`, and targeted checks as described in
 home; an explicit `--base-dir` must always name disposable copied state. Never
 start a development server on live userdata or the recovery backup. Native
 receipts and worker drains establish completion; do not replace them with sleeps.
+
+## Port forwarding asks nothing in the background
+
+Upstream asks the desktop app whether a remote environment is this same computer
+(`sharesLoopback`) as soon as a chat on it is shown, and again every 30 seconds while the answer
+is unknown. Over the relay the answer is always unknown, and a Windows desktop app closed within
+a second of each probe, six times out of six in the host's trace. ViewCode's web client never
+asks: the forward button shows for every tunnelled environment, and starting a forward is what
+reports "this computer" (`isSameMachineForward` in `apps/web/src/state/portForwards.ts`), after
+which the page opens directly. Why the probe closes that app is not known; it did not reproduce
+on a Windows runner with the packaged Electron.

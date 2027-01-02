@@ -54,7 +54,7 @@ vi.mock("~/env", () => ({ isElectron: true }));
 vi.mock(import("../../state/portForwards"), async (importOriginal) => ({
   ...(await importOriginal()),
   canForwardPorts: () => true,
-  useForwardLocality: () => "remote" as const,
+  isSameMachineForward: () => false,
   usePortForwards: () => [],
   forwardPort: (async (environmentId: string, remotePort: number) => ({
     environmentId,

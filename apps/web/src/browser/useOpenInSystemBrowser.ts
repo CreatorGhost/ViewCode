@@ -13,7 +13,7 @@ import {
   canForwardPorts,
   forwardedUrl,
   forwardPort,
-  useForwardLocality,
+  isSameMachineForward,
 } from "~/state/portForwards";
 import { useEnvironmentScope } from "~/state/session";
 
@@ -55,7 +55,6 @@ export function useOpenInSystemBrowser(
   );
   const forwardable =
     useEnvironmentScope(environmentId, AuthTerminalOperateScope) && connectedForwardable;
-  const locality = useForwardLocality(forwardable ? environmentId : null);
   return async (url) => {
     const api = readLocalApi();
     if (!api) throw new Error(m(msg("Link opening is unavailable.")));
@@ -81,13 +80,19 @@ export function useOpenInSystemBrowser(
       await api.shell.openExternal(reachable);
       return;
     }
-    if (locality === "local" || !tunnelsLoopback) {
+    if (!tunnelsLoopback) {
       await api.shell.openExternal(url);
       return;
     }
     if (!forwardable) throw unreachable();
     // Starting a forward runs the probe; only a confirmed local environment opens directly.
-    const forward = await forwardPort(environmentId, port, m);
-    await api.shell.openExternal(forwardedUrl(forward, url));
+    const target = await forwardPort(environmentId, port, m).then(
+      (forward) => forwardedUrl(forward, url),
+      (error: unknown) => {
+        if (isSameMachineForward(error)) return url;
+        throw error;
+      },
+    );
+    await api.shell.openExternal(target);
   };
 }
